@@ -83,9 +83,9 @@ export default {
         },
       },
       fontFamily: {
-        sans: ["var(--font-sans)"],
+        sans: ["'Noto Sans JP'", "'Hiragino Sans'", "'Yu Gothic'", "sans-serif"],
         serif: ["var(--font-serif)"],
-        mono: ["var(--font-mono)"],
+        mono: ["'JetBrains Mono'", "'SF Mono'", "monospace"],
       },
       keyframes: {
         "accordion-down": {

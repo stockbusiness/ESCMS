@@ -1,0 +1,443 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Link2,
+  Plus,
+  CheckCircle,
+  XCircle,
+  Settings,
+  RefreshCw,
+  Trash2,
+  ExternalLink,
+} from "lucide-react";
+import { SiAmazon, SiShopify } from "react-icons/si";
+import { useToast } from "@/hooks/use-toast";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { formatJapaneseDate } from "@/lib/format";
+import type { StoreWithConnection, PlatformType } from "@shared/schema";
+
+const platformInfo = {
+  amazon_jp: {
+    name: "Amazon JP",
+    icon: SiAmazon,
+    color: "text-orange-500",
+    description: "Amazon.co.jp マーケットプレイス",
+  },
+  amazon_us: {
+    name: "Amazon US",
+    icon: SiAmazon,
+    color: "text-blue-500",
+    description: "Amazon.com マーケットプレイス",
+  },
+  shopify: {
+    name: "Shopify",
+    icon: SiShopify,
+    color: "text-green-500",
+    description: "Shopifyオンラインストア",
+  },
+};
+
+const addStoreSchema = z.object({
+  name: z.string().min(1, "店舗名を入力してください"),
+  platform: z.enum(["amazon_jp", "amazon_us", "shopify"], {
+    required_error: "プラットフォームを選択してください",
+  }),
+});
+
+type AddStoreFormValues = z.infer<typeof addStoreSchema>;
+
+export default function Connections() {
+  const [addDialogOpen, setAddDialogOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [selectedStore, setSelectedStore] = useState<StoreWithConnection | null>(null);
+  const { toast } = useToast();
+
+  const { data: stores, isLoading } = useQuery<StoreWithConnection[]>({
+    queryKey: ["/api/stores"],
+  });
+
+  const form = useForm<AddStoreFormValues>({
+    resolver: zodResolver(addStoreSchema),
+    defaultValues: {
+      name: "",
+      platform: undefined,
+    },
+  });
+
+  const addStoreMutation = useMutation({
+    mutationFn: async (data: AddStoreFormValues) => {
+      return apiRequest("POST", "/api/stores", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      setAddDialogOpen(false);
+      form.reset();
+      toast({
+        title: "店舗を追加しました",
+        description: "EC接続の設定を行ってください",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "エラー",
+        description: "店舗の追加に失敗しました",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteStoreMutation = useMutation({
+    mutationFn: async (storeId: string) => {
+      return apiRequest("DELETE", `/api/stores/${storeId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      setDeleteDialogOpen(false);
+      setSelectedStore(null);
+      toast({
+        title: "店舗を削除しました",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "エラー",
+        description: "店舗の削除に失敗しました",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const syncStoreMutation = useMutation({
+    mutationFn: async (storeId: string) => {
+      return apiRequest("POST", `/api/stores/${storeId}/sync`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/orders"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      toast({
+        title: "同期を開始しました",
+        description: "注文データを取得しています",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "エラー",
+        description: "同期に失敗しました",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleAddStore = (data: AddStoreFormValues) => {
+    addStoreMutation.mutate(data);
+  };
+
+  const handleDeleteStore = () => {
+    if (selectedStore) {
+      deleteStoreMutation.mutate(selectedStore.id);
+    }
+  };
+
+  const openDeleteDialog = (store: StoreWithConnection) => {
+    setSelectedStore(store);
+    setDeleteDialogOpen(true);
+  };
+
+  if (isLoading) {
+    return <ConnectionsSkeleton />;
+  }
+
+  return (
+    <div className="p-6 space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold">EC接続設定</h1>
+          <p className="text-muted-foreground">ECプラットフォームとの接続を管理</p>
+        </div>
+        <Button onClick={() => setAddDialogOpen(true)} data-testid="button-add-store">
+          <Plus className="mr-2 h-4 w-4" />
+          店舗を追加
+        </Button>
+      </div>
+
+      {stores && stores.length > 0 ? (
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {stores.map((store) => {
+            const platform = platformInfo[store.platform as PlatformType];
+            const Icon = platform.icon;
+            const isConnected = store.isActive && store.connection?.accessToken;
+
+            return (
+              <Card key={store.id} data-testid={`card-store-${store.id}`}>
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-3">
+                      <div className={`flex h-10 w-10 items-center justify-center rounded-md bg-muted ${platform.color}`}>
+                        <Icon className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <CardTitle className="text-base">{store.name}</CardTitle>
+                        <CardDescription className="text-xs">{platform.name}</CardDescription>
+                      </div>
+                    </div>
+                    <Badge
+                      variant={isConnected ? "outline" : "secondary"}
+                      className={isConnected ? "text-green-600 border-green-300 dark:text-green-400 dark:border-green-800" : ""}
+                    >
+                      {isConnected ? (
+                        <span className="flex items-center gap-1">
+                          <CheckCircle className="h-3 w-3" />
+                          接続中
+                        </span>
+                      ) : (
+                        <span className="flex items-center gap-1">
+                          <XCircle className="h-3 w-3" />
+                          未接続
+                        </span>
+                      )}
+                    </Badge>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <p className="text-sm text-muted-foreground">{platform.description}</p>
+                  
+                  {store.connection?.lastSyncAt && (
+                    <div className="text-xs text-muted-foreground">
+                      最終同期: {formatJapaneseDate(store.connection.lastSyncAt)}
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {isConnected ? (
+                      <>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => syncStoreMutation.mutate(store.id)}
+                          disabled={syncStoreMutation.isPending}
+                          data-testid={`button-sync-${store.id}`}
+                        >
+                          <RefreshCw className={`mr-2 h-3 w-3 ${syncStoreMutation.isPending ? "animate-spin" : ""}`} />
+                          同期
+                        </Button>
+                        <Button variant="ghost" size="sm" data-testid={`button-settings-${store.id}`}>
+                          <Settings className="mr-2 h-3 w-3" />
+                          設定
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        size="sm"
+                        data-testid={`button-connect-${store.id}`}
+                      >
+                        <ExternalLink className="mr-2 h-3 w-3" />
+                        接続する
+                      </Button>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-destructive"
+                      onClick={() => openDeleteDialog(store)}
+                      data-testid={`button-delete-${store.id}`}
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      ) : (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-16 text-center">
+            <Link2 className="h-16 w-16 text-muted-foreground/30 mb-4" />
+            <h3 className="text-lg font-medium">EC接続がありません</h3>
+            <p className="text-sm text-muted-foreground mt-1 max-w-sm">
+              Amazon JP、Amazon US、Shopifyなどのプラットフォームを接続して、受注データを一元管理しましょう
+            </p>
+            <Button className="mt-6" onClick={() => setAddDialogOpen(true)} data-testid="button-add-first-store">
+              <Plus className="mr-2 h-4 w-4" />
+              最初の店舗を追加
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>店舗を追加</DialogTitle>
+            <DialogDescription>
+              接続するECプラットフォームを選択してください
+            </DialogDescription>
+          </DialogHeader>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(handleAddStore)} className="space-y-4">
+              <FormField
+                control={form.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>店舗名</FormLabel>
+                    <FormControl>
+                      <Input placeholder="例: メインショップ" data-testid="input-store-name" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="platform"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>プラットフォーム</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-platform">
+                          <SelectValue placeholder="プラットフォームを選択" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="amazon_jp" data-testid="option-amazon-jp">
+                          <span className="flex items-center gap-2">
+                            <SiAmazon className="h-4 w-4 text-orange-500" />
+                            Amazon JP
+                          </span>
+                        </SelectItem>
+                        <SelectItem value="amazon_us" data-testid="option-amazon-us">
+                          <span className="flex items-center gap-2">
+                            <SiAmazon className="h-4 w-4 text-blue-500" />
+                            Amazon US
+                          </span>
+                        </SelectItem>
+                        <SelectItem value="shopify" data-testid="option-shopify">
+                          <span className="flex items-center gap-2">
+                            <SiShopify className="h-4 w-4 text-green-500" />
+                            Shopify
+                          </span>
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setAddDialogOpen(false)}
+                  data-testid="button-cancel-add-store"
+                >
+                  キャンセル
+                </Button>
+                <Button type="submit" disabled={addStoreMutation.isPending} data-testid="button-submit-add-store">
+                  {addStoreMutation.isPending ? "追加中..." : "追加する"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>店舗を削除</DialogTitle>
+            <DialogDescription>
+              {selectedStore?.name}を削除してもよろしいですか？この操作は取り消せません。
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeleteDialogOpen(false)}
+              data-testid="button-cancel-delete"
+            >
+              キャンセル
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleDeleteStore}
+              disabled={deleteStoreMutation.isPending}
+              data-testid="button-confirm-delete"
+            >
+              {deleteStoreMutation.isPending ? "削除中..." : "削除する"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function ConnectionsSkeleton() {
+  return (
+    <div className="p-6 space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <Skeleton className="h-8 w-40" />
+          <Skeleton className="h-4 w-56 mt-2" />
+        </div>
+        <Skeleton className="h-9 w-32" />
+      </div>
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {[...Array(3)].map((_, i) => (
+          <Card key={i}>
+            <CardHeader className="pb-3">
+              <div className="flex items-center gap-3">
+                <Skeleton className="h-10 w-10 rounded-md" />
+                <div>
+                  <Skeleton className="h-5 w-24" />
+                  <Skeleton className="h-3 w-16 mt-1" />
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-8 w-24" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}

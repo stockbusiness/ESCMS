@@ -1,0 +1,60 @@
+import { Badge } from "@/components/ui/badge";
+import type { OrderStatus, SyncStatus, PlatformType } from "@shared/schema";
+
+const orderStatusConfig: Record<OrderStatus, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
+  pending: { label: "未処理", variant: "secondary" },
+  processing: { label: "処理中", variant: "default" },
+  shipped: { label: "出荷済み", variant: "outline" },
+  cancelled: { label: "キャンセル", variant: "destructive" },
+};
+
+const syncStatusConfig: Record<SyncStatus, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
+  success: { label: "成功", variant: "outline" },
+  error: { label: "失敗", variant: "destructive" },
+  pending: { label: "処理中", variant: "secondary" },
+};
+
+const platformConfig: Record<PlatformType, { label: string; color: string }> = {
+  amazon_jp: { label: "Amazon JP", color: "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400" },
+  amazon_us: { label: "Amazon US", color: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400" },
+  shopify: { label: "Shopify", color: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400" },
+};
+
+interface StatusBadgeProps {
+  status: OrderStatus;
+}
+
+export function StatusBadge({ status }: StatusBadgeProps) {
+  const config = orderStatusConfig[status];
+  return (
+    <Badge variant={config.variant} className="text-xs font-medium" data-testid={`badge-status-${status}`}>
+      {config.label}
+    </Badge>
+  );
+}
+
+interface SyncStatusBadgeProps {
+  status: SyncStatus;
+}
+
+export function SyncStatusBadge({ status }: SyncStatusBadgeProps) {
+  const config = syncStatusConfig[status];
+  return (
+    <Badge variant={config.variant} className="text-xs font-medium" data-testid={`badge-sync-${status}`}>
+      {config.label}
+    </Badge>
+  );
+}
+
+interface PlatformBadgeProps {
+  platform: PlatformType;
+}
+
+export function PlatformBadge({ platform }: PlatformBadgeProps) {
+  const config = platformConfig[platform];
+  return (
+    <Badge className={`text-xs font-medium no-default-hover-elevate no-default-active-elevate ${config.color}`} data-testid={`badge-platform-${platform}`}>
+      {config.label}
+    </Badge>
+  );
+}
