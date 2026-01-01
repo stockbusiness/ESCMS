@@ -45,6 +45,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { formatJapaneseDate } from "@/lib/format";
+import { StoreSettingsDialog } from "@/components/store-settings-dialog";
 import type { StoreWithConnection, PlatformType } from "@shared/schema";
 
 const platformInfo = {
@@ -80,6 +81,7 @@ type AddStoreFormValues = z.infer<typeof addStoreSchema>;
 export default function Connections() {
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [settingsDialogOpen, setSettingsDialogOpen] = useState(false);
   const [selectedStore, setSelectedStore] = useState<StoreWithConnection | null>(null);
   const { toast } = useToast();
 
@@ -177,6 +179,11 @@ export default function Connections() {
     setDeleteDialogOpen(true);
   };
 
+  const openSettingsDialog = (store: StoreWithConnection) => {
+    setSelectedStore(store);
+    setSettingsDialogOpen(true);
+  };
+
   if (isLoading) {
     return <ConnectionsSkeleton />;
   }
@@ -254,7 +261,12 @@ export default function Connections() {
                           <RefreshCw className={`mr-2 h-3 w-3 ${syncStoreMutation.isPending ? "animate-spin" : ""}`} />
                           同期
                         </Button>
-                        <Button variant="ghost" size="sm" data-testid={`button-settings-${store.id}`}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openSettingsDialog(store)}
+                          data-testid={`button-settings-${store.id}`}
+                        >
                           <Settings className="mr-2 h-3 w-3" />
                           設定
                         </Button>
@@ -262,6 +274,7 @@ export default function Connections() {
                     ) : (
                       <Button
                         size="sm"
+                        onClick={() => openSettingsDialog(store)}
                         data-testid={`button-connect-${store.id}`}
                       >
                         <ExternalLink className="mr-2 h-3 w-3" />
@@ -405,6 +418,14 @@ export default function Connections() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {selectedStore && (
+        <StoreSettingsDialog
+          store={selectedStore}
+          open={settingsDialogOpen}
+          onOpenChange={setSettingsDialogOpen}
+        />
+      )}
     </div>
   );
 }

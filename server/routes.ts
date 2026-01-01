@@ -3,6 +3,11 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertStoreSchema, insertShipmentSchema } from "@shared/schema";
 import { z } from "zod";
+import { encryptToken, decryptToken } from "./encryption";
+import { createAmazonClient, AmazonSpApiError } from "./services/amazon-sp-api";
+import { createShopifyClient, ShopifyApiError } from "./services/shopify-api";
+import { syncStoreOrders } from "./services/sync-service";
+import { confirmShipmentToExternalPlatform } from "./services/shipment-service";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -94,7 +99,127 @@ export async function registerRoutes(
     }
   });
 
-  // Store sync (mock implementation for MVP)
+  // Update store credentials
+  app.put("/api/stores/:id/credentials", async (req, res) => {
+    try {
+      const store = await storage.getStore(req.params.id);
+      if (!store) {
+        return res.status(404).json({ error: "店舗が見つかりません" });
+      }
+
+      const { credentials } = req.body;
+      if (!credentials) {
+        return res.status(400).json({ error: "認証情報が必要です" });
+      }
+
+      // Encrypt sensitive fields before storing
+      const encryptedCredentials: Record<string, string | null> = {};
+      const sensitiveFields = ["clientSecret", "refreshToken", "awsSecretAccessKey", "accessToken"];
+      
+      for (const [key, value] of Object.entries(credentials)) {
+        if (sensitiveFields.includes(key) && typeof value === "string") {
+          encryptedCredentials[key] = encryptToken(value);
+        } else {
+          encryptedCredentials[key] = value as string;
+        }
+      }
+
+      await storage.upsertConnection({
+        storeId: store.id,
+        accessToken: encryptedCredentials.accessToken || store.connection?.accessToken || null,
+        refreshToken: encryptedCredentials.refreshToken || store.connection?.refreshToken || null,
+        tokenExpiresAt: store.connection?.tokenExpiresAt || null,
+        webhookSecret: store.connection?.webhookSecret || null,
+        additionalData: encryptedCredentials,
+        lastSyncAt: store.connection?.lastSyncAt || null,
+      });
+
+      await storage.createSyncLog({
+        storeId: store.id,
+        action: "credentials_updated",
+        status: "success",
+        message: "認証情報を更新しました",
+        details: { platform: store.platform },
+        duration: null,
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Failed to update credentials:", error);
+      res.status(500).json({ error: "認証情報の更新に失敗しました" });
+    }
+  });
+
+  // Test store connection
+  app.post("/api/stores/:id/test-connection", async (req, res) => {
+    try {
+      const store = await storage.getStore(req.params.id);
+      if (!store) {
+        return res.status(404).json({ error: "店舗が見つかりません" });
+      }
+
+      const credentials = store.connection?.additionalData as Record<string, string> | null;
+      if (!credentials) {
+        return res.status(400).json({ error: "認証情報が設定されていません" });
+      }
+
+      // Decrypt sensitive fields
+      const decryptedCreds: Record<string, string> = {};
+      const sensitiveFields = ["clientSecret", "refreshToken", "awsSecretAccessKey", "accessToken"];
+      
+      for (const [key, value] of Object.entries(credentials)) {
+        if (sensitiveFields.includes(key) && typeof value === "string") {
+          decryptedCreds[key] = decryptToken(value) || value;
+        } else {
+          decryptedCreds[key] = value;
+        }
+      }
+
+      if (store.platform === "amazon_jp" || store.platform === "amazon_us") {
+        const client = createAmazonClient(store.platform, {
+          clientId: decryptedCreds.clientId,
+          clientSecret: decryptedCreds.clientSecret,
+          refreshToken: decryptedCreds.refreshToken,
+          awsAccessKeyId: decryptedCreds.awsAccessKeyId,
+          awsSecretAccessKey: decryptedCreds.awsSecretAccessKey,
+          sellerId: decryptedCreds.sellerId,
+        });
+
+        // Test by fetching recent orders
+        await client.getOrders({ maxResultsPerPage: 1 });
+      } else if (store.platform === "shopify") {
+        const client = createShopifyClient({
+          shopDomain: decryptedCreds.shopDomain,
+          accessToken: decryptedCreds.accessToken,
+        });
+
+        // Test by fetching recent orders
+        await client.getOrders({ limit: 1 });
+      }
+
+      await storage.createSyncLog({
+        storeId: store.id,
+        action: "connection_test",
+        status: "success",
+        message: "接続テストに成功しました",
+        details: { platform: store.platform },
+        duration: null,
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Connection test failed:", error);
+      
+      let errorMessage = "接続テストに失敗しました";
+      if (error instanceof AmazonSpApiError || error instanceof ShopifyApiError) {
+        errorMessage = error.message;
+      }
+
+      res.status(400).json({ error: errorMessage });
+    }
+  });
+
+  // Store sync
   app.post("/api/stores/:id/sync", async (req, res) => {
     try {
       const store = await storage.getStore(req.params.id);
@@ -104,91 +229,36 @@ export async function registerRoutes(
 
       const startTime = Date.now();
       
-      // Mock sync - in real implementation, this would call Amazon/Shopify APIs
-      // For MVP, we'll create some sample orders
-      const sampleOrders = [
-        {
-          storeId: store.id,
-          externalOrderId: `ORD-${Date.now()}-1`,
-          platform: store.platform,
-          status: "pending" as const,
-          customerName: "田中 太郎",
-          customerEmail: "tanaka@example.com",
-          customerPhone: "090-1234-5678",
-          shippingAddress: "東京都渋谷区1-2-3",
-          shippingPostalCode: "150-0001",
-          shippingCity: "渋谷区",
-          shippingCountry: "日本",
-          totalAmount: "12800",
-          currency: store.platform === "amazon_us" ? "USD" : "JPY",
-          orderDate: new Date(),
-        },
-        {
-          storeId: store.id,
-          externalOrderId: `ORD-${Date.now()}-2`,
-          platform: store.platform,
-          status: "pending" as const,
-          customerName: "佐藤 花子",
-          customerEmail: "sato@example.com",
-          customerPhone: "080-9876-5432",
-          shippingAddress: "大阪府大阪市北区4-5-6",
-          shippingPostalCode: "530-0001",
-          shippingCity: "大阪市",
-          shippingCountry: "日本",
-          totalAmount: "8500",
-          currency: store.platform === "amazon_us" ? "USD" : "JPY",
-          orderDate: new Date(),
-        },
-      ];
-
-      for (const orderData of sampleOrders) {
-        const order = await storage.createOrder(orderData);
-        
-        // Create sample order items
-        await storage.createOrderItems([
-          {
-            orderId: order.id,
-            productName: "サンプル商品A",
-            sku: "SKU-001",
-            quantity: 2,
-            unitPrice: "4000",
-            totalPrice: "8000",
-          },
-          {
-            orderId: order.id,
-            productName: "サンプル商品B",
-            sku: "SKU-002",
-            quantity: 1,
-            unitPrice: parseFloat(orderData.totalAmount) > 10000 ? "4800" : "500",
-            totalPrice: parseFloat(orderData.totalAmount) > 10000 ? "4800" : "500",
-          },
-        ]);
-      }
-
+      // Use sync service (real API when credentials exist, mock otherwise)
+      const result = await syncStoreOrders(store);
+      
       const duration = Date.now() - startTime;
 
-      // Update last sync time
-      await storage.upsertConnection({
-        storeId: store.id,
-        accessToken: store.connection?.accessToken || "mock_token",
-        refreshToken: store.connection?.refreshToken,
-        tokenExpiresAt: store.connection?.tokenExpiresAt,
-        webhookSecret: store.connection?.webhookSecret,
-        additionalData: store.connection?.additionalData,
-        lastSyncAt: new Date(),
-      });
+      // Update only the last sync time (preserves encrypted credentials)
+      await storage.updateConnectionLastSyncAt(store.id);
 
       // Log the sync
       await storage.createSyncLog({
         storeId: store.id,
         action: "orders_sync",
-        status: "success",
-        message: `${sampleOrders.length}件の注文を取得しました`,
-        details: { ordersCount: sampleOrders.length },
+        status: result.success ? "success" : "partial",
+        message: result.success 
+          ? `${result.newOrdersCount}件の新規注文を取得しました（全${result.ordersCount}件）`
+          : `同期に一部失敗しました: ${result.errors.length}件のエラー`,
+        details: { 
+          ordersCount: result.ordersCount, 
+          newOrdersCount: result.newOrdersCount,
+          errors: result.errors,
+        },
         duration,
       });
 
-      res.json({ success: true, ordersCount: sampleOrders.length });
+      res.json({ 
+        success: result.success, 
+        ordersCount: result.ordersCount,
+        newOrdersCount: result.newOrdersCount,
+        errors: result.errors,
+      });
     } catch (error) {
       console.error("Failed to sync store:", error);
       
@@ -252,6 +322,11 @@ export async function registerRoutes(
         return res.status(404).json({ error: "注文が見つかりません" });
       }
 
+      const store = await storage.getStore(order.storeId);
+      if (!store) {
+        return res.status(404).json({ error: "店舗が見つかりません" });
+      }
+
       const shipmentSchema = z.object({
         carrier: z.string().min(1),
         trackingNumber: z.string().min(1),
@@ -262,6 +337,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: "入力データが不正です", details: parsed.error.errors });
       }
 
+      // Create shipment record
       const shipment = await storage.createShipment({
         orderId: req.params.id,
         carrier: parsed.data.carrier,
@@ -270,17 +346,41 @@ export async function registerRoutes(
         syncedToExternal: false,
       });
 
+      // Update order status to shipped
+      await storage.updateOrderStatus(order.id, "shipped");
+
+      // Attempt to sync shipment to external platform
+      const externalResult = await confirmShipmentToExternalPlatform(order, store, shipment);
+      
+      // Update shipment sync status
+      if (externalResult.success) {
+        await storage.updateShipmentSyncStatus(shipment.id, true, externalResult.externalFulfillmentId);
+      }
+
       // Log the shipment
       await storage.createSyncLog({
         storeId: order.storeId,
         action: "shipment_created",
-        status: "success",
-        message: `出荷を登録しました: ${parsed.data.trackingNumber}`,
-        details: { orderId: order.id, carrier: parsed.data.carrier, trackingNumber: parsed.data.trackingNumber },
+        status: externalResult.success ? "success" : "partial",
+        message: externalResult.success 
+          ? `出荷を登録しました: ${parsed.data.trackingNumber}`
+          : `出荷を登録しましたが、外部連携に失敗しました: ${externalResult.error}`,
+        details: { 
+          orderId: order.id, 
+          carrier: parsed.data.carrier, 
+          trackingNumber: parsed.data.trackingNumber,
+          externalSync: externalResult.success,
+          externalFulfillmentId: externalResult.externalFulfillmentId,
+          externalError: externalResult.error,
+        },
         duration: null,
       });
 
-      res.status(201).json(shipment);
+      res.status(201).json({
+        ...shipment,
+        externalSyncSuccess: externalResult.success,
+        externalFulfillmentId: externalResult.externalFulfillmentId,
+      });
     } catch (error) {
       console.error("Failed to create shipment:", error);
       res.status(500).json({ error: "出荷登録に失敗しました" });

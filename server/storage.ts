@@ -22,6 +22,7 @@ export interface IStorage {
   // Connections
   getConnection(storeId: string): Promise<Connection | undefined>;
   upsertConnection(connection: InsertConnection): Promise<Connection>;
+  updateConnectionLastSyncAt(storeId: string): Promise<Connection | undefined>;
 
   // Orders
   getOrders(filters?: { platform?: string; search?: string }): Promise<Order[]>;
@@ -32,9 +33,13 @@ export interface IStorage {
   // Order Items
   createOrderItems(items: InsertOrderItem[]): Promise<OrderItem[]>;
 
+  // Order Items
+  getOrderItems(orderId: string): Promise<OrderItem[]>;
+
   // Shipments
   getShipments(): Promise<(Shipment & { order: Order })[]>;
   createShipment(shipment: InsertShipment): Promise<Shipment>;
+  updateShipmentSyncStatus(id: string, synced: boolean, externalFulfillmentId?: string): Promise<Shipment | undefined>;
 
   // Sync Logs
   getSyncLogs(filters?: { status?: string }): Promise<(SyncLog & { store?: Store })[]>;
@@ -112,6 +117,15 @@ export class DatabaseStorage implements IStorage {
     return newConnection;
   }
 
+  async updateConnectionLastSyncAt(storeId: string): Promise<Connection | undefined> {
+    const [updated] = await db
+      .update(connections)
+      .set({ lastSyncAt: new Date(), updatedAt: new Date() })
+      .where(eq(connections.storeId, storeId))
+      .returning();
+    return updated || undefined;
+  }
+
   // Orders
   async getOrders(filters?: { platform?: string; search?: string }): Promise<Order[]> {
     const conditions: any[] = [];
@@ -178,6 +192,13 @@ export class DatabaseStorage implements IStorage {
     return newItems;
   }
 
+  async getOrderItems(orderId: string): Promise<OrderItem[]> {
+    const result = await db.query.orderItems.findMany({
+      where: eq(orderItems.orderId, orderId),
+    });
+    return result;
+  }
+
   // Shipments
   async getShipments(): Promise<(Shipment & { order: Order })[]> {
     const result = await db.query.shipments.findMany({
@@ -191,14 +212,19 @@ export class DatabaseStorage implements IStorage {
 
   async createShipment(shipment: InsertShipment): Promise<Shipment> {
     const [newShipment] = await db.insert(shipments).values(shipment).returning();
-    
-    // Update order status to shipped
-    await db
-      .update(orders)
-      .set({ status: "shipped", updatedAt: new Date() })
-      .where(eq(orders.id, shipment.orderId));
-    
     return newShipment;
+  }
+
+  async updateShipmentSyncStatus(id: string, synced: boolean, externalFulfillmentId?: string): Promise<Shipment | undefined> {
+    const [updated] = await db
+      .update(shipments)
+      .set({ 
+        syncedToExternal: synced, 
+        externalFulfillmentId: externalFulfillmentId || null,
+      })
+      .where(eq(shipments.id, id))
+      .returning();
+    return updated || undefined;
   }
 
   // Sync Logs

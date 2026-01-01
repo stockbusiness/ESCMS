@@ -12,7 +12,7 @@ export const orderStatuses = ["pending", "processing", "shipped", "cancelled"] a
 export type OrderStatus = typeof orderStatuses[number];
 
 // 同期ステータス
-export const syncStatuses = ["success", "error", "pending"] as const;
+export const syncStatuses = ["success", "error", "pending", "partial"] as const;
 export type SyncStatus = typeof syncStatuses[number];
 
 // 店舗テーブル
@@ -78,6 +78,7 @@ export const shipments = pgTable("shipments", {
   trackingNumber: text("tracking_number").notNull(),
   shippedAt: timestamp("shipped_at").notNull().defaultNow(),
   syncedToExternal: boolean("synced_to_external").notNull().default(false),
+  externalFulfillmentId: text("external_fulfillment_id"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
