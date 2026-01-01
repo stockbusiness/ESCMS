@@ -39,6 +39,23 @@ Preferred communication style: Simple, everyday language.
 3. **Token Encryption**: AES-256-GCM encryption for storing OAuth tokens with development fallback
 4. **Japanese-First Design**: UI text, formatting, and typography optimized for Japanese language
 
+### Service Layer Architecture
+
+The backend uses a modular service architecture for EC platform integrations:
+
+- **`server/services/amazon-sp-api.ts`**: Amazon SP-API client with OAuth (LWA) authentication, AWS SigV4 signing, order fetching, and shipment confirmation
+- **`server/services/shopify-api.ts`**: Shopify Admin API client with order fetching and fulfillment creation
+- **`server/services/sync-service.ts`**: Unified sync service that uses real APIs when credentials exist, falls back to mock data otherwise
+- **`server/services/shipment-service.ts`**: Automatically pushes tracking info to external platforms when shipments are registered
+- **`server/services/scheduler.ts`**: Auto-sync scheduler running every 15 minutes for periodic order fetching
+- **`server/encryption.ts`**: AES-256-GCM encryption for sensitive credential storage
+
+### Security Considerations
+
+- Sensitive credentials (`clientSecret`, `refreshToken`, `accessToken`) are encrypted before storage
+- The scheduler uses `updateConnectionLastSyncAt()` to update sync times without overwriting encrypted credentials
+- Production deployment requires `ENCRYPTION_KEY` environment variable
+
 ### Database Schema
 The system models:
 - **Stores**: E-commerce platform connections (Amazon JP/US, Shopify)

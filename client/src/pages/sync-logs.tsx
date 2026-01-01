@@ -133,7 +133,7 @@ export default function SyncLogs() {
                       <>
                         <TableRow data-testid={`row-log-${log.id}`}>
                           <TableCell>
-                            {log.details && (
+                            {!!log.details && (
                               <CollapsibleTrigger asChild>
                                 <Button variant="ghost" size="icon" className="h-6 w-6" data-testid={`button-expand-${log.id}`}>
                                   <ChevronDown className={`h-4 w-4 transition-transform ${expandedRows.has(log.id) ? "rotate-180" : ""}`} />
@@ -163,7 +163,7 @@ export default function SyncLogs() {
                             {log.message || "-"}
                           </TableCell>
                         </TableRow>
-                        {log.details && (
+                        {!!log.details && (
                           <CollapsibleContent asChild>
                             <TableRow className="bg-muted/50">
                               <TableCell colSpan={7} className="p-4">
