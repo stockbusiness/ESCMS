@@ -90,6 +90,7 @@ The system models:
 
 ### Setup Guides
 - **Amazon SP-API設定マニュアル**: `docs/amazon-sp-api-setup.md` - Amazon SP-APIの開発者登録、IAM設定、認証情報取得の詳細手順
+- **Shopify Admin API設定マニュアル**: `docs/shopify-api-setup.md` - Shopifyカスタムアプリの作成、APIスコープ設定、アクセストークン取得の詳細手順
 
 ### API Features
 - **接続テスト**: 店舗設定画面から「接続テスト」ボタンで認証情報の有効性を確認可能
