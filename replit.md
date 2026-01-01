@@ -85,3 +85,13 @@ The system models:
 - `@radix-ui/*`: Accessible UI primitives
 - `react-hook-form` + `zod`: Form handling with validation
 - `date-fns`: Date formatting with Japanese locale support
+
+## Documentation
+
+### Setup Guides
+- **Amazon SP-API設定マニュアル**: `docs/amazon-sp-api-setup.md` - Amazon SP-APIの開発者登録、IAM設定、認証情報取得の詳細手順
+
+### API Features
+- **接続テスト**: 店舗設定画面から「接続テスト」ボタンで認証情報の有効性を確認可能
+- **自動同期**: 15分間隔で全店舗の注文を自動同期
+- **出荷連携**: 出荷登録時に外部プラットフォームへ自動通知
