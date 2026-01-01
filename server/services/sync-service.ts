@@ -15,9 +15,24 @@ interface SyncResult {
 export async function syncStoreOrders(store: StoreWithConnection): Promise<SyncResult> {
   const credentials = store.connection?.additionalData as Record<string, string> | null;
   
-  // If no real credentials, fall back to mock sync for development
-  if (!credentials || !hasValidCredentials(store.platform as PlatformType, credentials)) {
-    return await mockSync(store);
+  // If no credentials configured, return an error
+  if (!credentials || Object.keys(credentials).length === 0) {
+    return {
+      success: false,
+      ordersCount: 0,
+      newOrdersCount: 0,
+      errors: ["認証情報が設定されていません。店舗設定からAPI認証情報を入力してください。"],
+    };
+  }
+  
+  // Validate required credentials for the platform
+  if (!hasValidCredentials(store.platform as PlatformType, credentials)) {
+    return {
+      success: false,
+      ordersCount: 0,
+      newOrdersCount: 0,
+      errors: ["認証情報が不完全です。必要なすべての項目を入力してください。"],
+    };
   }
 
   // Decrypt sensitive credentials

@@ -67,11 +67,17 @@ const platformInfo = {
     color: "text-green-500",
     description: "Shopifyオンラインストア",
   },
+  wix: {
+    name: "WIX",
+    icon: Link2,
+    color: "text-purple-500",
+    description: "WIX eCommerceストア",
+  },
 };
 
 const addStoreSchema = z.object({
   name: z.string().min(1, "店舗名を入力してください"),
-  platform: z.enum(["amazon_jp", "amazon_us", "shopify"], {
+  platform: z.enum(["amazon_jp", "amazon_us", "shopify", "wix"], {
     required_error: "プラットフォームを選択してください",
   }),
 });
@@ -144,21 +150,49 @@ export default function Connections() {
 
   const syncStoreMutation = useMutation({
     mutationFn: async (storeId: string) => {
-      return apiRequest("POST", `/api/stores/${storeId}/sync`);
+      const response = await apiRequest("POST", `/api/stores/${storeId}/sync`);
+      const data = await response.json();
+      // If backend indicates failure, throw to trigger onError
+      if (!data.success) {
+        const errorMessage = data.errors?.join(", ") || "同期に失敗しました";
+        throw new Error(errorMessage);
+      }
+      return data;
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/orders"] });
       queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
       toast({
-        title: "同期を開始しました",
-        description: "注文データを取得しています",
+        title: "同期完了",
+        description: `${data.newOrdersCount || 0}件の新規注文を取得しました`,
       });
     },
-    onError: () => {
+    onError: (error: any) => {
+      const errorMessage = error?.message || "同期に失敗しました";
       toast({
-        title: "エラー",
-        description: "同期に失敗しました",
+        title: "同期エラー",
+        description: errorMessage,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const testConnectionMutation = useMutation({
+    mutationFn: async (storeId: string) => {
+      return apiRequest("POST", `/api/stores/${storeId}/test-connection`);
+    },
+    onSuccess: () => {
+      toast({
+        title: "接続テスト成功",
+        description: "APIへの接続が正常に確認できました",
+      });
+    },
+    onError: (error: any) => {
+      const errorMessage = error?.message || "接続に失敗しました";
+      toast({
+        title: "接続テスト失敗",
+        description: errorMessage,
         variant: "destructive",
       });
     },
@@ -204,9 +238,13 @@ export default function Connections() {
       {stores && stores.length > 0 ? (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {stores.map((store) => {
-            const platform = platformInfo[store.platform as PlatformType];
+            const platform = platformInfo[store.platform as keyof typeof platformInfo];
+            if (!platform) return null;
             const Icon = platform.icon;
-            const isConnected = store.isActive && store.connection?.accessToken;
+            // Check if actual credentials are configured (not just a placeholder token)
+            const hasCredentials = store.connection?.additionalData && 
+              Object.keys(store.connection.additionalData as object).length > 0;
+            const isConnected = store.isActive && hasCredentials;
 
             return (
               <Card key={store.id} data-testid={`card-store-${store.id}`}>
@@ -260,6 +298,20 @@ export default function Connections() {
                         >
                           <RefreshCw className={`mr-2 h-3 w-3 ${syncStoreMutation.isPending ? "animate-spin" : ""}`} />
                           同期
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => testConnectionMutation.mutate(store.id)}
+                          disabled={testConnectionMutation.isPending}
+                          data-testid={`button-test-${store.id}`}
+                        >
+                          {testConnectionMutation.isPending ? (
+                            <RefreshCw className="mr-2 h-3 w-3 animate-spin" />
+                          ) : (
+                            <CheckCircle className="mr-2 h-3 w-3" />
+                          )}
+                          接続テスト
                         </Button>
                         <Button
                           variant="ghost"
@@ -364,6 +416,12 @@ export default function Connections() {
                           <span className="flex items-center gap-2">
                             <SiShopify className="h-4 w-4 text-green-500" />
                             Shopify
+                          </span>
+                        </SelectItem>
+                        <SelectItem value="wix" data-testid="option-wix">
+                          <span className="flex items-center gap-2">
+                            <Link2 className="h-4 w-4 text-purple-500" />
+                            WIX
                           </span>
                         </SelectItem>
                       </SelectContent>

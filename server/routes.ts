@@ -58,11 +58,10 @@ export async function registerRoutes(
       }
       const store = await storage.createStore(parsed.data);
       
-      // Create connection record with mock token for MVP
-      // In production, this would be null until OAuth is completed
+      // Create empty connection record - user needs to configure credentials
       await storage.upsertConnection({
         storeId: store.id,
-        accessToken: "mock_token_for_mvp",
+        accessToken: null,
         refreshToken: null,
         tokenExpiresAt: null,
         webhookSecret: null,
