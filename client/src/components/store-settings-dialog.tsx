@@ -53,18 +53,25 @@ const shopifyCredentialsSchema = z.object({
   accessToken: z.string().min(1, "Access Tokenは必須です"),
 });
 
+const wixCredentialsSchema = z.object({
+  siteId: z.string().min(1, "Site IDは必須です"),
+  accessToken: z.string().min(1, "Access Tokenは必須です"),
+});
+
 type AmazonCredentials = z.infer<typeof amazonCredentialsSchema>;
 type ShopifyCredentials = z.infer<typeof shopifyCredentialsSchema>;
+type WixCredentials = z.infer<typeof wixCredentialsSchema>;
 
 export function StoreSettingsDialog({ store, open, onOpenChange }: StoreSettingsDialogProps) {
   const { toast } = useToast();
   const isAmazon = store.platform === "amazon_jp" || store.platform === "amazon_us";
   const isShopify = store.platform === "shopify";
+  const isWix = store.platform === "wix";
 
   const existingCredentials = store.connection?.additionalData as Record<string, string> | null;
 
   const updateCredentialsMutation = useMutation({
-    mutationFn: async (credentials: AmazonCredentials | ShopifyCredentials) => {
+    mutationFn: async (credentials: AmazonCredentials | ShopifyCredentials | WixCredentials) => {
       return apiRequest("PUT", `/api/stores/${store.id}/credentials`, { credentials });
     },
     onSuccess: () => {
@@ -111,6 +118,7 @@ export function StoreSettingsDialog({ store, open, onOpenChange }: StoreSettings
           <DialogDescription>
             {isAmazon && "Amazon SP-APIの認証情報を設定してください"}
             {isShopify && "Shopify Admin APIの認証情報を設定してください"}
+            {isWix && "WIX eCommerce APIの認証情報を設定してください"}
           </DialogDescription>
         </DialogHeader>
 
@@ -128,6 +136,17 @@ export function StoreSettingsDialog({ store, open, onOpenChange }: StoreSettings
 
         {isShopify && (
           <ShopifyCredentialsForm
+            storeId={store.id}
+            existingCredentials={existingCredentials}
+            onSubmit={(data) => updateCredentialsMutation.mutate(data)}
+            onTestConnection={() => testConnectionMutation.mutate()}
+            isSubmitting={updateCredentialsMutation.isPending}
+            isTesting={testConnectionMutation.isPending}
+          />
+        )}
+
+        {isWix && (
+          <WixCredentialsForm
             storeId={store.id}
             existingCredentials={existingCredentials}
             onSubmit={(data) => updateCredentialsMutation.mutate(data)}
@@ -445,6 +464,113 @@ function ShopifyCredentialsForm({
             接続テスト
           </Button>
           <Button type="submit" disabled={isSubmitting} data-testid="button-save-credentials">
+            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            保存
+          </Button>
+        </DialogFooter>
+      </form>
+    </Form>
+  );
+}
+
+function WixCredentialsForm({
+  storeId,
+  existingCredentials,
+  onSubmit,
+  onTestConnection,
+  isSubmitting,
+  isTesting,
+}: {
+  storeId: string;
+  existingCredentials: Record<string, string> | null;
+  onSubmit: (data: WixCredentials) => void;
+  onTestConnection: () => void;
+  isSubmitting: boolean;
+  isTesting: boolean;
+}) {
+  const form = useForm<WixCredentials>({
+    resolver: zodResolver(wixCredentialsSchema),
+    defaultValues: {
+      siteId: existingCredentials?.siteId || "",
+      accessToken: existingCredentials?.accessToken || "",
+    },
+  });
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <Alert>
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>
+            WIX eCommerce APIを利用するには、WIX開発者センターでアプリを作成し、
+            OAuth認証を通じてAccess Tokenを取得してください。
+            <a
+              href="https://dev.wix.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 ml-1 text-primary hover:underline"
+            >
+              詳細を見る
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </AlertDescription>
+        </Alert>
+
+        <FormField
+          control={form.control}
+          name="siteId"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Site ID</FormLabel>
+              <FormControl>
+                <Input
+                  placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                  data-testid="input-wix-site-id"
+                  {...field}
+                />
+              </FormControl>
+              <FormDescription>
+                WIXサイトのID（ダッシュボードのURLから確認できます）
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="accessToken"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Access Token</FormLabel>
+              <FormControl>
+                <Input
+                  type="password"
+                  placeholder="xxxxx"
+                  data-testid="input-wix-token"
+                  {...field}
+                />
+              </FormControl>
+              <FormDescription>
+                OAuth認証で取得したAccess Token
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <DialogFooter className="flex flex-col sm:flex-row gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onTestConnection}
+            disabled={isTesting || !form.formState.isValid}
+            data-testid="button-test-connection-wix"
+          >
+            {isTesting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            接続テスト
+          </Button>
+          <Button type="submit" disabled={isSubmitting} data-testid="button-save-credentials-wix">
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             保存
           </Button>

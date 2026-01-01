@@ -6,6 +6,7 @@ import { z } from "zod";
 import { encryptToken, decryptToken } from "./encryption";
 import { createAmazonClient, AmazonSpApiError } from "./services/amazon-sp-api";
 import { createShopifyClient, ShopifyApiError } from "./services/shopify-api";
+import { WixApiError } from "./services/wix-api";
 import { syncStoreOrders } from "./services/sync-service";
 import { confirmShipmentToExternalPlatform } from "./services/shipment-service";
 
@@ -195,6 +196,15 @@ export async function registerRoutes(
 
         // Test by fetching recent orders
         await client.getOrders({ limit: 1 });
+      } else if (store.platform === "wix") {
+        const { createWixClient } = await import("./services/wix-api");
+        const client = createWixClient({
+          siteId: decryptedCreds.siteId,
+          accessToken: decryptedCreds.accessToken,
+        });
+
+        // Test by fetching recent orders
+        await client.getOrders({ limit: 1 });
       }
 
       await storage.createSyncLog({
@@ -211,7 +221,7 @@ export async function registerRoutes(
       console.error("Connection test failed:", error);
       
       let errorMessage = "接続テストに失敗しました";
-      if (error instanceof AmazonSpApiError || error instanceof ShopifyApiError) {
+      if (error instanceof AmazonSpApiError || error instanceof ShopifyApiError || error instanceof WixApiError) {
         errorMessage = error.message;
       }
 

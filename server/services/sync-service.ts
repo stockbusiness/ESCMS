@@ -2,6 +2,7 @@ import { storage } from "../storage";
 import { decryptToken } from "../encryption";
 import { createAmazonClient, AmazonSpApiClient } from "./amazon-sp-api";
 import { createShopifyClient, ShopifyApiClient } from "./shopify-api";
+import { createWixClient, mapWixOrderToInternal } from "./wix-api";
 import type { StoreWithConnection, InsertOrder, InsertOrderItem, PlatformType } from "@shared/schema";
 
 interface SyncResult {
@@ -27,6 +28,8 @@ export async function syncStoreOrders(store: StoreWithConnection): Promise<SyncR
       return await syncAmazonOrders(store, decryptedCreds);
     } else if (store.platform === "shopify") {
       return await syncShopifyOrders(store, decryptedCreds);
+    } else if (store.platform === "wix") {
+      return await syncWixOrders(store, decryptedCreds);
     }
     
     return { success: false, ordersCount: 0, newOrdersCount: 0, errors: ["Unknown platform"] };
@@ -53,6 +56,8 @@ function hasValidCredentials(platform: PlatformType, credentials: Record<string,
     );
   } else if (platform === "shopify") {
     return !!(credentials.shopDomain && credentials.accessToken);
+  } else if (platform === "wix") {
+    return !!(credentials.siteId && credentials.accessToken);
   }
   return false;
 }
@@ -255,6 +260,64 @@ async function syncShopifyOrders(
   return {
     success: errors.length === 0,
     ordersCount: shopifyOrders.length,
+    newOrdersCount,
+    errors,
+  };
+}
+
+async function syncWixOrders(
+  store: StoreWithConnection,
+  credentials: Record<string, string>
+): Promise<SyncResult> {
+  const client = createWixClient({
+    siteId: credentials.siteId,
+    accessToken: credentials.accessToken,
+  });
+
+  // Get orders from the last 7 days
+  const sevenDaysAgo = new Date();
+  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+
+  const wixOrders = await client.getOrders({
+    limit: 50,
+    createdAfter: sevenDaysAgo,
+  });
+
+  let newOrdersCount = 0;
+  const errors: string[] = [];
+
+  for (const wixOrder of wixOrders) {
+    try {
+      // Check if order already exists
+      const existingOrders = await storage.getOrders({ search: wixOrder.id });
+      if (existingOrders.some(o => o.externalOrderId === wixOrder.id)) {
+        continue;
+      }
+
+      // Map WIX order to internal format
+      const mapped = mapWixOrderToInternal(wixOrder, store.id);
+
+      const order = await storage.createOrder(mapped.order);
+
+      // Create order items
+      const items: InsertOrderItem[] = mapped.items.map(item => ({
+        orderId: order.id,
+        ...item,
+      }));
+
+      if (items.length > 0) {
+        await storage.createOrderItems(items);
+      }
+
+      newOrdersCount++;
+    } catch (error) {
+      errors.push(`Order ${wixOrder.id}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  return {
+    success: errors.length === 0,
+    ordersCount: wixOrders.length,
     newOrdersCount,
     errors,
   };

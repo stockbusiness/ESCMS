@@ -2,6 +2,7 @@ import { storage } from "../storage";
 import { decryptToken } from "../encryption";
 import { createAmazonClient } from "./amazon-sp-api";
 import { createShopifyClient } from "./shopify-api";
+import { createWixClient } from "./wix-api";
 import type { Order, StoreWithConnection, Shipment, PlatformType } from "@shared/schema";
 
 interface ShipmentConfirmationResult {
@@ -33,6 +34,8 @@ export async function confirmShipmentToExternalPlatform(
       return await confirmAmazonShipment(order, store, shipment, decryptedCreds);
     } else if (store.platform === "shopify") {
       return await confirmShopifyShipment(order, store, shipment, decryptedCreds);
+    } else if (store.platform === "wix") {
+      return await confirmWixShipment(order, store, shipment, decryptedCreds);
     }
     
     return { success: false, error: "Unknown platform" };
@@ -57,6 +60,8 @@ function hasValidCredentials(platform: PlatformType, credentials: Record<string,
     );
   } else if (platform === "shopify") {
     return !!(credentials.shopDomain && credentials.accessToken);
+  } else if (platform === "wix") {
+    return !!(credentials.siteId && credentials.accessToken);
   }
   return false;
 }
@@ -93,6 +98,21 @@ function mapCarrierToAmazon(carrier: string): string {
 
 // Map our carrier codes to Shopify carrier names
 function mapCarrierToShopify(carrier: string): string {
+  const carrierMap: Record<string, string> = {
+    yamato: "Yamato Transport",
+    sagawa: "Sagawa Express",
+    japan_post: "Japan Post",
+    fedex: "FedEx",
+    ups: "UPS",
+    dhl: "DHL Express",
+    usps: "USPS",
+    other: "Other",
+  };
+  return carrierMap[carrier] || carrier;
+}
+
+// Map our carrier codes to WIX carrier names
+function mapCarrierToWix(carrier: string): string {
   const carrierMap: Record<string, string> = {
     yamato: "Yamato Transport",
     sagawa: "Sagawa Express",
@@ -171,6 +191,36 @@ async function confirmShopifyShipment(
       quantity: item.quantity,
     })),
   });
+
+  return {
+    success: true,
+    externalFulfillmentId: result.id,
+  };
+}
+
+async function confirmWixShipment(
+  order: Order,
+  store: StoreWithConnection,
+  shipment: Shipment,
+  credentials: Record<string, string>
+): Promise<ShipmentConfirmationResult> {
+  const client = createWixClient({
+    siteId: credentials.siteId,
+    accessToken: credentials.accessToken,
+  });
+
+  // Get order items to include in fulfillment
+  const orderItems = await storage.getOrderItems(order.id);
+
+  // Create fulfillment for WIX order
+  const result = await client.createFulfillment(
+    order.externalOrderId,
+    {
+      carrier: mapCarrierToWix(shipment.carrier),
+      trackingNumber: shipment.trackingNumber || "",
+    },
+    orderItems.map(item => item.id)
+  );
 
   return {
     success: true,

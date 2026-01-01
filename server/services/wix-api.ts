@@ -99,7 +99,7 @@ export class WixApiClient {
           method,
           headers: {
             "Content-Type": "application/json",
-            "Authorization": this.credentials.accessToken,
+            "Authorization": `Wix ${this.credentials.accessToken}`,
             "wix-site-id": this.credentials.siteId,
           },
           body: body ? JSON.stringify(body) : undefined,
