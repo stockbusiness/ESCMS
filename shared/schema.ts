@@ -4,7 +4,7 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
 // ECプラットフォームの種類
-export const platformTypes = ["amazon_jp", "amazon_us", "shopify"] as const;
+export const platformTypes = ["amazon_jp", "amazon_us", "shopify", "wix"] as const;
 export type PlatformType = typeof platformTypes[number];
 
 // 注文ステータス
