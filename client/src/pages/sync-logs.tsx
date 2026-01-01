@@ -37,7 +37,7 @@ export default function SyncLogs() {
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
 
   const { data: logs, isLoading, refetch } = useQuery<SyncLogWithStore[]>({
-    queryKey: ["/api/sync-logs", statusFilter],
+    queryKey: ["/api/sync-logs"],
   });
 
   const toggleRowExpanded = (id: string) => {
