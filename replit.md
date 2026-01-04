@@ -58,12 +58,23 @@ The backend uses a modular service architecture for EC platform integrations:
 
 ### Database Schema
 The system models:
-- **Stores**: E-commerce platform connections (Amazon JP/US, Shopify)
+- **Organizations**: Client companies/tenants with isolated data
+- **Organization Members**: User-to-organization mappings with roles (system_admin, org_admin, member)
+- **Users**: Authenticated users via Replit Auth (OIDC)
+- **Stores**: E-commerce platform connections (Amazon JP/US, Shopify, WIX), scoped to organizations
 - **Connections**: OAuth tokens and API credentials per store
 - **Orders**: Unified order records with customer and shipping information
 - **Order Items**: Line items within orders
 - **Shipments**: Tracking information linked to orders
 - **Sync Logs**: Audit trail for platform synchronization
+
+### Multi-Tenant Architecture
+The system supports multi-tenant operation with role-based access:
+- **System Administrators (システム管理者)**: Full access to all organizations, users, and data
+- **Organization Administrators (組織管理者)**: Manage their own organization's stores and members
+- **Members (メンバー)**: Access their organization's orders and shipments
+- Authentication is handled via Replit Auth (supports Google, GitHub, Apple, email)
+- Admin panel available at `/admin` for system administrators
 
 ## External Dependencies
 

@@ -1,5 +1,6 @@
 import {
   stores, connections, orders, orderItems, shipments, syncLogs,
+  organizations, organizationMembers, users,
   type Store, type InsertStore,
   type Connection, type InsertConnection,
   type Order, type InsertOrder, type OrderWithItems,
@@ -7,9 +8,12 @@ import {
   type Shipment, type InsertShipment,
   type SyncLog, type InsertSyncLog,
   type StoreWithConnection,
+  type Organization, type InsertOrganization,
+  type OrganizationMember, type InsertOrganizationMember,
+  type User, type UserRole,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, sql, gte, lte } from "drizzle-orm";
+import { eq, desc, and, sql, gte, count } from "drizzle-orm";
 
 export interface IStorage {
   // Stores
@@ -56,6 +60,26 @@ export interface IStorage {
     stores: Store[];
     recentLogs: SyncLog[];
   }>;
+
+  // Organizations
+  getOrganizations(): Promise<Organization[]>;
+  getOrganization(id: string): Promise<Organization | undefined>;
+  createOrganization(org: InsertOrganization): Promise<Organization>;
+  updateOrganization(id: string, org: Partial<InsertOrganization>): Promise<Organization | undefined>;
+  deleteOrganization(id: string): Promise<boolean>;
+
+  // Organization Members
+  getOrganizationMembers(organizationId: string): Promise<(OrganizationMember & { user?: User })[]>;
+  getMembershipsByUser(userId: string): Promise<(OrganizationMember & { organization: Organization })[]>;
+  getUserRole(userId: string, organizationId: string): Promise<UserRole | null>;
+  isSystemAdmin(userId: string): Promise<boolean>;
+  addMember(member: InsertOrganizationMember): Promise<OrganizationMember>;
+  updateMemberRole(id: string, role: UserRole): Promise<OrganizationMember | undefined>;
+  removeMember(id: string): Promise<boolean>;
+
+  // Users
+  getAllUsers(): Promise<User[]>;
+  getUser(id: string): Promise<User | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -281,6 +305,127 @@ export class DatabaseStorage implements IStorage {
       stores: storesList,
       recentLogs: recentLogsList,
     };
+  }
+
+  // Organizations
+  async getOrganizations(): Promise<Organization[]> {
+    const result = await db.query.organizations.findMany({
+      orderBy: [desc(organizations.createdAt)],
+    });
+    return result;
+  }
+
+  async getOrganization(id: string): Promise<Organization | undefined> {
+    const result = await db.query.organizations.findFirst({
+      where: eq(organizations.id, id),
+    });
+    return result || undefined;
+  }
+
+  async createOrganization(org: InsertOrganization): Promise<Organization> {
+    const [newOrg] = await db.insert(organizations).values(org).returning();
+    return newOrg;
+  }
+
+  async updateOrganization(id: string, org: Partial<InsertOrganization>): Promise<Organization | undefined> {
+    const [updated] = await db
+      .update(organizations)
+      .set({ ...org, updatedAt: new Date() })
+      .where(eq(organizations.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deleteOrganization(id: string): Promise<boolean> {
+    return await db.transaction(async (tx) => {
+      await tx.delete(organizationMembers).where(eq(organizationMembers.organizationId, id));
+      await tx.update(stores).set({ organizationId: null }).where(eq(stores.organizationId, id));
+      const result = await tx.delete(organizations).where(eq(organizations.id, id)).returning();
+      return result.length > 0;
+    });
+  }
+
+  // Organization Members
+  async getOrganizationMembers(organizationId: string): Promise<(OrganizationMember & { user?: User })[]> {
+    const members = await db.query.organizationMembers.findMany({
+      where: eq(organizationMembers.organizationId, organizationId),
+    });
+    
+    // Fetch user details for each member
+    const result = await Promise.all(
+      members.map(async (member) => {
+        const user = await db.query.users.findFirst({
+          where: eq(users.id, member.userId),
+        });
+        return { ...member, user: user || undefined };
+      })
+    );
+    
+    return result;
+  }
+
+  async getMembershipsByUser(userId: string): Promise<(OrganizationMember & { organization: Organization })[]> {
+    const members = await db.query.organizationMembers.findMany({
+      where: eq(organizationMembers.userId, userId),
+      with: {
+        organization: true,
+      },
+    });
+    return members as (OrganizationMember & { organization: Organization })[];
+  }
+
+  async getUserRole(userId: string, organizationId: string): Promise<UserRole | null> {
+    const member = await db.query.organizationMembers.findFirst({
+      where: and(
+        eq(organizationMembers.userId, userId),
+        eq(organizationMembers.organizationId, organizationId)
+      ),
+    });
+    return member?.role as UserRole || null;
+  }
+
+  async isSystemAdmin(userId: string): Promise<boolean> {
+    const member = await db.query.organizationMembers.findFirst({
+      where: and(
+        eq(organizationMembers.userId, userId),
+        eq(organizationMembers.role, "system_admin")
+      ),
+    });
+    return !!member;
+  }
+
+  async addMember(member: InsertOrganizationMember): Promise<OrganizationMember> {
+    const [newMember] = await db.insert(organizationMembers).values(member).returning();
+    return newMember;
+  }
+
+  async updateMemberRole(id: string, role: UserRole): Promise<OrganizationMember | undefined> {
+    const [updated] = await db
+      .update(organizationMembers)
+      .set({ role })
+      .where(eq(organizationMembers.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async removeMember(id: string): Promise<boolean> {
+    const result = await db.delete(organizationMembers).where(eq(organizationMembers.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Users
+  async getAllUsers(): Promise<User[]> {
+    const result = await db.query.users.findMany({
+      orderBy: [desc(users.createdAt)],
+    });
+    return result;
+  }
+
+  async getUser(id: string): Promise<User | undefined> {
+    const result = await db.query.users.findFirst({
+      where: eq(users.id, id),
+    });
+    return result || undefined;
   }
 }
 

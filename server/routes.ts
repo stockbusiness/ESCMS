@@ -1,7 +1,7 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertStoreSchema, insertShipmentSchema } from "@shared/schema";
+import { insertStoreSchema, insertShipmentSchema, insertOrganizationSchema } from "@shared/schema";
 import { z } from "zod";
 import { encryptToken, decryptToken } from "./encryption";
 import { createAmazonClient, AmazonSpApiError } from "./services/amazon-sp-api";
@@ -9,11 +9,16 @@ import { createShopifyClient, ShopifyApiError } from "./services/shopify-api";
 import { WixApiError } from "./services/wix-api";
 import { syncStoreOrders } from "./services/sync-service";
 import { confirmShipmentToExternalPlatform } from "./services/shipment-service";
+import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  
+  // Setup authentication BEFORE other routes
+  await setupAuth(app);
+  registerAuthRoutes(app);
   
   // Dashboard stats
   app.get("/api/dashboard/stats", async (req, res) => {
@@ -407,6 +412,180 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Failed to get sync logs:", error);
       res.status(500).json({ error: "同期ログの取得に失敗しました" });
+    }
+  });
+
+  // ============================================
+  // Admin Routes - Organizations & Users
+  // ============================================
+
+  // Middleware to check if user is authenticated
+  const requireAuth = (req: Request, res: Response, next: NextFunction) => {
+    if (!req.user) {
+      return res.status(401).json({ error: "認証が必要です" });
+    }
+    next();
+  };
+
+  // Middleware to check if user is system admin
+  const requireSystemAdmin = async (req: Request, res: Response, next: NextFunction) => {
+    if (!req.user) {
+      return res.status(401).json({ error: "認証が必要です" });
+    }
+    const isAdmin = await storage.isSystemAdmin(req.user.id);
+    if (!isAdmin) {
+      return res.status(403).json({ error: "システム管理者権限が必要です" });
+    }
+    next();
+  };
+
+  // Get all organizations (system admin only)
+  app.get("/api/admin/organizations", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const orgs = await storage.getOrganizations();
+      res.json(orgs);
+    } catch (error) {
+      console.error("Failed to get organizations:", error);
+      res.status(500).json({ error: "組織一覧の取得に失敗しました" });
+    }
+  });
+
+  // Create organization (system admin only)
+  app.post("/api/admin/organizations", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const { name, description } = req.body;
+      if (!name || typeof name !== "string") {
+        return res.status(400).json({ error: "組織名は必須です" });
+      }
+      const org = await storage.createOrganization({ name, description });
+      res.status(201).json(org);
+    } catch (error) {
+      console.error("Failed to create organization:", error);
+      res.status(500).json({ error: "組織の作成に失敗しました" });
+    }
+  });
+
+  // Update organization (system admin only)
+  app.patch("/api/admin/organizations/:id", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const { name, description, isActive } = req.body;
+      const org = await storage.updateOrganization(req.params.id, { name, description, isActive });
+      if (!org) {
+        return res.status(404).json({ error: "組織が見つかりません" });
+      }
+      res.json(org);
+    } catch (error) {
+      console.error("Failed to update organization:", error);
+      res.status(500).json({ error: "組織の更新に失敗しました" });
+    }
+  });
+
+  // Delete organization (system admin only)
+  app.delete("/api/admin/organizations/:id", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const deleted = await storage.deleteOrganization(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "組織が見つかりません" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Failed to delete organization:", error);
+      res.status(500).json({ error: "組織の削除に失敗しました" });
+    }
+  });
+
+  // Get organization members
+  app.get("/api/admin/organizations/:id/members", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const members = await storage.getOrganizationMembers(req.params.id);
+      res.json(members);
+    } catch (error) {
+      console.error("Failed to get organization members:", error);
+      res.status(500).json({ error: "メンバー一覧の取得に失敗しました" });
+    }
+  });
+
+  // Add member to organization
+  app.post("/api/admin/organizations/:id/members", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const { userId, role } = req.body;
+      if (!userId || !role) {
+        return res.status(400).json({ error: "ユーザーIDと権限は必須です" });
+      }
+      const member = await storage.addMember({
+        organizationId: req.params.id,
+        userId,
+        role,
+      });
+      res.status(201).json(member);
+    } catch (error) {
+      console.error("Failed to add member:", error);
+      res.status(500).json({ error: "メンバーの追加に失敗しました" });
+    }
+  });
+
+  // Update member role
+  app.patch("/api/admin/members/:id/role", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const { role } = req.body;
+      if (!role) {
+        return res.status(400).json({ error: "権限は必須です" });
+      }
+      const member = await storage.updateMemberRole(req.params.id, role);
+      if (!member) {
+        return res.status(404).json({ error: "メンバーが見つかりません" });
+      }
+      res.json(member);
+    } catch (error) {
+      console.error("Failed to update member role:", error);
+      res.status(500).json({ error: "権限の更新に失敗しました" });
+    }
+  });
+
+  // Remove member from organization
+  app.delete("/api/admin/members/:id", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const removed = await storage.removeMember(req.params.id);
+      if (!removed) {
+        return res.status(404).json({ error: "メンバーが見つかりません" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Failed to remove member:", error);
+      res.status(500).json({ error: "メンバーの削除に失敗しました" });
+    }
+  });
+
+  // Get all users (system admin only)
+  app.get("/api/admin/users", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      res.json(users);
+    } catch (error) {
+      console.error("Failed to get users:", error);
+      res.status(500).json({ error: "ユーザー一覧の取得に失敗しました" });
+    }
+  });
+
+  // Get current user's organizations/memberships
+  app.get("/api/user/organizations", requireAuth, async (req, res) => {
+    try {
+      const memberships = await storage.getMembershipsByUser(req.user!.id);
+      res.json(memberships);
+    } catch (error) {
+      console.error("Failed to get user organizations:", error);
+      res.status(500).json({ error: "所属組織の取得に失敗しました" });
+    }
+  });
+
+  // Check if current user is system admin
+  app.get("/api/user/is-admin", requireAuth, async (req, res) => {
+    try {
+      const isAdmin = await storage.isSystemAdmin(req.user!.id);
+      res.json({ isSystemAdmin: isAdmin });
+    } catch (error) {
+      console.error("Failed to check admin status:", error);
+      res.status(500).json({ error: "管理者権限の確認に失敗しました" });
     }
   });
 

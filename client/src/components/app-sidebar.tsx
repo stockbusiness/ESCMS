@@ -6,7 +6,10 @@ import {
   Link2,
   History,
   Settings,
+  Shield,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/use-auth";
 import {
   Sidebar,
   SidebarContent,
@@ -53,6 +56,12 @@ const settingsMenuItems = [
 
 export function AppSidebar() {
   const [location] = useLocation();
+  const { user } = useAuth();
+
+  const { data: isAdminData } = useQuery<{ isSystemAdmin: boolean }>({
+    queryKey: ["/api/user/is-admin"],
+    enabled: !!user,
+  });
 
   return (
     <Sidebar>
@@ -107,6 +116,20 @@ export function AppSidebar() {
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
+              {isAdminData?.isSystemAdmin && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={location === "/admin"}
+                    data-testid="nav-admin"
+                  >
+                    <Link href="/admin">
+                      <Shield className="h-4 w-4" />
+                      <span>管理者</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

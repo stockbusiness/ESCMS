@@ -13,6 +13,7 @@ import OrderDetail from "@/pages/order-detail";
 import Connections from "@/pages/connections";
 import Shipments from "@/pages/shipments";
 import SyncLogs from "@/pages/sync-logs";
+import Admin from "@/pages/admin";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -24,6 +25,7 @@ function Router() {
       <Route path="/connections" component={Connections} />
       <Route path="/shipments" component={Shipments} />
       <Route path="/logs" component={SyncLogs} />
+      <Route path="/admin" component={Admin} />
       <Route component={NotFound} />
     </Switch>
   );

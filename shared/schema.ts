@@ -3,6 +3,9 @@ import { pgTable, text, varchar, integer, timestamp, decimal, boolean, jsonb } f
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// Export auth models
+export * from "./models/auth";
+
 // ECプラットフォームの種類
 export const platformTypes = ["amazon_jp", "amazon_us", "shopify", "wix"] as const;
 export type PlatformType = typeof platformTypes[number];
@@ -15,9 +18,33 @@ export type OrderStatus = typeof orderStatuses[number];
 export const syncStatuses = ["success", "error", "pending", "partial"] as const;
 export type SyncStatus = typeof syncStatuses[number];
 
+// ユーザーロール
+export const userRoles = ["system_admin", "org_admin", "member"] as const;
+export type UserRole = typeof userRoles[number];
+
+// 組織（クライアント）テーブル
+export const organizations = pgTable("organizations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  description: text("description"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// 組織メンバーシップテーブル
+export const organizationMembers = pgTable("organization_members", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  role: text("role").notNull().$type<UserRole>().default("member"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 // 店舗テーブル
 export const stores = pgTable("stores", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").references(() => organizations.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   platform: text("platform").notNull().$type<PlatformType>(),
   isActive: boolean("is_active").notNull().default(true),
@@ -95,7 +122,23 @@ export const syncLogs = pgTable("sync_logs", {
 });
 
 // リレーション定義
+export const organizationsRelations = relations(organizations, ({ many }) => ({
+  members: many(organizationMembers),
+  stores: many(stores),
+}));
+
+export const organizationMembersRelations = relations(organizationMembers, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [organizationMembers.organizationId],
+    references: [organizations.id],
+  }),
+}));
+
 export const storesRelations = relations(stores, ({ many, one }) => ({
+  organization: one(organizations, {
+    fields: [stores.organizationId],
+    references: [organizations.id],
+  }),
   connection: one(connections, {
     fields: [stores.id],
     references: [connections.storeId],
@@ -145,6 +188,8 @@ export const syncLogsRelations = relations(syncLogs, ({ one }) => ({
 }));
 
 // Insert Schemas
+export const insertOrganizationSchema = createInsertSchema(organizations).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertOrganizationMemberSchema = createInsertSchema(organizationMembers).omit({ id: true, createdAt: true });
 export const insertStoreSchema = createInsertSchema(stores).omit({ id: true, createdAt: true });
 export const insertConnectionSchema = createInsertSchema(connections).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertOrderSchema = createInsertSchema(orders).omit({ id: true, createdAt: true, updatedAt: true });
@@ -153,6 +198,12 @@ export const insertShipmentSchema = createInsertSchema(shipments).omit({ id: tru
 export const insertSyncLogSchema = createInsertSchema(syncLogs).omit({ id: true, createdAt: true });
 
 // Types
+export type Organization = typeof organizations.$inferSelect;
+export type InsertOrganization = z.infer<typeof insertOrganizationSchema>;
+
+export type OrganizationMember = typeof organizationMembers.$inferSelect;
+export type InsertOrganizationMember = z.infer<typeof insertOrganizationMemberSchema>;
+
 export type Store = typeof stores.$inferSelect;
 export type InsertStore = z.infer<typeof insertStoreSchema>;
 
@@ -182,17 +233,17 @@ export type StoreWithConnection = Store & {
   connection?: Connection | null;
 };
 
-// Users table (keep existing)
-export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
-});
+// Extended types for admin pages
+export type OrganizationWithMembers = Organization & {
+  memberCount?: number;
+  storeCount?: number;
+};
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
-});
-
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+export type UserWithMembership = {
+  id: string;
+  email: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  profileImageUrl: string | null;
+  memberships: (OrganizationMember & { organization: Organization })[];
+};
