@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -25,7 +25,13 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Loader2, AlertCircle, Key, ExternalLink } from "lucide-react";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { Loader2, AlertCircle, Key, ExternalLink, HelpCircle, ChevronRight, CheckCircle2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { StoreWithConnection, PlatformType } from "@shared/schema";
@@ -64,6 +70,7 @@ type WixCredentials = z.infer<typeof wixCredentialsSchema>;
 
 export function StoreSettingsDialog({ store, open, onOpenChange }: StoreSettingsDialogProps) {
   const { toast } = useToast();
+  const [showGuide, setShowGuide] = useState(false);
   const isAmazon = store.platform === "amazon_jp" || store.platform === "amazon_us";
   const isShopify = store.platform === "shopify";
   const isWix = store.platform === "wix";
@@ -114,13 +121,33 @@ export function StoreSettingsDialog({ store, open, onOpenChange }: StoreSettings
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>店舗設定: {store.name}</DialogTitle>
+          <DialogTitle className="flex items-center justify-between gap-2">
+            <span>店舗設定: {store.name}</span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowGuide(!showGuide)}
+              className="text-muted-foreground"
+              data-testid="button-toggle-guide"
+            >
+              <HelpCircle className="mr-1 h-4 w-4" />
+              {showGuide ? "ガイドを閉じる" : "取得ガイド"}
+            </Button>
+          </DialogTitle>
           <DialogDescription>
             {isAmazon && "Amazon SP-APIの認証情報を設定してください"}
             {isShopify && "Shopify Admin APIの認証情報を設定してください"}
             {isWix && "WIX eCommerce APIの認証情報を設定してください"}
           </DialogDescription>
         </DialogHeader>
+
+        {showGuide && (
+          <div className="mb-4">
+            {isAmazon && <AmazonSetupGuide platform={store.platform as "amazon_jp" | "amazon_us"} />}
+            {isShopify && <ShopifySetupGuide />}
+            {isWix && <WixSetupGuide />}
+          </div>
+        )}
 
         {isAmazon && (
           <AmazonCredentialsForm
@@ -577,5 +604,277 @@ function WixCredentialsForm({
         </DialogFooter>
       </form>
     </Form>
+  );
+}
+
+function SetupStep({ step, title, children }: { step: number; title: string; children: ReactNode }) {
+  return (
+    <div className="flex gap-3">
+      <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-medium">
+        {step}
+      </div>
+      <div className="space-y-1">
+        <p className="font-medium text-sm">{title}</p>
+        <div className="text-sm text-muted-foreground">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function AmazonSetupGuide({ platform }: { platform: "amazon_jp" | "amazon_us" }) {
+  const sellerCentralUrl = platform === "amazon_jp" 
+    ? "https://sellercentral.amazon.co.jp" 
+    : "https://sellercentral.amazon.com";
+  const marketplaceName = platform === "amazon_jp" ? "Amazon.co.jp" : "Amazon.com";
+
+  return (
+    <Card className="bg-muted/50">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base flex items-center gap-2">
+          <HelpCircle className="h-4 w-4" />
+          {marketplaceName} SP-API セットアップガイド
+        </CardTitle>
+        <CardDescription>
+          API認証情報を取得するための手順です。約30分〜1時間かかります。
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Accordion type="single" collapsible className="w-full">
+          <AccordionItem value="step1">
+            <AccordionTrigger className="text-sm">
+              <span className="flex items-center gap-2">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs">1</span>
+                Seller ID を確認する
+              </span>
+            </AccordionTrigger>
+            <AccordionContent className="text-sm space-y-2 pl-7">
+              <p>Seller Centralにログインして確認します。</p>
+              <ol className="list-decimal pl-4 space-y-1">
+                <li>
+                  <a href={sellerCentralUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">
+                    Seller Central <ExternalLink className="h-3 w-3" />
+                  </a>
+                  にログイン
+                </li>
+                <li>右上のアカウント名をクリック</li>
+                <li>「出品用アカウント情報」を選択</li>
+                <li>「出品者トークン」がSeller ID（例: A1BC2DEF3GH）</li>
+              </ol>
+            </AccordionContent>
+          </AccordionItem>
+
+          <AccordionItem value="step2">
+            <AccordionTrigger className="text-sm">
+              <span className="flex items-center gap-2">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs">2</span>
+                開発者として登録する
+              </span>
+            </AccordionTrigger>
+            <AccordionContent className="text-sm space-y-2 pl-7">
+              <p>SP-APIを使用するには開発者登録が必要です。</p>
+              <ol className="list-decimal pl-4 space-y-1">
+                <li>Seller Centralで「アプリとサービス」→「アプリ開発」</li>
+                <li>「開発者として登録」をクリック</li>
+                <li>「Private developer（自社開発者）」を選択</li>
+                <li>必要な情報を入力して申請</li>
+              </ol>
+              <Alert className="mt-2">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription className="text-xs">
+                  審査には5〜10営業日かかる場合があります
+                </AlertDescription>
+              </Alert>
+            </AccordionContent>
+          </AccordionItem>
+
+          <AccordionItem value="step3">
+            <AccordionTrigger className="text-sm">
+              <span className="flex items-center gap-2">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs">3</span>
+                アプリを登録してClient ID/Secretを取得
+              </span>
+            </AccordionTrigger>
+            <AccordionContent className="text-sm space-y-2 pl-7">
+              <p>開発者登録が完了したらアプリを作成します。</p>
+              <ol className="list-decimal pl-4 space-y-1">
+                <li>「アプリ開発」→「アプリを追加」</li>
+                <li>アプリ名と説明を入力</li>
+                <li>APIタイプで「SP API」を選択</li>
+                <li>IAMロールARN（次のステップで作成）を入力</li>
+                <li>作成後、「LWA認証情報を表示」でClient IDとClient Secretを確認</li>
+              </ol>
+            </AccordionContent>
+          </AccordionItem>
+
+          <AccordionItem value="step4">
+            <AccordionTrigger className="text-sm">
+              <span className="flex items-center gap-2">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs">4</span>
+                AWS IAMユーザーを作成
+              </span>
+            </AccordionTrigger>
+            <AccordionContent className="text-sm space-y-2 pl-7">
+              <p>AWSコンソールでIAMユーザーを作成します。</p>
+              <ol className="list-decimal pl-4 space-y-1">
+                <li>
+                  <a href="https://console.aws.amazon.com/iam" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">
+                    AWS IAMコンソール <ExternalLink className="h-3 w-3" />
+                  </a>
+                  にアクセス
+                </li>
+                <li>「ユーザー」→「ユーザーを作成」</li>
+                <li>「アクセスキー - プログラムによるアクセス」を選択</li>
+                <li>ポリシーで「execute-api:Invoke」権限を付与</li>
+                <li>Access Key IDとSecret Access Keyを保存</li>
+              </ol>
+            </AccordionContent>
+          </AccordionItem>
+
+          <AccordionItem value="step5">
+            <AccordionTrigger className="text-sm">
+              <span className="flex items-center gap-2">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs">5</span>
+                Refresh Tokenを取得
+              </span>
+            </AccordionTrigger>
+            <AccordionContent className="text-sm space-y-2 pl-7">
+              <p>アプリを承認してRefresh Tokenを取得します。</p>
+              <ol className="list-decimal pl-4 space-y-1">
+                <li>Seller Centralの「アプリ開発」でアプリを選択</li>
+                <li>「アプリを承認」をクリック</li>
+                <li>権限を確認して「承認」</li>
+                <li>表示されるRefresh Tokenをコピー（一度しか表示されません）</li>
+              </ol>
+              <Alert className="mt-2">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription className="text-xs">
+                  Refresh Tokenは必ず安全に保存してください
+                </AlertDescription>
+              </Alert>
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ShopifySetupGuide() {
+  return (
+    <Card className="bg-muted/50">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base flex items-center gap-2">
+          <HelpCircle className="h-4 w-4" />
+          Shopify Admin API セットアップガイド
+        </CardTitle>
+        <CardDescription>
+          カスタムアプリを作成してAPI認証情報を取得します。約10分で完了します。
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <SetupStep step={1} title="カスタムアプリ開発を有効化">
+          <ol className="list-decimal pl-4 space-y-1">
+            <li>Shopify管理画面で「設定」→「アプリと販売チャネル」</li>
+            <li>「アプリを開発」をクリック</li>
+            <li>「カスタムアプリ開発を許可する」を選択</li>
+          </ol>
+        </SetupStep>
+
+        <SetupStep step={2} title="カスタムアプリを作成">
+          <ol className="list-decimal pl-4 space-y-1">
+            <li>「アプリを作成」をクリック</li>
+            <li>アプリ名を入力（例: 受注管理連携）</li>
+            <li>「Admin APIスコープを設定する」をクリック</li>
+            <li>以下のスコープを選択:
+              <ul className="list-disc pl-4 mt-1">
+                <li>read_orders（注文の読み取り）</li>
+                <li>write_orders（注文の書き込み）</li>
+                <li>read_fulfillments（配送の読み取り）</li>
+                <li>write_fulfillments（配送の書き込み）</li>
+              </ul>
+            </li>
+          </ol>
+        </SetupStep>
+
+        <SetupStep step={3} title="Access Tokenを取得">
+          <ol className="list-decimal pl-4 space-y-1">
+            <li>「アプリをインストール」をクリック</li>
+            <li>「Admin API Access Token」を「表示」してコピー</li>
+            <li>Shop Domain（your-store.myshopify.com）を確認</li>
+          </ol>
+          <Alert className="mt-2">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription className="text-xs">
+              Access Tokenは一度しか表示されません。安全に保存してください。
+            </AlertDescription>
+          </Alert>
+        </SetupStep>
+      </CardContent>
+    </Card>
+  );
+}
+
+function WixSetupGuide() {
+  return (
+    <Card className="bg-muted/50">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base flex items-center gap-2">
+          <HelpCircle className="h-4 w-4" />
+          WIX eCommerce API セットアップガイド
+        </CardTitle>
+        <CardDescription>
+          WIX開発者センターでアプリを作成し、認証情報を取得します。約15分で完了します。
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <SetupStep step={1} title="Site IDを確認">
+          <ol className="list-decimal pl-4 space-y-1">
+            <li>WIXダッシュボードにログイン</li>
+            <li>サイトを選択</li>
+            <li>URLを確認: wix.com/dashboard/[Site ID]/...</li>
+            <li>Site IDをコピー（UUID形式）</li>
+          </ol>
+        </SetupStep>
+
+        <SetupStep step={2} title="開発者アプリを作成">
+          <ol className="list-decimal pl-4 space-y-1">
+            <li>
+              <a href="https://dev.wix.com/apps" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">
+                WIX開発者センター <ExternalLink className="h-3 w-3" />
+              </a>
+              にアクセス
+            </li>
+            <li>「Create New App」をクリック</li>
+            <li>アプリ名を入力して作成</li>
+            <li>「OAuth」タブで「App ID」と「App Secret Key」を確認</li>
+          </ol>
+        </SetupStep>
+
+        <SetupStep step={3} title="Access Tokenを取得">
+          <ol className="list-decimal pl-4 space-y-1">
+            <li>「Permissions」で必要な権限を追加:
+              <ul className="list-disc pl-4 mt-1">
+                <li>Wix Stores - Read Orders</li>
+                <li>Wix Stores - Manage Orders</li>
+                <li>Wix eCommerce - Read Fulfillments</li>
+              </ul>
+            </li>
+            <li>アプリをサイトにインストール</li>
+            <li>OAuth認証フローを完了</li>
+            <li>取得したAccess Tokenを保存</li>
+          </ol>
+          <Alert className="mt-2">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription className="text-xs">
+              詳細な手順は
+              <a href="https://dev.wix.com/docs/rest/getting-started/authentication" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline mx-1">
+                WIX認証ドキュメント
+              </a>
+              をご確認ください。
+            </AlertDescription>
+          </Alert>
+        </SetupStep>
+      </CardContent>
+    </Card>
   );
 }
