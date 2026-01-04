@@ -98,12 +98,25 @@ export function registerAuthRoutes(app: Express) {
         lastName,
       }).returning();
 
-      // Set session
-      req.session.userId = newUser.id;
-
-      // Return user without password
-      const { password: _, ...userWithoutPassword } = newUser;
-      res.status(201).json(userWithoutPassword);
+      // Regenerate session to prevent session fixation
+      req.session.regenerate((err) => {
+        if (err) {
+          console.error("Session regeneration error:", err);
+          return res.status(500).json({ error: "登録に失敗しました" });
+        }
+        
+        req.session.userId = newUser.id;
+        req.session.save((saveErr) => {
+          if (saveErr) {
+            console.error("Session save error:", saveErr);
+            return res.status(500).json({ error: "登録に失敗しました" });
+          }
+          
+          // Return user without password
+          const { password: _, ...userWithoutPassword } = newUser;
+          res.status(201).json(userWithoutPassword);
+        });
+      });
     } catch (error) {
       console.error("Registration error:", error);
       res.status(500).json({ error: "登録に失敗しました" });
@@ -138,12 +151,25 @@ export function registerAuthRoutes(app: Express) {
         return res.status(401).json({ error: "メールアドレスまたはパスワードが正しくありません" });
       }
 
-      // Set session
-      req.session.userId = user.id;
-
-      // Return user without password
-      const { password: _, ...userWithoutPassword } = user;
-      res.json(userWithoutPassword);
+      // Regenerate session to prevent session fixation
+      req.session.regenerate((err) => {
+        if (err) {
+          console.error("Session regeneration error:", err);
+          return res.status(500).json({ error: "ログインに失敗しました" });
+        }
+        
+        req.session.userId = user.id;
+        req.session.save((saveErr) => {
+          if (saveErr) {
+            console.error("Session save error:", saveErr);
+            return res.status(500).json({ error: "ログインに失敗しました" });
+          }
+          
+          // Return user without password
+          const { password: _, ...userWithoutPassword } = user;
+          res.json(userWithoutPassword);
+        });
+      });
     } catch (error) {
       console.error("Login error:", error);
       res.status(500).json({ error: "ログインに失敗しました" });
