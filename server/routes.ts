@@ -9,7 +9,7 @@ import { createShopifyClient, ShopifyApiError } from "./services/shopify-api";
 import { WixApiError } from "./services/wix-api";
 import { syncStoreOrders } from "./services/sync-service";
 import { confirmShipmentToExternalPlatform } from "./services/shipment-service";
-import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
+import { setupAuth, registerAuthRoutes, isAuthenticated } from "./auth";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -17,7 +17,7 @@ export async function registerRoutes(
 ): Promise<Server> {
   
   // Setup authentication BEFORE other routes
-  await setupAuth(app);
+  setupAuth(app);
   registerAuthRoutes(app);
   
   // Dashboard stats
@@ -432,7 +432,8 @@ export async function registerRoutes(
     if (!req.user) {
       return res.status(401).json({ error: "認証が必要です" });
     }
-    const isAdmin = await storage.isSystemAdmin(req.user.id);
+    const user = req.user as { id: string };
+    const isAdmin = await storage.isSystemAdmin(user.id);
     if (!isAdmin) {
       return res.status(403).json({ error: "システム管理者権限が必要です" });
     }
@@ -570,7 +571,8 @@ export async function registerRoutes(
   // Get current user's organizations/memberships
   app.get("/api/user/organizations", requireAuth, async (req, res) => {
     try {
-      const memberships = await storage.getMembershipsByUser(req.user!.id);
+      const user = req.user as { id: string };
+      const memberships = await storage.getMembershipsByUser(user.id);
       res.json(memberships);
     } catch (error) {
       console.error("Failed to get user organizations:", error);
@@ -581,7 +583,8 @@ export async function registerRoutes(
   // Check if current user is system admin
   app.get("/api/user/is-admin", requireAuth, async (req, res) => {
     try {
-      const isAdmin = await storage.isSystemAdmin(req.user!.id);
+      const user = req.user as { id: string };
+      const isAdmin = await storage.isSystemAdmin(user.id);
       res.json({ isSystemAdmin: isAdmin });
     } catch (error) {
       console.error("Failed to check admin status:", error);
