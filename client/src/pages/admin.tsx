@@ -30,6 +30,11 @@ function AdminPage() {
   const [newOrgDescription, setNewOrgDescription] = useState("");
   const [selectedUserId, setSelectedUserId] = useState("");
   const [selectedRole, setSelectedRole] = useState("member");
+  const [showNewUserDialog, setShowNewUserDialog] = useState(false);
+  const [newUserEmail, setNewUserEmail] = useState("");
+  const [newUserPassword, setNewUserPassword] = useState("");
+  const [newUserFirstName, setNewUserFirstName] = useState("");
+  const [newUserLastName, setNewUserLastName] = useState("");
 
   const { data: isAdminData, isLoading: adminCheckLoading } = useQuery<{ isSystemAdmin: boolean }>({
     queryKey: ["/api/user/is-admin"],
@@ -129,6 +134,29 @@ function AdminPage() {
     },
     onError: () => {
       toast({ title: "エラー", description: "権限の更新に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const createUserMutation = useMutation({
+    mutationFn: async (data: { email: string; password: string; firstName: string; lastName: string }) => {
+      const res = await apiRequest("POST", "/api/admin/users", data);
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || "ユーザーの作成に失敗しました");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+      setShowNewUserDialog(false);
+      setNewUserEmail("");
+      setNewUserPassword("");
+      setNewUserFirstName("");
+      setNewUserLastName("");
+      toast({ title: "ユーザーを作成しました" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "エラー", description: error.message, variant: "destructive" });
     },
   });
 
@@ -444,9 +472,88 @@ function AdminPage() {
 
         <TabsContent value="users">
           <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">登録ユーザー一覧</CardTitle>
-              <CardDescription>{users.length}名のユーザー</CardDescription>
+            <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+              <div>
+                <CardTitle className="text-lg">登録ユーザー一覧</CardTitle>
+                <CardDescription>{users.length}名のユーザー</CardDescription>
+              </div>
+              <Dialog open={showNewUserDialog} onOpenChange={setShowNewUserDialog}>
+                <DialogTrigger asChild>
+                  <Button size="sm" data-testid="button-add-user">
+                    <Plus className="w-4 h-4 mr-1" />
+                    ユーザー作成
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>新しいユーザーを作成</DialogTitle>
+                    <DialogDescription>ユーザー情報を入力してください</DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4 py-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="user-lastName">姓</Label>
+                        <Input
+                          id="user-lastName"
+                          placeholder="山田"
+                          value={newUserLastName}
+                          onChange={(e) => setNewUserLastName(e.target.value)}
+                          data-testid="input-user-lastName"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="user-firstName">名</Label>
+                        <Input
+                          id="user-firstName"
+                          placeholder="太郎"
+                          value={newUserFirstName}
+                          onChange={(e) => setNewUserFirstName(e.target.value)}
+                          data-testid="input-user-firstName"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="user-email">メールアドレス</Label>
+                      <Input
+                        id="user-email"
+                        type="email"
+                        placeholder="email@example.com"
+                        value={newUserEmail}
+                        onChange={(e) => setNewUserEmail(e.target.value)}
+                        data-testid="input-user-email"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="user-password">パスワード</Label>
+                      <Input
+                        id="user-password"
+                        type="password"
+                        placeholder="8文字以上"
+                        value={newUserPassword}
+                        onChange={(e) => setNewUserPassword(e.target.value)}
+                        data-testid="input-user-password"
+                      />
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setShowNewUserDialog(false)}>
+                      キャンセル
+                    </Button>
+                    <Button
+                      onClick={() => createUserMutation.mutate({
+                        email: newUserEmail,
+                        password: newUserPassword,
+                        firstName: newUserFirstName,
+                        lastName: newUserLastName,
+                      })}
+                      disabled={!newUserEmail.trim() || !newUserPassword.trim() || !newUserFirstName.trim() || !newUserLastName.trim() || newUserPassword.length < 8 || createUserMutation.isPending}
+                      data-testid="button-submit-user"
+                    >
+                      作成
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
             </CardHeader>
             <CardContent>
               {usersLoading ? (

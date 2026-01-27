@@ -571,15 +571,22 @@ export async function registerRoutes(
   // Create user (system admin only)
   app.post("/api/admin/users", requireAuth, requireSystemAdmin, async (req, res) => {
     try {
-      const { email, password, firstName, lastName }: { email: string; password: string; firstName: string; lastName: string } = req.body;
-      
-      if (!email || !password || !firstName || !lastName) {
-        return res.status(400).json({ error: "全ての項目を入力してください" });
+      // Use Zod validation schema
+      const createUserSchema = z.object({
+        email: z.string().email("有効なメールアドレスを入力してください"),
+        password: z.string().min(8, "パスワードは8文字以上で入力してください"),
+        firstName: z.string().min(1, "名前を入力してください"),
+        lastName: z.string().min(1, "姓を入力してください"),
+      });
+
+      const parsed = createUserSchema.safeParse(req.body);
+      if (!parsed.success) {
+        const errors = parsed.error.flatten().fieldErrors;
+        const firstError = Object.values(errors).flat()[0] || "入力内容を確認してください";
+        return res.status(400).json({ error: firstError });
       }
 
-      if (password.length < 8) {
-        return res.status(400).json({ error: "パスワードは8文字以上にしてください" });
-      }
+      const { email, password, firstName, lastName } = parsed.data;
 
       // Check if user already exists
       const existingUser = await storage.getUserByEmail(email.toLowerCase());

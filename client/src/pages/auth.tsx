@@ -10,99 +10,42 @@ import { Loader2 } from "lucide-react";
 
 export default function AuthPage() {
   const [, setLocation] = useLocation();
-  const { login, register, isLoggingIn, isRegistering } = useAuth();
+  const { login, isLoggingIn } = useAuth();
   const { toast } = useToast();
-  const [isLoginMode, setIsLoginMode] = useState(true);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!isLoginMode && password !== confirmPassword) {
-      toast({
-        title: "エラー",
-        description: "パスワードが一致しません",
-        variant: "destructive",
-      });
-      return;
-    }
-
     try {
-      if (isLoginMode) {
-        await login({ email, password });
-        toast({
-          title: "ログイン成功",
-          description: "ダッシュボードにリダイレクトします",
-        });
-      } else {
-        await register({ email, password, firstName, lastName });
-        toast({
-          title: "登録完了",
-          description: "アカウントが作成されました",
-        });
-      }
+      await login({ email, password });
+      toast({
+        title: "ログイン成功",
+        description: "ダッシュボードにリダイレクトします",
+      });
       setLocation("/");
     } catch (error) {
       toast({
         title: "エラー",
-        description: error instanceof Error ? error.message : "処理に失敗しました",
+        description: error instanceof Error ? error.message : "ログインに失敗しました",
         variant: "destructive",
       });
     }
   };
 
-  const isLoading = isLoggingIn || isRegistering;
-
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <CardTitle className="text-2xl">
-            {isLoginMode ? "ログイン" : "新規登録"}
-          </CardTitle>
+          <CardTitle className="text-2xl">ログイン</CardTitle>
           <CardDescription>
-            {isLoginMode
-              ? "受注一元管理システムにログイン"
-              : "新しいアカウントを作成"}
+            受注一元管理システムにログイン
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
-            {!isLoginMode && (
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="lastName">姓</Label>
-                  <Input
-                    id="lastName"
-                    data-testid="input-lastName"
-                    type="text"
-                    value={lastName}
-                    onChange={(e) => setLastName(e.target.value)}
-                    placeholder="山田"
-                    required={!isLoginMode}
-                    disabled={isLoading}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="firstName">名</Label>
-                  <Input
-                    id="firstName"
-                    data-testid="input-firstName"
-                    type="text"
-                    value={firstName}
-                    onChange={(e) => setFirstName(e.target.value)}
-                    placeholder="太郎"
-                    required={!isLoginMode}
-                    disabled={isLoading}
-                  />
-                </div>
-              </div>
-            )}
             <div className="space-y-2">
               <Label htmlFor="email">メールアドレス</Label>
               <Input
@@ -113,7 +56,7 @@ export default function AuthPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="email@example.com"
                 required
-                disabled={isLoading}
+                disabled={isLoggingIn}
               />
             </div>
             <div className="space-y-2">
@@ -124,66 +67,23 @@ export default function AuthPage() {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="8文字以上"
+                placeholder="パスワード"
                 required
-                minLength={8}
-                disabled={isLoading}
+                disabled={isLoggingIn}
               />
             </div>
-            {!isLoginMode && (
-              <div className="space-y-2">
-                <Label htmlFor="confirmPassword">パスワード確認</Label>
-                <Input
-                  id="confirmPassword"
-                  data-testid="input-confirmPassword"
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="パスワードを再入力"
-                  required
-                  minLength={8}
-                  disabled={isLoading}
-                />
-              </div>
-            )}
             <Button
               type="submit"
               data-testid="button-submit"
               className="w-full"
-              disabled={isLoading}
+              disabled={isLoggingIn}
             >
-              {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isLoginMode ? "ログイン" : "登録"}
+              {isLoggingIn && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              ログイン
             </Button>
           </form>
           <div className="mt-4 text-center text-sm text-muted-foreground">
-            {isLoginMode ? (
-              <>
-                アカウントをお持ちでない方は{" "}
-                <button
-                  type="button"
-                  data-testid="button-toggle-mode"
-                  className="text-primary underline-offset-4 hover:underline"
-                  onClick={() => setIsLoginMode(false)}
-                  disabled={isLoading}
-                >
-                  新規登録
-                </button>
-              </>
-            ) : (
-              <>
-                既にアカウントをお持ちの方は{" "}
-                <button
-                  type="button"
-                  data-testid="button-toggle-mode"
-                  className="text-primary underline-offset-4 hover:underline"
-                  onClick={() => setIsLoginMode(true)}
-                  disabled={isLoading}
-                >
-                  ログイン
-                </button>
-              </>
-            )}
+            アカウントをお持ちでない場合は管理者にお問い合わせください
           </div>
         </CardContent>
       </Card>
