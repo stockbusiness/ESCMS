@@ -1,0 +1,1155 @@
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { useMutation } from "@tanstack/react-query";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Progress } from "@/components/ui/progress";
+import { 
+  Loader2, 
+  CheckCircle2, 
+  XCircle, 
+  ExternalLink, 
+  ArrowRight, 
+  ArrowLeft,
+  Copy,
+  AlertCircle
+} from "lucide-react";
+import { SiAmazon, SiShopify } from "react-icons/si";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import type { StoreWithConnection, PlatformType } from "@shared/schema";
+
+interface ConnectionWizardProps {
+  store: StoreWithConnection;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+type WizardStep = "intro" | "step1" | "step2" | "step3" | "step4" | "step5" | "verify" | "complete";
+
+export function ConnectionWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
+  const isAmazon = store.platform === "amazon_jp" || store.platform === "amazon_us";
+  const isShopify = store.platform === "shopify";
+  const isWix = store.platform === "wix";
+
+  if (isAmazon) {
+    return <AmazonWizard store={store} open={open} onOpenChange={onOpenChange} />;
+  }
+  if (isShopify) {
+    return <ShopifyWizard store={store} open={open} onOpenChange={onOpenChange} />;
+  }
+  if (isWix) {
+    return <WixWizard store={store} open={open} onOpenChange={onOpenChange} />;
+  }
+
+  return null;
+}
+
+const shopifyStep1Schema = z.object({
+  shopDomain: z.string().min(1, "Shop Domainを入力してください").regex(
+    /^[a-zA-Z0-9][a-zA-Z0-9-]*\.myshopify\.com$/,
+    "有効なShopify Domain（例: your-store.myshopify.com）を入力してください"
+  ),
+});
+
+const shopifyStep2Schema = z.object({
+  accessToken: z.string().min(1, "Access Tokenを入力してください").regex(
+    /^shpat_[a-fA-F0-9]+$/,
+    "有効なAdmin API Access Token（shpat_で始まる）を入力してください"
+  ),
+});
+
+function ShopifyWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
+  const [step, setStep] = useState<"intro" | "step1" | "step2" | "verify" | "complete">("intro");
+  const [shopDomain, setShopDomain] = useState("");
+  const [verificationStatus, setVerificationStatus] = useState<"idle" | "testing" | "success" | "error">("idle");
+  const { toast } = useToast();
+
+  const domainForm = useForm({
+    resolver: zodResolver(shopifyStep1Schema),
+    defaultValues: { shopDomain: "" },
+  });
+
+  const tokenForm = useForm({
+    resolver: zodResolver(shopifyStep2Schema),
+    defaultValues: { accessToken: "" },
+  });
+
+  const saveCredentialsMutation = useMutation({
+    mutationFn: async (credentials: { shopDomain: string; accessToken: string }) => {
+      return apiRequest("PUT", `/api/stores/${store.id}/credentials`, { credentials });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+    },
+  });
+
+  const testConnectionMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("POST", `/api/stores/${store.id}/test-connection`);
+    },
+  });
+
+  const handleDomainSubmit = (data: { shopDomain: string }) => {
+    setShopDomain(data.shopDomain);
+    setStep("step1");
+  };
+
+  const handleTokenSubmit = async (data: { accessToken: string }) => {
+    setVerificationStatus("testing");
+    setStep("verify");
+
+    try {
+      await saveCredentialsMutation.mutateAsync({
+        shopDomain: shopDomain,
+        accessToken: data.accessToken,
+      });
+
+      await testConnectionMutation.mutateAsync();
+      setVerificationStatus("success");
+      setStep("complete");
+      
+      toast({
+        title: "接続成功",
+        description: "Shopifyストアとの接続が完了しました",
+      });
+    } catch (error) {
+      setVerificationStatus("error");
+      toast({
+        title: "接続エラー",
+        description: "認証情報を確認してください",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const getProgress = () => {
+    switch (step) {
+      case "intro": return 0;
+      case "step1": return 33;
+      case "step2": return 66;
+      case "verify": return 90;
+      case "complete": return 100;
+      default: return 0;
+    }
+  };
+
+  const handleClose = () => {
+    onOpenChange(false);
+    setTimeout(() => {
+      setStep("intro");
+      setShopDomain("");
+      setVerificationStatus("idle");
+      domainForm.reset();
+      tokenForm.reset();
+    }, 300);
+  };
+
+  const shopifyAdminUrl = shopDomain 
+    ? `https://${shopDomain}/admin/settings/apps/development` 
+    : "";
+
+  return (
+    <Dialog open={open} onOpenChange={handleClose}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <SiShopify className="h-5 w-5 text-green-500" />
+            Shopify接続ウィザード
+          </DialogTitle>
+          <DialogDescription>
+            ステップに沿って設定を進めてください
+          </DialogDescription>
+        </DialogHeader>
+
+        <Progress value={getProgress()} className="mb-4" />
+
+        {step === "intro" && (
+          <div className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">はじめに</CardTitle>
+                <CardDescription>
+                  Shopifyとの接続には、カスタムアプリのAdmin API Access Tokenが必要です
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                <p>以下の情報を準備してください：</p>
+                <ul className="list-disc pl-5 space-y-1 text-muted-foreground">
+                  <li>Shop Domain（your-store.myshopify.com）</li>
+                  <li>Admin API Access Token（shpat_で始まる文字列）</li>
+                </ul>
+                <Alert>
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>
+                    まだAccess Tokenをお持ちでない場合も、次のステップで取得方法をご案内します
+                  </AlertDescription>
+                </Alert>
+              </CardContent>
+            </Card>
+
+            <Form {...domainForm}>
+              <form onSubmit={domainForm.handleSubmit(handleDomainSubmit)} className="space-y-4">
+                <FormField
+                  control={domainForm.control}
+                  name="shopDomain"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Shop Domain</FormLabel>
+                      <FormControl>
+                        <Input 
+                          placeholder="your-store.myshopify.com" 
+                          data-testid="input-wizard-shopify-domain"
+                          {...field} 
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        Shopify管理画面のURLから確認できます
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <div className="flex justify-end">
+                  <Button type="submit" data-testid="button-wizard-next-intro">
+                    次へ
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                </div>
+              </form>
+            </Form>
+          </div>
+        )}
+
+        {step === "step1" && (
+          <div className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm">1</span>
+                  カスタムアプリを作成
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                <p>Shopify管理画面でカスタムアプリを作成します：</p>
+                <ol className="list-decimal pl-5 space-y-2 text-muted-foreground">
+                  <li>下のボタンからShopify管理画面を開く</li>
+                  <li>「アプリを作成」をクリック</li>
+                  <li>アプリ名に「受注管理連携」と入力</li>
+                  <li>「Admin APIアクセススコープを設定する」をクリック</li>
+                  <li>以下のスコープにチェック：
+                    <ul className="list-disc pl-5 mt-1">
+                      <li><code className="bg-muted px-1 rounded">read_orders</code></li>
+                      <li><code className="bg-muted px-1 rounded">write_orders</code></li>
+                      <li><code className="bg-muted px-1 rounded">read_fulfillments</code></li>
+                      <li><code className="bg-muted px-1 rounded">write_fulfillments</code></li>
+                    </ul>
+                  </li>
+                  <li>「保存」をクリック</li>
+                </ol>
+
+                <Button variant="outline" className="w-full" asChild>
+                  <a href={shopifyAdminUrl} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="mr-2 h-4 w-4" />
+                    Shopify管理画面を開く
+                  </a>
+                </Button>
+              </CardContent>
+            </Card>
+
+            <div className="flex justify-between">
+              <Button variant="outline" onClick={() => setStep("intro")} data-testid="button-wizard-back-step1">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                戻る
+              </Button>
+              <Button onClick={() => setStep("step2")} data-testid="button-wizard-next-step1">
+                完了したので次へ
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {step === "step2" && (
+          <div className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm">2</span>
+                  Access Tokenを取得
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                <p>作成したアプリからAccess Tokenを取得します：</p>
+                <ol className="list-decimal pl-5 space-y-2 text-muted-foreground">
+                  <li>作成したアプリの詳細画面を開く</li>
+                  <li>「アプリをインストール」をクリック</li>
+                  <li>確認画面で「インストール」をクリック</li>
+                  <li>「Admin API access token」の横の「公開する」をクリック</li>
+                  <li>表示されたトークンをコピー</li>
+                </ol>
+                <Alert>
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>
+                    Access Tokenは一度しか表示されません。必ずコピーしてください。
+                  </AlertDescription>
+                </Alert>
+              </CardContent>
+            </Card>
+
+            <Form {...tokenForm}>
+              <form onSubmit={tokenForm.handleSubmit(handleTokenSubmit)} className="space-y-4">
+                <FormField
+                  control={tokenForm.control}
+                  name="accessToken"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Admin API Access Token</FormLabel>
+                      <FormControl>
+                        <Input 
+                          type="password"
+                          placeholder="shpat_xxxxxxxx" 
+                          data-testid="input-wizard-shopify-token"
+                          {...field} 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <div className="flex justify-between">
+                  <Button variant="outline" type="button" onClick={() => setStep("step1")} data-testid="button-wizard-back-step2">
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    戻る
+                  </Button>
+                  <Button 
+                    type="submit" 
+                    disabled={saveCredentialsMutation.isPending}
+                    data-testid="button-wizard-verify"
+                  >
+                    {saveCredentialsMutation.isPending ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : null}
+                    接続をテスト
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                </div>
+              </form>
+            </Form>
+          </div>
+        )}
+
+        {step === "verify" && (
+          <div className="flex flex-col items-center justify-center py-8 space-y-4">
+            <Loader2 className="h-12 w-12 animate-spin text-primary" />
+            <p className="text-lg font-medium">接続を確認中...</p>
+            <p className="text-sm text-muted-foreground">
+              Shopify APIへの接続をテストしています
+            </p>
+          </div>
+        )}
+
+        {step === "complete" && (
+          <div className="flex flex-col items-center justify-center py-8 space-y-4">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-green-100 dark:bg-green-900">
+              <CheckCircle2 className="h-8 w-8 text-green-600 dark:text-green-400" />
+            </div>
+            <p className="text-lg font-medium">接続が完了しました</p>
+            <p className="text-sm text-muted-foreground text-center">
+              Shopifyストアとの連携が正常に設定されました。<br />
+              注文の同期を開始できます。
+            </p>
+            <Button onClick={handleClose} data-testid="button-wizard-complete">
+              完了
+            </Button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const wixStep1Schema = z.object({
+  siteId: z.string().min(1, "Site IDを入力してください").regex(
+    /^[a-f0-9-]{36}$/,
+    "有効なWIX Site ID（UUID形式）を入力してください"
+  ),
+});
+
+const wixStep2Schema = z.object({
+  accessToken: z.string().min(20, "有効なAccess Tokenを入力してください"),
+});
+
+function WixWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
+  const [step, setStep] = useState<"intro" | "step1" | "step2" | "verify" | "complete">("intro");
+  const [siteId, setSiteId] = useState("");
+  const { toast } = useToast();
+
+  const siteIdForm = useForm({
+    resolver: zodResolver(wixStep1Schema),
+    defaultValues: { siteId: "" },
+  });
+
+  const tokenForm = useForm({
+    resolver: zodResolver(wixStep2Schema),
+    defaultValues: { accessToken: "" },
+  });
+
+  const saveCredentialsMutation = useMutation({
+    mutationFn: async (credentials: { siteId: string; accessToken: string }) => {
+      return apiRequest("PUT", `/api/stores/${store.id}/credentials`, { credentials });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+    },
+  });
+
+  const testConnectionMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("POST", `/api/stores/${store.id}/test-connection`);
+    },
+  });
+
+  const handleSiteIdSubmit = (data: { siteId: string }) => {
+    setSiteId(data.siteId);
+    setStep("step1");
+  };
+
+  const handleTokenSubmit = async (data: { accessToken: string }) => {
+    setStep("verify");
+
+    try {
+      await saveCredentialsMutation.mutateAsync({
+        siteId: siteId,
+        accessToken: data.accessToken,
+      });
+
+      await testConnectionMutation.mutateAsync();
+      setStep("complete");
+      
+      toast({
+        title: "接続成功",
+        description: "WIXストアとの接続が完了しました",
+      });
+    } catch (error) {
+      setStep("step2");
+      toast({
+        title: "接続エラー",
+        description: "認証情報を確認してください",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const getProgress = () => {
+    switch (step) {
+      case "intro": return 0;
+      case "step1": return 33;
+      case "step2": return 66;
+      case "verify": return 90;
+      case "complete": return 100;
+      default: return 0;
+    }
+  };
+
+  const handleClose = () => {
+    onOpenChange(false);
+    setTimeout(() => {
+      setStep("intro");
+      setSiteId("");
+      siteIdForm.reset();
+      tokenForm.reset();
+    }, 300);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleClose}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <span className="h-5 w-5 text-purple-500 font-bold">W</span>
+            WIX接続ウィザード
+          </DialogTitle>
+          <DialogDescription>
+            ステップに沿って設定を進めてください
+          </DialogDescription>
+        </DialogHeader>
+
+        <Progress value={getProgress()} className="mb-4" />
+
+        {step === "intro" && (
+          <div className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Site IDを確認</CardTitle>
+                <CardDescription>
+                  WIXダッシュボードからSite IDを取得します
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                <p>Site IDの確認方法：</p>
+                <ol className="list-decimal pl-5 space-y-2 text-muted-foreground">
+                  <li>WIXダッシュボードにログイン</li>
+                  <li>サイトを選択</li>
+                  <li>ブラウザのURLを確認：<br />
+                    <code className="bg-muted px-1 rounded text-xs">
+                      manage.wix.com/dashboard/<strong>xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx</strong>/...
+                    </code>
+                  </li>
+                  <li>ハイライト部分がSite IDです</li>
+                </ol>
+                <Button variant="outline" className="w-full" asChild>
+                  <a href="https://manage.wix.com/" target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="mr-2 h-4 w-4" />
+                    WIXダッシュボードを開く
+                  </a>
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Form {...siteIdForm}>
+              <form onSubmit={siteIdForm.handleSubmit(handleSiteIdSubmit)} className="space-y-4">
+                <FormField
+                  control={siteIdForm.control}
+                  name="siteId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Site ID</FormLabel>
+                      <FormControl>
+                        <Input 
+                          placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" 
+                          data-testid="input-wizard-wix-siteid"
+                          {...field} 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <div className="flex justify-end">
+                  <Button type="submit" data-testid="button-wizard-next-wix-intro">
+                    次へ
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                </div>
+              </form>
+            </Form>
+          </div>
+        )}
+
+        {step === "step1" && (
+          <div className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm">1</span>
+                  APIキーを作成
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                <p>WIX開発者センターでAPIキーを作成します：</p>
+                <ol className="list-decimal pl-5 space-y-2 text-muted-foreground">
+                  <li>下のボタンからWIX開発者センターを開く</li>
+                  <li>サイトダッシュボード→「設定」→「APIキー」</li>
+                  <li>「APIキーを生成」をクリック</li>
+                  <li>名前を入力（例: 受注管理）</li>
+                  <li>以下の権限を選択：
+                    <ul className="list-disc pl-5 mt-1">
+                      <li><code className="bg-muted px-1 rounded">Wix Stores - 注文を読む</code></li>
+                      <li><code className="bg-muted px-1 rounded">Wix Stores - 注文を管理</code></li>
+                    </ul>
+                  </li>
+                  <li>「保存」してトークンをコピー</li>
+                </ol>
+
+                <Button variant="outline" className="w-full" asChild>
+                  <a href="https://manage.wix.com/account/api-keys" target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="mr-2 h-4 w-4" />
+                    WIX APIキー設定を開く
+                  </a>
+                </Button>
+              </CardContent>
+            </Card>
+
+            <div className="flex justify-between">
+              <Button variant="outline" onClick={() => setStep("intro")} data-testid="button-wizard-back-wix-step1">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                戻る
+              </Button>
+              <Button onClick={() => setStep("step2")} data-testid="button-wizard-next-wix-step1">
+                完了したので次へ
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {step === "step2" && (
+          <div className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm">2</span>
+                  Access Tokenを入力
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-sm text-muted-foreground">
+                作成したAPIキーのトークンを入力してください
+              </CardContent>
+            </Card>
+
+            <Form {...tokenForm}>
+              <form onSubmit={tokenForm.handleSubmit(handleTokenSubmit)} className="space-y-4">
+                <FormField
+                  control={tokenForm.control}
+                  name="accessToken"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Access Token</FormLabel>
+                      <FormControl>
+                        <Input 
+                          type="password"
+                          placeholder="IST.xxx..." 
+                          data-testid="input-wizard-wix-token"
+                          {...field} 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <div className="flex justify-between">
+                  <Button variant="outline" type="button" onClick={() => setStep("step1")} data-testid="button-wizard-back-wix-step2">
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    戻る
+                  </Button>
+                  <Button 
+                    type="submit" 
+                    disabled={saveCredentialsMutation.isPending}
+                    data-testid="button-wizard-verify-wix"
+                  >
+                    {saveCredentialsMutation.isPending ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : null}
+                    接続をテスト
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                </div>
+              </form>
+            </Form>
+          </div>
+        )}
+
+        {step === "verify" && (
+          <div className="flex flex-col items-center justify-center py-8 space-y-4">
+            <Loader2 className="h-12 w-12 animate-spin text-primary" />
+            <p className="text-lg font-medium">接続を確認中...</p>
+          </div>
+        )}
+
+        {step === "complete" && (
+          <div className="flex flex-col items-center justify-center py-8 space-y-4">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-green-100 dark:bg-green-900">
+              <CheckCircle2 className="h-8 w-8 text-green-600 dark:text-green-400" />
+            </div>
+            <p className="text-lg font-medium">接続が完了しました</p>
+            <p className="text-sm text-muted-foreground text-center">
+              WIXストアとの連携が正常に設定されました。
+            </p>
+            <Button onClick={handleClose} data-testid="button-wizard-complete-wix">
+              完了
+            </Button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const amazonStep1Schema = z.object({
+  sellerId: z.string().min(10, "有効なSeller ID（Aで始まる）を入力してください"),
+});
+
+const amazonStep2Schema = z.object({
+  clientId: z.string().min(1, "Client IDを入力してください"),
+  clientSecret: z.string().min(1, "Client Secretを入力してください"),
+});
+
+const amazonStep3Schema = z.object({
+  awsAccessKeyId: z.string().min(16, "有効なAWS Access Key IDを入力してください"),
+  awsSecretAccessKey: z.string().min(1, "AWS Secret Access Keyを入力してください"),
+});
+
+const amazonStep4Schema = z.object({
+  refreshToken: z.string().min(1, "Refresh Tokenを入力してください"),
+});
+
+function AmazonWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
+  const [step, setStep] = useState<"intro" | "step1" | "step2" | "step3" | "step4" | "verify" | "complete">("intro");
+  const [credentials, setCredentials] = useState({
+    sellerId: "",
+    clientId: "",
+    clientSecret: "",
+    awsAccessKeyId: "",
+    awsSecretAccessKey: "",
+    refreshToken: "",
+  });
+  const { toast } = useToast();
+
+  const platform = store.platform as "amazon_jp" | "amazon_us";
+  const marketplaceName = platform === "amazon_jp" ? "Amazon.co.jp" : "Amazon.com";
+  const sellerCentralUrl = platform === "amazon_jp" 
+    ? "https://sellercentral.amazon.co.jp" 
+    : "https://sellercentral.amazon.com";
+
+  const step1Form = useForm({
+    resolver: zodResolver(amazonStep1Schema),
+    defaultValues: { sellerId: "" },
+  });
+
+  const step2Form = useForm({
+    resolver: zodResolver(amazonStep2Schema),
+    defaultValues: { clientId: "", clientSecret: "" },
+  });
+
+  const step3Form = useForm({
+    resolver: zodResolver(amazonStep3Schema),
+    defaultValues: { awsAccessKeyId: "", awsSecretAccessKey: "" },
+  });
+
+  const step4Form = useForm({
+    resolver: zodResolver(amazonStep4Schema),
+    defaultValues: { refreshToken: "" },
+  });
+
+  const saveCredentialsMutation = useMutation({
+    mutationFn: async (creds: typeof credentials) => {
+      return apiRequest("PUT", `/api/stores/${store.id}/credentials`, { credentials: creds });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+    },
+  });
+
+  const testConnectionMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("POST", `/api/stores/${store.id}/test-connection`);
+    },
+  });
+
+  const handleStep1Submit = (data: { sellerId: string }) => {
+    setCredentials(prev => ({ ...prev, sellerId: data.sellerId }));
+    setStep("step1");
+  };
+
+  const handleStep2Submit = (data: { clientId: string; clientSecret: string }) => {
+    setCredentials(prev => ({ ...prev, ...data }));
+    setStep("step2");
+  };
+
+  const handleStep3Submit = (data: { awsAccessKeyId: string; awsSecretAccessKey: string }) => {
+    setCredentials(prev => ({ ...prev, ...data }));
+    setStep("step3");
+  };
+
+  const handleStep4Submit = async (data: { refreshToken: string }) => {
+    const finalCredentials = { ...credentials, refreshToken: data.refreshToken };
+    setCredentials(finalCredentials);
+    setStep("verify");
+
+    try {
+      await saveCredentialsMutation.mutateAsync(finalCredentials);
+      await testConnectionMutation.mutateAsync();
+      setStep("complete");
+      
+      toast({
+        title: "接続成功",
+        description: `${marketplaceName}との接続が完了しました`,
+      });
+    } catch (error) {
+      setStep("step4");
+      toast({
+        title: "接続エラー",
+        description: "認証情報を確認してください",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const getProgress = () => {
+    switch (step) {
+      case "intro": return 0;
+      case "step1": return 20;
+      case "step2": return 40;
+      case "step3": return 60;
+      case "step4": return 80;
+      case "verify": return 95;
+      case "complete": return 100;
+      default: return 0;
+    }
+  };
+
+  const handleClose = () => {
+    onOpenChange(false);
+    setTimeout(() => {
+      setStep("intro");
+      setCredentials({
+        sellerId: "",
+        clientId: "",
+        clientSecret: "",
+        awsAccessKeyId: "",
+        awsSecretAccessKey: "",
+        refreshToken: "",
+      });
+      step1Form.reset();
+      step2Form.reset();
+      step3Form.reset();
+      step4Form.reset();
+    }, 300);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleClose}>
+      <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <SiAmazon className={`h-5 w-5 ${platform === "amazon_jp" ? "text-orange-500" : "text-blue-500"}`} />
+            {marketplaceName} 接続ウィザード
+          </DialogTitle>
+          <DialogDescription>
+            ステップに沿って設定を進めてください（約30分〜1時間）
+          </DialogDescription>
+        </DialogHeader>
+
+        <Progress value={getProgress()} className="mb-4" />
+
+        {step === "intro" && (
+          <div className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Seller IDを確認</CardTitle>
+                <CardDescription>
+                  まずSeller CentralでSeller IDを確認します
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                <ol className="list-decimal pl-5 space-y-2 text-muted-foreground">
+                  <li>Seller Centralにログイン</li>
+                  <li>右上のアカウント名をクリック</li>
+                  <li>「出品用アカウント情報」を選択</li>
+                  <li>「出品者トークン」がSeller ID</li>
+                </ol>
+                <Button variant="outline" className="w-full" asChild>
+                  <a href={sellerCentralUrl} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="mr-2 h-4 w-4" />
+                    Seller Centralを開く
+                  </a>
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Form {...step1Form}>
+              <form onSubmit={step1Form.handleSubmit(handleStep1Submit)} className="space-y-4">
+                <FormField
+                  control={step1Form.control}
+                  name="sellerId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Seller ID</FormLabel>
+                      <FormControl>
+                        <Input 
+                          placeholder="A1BC2DEF3GH..." 
+                          data-testid="input-wizard-amazon-sellerid"
+                          {...field} 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <div className="flex justify-end">
+                  <Button type="submit" data-testid="button-wizard-next-amazon-intro">
+                    次へ
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                </div>
+              </form>
+            </Form>
+          </div>
+        )}
+
+        {step === "step1" && (
+          <div className="space-y-4">
+            <Alert>
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>開発者登録が必要です</AlertTitle>
+              <AlertDescription>
+                Amazon SP-APIを使用するには、Seller Centralで開発者登録とアプリ作成が必要です。
+                初回は審査に5〜10営業日かかる場合があります。
+              </AlertDescription>
+            </Alert>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm">1</span>
+                  LWA認証情報を取得
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                <ol className="list-decimal pl-5 space-y-2 text-muted-foreground">
+                  <li>Seller Central→「アプリとサービス」→「アプリ開発」</li>
+                  <li>開発者として登録（未登録の場合）</li>
+                  <li>「アプリを追加」でSP APIアプリを作成</li>
+                  <li>作成後、「LWA認証情報を表示」でClient ID/Secretを確認</li>
+                </ol>
+                <Button variant="outline" className="w-full" asChild>
+                  <a href={`${sellerCentralUrl}/apps/manage`} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="mr-2 h-4 w-4" />
+                    アプリ管理画面を開く
+                  </a>
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Form {...step2Form}>
+              <form onSubmit={step2Form.handleSubmit(handleStep2Submit)} className="space-y-4">
+                <FormField
+                  control={step2Form.control}
+                  name="clientId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>LWA Client ID</FormLabel>
+                      <FormControl>
+                        <Input 
+                          placeholder="amzn1.application-oa2-client.xxx" 
+                          data-testid="input-wizard-amazon-clientid"
+                          {...field} 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={step2Form.control}
+                  name="clientSecret"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>LWA Client Secret</FormLabel>
+                      <FormControl>
+                        <Input 
+                          type="password"
+                          placeholder="xxxxxxxxxx" 
+                          data-testid="input-wizard-amazon-clientsecret"
+                          {...field} 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <div className="flex justify-between">
+                  <Button variant="outline" type="button" onClick={() => setStep("intro")} data-testid="button-wizard-back-amazon-step1">
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    戻る
+                  </Button>
+                  <Button type="submit" data-testid="button-wizard-next-amazon-step1">
+                    次へ
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                </div>
+              </form>
+            </Form>
+          </div>
+        )}
+
+        {step === "step2" && (
+          <div className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm">2</span>
+                  AWS認証情報を取得
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                <ol className="list-decimal pl-5 space-y-2 text-muted-foreground">
+                  <li>AWSコンソールにログイン</li>
+                  <li>IAM→ユーザー→ユーザーを作成</li>
+                  <li>「アクセスキー」を作成してKey ID/Secret Keyを保存</li>
+                  <li>SP-API用のポリシーをアタッチ</li>
+                </ol>
+                <Button variant="outline" className="w-full" asChild>
+                  <a href="https://console.aws.amazon.com/iam" target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="mr-2 h-4 w-4" />
+                    AWS IAMコンソールを開く
+                  </a>
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Form {...step3Form}>
+              <form onSubmit={step3Form.handleSubmit(handleStep3Submit)} className="space-y-4">
+                <FormField
+                  control={step3Form.control}
+                  name="awsAccessKeyId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>AWS Access Key ID</FormLabel>
+                      <FormControl>
+                        <Input 
+                          placeholder="AKIAxxxxxxxx" 
+                          data-testid="input-wizard-amazon-awskey"
+                          {...field} 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={step3Form.control}
+                  name="awsSecretAccessKey"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>AWS Secret Access Key</FormLabel>
+                      <FormControl>
+                        <Input 
+                          type="password"
+                          placeholder="xxxxxxxxxx" 
+                          data-testid="input-wizard-amazon-awssecret"
+                          {...field} 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <div className="flex justify-between">
+                  <Button variant="outline" type="button" onClick={() => setStep("step1")} data-testid="button-wizard-back-amazon-step2">
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    戻る
+                  </Button>
+                  <Button type="submit" data-testid="button-wizard-next-amazon-step2">
+                    次へ
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                </div>
+              </form>
+            </Form>
+          </div>
+        )}
+
+        {step === "step3" && (
+          <div className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm">3</span>
+                  Refresh Tokenを取得
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                <ol className="list-decimal pl-5 space-y-2 text-muted-foreground">
+                  <li>Seller Centralの「アプリ開発」でアプリを選択</li>
+                  <li>「アプリを承認」をクリック</li>
+                  <li>権限を確認して「承認」</li>
+                  <li>表示されるRefresh Tokenをコピー</li>
+                </ol>
+                <Alert>
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>
+                    Refresh Tokenは一度しか表示されません。必ずコピーしてください。
+                  </AlertDescription>
+                </Alert>
+              </CardContent>
+            </Card>
+
+            <Form {...step4Form}>
+              <form onSubmit={step4Form.handleSubmit(handleStep4Submit)} className="space-y-4">
+                <FormField
+                  control={step4Form.control}
+                  name="refreshToken"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Refresh Token</FormLabel>
+                      <FormControl>
+                        <Input 
+                          type="password"
+                          placeholder="Atzr|xxx..." 
+                          data-testid="input-wizard-amazon-refreshtoken"
+                          {...field} 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <div className="flex justify-between">
+                  <Button variant="outline" type="button" onClick={() => setStep("step2")} data-testid="button-wizard-back-amazon-step3">
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    戻る
+                  </Button>
+                  <Button 
+                    type="submit" 
+                    disabled={saveCredentialsMutation.isPending}
+                    data-testid="button-wizard-verify-amazon"
+                  >
+                    {saveCredentialsMutation.isPending ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : null}
+                    接続をテスト
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                </div>
+              </form>
+            </Form>
+          </div>
+        )}
+
+        {step === "verify" && (
+          <div className="flex flex-col items-center justify-center py-8 space-y-4">
+            <Loader2 className="h-12 w-12 animate-spin text-primary" />
+            <p className="text-lg font-medium">接続を確認中...</p>
+          </div>
+        )}
+
+        {step === "complete" && (
+          <div className="flex flex-col items-center justify-center py-8 space-y-4">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-green-100 dark:bg-green-900">
+              <CheckCircle2 className="h-8 w-8 text-green-600 dark:text-green-400" />
+            </div>
+            <p className="text-lg font-medium">接続が完了しました</p>
+            <p className="text-sm text-muted-foreground text-center">
+              {marketplaceName}との連携が正常に設定されました。
+            </p>
+            <Button onClick={handleClose} data-testid="button-wizard-complete-amazon">
+              完了
+            </Button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

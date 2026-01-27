@@ -46,6 +46,7 @@ import { z } from "zod";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { formatJapaneseDate } from "@/lib/format";
 import { StoreSettingsDialog } from "@/components/store-settings-dialog";
+import { ConnectionWizard } from "@/components/connection-wizard";
 import type { StoreWithConnection, PlatformType } from "@shared/schema";
 
 const platformInfo = {
@@ -88,6 +89,7 @@ export default function Connections() {
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [settingsDialogOpen, setSettingsDialogOpen] = useState(false);
+  const [wizardOpen, setWizardOpen] = useState(false);
   const [selectedStore, setSelectedStore] = useState<StoreWithConnection | null>(null);
   const { toast } = useToast();
 
@@ -218,6 +220,11 @@ export default function Connections() {
     setSettingsDialogOpen(true);
   };
 
+  const openWizard = (store: StoreWithConnection) => {
+    setSelectedStore(store);
+    setWizardOpen(true);
+  };
+
   if (isLoading) {
     return <ConnectionsSkeleton />;
   }
@@ -326,11 +333,11 @@ export default function Connections() {
                     ) : (
                       <Button
                         size="sm"
-                        onClick={() => openSettingsDialog(store)}
+                        onClick={() => openWizard(store)}
                         data-testid={`button-connect-${store.id}`}
                       >
                         <ExternalLink className="mr-2 h-3 w-3" />
-                        接続する
+                        接続ウィザード
                       </Button>
                     )}
                     <Button
@@ -482,6 +489,14 @@ export default function Connections() {
           store={selectedStore}
           open={settingsDialogOpen}
           onOpenChange={setSettingsDialogOpen}
+        />
+      )}
+
+      {selectedStore && (
+        <ConnectionWizard
+          store={selectedStore}
+          open={wizardOpen}
+          onOpenChange={setWizardOpen}
         />
       )}
     </div>
