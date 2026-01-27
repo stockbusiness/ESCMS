@@ -80,6 +80,8 @@ export interface IStorage {
   // Users
   getAllUsers(): Promise<User[]>;
   getUser(id: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  createUser(data: { email: string; password: string; firstName: string; lastName: string }): Promise<User>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -426,6 +428,23 @@ export class DatabaseStorage implements IStorage {
       where: eq(users.id, id),
     });
     return result || undefined;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const result = await db.query.users.findFirst({
+      where: eq(users.email, email.toLowerCase()),
+    });
+    return result || undefined;
+  }
+
+  async createUser(data: { email: string; password: string; firstName: string; lastName: string }): Promise<User> {
+    const [newUser] = await db.insert(users).values({
+      email: data.email.toLowerCase(),
+      password: data.password,
+      firstName: data.firstName,
+      lastName: data.lastName,
+    }).returning();
+    return newUser;
   }
 }
 

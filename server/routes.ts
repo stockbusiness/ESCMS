@@ -568,6 +568,46 @@ export async function registerRoutes(
     }
   });
 
+  // Create user (system admin only)
+  app.post("/api/admin/users", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const { email, password, firstName, lastName }: { email: string; password: string; firstName: string; lastName: string } = req.body;
+      
+      if (!email || !password || !firstName || !lastName) {
+        return res.status(400).json({ error: "全ての項目を入力してください" });
+      }
+
+      if (password.length < 8) {
+        return res.status(400).json({ error: "パスワードは8文字以上にしてください" });
+      }
+
+      // Check if user already exists
+      const existingUser = await storage.getUserByEmail(email.toLowerCase());
+      if (existingUser) {
+        return res.status(400).json({ error: "このメールアドレスは既に登録されています" });
+      }
+
+      // Hash password
+      const bcrypt = await import("bcrypt");
+      const hashedPassword = await bcrypt.hash(password, 10);
+
+      // Create user
+      const newUser = await storage.createUser({
+        email: email.toLowerCase(),
+        password: hashedPassword,
+        firstName,
+        lastName,
+      });
+
+      // Return user without password
+      const { password: _, ...userWithoutPassword } = newUser;
+      res.status(201).json(userWithoutPassword);
+    } catch (error) {
+      console.error("Failed to create user:", error);
+      res.status(500).json({ error: "ユーザーの作成に失敗しました" });
+    }
+  });
+
   // Get current user's organizations/memberships
   app.get("/api/user/organizations", requireAuth, async (req, res) => {
     try {

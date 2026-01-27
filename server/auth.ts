@@ -65,62 +65,12 @@ export function setupAuth(app: Express) {
 }
 
 export function registerAuthRoutes(app: Express) {
-  // Register new user
+  // Register new user - DISABLED for external users
+  // Users must be created by system administrators through the admin panel
   app.post("/api/auth/register", async (req, res) => {
-    try {
-      const parsed = registerSchema.safeParse(req.body);
-      if (!parsed.success) {
-        return res.status(400).json({ 
-          error: "入力内容を確認してください",
-          details: parsed.error.flatten().fieldErrors 
-        });
-      }
-
-      const { email, password, firstName, lastName } = parsed.data;
-
-      // Check if user already exists
-      const existingUser = await db.query.users.findFirst({
-        where: eq(users.email, email.toLowerCase()),
-      });
-
-      if (existingUser) {
-        return res.status(400).json({ error: "このメールアドレスは既に登録されています" });
-      }
-
-      // Hash password
-      const hashedPassword = await bcrypt.hash(password, SALT_ROUNDS);
-
-      // Create user
-      const [newUser] = await db.insert(users).values({
-        email: email.toLowerCase(),
-        password: hashedPassword,
-        firstName,
-        lastName,
-      }).returning();
-
-      // Regenerate session to prevent session fixation
-      req.session.regenerate((err) => {
-        if (err) {
-          console.error("Session regeneration error:", err);
-          return res.status(500).json({ error: "登録に失敗しました" });
-        }
-        
-        req.session.userId = newUser.id;
-        req.session.save((saveErr) => {
-          if (saveErr) {
-            console.error("Session save error:", saveErr);
-            return res.status(500).json({ error: "登録に失敗しました" });
-          }
-          
-          // Return user without password
-          const { password: _, ...userWithoutPassword } = newUser;
-          res.status(201).json(userWithoutPassword);
-        });
-      });
-    } catch (error) {
-      console.error("Registration error:", error);
-      res.status(500).json({ error: "登録に失敗しました" });
-    }
+    return res.status(403).json({ 
+      error: "新規登録は無効になっています。管理者にお問い合わせください。" 
+    });
   });
 
   // Login
