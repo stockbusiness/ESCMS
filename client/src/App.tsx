@@ -16,6 +16,7 @@ import Connections from "@/pages/connections";
 import Shipments from "@/pages/shipments";
 import SyncLogs from "@/pages/sync-logs";
 import Admin from "@/pages/admin";
+import Settings from "@/pages/settings";
 import AuthPage from "@/pages/auth";
 import NotFound from "@/pages/not-found";
 
@@ -29,6 +30,7 @@ function Router() {
       <Route path="/shipments" component={Shipments} />
       <Route path="/logs" component={SyncLogs} />
       <Route path="/admin" component={Admin} />
+      <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>
   );

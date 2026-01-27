@@ -13,7 +13,7 @@ import {
   type User, type UserRole,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, sql, gte, count } from "drizzle-orm";
+import { eq, desc, and, sql, gte, lte, count, inArray } from "drizzle-orm";
 
 export interface IStorage {
   // Stores
@@ -29,10 +29,19 @@ export interface IStorage {
   updateConnectionLastSyncAt(storeId: string): Promise<Connection | undefined>;
 
   // Orders
-  getOrders(filters?: { platform?: string; search?: string }): Promise<Order[]>;
+  getOrders(filters?: { 
+    platform?: string; 
+    search?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    minAmount?: number;
+    maxAmount?: number;
+    status?: string;
+  }): Promise<Order[]>;
   getOrder(id: string): Promise<OrderWithItems | undefined>;
   createOrder(order: InsertOrder): Promise<Order>;
   updateOrderStatus(id: string, status: string): Promise<Order | undefined>;
+  updateOrderStatusBulk(ids: string[], status: string): Promise<number>;
 
   // Order Items
   createOrderItems(items: InsertOrderItem[]): Promise<OrderItem[]>;
@@ -60,6 +69,12 @@ export interface IStorage {
     stores: Store[];
     recentLogs: SyncLog[];
   }>;
+
+  getDashboardChartData(): Promise<{
+    date: string;
+    orders: number;
+    revenue: number;
+  }[]>;
 
   // Organizations
   getOrganizations(): Promise<Organization[]>;
@@ -153,7 +168,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Orders
-  async getOrders(filters?: { platform?: string; search?: string }): Promise<Order[]> {
+  async getOrders(filters?: { 
+    platform?: string; 
+    search?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    minAmount?: number;
+    maxAmount?: number;
+    status?: string;
+  }): Promise<Order[]> {
     const conditions: any[] = [];
     
     // Apply platform filter
@@ -167,6 +190,29 @@ export class DatabaseStorage implements IStorage {
       conditions.push(
         sql`(LOWER(${orders.externalOrderId}) LIKE ${searchTerm} OR LOWER(${orders.customerName}) LIKE ${searchTerm})`
       );
+    }
+
+    // Apply date range filter
+    if (filters?.dateFrom) {
+      conditions.push(gte(orders.orderDate, new Date(filters.dateFrom)));
+    }
+    if (filters?.dateTo) {
+      const endDate = new Date(filters.dateTo);
+      endDate.setHours(23, 59, 59, 999);
+      conditions.push(lte(orders.orderDate, endDate));
+    }
+
+    // Apply amount range filter
+    if (filters?.minAmount !== undefined && filters.minAmount > 0) {
+      conditions.push(gte(orders.totalAmount, String(filters.minAmount)));
+    }
+    if (filters?.maxAmount !== undefined && filters.maxAmount > 0) {
+      conditions.push(lte(orders.totalAmount, String(filters.maxAmount)));
+    }
+
+    // Apply status filter
+    if (filters?.status && filters.status !== "all") {
+      conditions.push(eq(orders.status, filters.status));
     }
     
     if (conditions.length > 0) {
@@ -209,6 +255,15 @@ export class DatabaseStorage implements IStorage {
       .where(eq(orders.id, id))
       .returning();
     return updated || undefined;
+  }
+
+  async updateOrderStatusBulk(ids: string[], status: string): Promise<number> {
+    if (ids.length === 0) return 0;
+    const result = await db
+      .update(orders)
+      .set({ status: status as any, updatedAt: new Date() })
+      .where(inArray(orders.id, ids));
+    return ids.length;
   }
 
   // Order Items
@@ -307,6 +362,41 @@ export class DatabaseStorage implements IStorage {
       stores: storesList,
       recentLogs: recentLogsList,
     };
+  }
+
+  async getDashboardChartData(): Promise<{ date: string; orders: number; revenue: number }[]> {
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    thirtyDaysAgo.setHours(0, 0, 0, 0);
+
+    const ordersData = await db
+      .select()
+      .from(orders)
+      .where(gte(orders.orderDate, thirtyDaysAgo))
+      .orderBy(orders.orderDate);
+
+    const dailyData: Record<string, { orders: number; revenue: number }> = {};
+
+    for (let i = 0; i < 30; i++) {
+      const date = new Date();
+      date.setDate(date.getDate() - (29 - i));
+      const dateStr = date.toISOString().split("T")[0];
+      dailyData[dateStr] = { orders: 0, revenue: 0 };
+    }
+
+    for (const order of ordersData) {
+      const dateStr = new Date(order.orderDate).toISOString().split("T")[0];
+      if (dailyData[dateStr]) {
+        dailyData[dateStr].orders++;
+        dailyData[dateStr].revenue += parseFloat(order.totalAmount);
+      }
+    }
+
+    return Object.entries(dailyData).map(([date, data]) => ({
+      date,
+      orders: data.orders,
+      revenue: Math.round(data.revenue),
+    }));
   }
 
   // Organizations

@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ShoppingCart, Truck, AlertCircle, CheckCircle, Package, TrendingUp } from "lucide-react";
+import { ShoppingCart, Truck, AlertCircle, CheckCircle, Package, TrendingUp, BarChart3 } from "lucide-react";
 import { PlatformBadge, StatusBadge } from "@/components/status-badge";
-import { formatCurrency, formatShortDate } from "@/lib/format";
+import { formatCurrency } from "@/lib/format";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
 import type { Order, Store, SyncLog } from "@shared/schema";
 
 interface DashboardStats {
@@ -19,14 +20,38 @@ interface DashboardStats {
   recentLogs: SyncLog[];
 }
 
+interface ChartDataPoint {
+  date: string;
+  orders: number;
+  revenue: number;
+}
+
 export default function Dashboard() {
   const { data: stats, isLoading } = useQuery<DashboardStats>({
     queryKey: ["/api/dashboard/stats"],
   });
 
+  const { data: chartData, isLoading: isChartLoading } = useQuery<ChartDataPoint[]>({
+    queryKey: ["/api/dashboard/chart"],
+  });
+
   if (isLoading) {
     return <DashboardSkeleton />;
   }
+
+  const formatDate = (dateStr: string) => {
+    const date = new Date(dateStr);
+    return `${date.getMonth() + 1}/${date.getDate()}`;
+  };
+
+  const formatYen = (value: number) => {
+    if (value >= 1000000) {
+      return `¥${(value / 1000000).toFixed(1)}M`;
+    } else if (value >= 1000) {
+      return `¥${(value / 1000).toFixed(0)}K`;
+    }
+    return `¥${value}`;
+  };
 
   return (
     <div className="p-6 space-y-6">
@@ -93,6 +118,121 @@ export default function Dashboard() {
             <p className="text-xs text-muted-foreground">
               全店舗合計
             </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <BarChart3 className="h-4 w-4" />
+              売上推移（過去30日）
+            </CardTitle>
+            <CardDescription>日別の売上金額</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {isChartLoading ? (
+              <Skeleton className="h-[250px] w-full" />
+            ) : chartData && chartData.length > 0 ? (
+              <div className="h-[250px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={chartData}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                    <XAxis 
+                      dataKey="date" 
+                      tickFormatter={formatDate}
+                      tick={{ fontSize: 11 }}
+                      className="text-muted-foreground"
+                      tickLine={false}
+                      interval="preserveStartEnd"
+                    />
+                    <YAxis 
+                      tickFormatter={formatYen}
+                      tick={{ fontSize: 11 }}
+                      className="text-muted-foreground"
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <Tooltip 
+                      formatter={(value: number) => [`¥${value.toLocaleString()}`, "売上"]}
+                      labelFormatter={(label: string) => `${new Date(label).toLocaleDateString("ja-JP")}`}
+                      contentStyle={{
+                        backgroundColor: "hsl(var(--card))",
+                        border: "1px solid hsl(var(--border))",
+                        borderRadius: "8px",
+                      }}
+                    />
+                    <Bar dataKey="revenue" fill="hsl(var(--primary))" radius={[2, 2, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center py-12 text-center">
+                <BarChart3 className="h-12 w-12 text-muted-foreground/50 mb-3" />
+                <p className="text-sm text-muted-foreground">データがありません</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <TrendingUp className="h-4 w-4" />
+              注文数推移（過去30日）
+            </CardTitle>
+            <CardDescription>日別の注文件数</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {isChartLoading ? (
+              <Skeleton className="h-[250px] w-full" />
+            ) : chartData && chartData.length > 0 ? (
+              <div className="h-[250px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={chartData}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                    <XAxis 
+                      dataKey="date" 
+                      tickFormatter={formatDate}
+                      tick={{ fontSize: 11 }}
+                      className="text-muted-foreground"
+                      tickLine={false}
+                      interval="preserveStartEnd"
+                    />
+                    <YAxis 
+                      tick={{ fontSize: 11 }}
+                      className="text-muted-foreground"
+                      tickLine={false}
+                      axisLine={false}
+                      allowDecimals={false}
+                    />
+                    <Tooltip 
+                      formatter={(value: number) => [`${value}件`, "注文数"]}
+                      labelFormatter={(label: string) => `${new Date(label).toLocaleDateString("ja-JP")}`}
+                      contentStyle={{
+                        backgroundColor: "hsl(var(--card))",
+                        border: "1px solid hsl(var(--border))",
+                        borderRadius: "8px",
+                      }}
+                    />
+                    <Line 
+                      type="monotone" 
+                      dataKey="orders" 
+                      stroke="hsl(var(--primary))" 
+                      strokeWidth={2}
+                      dot={false}
+                      activeDot={{ r: 4, fill: "hsl(var(--primary))" }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center py-12 text-center">
+                <TrendingUp className="h-12 w-12 text-muted-foreground/50 mb-3" />
+                <p className="text-sm text-muted-foreground">データがありません</p>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -211,6 +351,19 @@ function DashboardSkeleton() {
             <CardContent>
               <Skeleton className="h-8 w-16" />
               <Skeleton className="h-3 w-24 mt-2" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        {[...Array(2)].map((_, i) => (
+          <Card key={i}>
+            <CardHeader>
+              <Skeleton className="h-5 w-32" />
+              <Skeleton className="h-3 w-48" />
+            </CardHeader>
+            <CardContent>
+              <Skeleton className="h-[250px] w-full" />
             </CardContent>
           </Card>
         ))}

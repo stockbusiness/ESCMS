@@ -5,7 +5,7 @@ import bcrypt from "bcrypt";
 import { db } from "./db";
 import { users } from "@shared/schema";
 import { eq } from "drizzle-orm";
-import { registerSchema, loginSchema, type User } from "@shared/models/auth";
+import { registerSchema, loginSchema, changePasswordSchema, type User } from "@shared/models/auth";
 
 const PgSession = connectPgSimple(session);
 
@@ -44,7 +44,7 @@ export function setupAuth(app: Express) {
       cookie: {
         secure: process.env.NODE_ENV === "production",
         httpOnly: true,
-        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+        maxAge: 24 * 60 * 60 * 1000, // 24 hours
         sameSite: "lax",
       },
     })
@@ -146,6 +146,56 @@ export function registerAuthRoutes(app: Express) {
     // Exclude password from response
     const { password, ...userWithoutPassword } = req.user as User;
     res.json(userWithoutPassword);
+  });
+
+  // Change password
+  app.post("/api/auth/change-password", async (req, res) => {
+    if (!req.user) {
+      return res.status(401).json({ error: "認証が必要です" });
+    }
+
+    try {
+      const parsed = changePasswordSchema.safeParse(req.body);
+      if (!parsed.success) {
+        const errors = parsed.error.flatten();
+        const fieldError = Object.values(errors.fieldErrors).flat()[0];
+        const formError = errors.formErrors[0];
+        return res.status(400).json({ 
+          error: fieldError || formError || "入力内容を確認してください"
+        });
+      }
+
+      const { currentPassword, newPassword } = parsed.data;
+
+      // Get current user with password
+      const currentUser = req.user as User;
+      const user = await db.query.users.findFirst({
+        where: eq(users.id, currentUser.id),
+      });
+
+      if (!user) {
+        return res.status(404).json({ error: "ユーザーが見つかりません" });
+      }
+
+      // Verify current password
+      const isValid = await bcrypt.compare(currentPassword, user.password);
+      if (!isValid) {
+        return res.status(400).json({ error: "現在のパスワードが正しくありません" });
+      }
+
+      // Hash new password
+      const hashedPassword = await bcrypt.hash(newPassword, SALT_ROUNDS);
+
+      // Update password
+      await db.update(users)
+        .set({ password: hashedPassword, updatedAt: new Date() })
+        .where(eq(users.id, user.id));
+
+      res.json({ success: true, message: "パスワードを変更しました" });
+    } catch (error) {
+      console.error("Password change error:", error);
+      res.status(500).json({ error: "パスワードの変更に失敗しました" });
+    }
   });
 }
 

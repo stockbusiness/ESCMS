@@ -52,6 +52,11 @@ const settingsMenuItems = [
     url: "/logs",
     icon: History,
   },
+  {
+    title: "アカウント設定",
+    url: "/settings",
+    icon: Settings,
+  },
 ];
 
 export function AppSidebar() {

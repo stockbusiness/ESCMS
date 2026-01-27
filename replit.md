@@ -97,6 +97,7 @@ The system supports multi-tenant operation with role-based access:
 - `@radix-ui/*`: Accessible UI primitives
 - `react-hook-form` + `zod`: Form handling with validation
 - `date-fns`: Date formatting with Japanese locale support
+- `recharts`: Dashboard charts (sales and order trends)
 
 ## Documentation
 
@@ -109,3 +110,10 @@ The system supports multi-tenant operation with role-based access:
 - **接続テスト**: 店舗設定画面から「接続テスト」ボタンで認証情報の有効性を確認可能
 - **自動同期**: 15分間隔で全店舗の注文を自動同期
 - **出荷連携**: 出荷登録時に外部プラットフォームへ自動通知
+
+### Dashboard Features
+- **売上推移チャート**: 過去30日間の日別売上金額を棒グラフで表示
+- **注文数推移チャート**: 過去30日間の日別注文件数を折れ線グラフで表示
+- **統計カード**: 総受注数、未処理、出荷済み、総売上を表示
+- **最近の受注**: 直近5件の注文を一覧表示
+- **接続済み店舗**: ECプラットフォーム接続状況を表示

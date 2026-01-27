@@ -10,10 +10,24 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
-import { Eye, Truck, Search, ShoppingCart, RefreshCw } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { Eye, Truck, Search, ShoppingCart, RefreshCw, Download, CheckSquare, Filter, ChevronDown, X } from "lucide-react";
 import { PlatformBadge, StatusBadge } from "@/components/status-badge";
 import { StoreSelector } from "@/components/store-selector";
 import { ShipmentDialog } from "@/components/shipment-dialog";
@@ -22,27 +36,64 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Order, OrderStatus, PlatformType } from "@shared/schema";
 
+interface OrderFilters {
+  platform: string;
+  search: string;
+  dateFrom: string;
+  dateTo: string;
+  minAmount: string;
+  maxAmount: string;
+  status: string;
+}
+
+const defaultFilters: OrderFilters = {
+  platform: "all",
+  search: "",
+  dateFrom: "",
+  dateTo: "",
+  minAmount: "",
+  maxAmount: "",
+  status: "all",
+};
+
 export default function Orders() {
-  const [storeFilter, setStoreFilter] = useState("all");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [filters, setFilters] = useState<OrderFilters>(defaultFilters);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [shipmentDialogOpen, setShipmentDialogOpen] = useState(false);
+  const [selectedOrderIds, setSelectedOrderIds] = useState<Set<string>>(new Set());
+  const [bulkStatus, setBulkStatus] = useState<string>("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const { toast } = useToast();
 
   const buildOrdersUrl = () => {
     const params = new URLSearchParams();
-    if (storeFilter && storeFilter !== "all") {
-      params.set("platform", storeFilter);
+    if (filters.platform && filters.platform !== "all") {
+      params.set("platform", filters.platform);
     }
-    if (searchQuery) {
-      params.set("search", searchQuery);
+    if (filters.search) {
+      params.set("search", filters.search);
+    }
+    if (filters.dateFrom) {
+      params.set("dateFrom", filters.dateFrom);
+    }
+    if (filters.dateTo) {
+      params.set("dateTo", filters.dateTo);
+    }
+    if (filters.minAmount) {
+      params.set("minAmount", filters.minAmount);
+    }
+    if (filters.maxAmount) {
+      params.set("maxAmount", filters.maxAmount);
+    }
+    if (filters.status && filters.status !== "all") {
+      params.set("status", filters.status);
     }
     const queryString = params.toString();
     return queryString ? `/api/orders?${queryString}` : "/api/orders";
   };
 
   const { data: orders, isLoading, refetch } = useQuery<Order[]>({
-    queryKey: ["/api/orders", { platform: storeFilter, search: searchQuery }],
+    queryKey: ["/api/orders", filters],
     queryFn: async () => {
       const res = await fetch(buildOrdersUrl(), { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch orders");
@@ -72,6 +123,29 @@ export default function Orders() {
     },
   });
 
+  const bulkUpdateMutation = useMutation({
+    mutationFn: async ({ orderIds, status }: { orderIds: string[]; status: string }) => {
+      return apiRequest("POST", "/api/orders/bulk-status", { orderIds, status });
+    },
+    onSuccess: (_, { orderIds }) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/orders"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      setSelectedOrderIds(new Set());
+      setBulkStatus("");
+      toast({
+        title: "ステータス更新完了",
+        description: `${orderIds.length}件の注文を更新しました`,
+      });
+    },
+    onError: () => {
+      toast({
+        title: "エラー",
+        description: "ステータスの更新に失敗しました",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleShipmentSubmit = (orderId: string, data: { carrier: string; trackingNumber: string }) => {
     createShipmentMutation.mutate({ orderId, data });
   };
@@ -81,12 +155,68 @@ export default function Orders() {
     setShipmentDialogOpen(true);
   };
 
-  // Filtering is now done server-side via query parameters
   const filteredOrders = orders;
+
+  const handleExportCSV = () => {
+    const params = new URLSearchParams();
+    if (filters.platform && filters.platform !== "all") {
+      params.set("platform", filters.platform);
+    }
+    if (filters.search) {
+      params.set("search", filters.search);
+    }
+    const queryString = params.toString();
+    const url = queryString ? `/api/export/orders?${queryString}` : "/api/export/orders";
+    window.location.href = url;
+  };
+
+  const toggleOrderSelection = (orderId: string) => {
+    const newSelected = new Set(selectedOrderIds);
+    if (newSelected.has(orderId)) {
+      newSelected.delete(orderId);
+    } else {
+      newSelected.add(orderId);
+    }
+    setSelectedOrderIds(newSelected);
+  };
+
+  const toggleAllOrders = () => {
+    if (!filteredOrders) return;
+    if (selectedOrderIds.size === filteredOrders.length) {
+      setSelectedOrderIds(new Set());
+    } else {
+      setSelectedOrderIds(new Set(filteredOrders.map((o) => o.id)));
+    }
+  };
+
+  const handleBulkUpdate = () => {
+    if (selectedOrderIds.size === 0 || !bulkStatus) return;
+    bulkUpdateMutation.mutate({
+      orderIds: Array.from(selectedOrderIds),
+      status: bulkStatus,
+    });
+  };
+
+  const updateFilter = (key: keyof OrderFilters, value: string) => {
+    setFilters((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const clearFilters = () => {
+    setFilters(defaultFilters);
+  };
+
+  const hasActiveFilters = 
+    filters.dateFrom || 
+    filters.dateTo || 
+    filters.minAmount || 
+    filters.maxAmount || 
+    (filters.status && filters.status !== "all");
 
   if (isLoading) {
     return <OrdersSkeleton />;
   }
+
+  const allSelected = filteredOrders && filteredOrders.length > 0 && selectedOrderIds.size === filteredOrders.length;
 
   return (
     <div className="p-6 space-y-6">
@@ -95,32 +225,156 @@ export default function Orders() {
           <h1 className="text-2xl font-semibold">受注一覧</h1>
           <p className="text-muted-foreground">全ECプラットフォームの注文を管理</p>
         </div>
-        <Button variant="outline" onClick={() => refetch()} data-testid="button-refresh-orders">
-          <RefreshCw className="mr-2 h-4 w-4" />
-          更新
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={handleExportCSV} data-testid="button-export-orders">
+            <Download className="mr-2 h-4 w-4" />
+            CSV出力
+          </Button>
+          <Button variant="outline" onClick={() => refetch()} data-testid="button-refresh-orders">
+            <RefreshCw className="mr-2 h-4 w-4" />
+            更新
+          </Button>
+        </div>
       </div>
 
+      {selectedOrderIds.size > 0 && (
+        <Card className="bg-muted/50">
+          <CardContent className="py-3">
+            <div className="flex items-center justify-between gap-4 flex-wrap">
+              <div className="flex items-center gap-2">
+                <CheckSquare className="h-4 w-4" />
+                <span className="text-sm font-medium">{selectedOrderIds.size}件選択中</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Select value={bulkStatus} onValueChange={setBulkStatus}>
+                  <SelectTrigger className="w-[160px]" data-testid="select-bulk-status">
+                    <SelectValue placeholder="ステータスを選択" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="pending">保留中</SelectItem>
+                    <SelectItem value="processing">処理中</SelectItem>
+                    <SelectItem value="shipped">発送済み</SelectItem>
+                    <SelectItem value="cancelled">キャンセル</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button
+                  onClick={handleBulkUpdate}
+                  disabled={!bulkStatus || bulkUpdateMutation.isPending}
+                  data-testid="button-bulk-update"
+                >
+                  {bulkUpdateMutation.isPending ? "更新中..." : "一括更新"}
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => setSelectedOrderIds(new Set())}
+                  data-testid="button-clear-selection"
+                >
+                  選択解除
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
-        <CardHeader>
+        <CardHeader className="space-y-4">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4 flex-wrap">
-              <StoreSelector value={storeFilter} onValueChange={setStoreFilter} />
+              <StoreSelector value={filters.platform} onValueChange={(v) => updateFilter("platform", v)} />
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   placeholder="注文番号・顧客名で検索..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  value={filters.search}
+                  onChange={(e) => updateFilter("search", e.target.value)}
                   className="pl-10 w-[250px]"
                   data-testid="input-search-orders"
                 />
               </div>
+              <Collapsible open={filtersOpen} onOpenChange={setFiltersOpen}>
+                <CollapsibleTrigger asChild>
+                  <Button variant="outline" size="sm" data-testid="button-toggle-filters">
+                    <Filter className="mr-2 h-4 w-4" />
+                    詳細フィルター
+                    {hasActiveFilters && (
+                      <span className="ml-2 h-2 w-2 rounded-full bg-primary" />
+                    )}
+                    <ChevronDown className={`ml-2 h-4 w-4 transition-transform ${filtersOpen ? "rotate-180" : ""}`} />
+                  </Button>
+                </CollapsibleTrigger>
+              </Collapsible>
             </div>
             <p className="text-sm text-muted-foreground">
               {filteredOrders?.length ?? 0}件の注文
             </p>
           </div>
+
+          <Collapsible open={filtersOpen} onOpenChange={setFiltersOpen}>
+            <CollapsibleContent>
+              <div className="grid gap-4 pt-4 border-t sm:grid-cols-2 lg:grid-cols-4">
+                <div className="space-y-2">
+                  <Label>注文日（開始）</Label>
+                  <Input
+                    type="date"
+                    value={filters.dateFrom}
+                    onChange={(e) => updateFilter("dateFrom", e.target.value)}
+                    data-testid="input-date-from"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>注文日（終了）</Label>
+                  <Input
+                    type="date"
+                    value={filters.dateTo}
+                    onChange={(e) => updateFilter("dateTo", e.target.value)}
+                    data-testid="input-date-to"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>金額（最小）</Label>
+                  <Input
+                    type="number"
+                    placeholder="0"
+                    value={filters.minAmount}
+                    onChange={(e) => updateFilter("minAmount", e.target.value)}
+                    data-testid="input-min-amount"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>金額（最大）</Label>
+                  <Input
+                    type="number"
+                    placeholder="制限なし"
+                    value={filters.maxAmount}
+                    onChange={(e) => updateFilter("maxAmount", e.target.value)}
+                    data-testid="input-max-amount"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>ステータス</Label>
+                  <Select value={filters.status} onValueChange={(v) => updateFilter("status", v)}>
+                    <SelectTrigger data-testid="select-status-filter">
+                      <SelectValue placeholder="すべて" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">すべて</SelectItem>
+                      <SelectItem value="pending">保留中</SelectItem>
+                      <SelectItem value="processing">処理中</SelectItem>
+                      <SelectItem value="shipped">発送済み</SelectItem>
+                      <SelectItem value="cancelled">キャンセル</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex items-end">
+                  <Button variant="ghost" onClick={clearFilters} data-testid="button-clear-filters">
+                    <X className="mr-2 h-4 w-4" />
+                    フィルターをクリア
+                  </Button>
+                </div>
+              </div>
+            </CollapsibleContent>
+          </Collapsible>
         </CardHeader>
         <CardContent>
           {filteredOrders && filteredOrders.length > 0 ? (
@@ -128,6 +382,13 @@ export default function Orders() {
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead className="w-[40px]">
+                      <Checkbox
+                        checked={allSelected}
+                        onCheckedChange={toggleAllOrders}
+                        data-testid="checkbox-select-all"
+                      />
+                    </TableHead>
                     <TableHead className="font-semibold">注文番号</TableHead>
                     <TableHead className="font-semibold">EC</TableHead>
                     <TableHead className="font-semibold">注文日時</TableHead>
@@ -140,6 +401,13 @@ export default function Orders() {
                 <TableBody>
                   {filteredOrders.map((order) => (
                     <TableRow key={order.id} data-testid={`row-order-${order.id}`}>
+                      <TableCell>
+                        <Checkbox
+                          checked={selectedOrderIds.has(order.id)}
+                          onCheckedChange={() => toggleOrderSelection(order.id)}
+                          data-testid={`checkbox-order-${order.id}`}
+                        />
+                      </TableCell>
                       <TableCell className="font-mono text-sm">
                         {order.externalOrderId}
                       </TableCell>
@@ -187,7 +455,7 @@ export default function Orders() {
               <ShoppingCart className="h-16 w-16 text-muted-foreground/30 mb-4" />
               <h3 className="text-lg font-medium">注文がありません</h3>
               <p className="text-sm text-muted-foreground mt-1 max-w-sm">
-                {searchQuery || storeFilter !== "all"
+                {filters.search || filters.platform !== "all" || hasActiveFilters
                   ? "検索条件に一致する注文が見つかりませんでした"
                   : "EC接続を設定して注文を同期してください"}
               </p>

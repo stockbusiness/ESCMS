@@ -31,6 +31,17 @@ export async function registerRoutes(
     }
   });
 
+  // Dashboard chart data - sales and order count by day (last 30 days)
+  app.get("/api/dashboard/chart", async (req, res) => {
+    try {
+      const chartData = await storage.getDashboardChartData();
+      res.json(chartData);
+    } catch (error) {
+      console.error("Failed to get dashboard chart data:", error);
+      res.status(500).json({ error: "チャートデータの取得に失敗しました" });
+    }
+  });
+
   // Stores CRUD
   app.get("/api/stores", async (req, res) => {
     try {
@@ -293,10 +304,15 @@ export async function registerRoutes(
   // Orders
   app.get("/api/orders", async (req, res) => {
     try {
-      const { platform, search } = req.query;
+      const { platform, search, dateFrom, dateTo, minAmount, maxAmount, status } = req.query;
       const orders = await storage.getOrders({
         platform: platform as string,
         search: search as string,
+        dateFrom: dateFrom as string,
+        dateTo: dateTo as string,
+        minAmount: minAmount ? Number(minAmount) : undefined,
+        maxAmount: maxAmount ? Number(maxAmount) : undefined,
+        status: status as string,
       });
       res.json(orders);
     } catch (error) {
@@ -315,6 +331,29 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Failed to get order:", error);
       res.status(500).json({ error: "注文情報の取得に失敗しました" });
+    }
+  });
+
+  // Bulk update order status
+  app.post("/api/orders/bulk-status", async (req, res) => {
+    try {
+      const bulkUpdateSchema = z.object({
+        orderIds: z.array(z.string()).min(1, "注文を選択してください"),
+        status: z.enum(["pending", "processing", "shipped", "cancelled"]),
+      });
+
+      const parsed = bulkUpdateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "入力データが不正です", details: parsed.error.errors });
+      }
+
+      const { orderIds, status } = parsed.data;
+      const updatedCount = await storage.updateOrderStatusBulk(orderIds, status);
+
+      res.json({ success: true, updatedCount });
+    } catch (error) {
+      console.error("Failed to bulk update order status:", error);
+      res.status(500).json({ error: "ステータスの一括更新に失敗しました" });
     }
   });
 
@@ -412,6 +451,141 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Failed to get sync logs:", error);
       res.status(500).json({ error: "同期ログの取得に失敗しました" });
+    }
+  });
+
+  // ============================================
+  // CSV Export Routes
+  // ============================================
+
+  // Export orders as CSV
+  app.get("/api/export/orders", async (req, res) => {
+    try {
+      const { platform, search } = req.query;
+      const ordersData = await storage.getOrders({
+        platform: platform as string,
+        search: search as string,
+      });
+
+      // Get shipment info for each order
+      const shipmentsData = await storage.getShipments();
+      const shipmentsByOrderId = new Map(shipmentsData.map((s) => [s.orderId, s]));
+
+      // Create CSV content
+      const headers = [
+        "注文ID",
+        "外部注文ID",
+        "プラットフォーム",
+        "ステータス",
+        "顧客名",
+        "顧客メール",
+        "顧客電話",
+        "配送先住所",
+        "郵便番号",
+        "市区町村",
+        "国",
+        "合計金額",
+        "通貨",
+        "注文日",
+        "出荷済み",
+      ];
+
+      const platformLabels: Record<string, string> = {
+        amazon_jp: "Amazon JP",
+        amazon_us: "Amazon US",
+        shopify: "Shopify",
+        wix: "WIX",
+      };
+
+      const statusLabels: Record<string, string> = {
+        pending: "保留中",
+        processing: "処理中",
+        shipped: "発送済み",
+        cancelled: "キャンセル",
+      };
+
+      const rows = ordersData.map((order) => [
+        order.id,
+        order.externalOrderId,
+        platformLabels[order.platform] || order.platform,
+        statusLabels[order.status] || order.status,
+        order.customerName,
+        order.customerEmail || "",
+        order.customerPhone || "",
+        order.shippingAddress || "",
+        order.shippingPostalCode || "",
+        order.shippingCity || "",
+        order.shippingCountry || "",
+        order.totalAmount,
+        order.currency,
+        new Date(order.orderDate).toISOString().split("T")[0],
+        shipmentsByOrderId.has(order.id) ? "はい" : "いいえ",
+      ]);
+
+      const csvContent = [
+        headers.join(","),
+        ...rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")),
+      ].join("\n");
+
+      // Add BOM for Excel compatibility with Japanese characters
+      const bom = "\uFEFF";
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename=orders_${new Date().toISOString().split("T")[0]}.csv`);
+      res.send(bom + csvContent);
+    } catch (error) {
+      console.error("Failed to export orders:", error);
+      res.status(500).json({ error: "注文データのエクスポートに失敗しました" });
+    }
+  });
+
+  // Export shipments as CSV
+  app.get("/api/export/shipments", async (req, res) => {
+    try {
+      const shipments = await storage.getShipments();
+
+      const headers = [
+        "出荷ID",
+        "注文ID",
+        "外部注文ID",
+        "運送業者",
+        "追跡番号",
+        "出荷日",
+        "外部連携済み",
+        "顧客名",
+        "プラットフォーム",
+      ];
+
+      const platformLabels: Record<string, string> = {
+        amazon_jp: "Amazon JP",
+        amazon_us: "Amazon US",
+        shopify: "Shopify",
+        wix: "WIX",
+      };
+
+      const rows = shipments.map((shipment) => [
+        shipment.id,
+        shipment.orderId,
+        shipment.order?.externalOrderId || "",
+        shipment.carrier,
+        shipment.trackingNumber,
+        new Date(shipment.shippedAt).toISOString().split("T")[0],
+        shipment.syncedToExternal ? "はい" : "いいえ",
+        shipment.order?.customerName || "",
+        shipment.order ? (platformLabels[shipment.order.platform] || shipment.order.platform) : "",
+      ]);
+
+      const csvContent = [
+        headers.join(","),
+        ...rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")),
+      ].join("\n");
+
+      const bom = "\uFEFF";
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename=shipments_${new Date().toISOString().split("T")[0]}.csv`);
+      res.send(bom + csvContent);
+    } catch (error) {
+      console.error("Failed to export shipments:", error);
+      res.status(500).json({ error: "出荷データのエクスポートに失敗しました" });
     }
   });
 
