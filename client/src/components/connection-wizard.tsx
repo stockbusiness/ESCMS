@@ -74,7 +74,7 @@ const shopifyStep1Schema = z.object({
 
 const shopifyStep2Schema = z.object({
   accessToken: z.string().min(1, "Access Tokenを入力してください").regex(
-    /^shpat_[a-fA-F0-9]+$/,
+    /^shpat_[a-zA-Z0-9]+$/,
     "有効なAdmin API Access Token（shpat_で始まる）を入力してください"
   ),
 });

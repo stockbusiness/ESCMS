@@ -10,12 +10,11 @@ function getEncryptionKey(): Buffer {
     return crypto.scryptSync(key, "salt", 32);
   }
   
-  // SECURITY: Require ENCRYPTION_KEY in production
-  // Check multiple indicators of production environment
+  // SECURITY: Require ENCRYPTION_KEY in production only
+  // Check if this is a production deployment
   const isProduction = 
     process.env.NODE_ENV === "production" ||
-    process.env.REPLIT_DEPLOYMENT === "1" ||
-    process.env.REPLIT_DEV === undefined;
+    process.env.REPLIT_DEPLOYMENT === "1";
   
   if (isProduction) {
     throw new Error(
@@ -24,7 +23,7 @@ function getEncryptionKey(): Buffer {
     );
   }
   
-  // Development-only fallback - logs warning on every use
+  // Development-only fallback - logs warning on first use
   console.warn(
     "DEVELOPMENT ONLY: Using fallback encryption key. " +
     "Set ENCRYPTION_KEY secret before deploying to production!"
