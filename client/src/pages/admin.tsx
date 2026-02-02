@@ -548,22 +548,27 @@ function AdminPage() {
                       />
                     </div>
                   </div>
-                  <DialogFooter>
-                    <Button variant="outline" onClick={() => setShowNewUserDialog(false)}>
-                      キャンセル
-                    </Button>
-                    <Button
-                      onClick={() => createUserMutation.mutate({
-                        email: newUserEmail,
-                        password: newUserPassword,
-                        firstName: newUserFirstName,
-                        lastName: newUserLastName,
-                      })}
-                      disabled={!newUserEmail.trim() || !newUserPassword.trim() || !newUserFirstName.trim() || !newUserLastName.trim() || newUserPassword.length < 8 || createUserMutation.isPending}
-                      data-testid="button-submit-user"
-                    >
-                      作成
-                    </Button>
+                  <DialogFooter className="flex-col sm:flex-row gap-2">
+                    {newUserPassword.length > 0 && newUserPassword.length < 8 && (
+                      <p className="text-sm text-destructive mr-auto">パスワードは8文字以上必要です（現在{newUserPassword.length}文字）</p>
+                    )}
+                    <div className="flex gap-2">
+                      <Button variant="outline" onClick={() => setShowNewUserDialog(false)}>
+                        キャンセル
+                      </Button>
+                      <Button
+                        onClick={() => createUserMutation.mutate({
+                          email: newUserEmail,
+                          password: newUserPassword,
+                          firstName: newUserFirstName,
+                          lastName: newUserLastName,
+                        })}
+                        disabled={!newUserEmail.trim() || !newUserPassword.trim() || !newUserFirstName.trim() || !newUserLastName.trim() || newUserPassword.length < 8 || createUserMutation.isPending}
+                        data-testid="button-submit-user"
+                      >
+                        {createUserMutation.isPending ? "作成中..." : "作成"}
+                      </Button>
+                    </div>
                   </DialogFooter>
                 </DialogContent>
               </Dialog>
