@@ -6,6 +6,8 @@ import { eq } from "drizzle-orm";
 const SALT_ROUNDS = 10;
 
 export async function seedInitialAdmin() {
+  // WARNING: This creates a default admin account for initial setup only.
+  // In production, change the password immediately after first login.
   const adminEmail = "admin@test.com";
   const adminPassword = "admin123";
 

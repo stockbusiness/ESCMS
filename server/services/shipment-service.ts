@@ -18,12 +18,12 @@ export async function confirmShipmentToExternalPlatform(
 ): Promise<ShipmentConfirmationResult> {
   const credentials = store.connection?.additionalData as Record<string, string> | null;
   
-  // If no real credentials, skip external confirmation (development mode)
+  // If no real credentials, return error - credentials are required for production
   if (!credentials || !hasValidCredentials(store.platform as PlatformType, credentials)) {
-    console.log("No valid credentials for external shipment confirmation, skipping...");
+    console.log("No valid credentials for external shipment confirmation");
     return { 
-      success: true,
-      externalFulfillmentId: `mock-fulfillment-${Date.now()}`,
+      success: false,
+      error: "外部プラットフォームへの出荷連携には認証情報が必要です。店舗設定からAPI認証情報を入力してください。",
     };
   }
 
