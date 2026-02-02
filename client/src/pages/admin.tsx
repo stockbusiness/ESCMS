@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User } from "lucide-react";
+import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye } from "lucide-react";
 import { useState } from "react";
 import { format } from "date-fns";
 import { ja } from "date-fns/locale";
@@ -35,6 +35,21 @@ function AdminPage() {
   const [newUserPassword, setNewUserPassword] = useState("");
   const [newUserFirstName, setNewUserFirstName] = useState("");
   const [newUserLastName, setNewUserLastName] = useState("");
+  
+  // Edit organization state
+  const [showEditOrgDialog, setShowEditOrgDialog] = useState(false);
+  const [editingOrg, setEditingOrg] = useState<Organization | null>(null);
+  const [editOrgName, setEditOrgName] = useState("");
+  const [editOrgDescription, setEditOrgDescription] = useState("");
+  
+  // Edit/View user state
+  const [showEditUserDialog, setShowEditUserDialog] = useState(false);
+  const [showViewUserDialog, setShowViewUserDialog] = useState(false);
+  const [editingUser, setEditingUser] = useState<UserType | null>(null);
+  const [editUserEmail, setEditUserEmail] = useState("");
+  const [editUserFirstName, setEditUserFirstName] = useState("");
+  const [editUserLastName, setEditUserLastName] = useState("");
+  const [editUserPassword, setEditUserPassword] = useState("");
 
   const { data: isAdminData, isLoading: adminCheckLoading } = useQuery<{ isSystemAdmin: boolean }>({
     queryKey: ["/api/user/is-admin"],
@@ -172,6 +187,95 @@ function AdminPage() {
       toast({ title: "エラー", description: error.message, variant: "destructive" });
     },
   });
+
+  // Update organization mutation
+  const updateOrgMutation = useMutation({
+    mutationFn: async (data: { id: string; name: string; description?: string }) => {
+      const res = await apiRequest("PATCH", `/api/admin/organizations/${data.id}`, { name: data.name, description: data.description });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || "組織の更新に失敗しました");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/organizations"] });
+      setShowEditOrgDialog(false);
+      setEditingOrg(null);
+      toast({ title: "組織を更新しました" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "エラー", description: error.message, variant: "destructive" });
+    },
+  });
+
+  // Update user mutation
+  const updateUserMutation = useMutation({
+    mutationFn: async (data: { id: string; email?: string; firstName?: string; lastName?: string; password?: string }) => {
+      const updateData: Record<string, string> = {};
+      if (data.email) updateData.email = data.email;
+      if (data.firstName) updateData.firstName = data.firstName;
+      if (data.lastName) updateData.lastName = data.lastName;
+      if (data.password) updateData.password = data.password;
+      
+      const res = await apiRequest("PATCH", `/api/admin/users/${data.id}`, updateData);
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || "ユーザーの更新に失敗しました");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+      setShowEditUserDialog(false);
+      setEditingUser(null);
+      setEditUserPassword("");
+      toast({ title: "ユーザーを更新しました" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "エラー", description: error.message, variant: "destructive" });
+    },
+  });
+
+  // Delete user mutation
+  const deleteUserMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("DELETE", `/api/admin/users/${id}`);
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || "ユーザーの削除に失敗しました");
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+      toast({ title: "ユーザーを削除しました" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "エラー", description: error.message, variant: "destructive" });
+    },
+  });
+
+  // Helper functions
+  const openEditOrgDialog = (org: Organization) => {
+    setEditingOrg(org);
+    setEditOrgName(org.name);
+    setEditOrgDescription(org.description || "");
+    setShowEditOrgDialog(true);
+  };
+
+  const openEditUserDialog = (u: UserType) => {
+    setEditingUser(u);
+    setEditUserEmail(u.email);
+    setEditUserFirstName(u.firstName || "");
+    setEditUserLastName(u.lastName || "");
+    setEditUserPassword("");
+    setShowEditUserDialog(true);
+  };
+
+  const openViewUserDialog = (u: UserType) => {
+    setEditingUser(u);
+    setShowViewUserDialog(true);
+  };
 
   if (!user) {
     return (
@@ -324,19 +428,32 @@ function AdminPage() {
                             <span className="font-medium">{org.name}</span>
                             {!org.isActive && <Badge variant="secondary">無効</Badge>}
                           </div>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (confirm(`「${org.name}」を削除しますか？`)) {
-                                deleteOrgMutation.mutate(org.id);
-                              }
-                            }}
-                            data-testid={`button-delete-org-${org.id}`}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
+                          <div className="flex gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openEditOrgDialog(org);
+                              }}
+                              data-testid={`button-edit-org-${org.id}`}
+                            >
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (confirm(`「${org.name}」を削除しますか？この操作は取り消せません。`)) {
+                                  deleteOrgMutation.mutate(org.id);
+                                }
+                              }}
+                              data-testid={`button-delete-org-${org.id}`}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
                         </div>
                         {org.description && (
                           <p className="text-sm text-muted-foreground mt-1 ml-6">{org.description}</p>
@@ -588,6 +705,7 @@ function AdminPage() {
                       <TableHead>名前</TableHead>
                       <TableHead>メールアドレス</TableHead>
                       <TableHead>登録日</TableHead>
+                      <TableHead className="text-right">操作</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -600,6 +718,38 @@ function AdminPage() {
                         <TableCell>
                           {u.createdAt && format(new Date(u.createdAt), "yyyy/MM/dd", { locale: ja })}
                         </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => openViewUserDialog(u)}
+                              data-testid={`button-view-user-${u.id}`}
+                            >
+                              <Eye className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => openEditUserDialog(u)}
+                              data-testid={`button-edit-user-${u.id}`}
+                            >
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => {
+                                if (confirm(`「${u.firstName} ${u.lastName}」を削除しますか？この操作は取り消せません。`)) {
+                                  deleteUserMutation.mutate(u.id);
+                                }
+                              }}
+                              data-testid={`button-delete-user-${u.id}`}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -609,6 +759,171 @@ function AdminPage() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Edit Organization Dialog */}
+      <Dialog open={showEditOrgDialog} onOpenChange={setShowEditOrgDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>組織を編集</DialogTitle>
+            <DialogDescription>組織情報を更新します</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-org-name">組織名</Label>
+              <Input
+                id="edit-org-name"
+                value={editOrgName}
+                onChange={(e) => setEditOrgName(e.target.value)}
+                data-testid="input-edit-org-name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-org-description">説明（任意）</Label>
+              <Textarea
+                id="edit-org-description"
+                value={editOrgDescription}
+                onChange={(e) => setEditOrgDescription(e.target.value)}
+                data-testid="input-edit-org-description"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEditOrgDialog(false)}>
+              キャンセル
+            </Button>
+            <Button
+              onClick={() => editingOrg && updateOrgMutation.mutate({ id: editingOrg.id, name: editOrgName, description: editOrgDescription || undefined })}
+              disabled={!editOrgName.trim() || updateOrgMutation.isPending}
+              data-testid="button-submit-edit-org"
+            >
+              {updateOrgMutation.isPending ? "更新中..." : "更新"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* View User Dialog */}
+      <Dialog open={showViewUserDialog} onOpenChange={setShowViewUserDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>ユーザー詳細</DialogTitle>
+            <DialogDescription>ユーザー情報を表示しています</DialogDescription>
+          </DialogHeader>
+          {editingUser && (
+            <div className="space-y-4 py-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label className="text-muted-foreground">姓</Label>
+                  <p className="font-medium">{editingUser.lastName || "-"}</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground">名</Label>
+                  <p className="font-medium">{editingUser.firstName || "-"}</p>
+                </div>
+              </div>
+              <div>
+                <Label className="text-muted-foreground">メールアドレス</Label>
+                <p className="font-medium">{editingUser.email}</p>
+              </div>
+              <div>
+                <Label className="text-muted-foreground">ユーザーID</Label>
+                <p className="font-medium text-xs text-muted-foreground">{editingUser.id}</p>
+              </div>
+              <div>
+                <Label className="text-muted-foreground">登録日</Label>
+                <p className="font-medium">
+                  {editingUser.createdAt ? format(new Date(editingUser.createdAt), "yyyy/MM/dd HH:mm", { locale: ja }) : "-"}
+                </p>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowViewUserDialog(false)}>
+              閉じる
+            </Button>
+            <Button onClick={() => {
+              setShowViewUserDialog(false);
+              if (editingUser) openEditUserDialog(editingUser);
+            }} data-testid="button-view-to-edit-user">
+              編集する
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit User Dialog */}
+      <Dialog open={showEditUserDialog} onOpenChange={setShowEditUserDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>ユーザーを編集</DialogTitle>
+            <DialogDescription>ユーザー情報を更新します</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-user-lastName">姓</Label>
+                <Input
+                  id="edit-user-lastName"
+                  value={editUserLastName}
+                  onChange={(e) => setEditUserLastName(e.target.value)}
+                  data-testid="input-edit-user-lastName"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-user-firstName">名</Label>
+                <Input
+                  id="edit-user-firstName"
+                  value={editUserFirstName}
+                  onChange={(e) => setEditUserFirstName(e.target.value)}
+                  data-testid="input-edit-user-firstName"
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-user-email">メールアドレス</Label>
+              <Input
+                id="edit-user-email"
+                type="email"
+                value={editUserEmail}
+                onChange={(e) => setEditUserEmail(e.target.value)}
+                data-testid="input-edit-user-email"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-user-password">新しいパスワード（変更する場合のみ）</Label>
+              <Input
+                id="edit-user-password"
+                type="password"
+                placeholder="8文字以上"
+                value={editUserPassword}
+                onChange={(e) => setEditUserPassword(e.target.value)}
+                data-testid="input-edit-user-password"
+              />
+              {editUserPassword.length > 0 && editUserPassword.length < 8 && (
+                <p className="text-sm text-destructive">パスワードは8文字以上必要です</p>
+              )}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEditUserDialog(false)}>
+              キャンセル
+            </Button>
+            <Button
+              onClick={() => editingUser && updateUserMutation.mutate({
+                id: editingUser.id,
+                email: editUserEmail,
+                firstName: editUserFirstName,
+                lastName: editUserLastName,
+                password: editUserPassword || undefined,
+              })}
+              disabled={!editUserEmail.trim() || !editUserFirstName.trim() || !editUserLastName.trim() || (editUserPassword.length > 0 && editUserPassword.length < 8) || updateUserMutation.isPending}
+              data-testid="button-submit-edit-user"
+            >
+              {updateUserMutation.isPending ? "更新中..." : "更新"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

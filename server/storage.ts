@@ -97,6 +97,8 @@ export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
   createUser(data: { email: string; password: string; firstName: string; lastName: string }): Promise<User>;
+  updateUser(id: string, data: { email?: string; firstName?: string; lastName?: string; password?: string }): Promise<User | undefined>;
+  deleteUser(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -535,6 +537,29 @@ export class DatabaseStorage implements IStorage {
       lastName: data.lastName,
     }).returning();
     return newUser;
+  }
+
+  async updateUser(id: string, data: { email?: string; firstName?: string; lastName?: string; password?: string }): Promise<User | undefined> {
+    const updateData: Partial<{ email: string; firstName: string; lastName: string; password: string }> = {};
+    if (data.email) updateData.email = data.email.toLowerCase();
+    if (data.firstName) updateData.firstName = data.firstName;
+    if (data.lastName) updateData.lastName = data.lastName;
+    if (data.password) updateData.password = data.password;
+    
+    if (Object.keys(updateData).length === 0) return undefined;
+    
+    const [updated] = await db
+      .update(users)
+      .set(updateData)
+      .where(eq(users.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deleteUser(id: string): Promise<boolean> {
+    await db.delete(organizationMembers).where(eq(organizationMembers.userId, id));
+    const result = await db.delete(users).where(eq(users.id, id)).returning();
+    return result.length > 0;
   }
 }
 

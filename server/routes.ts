@@ -789,6 +789,90 @@ export async function registerRoutes(
     }
   });
 
+  // Get single user
+  app.get("/api/admin/users/:id", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const user = await storage.getUser(req.params.id);
+      if (!user) {
+        return res.status(404).json({ error: "ユーザーが見つかりません" });
+      }
+      const { password: _, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Failed to get user:", error);
+      res.status(500).json({ error: "ユーザーの取得に失敗しました" });
+    }
+  });
+
+  // Update user
+  app.patch("/api/admin/users/:id", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const updateUserSchema = z.object({
+        email: z.string().email("有効なメールアドレスを入力してください").optional(),
+        firstName: z.string().min(1, "名前を入力してください").optional(),
+        lastName: z.string().min(1, "姓を入力してください").optional(),
+        password: z.string().min(8, "パスワードは8文字以上で入力してください").optional(),
+      });
+
+      const parsed = updateUserSchema.safeParse(req.body);
+      if (!parsed.success) {
+        const errors = parsed.error.flatten().fieldErrors;
+        const firstError = Object.values(errors).flat()[0] || "入力内容を確認してください";
+        return res.status(400).json({ error: firstError });
+      }
+
+      const { email, firstName, lastName, password } = parsed.data;
+
+      // If email is being changed, check it doesn't already exist
+      if (email) {
+        const existingUser = await storage.getUserByEmail(email.toLowerCase());
+        if (existingUser && existingUser.id !== req.params.id) {
+          return res.status(400).json({ error: "このメールアドレスは既に登録されています" });
+        }
+      }
+
+      // Hash password if provided
+      let hashedPassword: string | undefined;
+      if (password) {
+        const bcrypt = await import("bcrypt");
+        hashedPassword = await bcrypt.hash(password, 10);
+      }
+
+      // Build update payload - only include fields that should be updated
+      const updatePayload: { email?: string; firstName?: string; lastName?: string; password?: string } = {};
+      if (email) updatePayload.email = email;
+      if (firstName) updatePayload.firstName = firstName;
+      if (lastName) updatePayload.lastName = lastName;
+      if (hashedPassword) updatePayload.password = hashedPassword;
+
+      const updated = await storage.updateUser(req.params.id, updatePayload);
+
+      if (!updated) {
+        return res.status(404).json({ error: "ユーザーが見つかりません" });
+      }
+
+      const { password: _, ...userWithoutPassword } = updated;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Failed to update user:", error);
+      res.status(500).json({ error: "ユーザーの更新に失敗しました" });
+    }
+  });
+
+  // Delete user
+  app.delete("/api/admin/users/:id", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const deleted = await storage.deleteUser(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "ユーザーが見つかりません" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Failed to delete user:", error);
+      res.status(500).json({ error: "ユーザーの削除に失敗しました" });
+    }
+  });
+
   // Get current user's organizations/memberships
   app.get("/api/user/organizations", requireAuth, async (req, res) => {
     try {
