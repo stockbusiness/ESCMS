@@ -561,6 +561,37 @@ export class DatabaseStorage implements IStorage {
     const result = await db.delete(users).where(eq(users.id, id)).returning();
     return result.length > 0;
   }
+
+  async deleteMockOrders(): Promise<number> {
+    // Delete mock orders that match the pattern ORD-{timestamp}-{number}
+    const mockOrders = await db
+      .select({ id: orders.id })
+      .from(orders)
+      .where(sql`${orders.externalOrderId} LIKE 'ORD-%'`);
+    
+    if (mockOrders.length === 0) {
+      return 0;
+    }
+
+    const orderIds = mockOrders.map(o => o.id);
+    
+    // Delete related order items first
+    for (const orderId of orderIds) {
+      await db.delete(orderItems).where(eq(orderItems.orderId, orderId));
+    }
+    
+    // Delete related shipments
+    for (const orderId of orderIds) {
+      await db.delete(shipments).where(eq(shipments.orderId, orderId));
+    }
+    
+    // Delete the orders
+    for (const orderId of orderIds) {
+      await db.delete(orders).where(eq(orders.id, orderId));
+    }
+    
+    return orderIds.length;
+  }
 }
 
 export const storage = new DatabaseStorage();

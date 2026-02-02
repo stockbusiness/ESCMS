@@ -897,5 +897,16 @@ export async function registerRoutes(
     }
   });
 
+  // Admin endpoint to delete mock orders (ORD-* pattern)
+  app.delete("/api/admin/cleanup-mock-data", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const deletedCount = await storage.deleteMockOrders();
+      res.json({ success: true, deletedCount });
+    } catch (error) {
+      console.error("Failed to delete mock orders:", error);
+      res.status(500).json({ error: "モックデータの削除に失敗しました" });
+    }
+  });
+
   return httpServer;
 }
