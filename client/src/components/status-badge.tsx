@@ -12,12 +12,14 @@ const syncStatusConfig: Record<SyncStatus, { label: string; variant: "default" |
   success: { label: "成功", variant: "outline" },
   error: { label: "失敗", variant: "destructive" },
   pending: { label: "処理中", variant: "secondary" },
+  partial: { label: "一部成功", variant: "default" },
 };
 
 const platformConfig: Record<PlatformType, { label: string; color: string }> = {
   amazon_jp: { label: "Amazon JP", color: "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400" },
   amazon_us: { label: "Amazon US", color: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400" },
   shopify: { label: "Shopify", color: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400" },
+  wix: { label: "WIX", color: "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400" },
 };
 
 interface StatusBadgeProps {
