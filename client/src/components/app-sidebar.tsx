@@ -66,6 +66,20 @@ export function AppSidebar() {
   const { data: isAdminData } = useQuery<{ isSystemAdmin: boolean }>({
     queryKey: ["/api/user/is-admin"],
     enabled: !!user,
+    staleTime: 30 * 1000, // 30 seconds - allow refetch
+    retry: 1,
+    queryFn: async () => {
+      const res = await fetch("/api/user/is-admin", {
+        credentials: "include",
+      });
+      if (!res.ok) {
+        if (res.status === 401) {
+          return { isSystemAdmin: false };
+        }
+        throw new Error("Failed to check admin status");
+      }
+      return res.json();
+    },
   });
 
   return (
