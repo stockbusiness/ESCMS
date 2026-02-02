@@ -549,9 +549,12 @@ function AdminPage() {
                     </div>
                   </div>
                   <DialogFooter className="flex-col sm:flex-row gap-2">
-                    {newUserPassword.length > 0 && newUserPassword.length < 8 && (
-                      <p className="text-sm text-destructive mr-auto">パスワードは8文字以上必要です（現在{newUserPassword.length}文字）</p>
-                    )}
+                    <div className="text-xs text-muted-foreground mr-auto space-y-1">
+                      <p>姓: {newUserLastName.length}文字 / 名: {newUserFirstName.length}文字 / メール: {newUserEmail.length}文字 / パスワード: {newUserPassword.length}文字</p>
+                      {newUserPassword.length > 0 && newUserPassword.length < 8 && (
+                        <p className="text-destructive">パスワードは8文字以上必要です</p>
+                      )}
+                    </div>
                     <div className="flex gap-2">
                       <Button variant="outline" onClick={() => setShowNewUserDialog(false)}>
                         キャンセル
