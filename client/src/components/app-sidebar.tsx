@@ -76,8 +76,8 @@ export function AppSidebar() {
             <ShoppingCart className="h-5 w-5 text-primary-foreground" />
           </div>
           <div>
-            <h1 className="text-base font-semibold leading-tight">受注管理</h1>
-            <p className="text-xs text-muted-foreground">Order Management</p>
+            <h1 className="text-base font-semibold leading-tight">ESCMS</h1>
+            <p className="text-xs text-muted-foreground">EC受注一元管理</p>
           </div>
         </div>
       </SidebarHeader>

@@ -1,8 +1,10 @@
-# 受注一元管理システム (Order Management System)
+# ESCMS - EC受注一元管理システム
+
+**Domain**: https://escms.work
 
 ## Overview
 
-This is a unified order management system designed to consolidate orders from multiple e-commerce platforms (Amazon JP, Amazon US, and Shopify) into a single dashboard. The system enables efficient order tracking, shipment registration, and automatic synchronization with external e-commerce platforms.
+ESCMS (EC Sales Channel Management System) is a unified order management system designed to consolidate orders from multiple e-commerce platforms (Amazon JP, Amazon US, Shopify, and WIX) into a single dashboard. The system enables efficient order tracking, shipment registration, and automatic synchronization with external e-commerce platforms.
 
 The application follows a modern admin dashboard pattern inspired by Linear and Notion, with a focus on Japanese typography and professional, data-first design. It provides functionality for viewing orders, managing shipments, configuring store connections, and monitoring synchronization logs.
 
