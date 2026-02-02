@@ -7,6 +7,7 @@ import {
   History,
   Settings,
   Shield,
+  LogOut,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -61,7 +62,7 @@ const settingsMenuItems = [
 
 export function AppSidebar() {
   const [location] = useLocation();
-  const { user } = useAuth();
+  const { user, logout, isLoggingOut } = useAuth();
 
   const { data: isAdminData } = useQuery<{ isSystemAdmin: boolean }>({
     queryKey: ["/api/user/is-admin"],
@@ -154,9 +155,33 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="p-4">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Settings className="h-3 w-3" />
-          <span>Phase 1 MVP</span>
+        <div className="flex flex-col gap-3">
+          {user && (
+            <div className="flex items-center gap-2 text-sm">
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-muted">
+                <span className="text-xs font-medium">
+                  {user.lastName?.charAt(0) || user.email?.charAt(0)?.toUpperCase()}
+                </span>
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="truncate font-medium text-sm">
+                  {user.lastName} {user.firstName}
+                </p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {user.email}
+                </p>
+              </div>
+            </div>
+          )}
+          <button
+            onClick={() => logout()}
+            disabled={isLoggingOut}
+            className="flex items-center gap-2 w-full px-3 py-2 text-sm rounded-md hover-elevate active-elevate-2 text-muted-foreground hover:text-foreground transition-colors"
+            data-testid="button-logout"
+          >
+            <LogOut className="h-4 w-4" />
+            <span>{isLoggingOut ? "ログアウト中..." : "ログアウト"}</span>
+          </button>
         </div>
       </SidebarFooter>
     </Sidebar>
