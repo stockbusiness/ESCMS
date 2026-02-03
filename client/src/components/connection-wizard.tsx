@@ -134,9 +134,13 @@ function ShopifyWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
       });
     } catch (error) {
       setVerificationStatus("error");
+      let errorMessage = "認証情報を確認してください";
+      if (error instanceof Error) {
+        errorMessage = error.message;
+      }
       toast({
         title: "接続エラー",
-        description: "認証情報を確認してください",
+        description: errorMessage,
         variant: "destructive",
       });
     }
@@ -466,9 +470,13 @@ function WixWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
       });
     } catch (error) {
       setStep("step2");
+      let errorMessage = "認証情報を確認してください";
+      if (error instanceof Error) {
+        errorMessage = error.message;
+      }
       toast({
         title: "接続エラー",
-        description: "認証情報を確認してください",
+        description: errorMessage,
         variant: "destructive",
       });
     }
@@ -801,9 +809,13 @@ function AmazonWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
       });
     } catch (error) {
       setStep("step4");
+      let errorMessage = "認証情報を確認してください";
+      if (error instanceof Error) {
+        errorMessage = error.message;
+      }
       toast({
         title: "接続エラー",
-        description: "認証情報を確認してください",
+        description: errorMessage,
         variant: "destructive",
       });
     }
