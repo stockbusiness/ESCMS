@@ -162,7 +162,8 @@ export async function registerRoutes(
       res.json({ success: true });
     } catch (error) {
       console.error("Failed to update credentials:", error);
-      res.status(500).json({ error: "認証情報の更新に失敗しました" });
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      res.status(500).json({ error: `認証情報の更新に失敗しました: ${errorMessage}` });
     }
   });
 
