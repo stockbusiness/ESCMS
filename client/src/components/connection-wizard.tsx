@@ -247,31 +247,29 @@ function ShopifyWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
                   <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm">1</span>
-                  カスタムアプリを作成
+                  Dev Dashboardでアプリを作成
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
-                <p>Shopify管理画面でカスタムアプリを作成します：</p>
+                <p>Shopify Partners（Dev Dashboard）でアプリを作成します：</p>
                 <ol className="list-decimal pl-5 space-y-2 text-muted-foreground">
-                  <li>下のボタンからShopify管理画面を開く</li>
-                  <li>「アプリを作成」をクリック</li>
-                  <li>アプリ名に「受注管理連携」と入力</li>
-                  <li>「Admin APIアクセススコープを設定する」をクリック</li>
-                  <li>以下のスコープにチェック：
+                  <li>下のボタンからShopify Partnersを開く</li>
+                  <li>左メニュー「Apps」→「Create app」</li>
+                  <li>「Create app manually」を選択</li>
+                  <li>アプリ名に「ESCMS連携」と入力</li>
+                  <li>「Configuration」タブで以下のスコープを追加：
                     <ul className="list-disc pl-5 mt-1">
                       <li><code className="bg-muted px-1 rounded">read_orders</code></li>
-                      <li><code className="bg-muted px-1 rounded">write_orders</code></li>
-                      <li><code className="bg-muted px-1 rounded">read_fulfillments</code></li>
                       <li><code className="bg-muted px-1 rounded">write_fulfillments</code></li>
                     </ul>
                   </li>
-                  <li>「保存」をクリック</li>
+                  <li>「Distribution」タブで対象ストアを選択してインストール</li>
                 </ol>
 
                 <Button variant="outline" className="w-full" asChild>
-                  <a href={shopifyAdminUrl} target="_blank" rel="noopener noreferrer">
+                  <a href="https://partners.shopify.com" target="_blank" rel="noopener noreferrer">
                     <ExternalLink className="mr-2 h-4 w-4" />
-                    Shopify管理画面を開く
+                    Shopify Partnersを開く
                   </a>
                 </Button>
               </CardContent>
@@ -300,13 +298,13 @@ function ShopifyWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
-                <p>作成したアプリからAccess Tokenを取得します：</p>
+                <p>Dev Dashboardからアクセストークンを取得します：</p>
                 <ol className="list-decimal pl-5 space-y-2 text-muted-foreground">
-                  <li>作成したアプリの詳細画面を開く</li>
-                  <li>「アプリをインストール」をクリック</li>
-                  <li>確認画面で「インストール」をクリック</li>
-                  <li>「Admin API access token」の横の「公開する」をクリック</li>
-                  <li>表示されたトークンをコピー</li>
+                  <li>Shopify Partnersで作成したアプリを開く</li>
+                  <li>「API credentials」タブをクリック</li>
+                  <li>「Admin API access token」セクションを探す</li>
+                  <li>「Reveal token once」をクリック</li>
+                  <li>表示されたトークン（shpat_...）をコピー</li>
                 </ol>
                 <Alert>
                   <AlertCircle className="h-4 w-4" />
