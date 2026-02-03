@@ -206,11 +206,12 @@ export async function registerRoutes(
       } else if (store.platform === "shopify") {
         const client = createShopifyClient({
           shopDomain: decryptedCreds.shopDomain,
-          accessToken: decryptedCreds.accessToken,
+          clientId: decryptedCreds.clientId,
+          clientSecret: decryptedCreds.clientSecret,
         });
 
-        // Test by fetching recent orders
-        await client.getOrders({ limit: 1 });
+        // Test by fetching shop info
+        await client.testConnection();
       } else if (store.platform === "wix") {
         const { createWixClient } = await import("./services/wix-api");
         const client = createWixClient({
