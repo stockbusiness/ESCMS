@@ -70,7 +70,7 @@ function hasValidCredentials(platform: PlatformType, credentials: Record<string,
       credentials.sellerId
     );
   } else if (platform === "shopify") {
-    return !!(credentials.shopDomain && credentials.accessToken);
+    return !!(credentials.shopDomain && credentials.clientId && credentials.clientSecret);
   } else if (platform === "wix") {
     return !!(credentials.siteId && credentials.accessToken);
   }
@@ -197,7 +197,8 @@ async function syncShopifyOrders(
 ): Promise<SyncResult> {
   const client = createShopifyClient({
     shopDomain: credentials.shopDomain,
-    accessToken: credentials.accessToken,
+    clientId: credentials.clientId,
+    clientSecret: credentials.clientSecret,
   });
 
   // Get orders from the last 7 days

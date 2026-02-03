@@ -73,10 +73,8 @@ const shopifyStep1Schema = z.object({
 });
 
 const shopifyStep2Schema = z.object({
-  accessToken: z.string().min(1, "Access Tokenを入力してください").regex(
-    /^shpat_[a-zA-Z0-9]+$/,
-    "有効なAdmin API Access Token（shpat_で始まる）を入力してください"
-  ),
+  clientId: z.string().min(1, "Client IDを入力してください"),
+  clientSecret: z.string().min(1, "Client Secretを入力してください"),
 });
 
 function ShopifyWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
@@ -92,11 +90,11 @@ function ShopifyWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
 
   const tokenForm = useForm({
     resolver: zodResolver(shopifyStep2Schema),
-    defaultValues: { accessToken: "" },
+    defaultValues: { clientId: "", clientSecret: "" },
   });
 
   const saveCredentialsMutation = useMutation({
-    mutationFn: async (credentials: { shopDomain: string; accessToken: string }) => {
+    mutationFn: async (credentials: { shopDomain: string; clientId: string; clientSecret: string }) => {
       return apiRequest("PUT", `/api/stores/${store.id}/credentials`, { credentials });
     },
     onSuccess: () => {
@@ -115,14 +113,15 @@ function ShopifyWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
     setStep("step1");
   };
 
-  const handleTokenSubmit = async (data: { accessToken: string }) => {
+  const handleTokenSubmit = async (data: { clientId: string; clientSecret: string }) => {
     setVerificationStatus("testing");
     setStep("verify");
 
     try {
       await saveCredentialsMutation.mutateAsync({
         shopDomain: shopDomain,
-        accessToken: data.accessToken,
+        clientId: data.clientId,
+        clientSecret: data.clientSecret,
       });
 
       await testConnectionMutation.mutateAsync();
@@ -294,22 +293,21 @@ function ShopifyWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
                   <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm">2</span>
-                  Access Tokenを取得
+                  Client IDとSecretを取得
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
-                <p>Dev Dashboardからアクセストークンを取得します：</p>
+                <p>Dev DashboardからClient IDとSecretを取得します：</p>
                 <ol className="list-decimal pl-5 space-y-2 text-muted-foreground">
                   <li>Shopify Partnersで作成したアプリを開く</li>
-                  <li>「API credentials」タブをクリック</li>
-                  <li>「Admin API access token」セクションを探す</li>
-                  <li>「Reveal token once」をクリック</li>
-                  <li>表示されたトークン（shpat_...）をコピー</li>
+                  <li>「Settings」タブをクリック</li>
+                  <li>「Client ID」をコピー</li>
+                  <li>「Client Secret」の「Show」をクリックしてコピー</li>
                 </ol>
                 <Alert>
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription>
-                    Access Tokenは一度しか表示されません。必ずコピーしてください。
+                    Client Secretは安全に保管してください。
                   </AlertDescription>
                 </Alert>
               </CardContent>
@@ -319,15 +317,32 @@ function ShopifyWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
               <form onSubmit={tokenForm.handleSubmit(handleTokenSubmit)} className="space-y-4">
                 <FormField
                   control={tokenForm.control}
-                  name="accessToken"
+                  name="clientId"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Admin API Access Token</FormLabel>
+                      <FormLabel>Client ID</FormLabel>
+                      <FormControl>
+                        <Input 
+                          placeholder="cf3f8f301542d027e670fd3376f6568c" 
+                          data-testid="input-wizard-shopify-client-id"
+                          {...field} 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={tokenForm.control}
+                  name="clientSecret"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Client Secret</FormLabel>
                       <FormControl>
                         <Input 
                           type="password"
-                          placeholder="shpat_xxxxxxxx" 
-                          data-testid="input-wizard-shopify-token"
+                          placeholder="shpss_xxxxxxxx" 
+                          data-testid="input-wizard-shopify-client-secret"
                           {...field} 
                         />
                       </FormControl>

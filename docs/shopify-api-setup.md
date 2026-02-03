@@ -2,16 +2,17 @@
 
 このドキュメントでは、受注一元管理システムでShopify Admin APIを使用するための設定手順を説明します。
 
-**更新日: 2026年2月**（新Dev Dashboard対応版）
+**更新日: 2026年2月**（新Dev Dashboard対応版 - Client Credentials方式）
 
 ## 目次
 
 1. [前提条件](#前提条件)
 2. [Dev Dashboardでアプリを作成](#dev-dashboardでアプリを作成)
-3. [ストアへのインストール](#ストアへのインストール)
-4. [アクセストークンの取得](#アクセストークンの取得)
-5. [システムへの設定](#システムへの設定)
-6. [トラブルシューティング](#トラブルシューティング)
+3. [APIスコープの設定](#apiスコープの設定)
+4. [ストアへのインストール](#ストアへのインストール)
+5. [Client IDとSecretの取得](#client-idとsecretの取得)
+6. [システムへの設定](#システムへの設定)
+7. [トラブルシューティング](#トラブルシューティング)
 
 ---
 
@@ -26,7 +27,7 @@
 ### 重要な変更点（2026年1月〜）
 
 2026年1月1日以降、Shopify管理画面からの新規レガシーカスタムアプリ作成はできなくなりました。
-**Dev Dashboard**を使用してアプリを作成する必要があります。
+**Dev Dashboard**を使用し、**Client Credentials**方式で認証する必要があります。
 
 ---
 
@@ -50,85 +51,74 @@
 
 3. **アプリ情報を入力**
    - **App name**: 識別しやすい名前（例: 「ESCMS連携」）
-   - **App URL**: 任意のURL（例: `https://escms.work`）
+   - **App URL**: `https://escms.work`
    - 「Create app」をクリック
 
-### ステップ 3: APIスコープを設定
+---
 
-1. **Configuration タブを開く**
-   - 作成したアプリの詳細画面で「Configuration」をクリック
+## APIスコープの設定
 
-2. **Access scopes を設定**
-   - 「Configure」をクリック
-   - 以下のスコープを追加：
+### ステップ 1: Configuration タブを開く
 
-   | スコープ | 説明 |
-   |---------|------|
-   | `read_orders` | 注文情報の読み取り（必須） |
-   | `write_fulfillments` | 出荷情報の書き込み（必須） |
-   | `read_products` | 商品情報の読み取り（推奨） |
-   | `read_customers` | 顧客情報の読み取り（推奨） |
+1. 作成したアプリの詳細画面で「**Configuration**」をクリック
 
-3. **「Save」をクリック**
+2. 「**Configure**」をクリック
+
+### ステップ 2: Access scopes を設定
+
+受注一元管理システムに必要なスコープ：
+
+| スコープ | 説明 |
+|---------|------|
+| `read_orders` | 注文情報の読み取り（必須） |
+| `write_fulfillments` | 出荷情報の書き込み（必須） |
+| `read_products` | 商品情報の読み取り（推奨） |
+| `read_customers` | 顧客情報の読み取り（推奨） |
+
+3. 「**Save**」をクリック
 
 ---
 
 ## ストアへのインストール
 
-### ステップ 1: 開発ストアまたは本番ストアを選択
+### ステップ 1: Distribution タブを開く
 
-1. **Distribution タブを開く**
+1. アプリ詳細画面で「**Distribution**」タブをクリック
 
-2. **インストール方法を選択**
-   - **Single-merchant install**: 自分のストア専用
-   - 「Select store」で対象ストアを選択
+### ステップ 2: インストール方法を選択
 
-### ステップ 2: インストールを実行
+1. **Single-merchant install**: 自分のストア専用
+   - 「**Select store**」で対象ストアを選択
 
-1. **対象ストアを選択**
-   - 例: `flawlessresinbtob.myshopify.com`
+### ステップ 3: インストールを実行
 
-2. **「Install」をクリック**
+1. 対象ストアを選択（例: `flawlessresinbtob.myshopify.com`）
 
-3. **権限を確認して承認**
-   - 要求されるスコープを確認
-   - 「Install app」をクリック
+2. 「**Install**」をクリック
+
+3. 権限を確認して「**Install app**」をクリック
 
 ---
 
-## アクセストークンの取得
+## Client IDとSecretの取得
 
-### 方法A: インストール後のトークン取得（推奨）
+### ステップ 1: Settings タブを開く
 
-1. **API credentials タブを開く**
-   - Dev Dashboard のアプリ詳細画面
+1. Dev Dashboard のアプリ詳細画面で「**Settings**」タブをクリック
 
-2. **「Reveal token once」をクリック**
-   - Admin API access token セクション
+### ステップ 2: Client credentials をコピー
 
-3. **トークンをコピー**（重要）
-   - **このトークンは一度しか表示されません**
-   - すぐにコピーして安全に保存
+1. **Client ID** をコピー
+   - 形式: `cf3f8f301542d027e670fd3376f6568c`
 
-### 方法B: 既存アプリからトークンを再取得
+2. **Client Secret** の「**Show**」をクリックしてコピー
+   - 形式: `shpss_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
 
-トークンを紛失した場合：
+### 重要な注意事項
 
-1. **アプリをアンインストール**
-   - ストア管理画面 → 設定 → アプリと販売チャネル
-   - アプリを選択 → アンインストール
-
-2. **アプリを再インストール**
-   - Dev Dashboard から再度インストール
-
-3. **新しいトークンを取得**
-
-### トークンの形式
-
-アクセストークンは以下の形式です：
-```
-shpat_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-```
+- Client Secretは安全に保管してください
+- ESCMSではClient Secretは暗号化して保存されます
+- システムは自動的にアクセストークンを取得します（有効期限24時間）
 
 ---
 
@@ -141,7 +131,8 @@ shpat_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 | 項目 | 説明 | 例 |
 |------|------|-----|
 | Shop Domain | Shopifyストアのドメイン | `flawlessresinbtob.myshopify.com` |
-| Access Token | Admin APIアクセストークン | `shpat_xxxxxxxxxx` |
+| Client ID | アプリのClient ID | `cf3f8f301542d027e670fd3376f6568c` |
+| Client Secret | アプリのClient Secret | `shpss_xxxxxxxxxx` |
 
 ### 設定手順
 
@@ -152,18 +143,18 @@ shpat_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
    - サイドバーの「店舗設定」をクリック
 
 3. **Shopify店舗を追加または編集**
-   - 「店舗追加」または既存店舗の「編集」をクリック
+   - 「店舗追加」または既存店舗の「接続ウィザード」をクリック
 
 4. **認証情報を入力**
-   - **プラットフォーム**: Shopify
    - **Shop Domain**: `your-store.myshopify.com`形式で入力
-   - **Access Token**: 取得したアクセストークンを入力
+   - **Client ID**: Dev Dashboardからコピー
+   - **Client Secret**: Dev Dashboardからコピー
 
 5. **接続テストを実行**
-   - 「接続テスト」ボタンで設定が正しいか確認
+   - 「接続をテスト」ボタンで設定が正しいか確認
 
-6. **保存**
-   - 「保存」ボタンで設定を保存
+6. **完了**
+   - 接続成功後、注文の同期が開始されます
 
 ---
 
@@ -171,16 +162,16 @@ shpat_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
 ### よくあるエラー
 
-#### "Unauthorized" (401) エラー
-- **原因**: アクセストークンが無効または期限切れ
+#### "AUTH_FAILED" エラー
+- **原因**: Client IDまたはClient Secretが正しくない
 - **対処**: 
-  - トークンが正しくコピーされているか確認
-  - アプリを再インストールして新しいトークンを取得
+  - Dev DashboardでClient IDとSecretを再確認
+  - 正しくコピーされているか確認
 
 #### "Forbidden" (403) エラー
 - **原因**: 必要なAPIスコープが設定されていない
 - **対処**: 
-  - Dev Dashboard でスコープ設定を確認
+  - Dev DashboardでConfigurationタブを確認
   - `read_orders`と`write_fulfillments`が有効か確認
   - スコープ変更後はアプリの再インストールが必要
 
@@ -191,21 +182,16 @@ shpat_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
   - `https://`は含めない
 
 #### 注文が取得できない
-- **原因**: スコープ不足または権限不足
+- **原因**: アプリがストアにインストールされていない
 - **対処**: 
-  - `read_orders`スコープが有効か確認
-  - アプリがストアにインストールされているか確認
+  - Dev DashboardのDistributionタブでインストール状況を確認
+  - 必要に応じて再インストール
 
-### トークンのローテーション
+### アプリの再インストール
 
-新しいトークンを取得するには：
-
-1. ストア管理画面でアプリをアンインストール
-2. Dev Dashboard から再インストール
-3. 新しいトークンを取得
-4. ESCMSの設定を更新
-
-**注意**: トークンを更新すると、古いトークンは即座に無効になります。
+1. ストア管理画面 → 設定 → アプリと販売チャネル
+2. アプリを選択 → アンインストール
+3. Dev Dashboard → Distribution → 再インストール
 
 ---
 
@@ -213,24 +199,23 @@ shpat_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
 ### 現在のバージョン
 
-- **安定版**: 2025-01
-- **プレビュー版**: 2025-04
+- **安定版**: 2024-01
 
 Shopifyは四半期ごとに新しいAPIバージョンをリリースします。
 
 ### 本システムでの対応
 
-本システムは最新の安定版APIを使用するよう設計されています。APIバージョンの更新は自動的に処理されます。
+本システムは安定版APIを使用するよう設計されています。APIバージョンの更新は自動的に処理されます。
 
 ---
 
 ## セキュリティに関する注意事項
 
-### トークンの取り扱い
+### 認証情報の取り扱い
 
-- アクセストークンはパスワードと同様に扱ってください
+- Client Secretはパスワードと同様に扱ってください
 - 公開リポジトリやクライアントサイドのコードに含めないでください
-- 本システムではトークンは暗号化して保存されます
+- 本システムでは認証情報はAES-256-GCMで暗号化して保存されます
 
 ### 最小権限の原則
 
@@ -242,6 +227,6 @@ Shopifyは四半期ごとに新しいAPIバージョンをリリースします�
 ## 参考リンク
 
 - [Shopify Partners Dashboard](https://partners.shopify.com)
+- [Client Credentials Grant](https://shopify.dev/docs/apps/build/authentication-authorization/access-tokens/client-credentials-grant)
 - [Shopify Admin API公式ドキュメント](https://shopify.dev/docs/api/admin)
-- [アクセストークンの生成](https://shopify.dev/docs/apps/build/authentication-authorization/access-tokens)
 - [APIスコープ一覧](https://shopify.dev/docs/api/usage/access-scopes)

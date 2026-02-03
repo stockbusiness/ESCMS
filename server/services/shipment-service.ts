@@ -148,18 +148,22 @@ async function confirmAmazonShipment(
   // Note: This is a simplified version - real implementation would use the Feeds API
   // for bulk shipment confirmations or the Shipping API for single orders
   
-  const result = await client.confirmShipment(order.externalOrderId, {
-    carrierCode: mapCarrierToAmazon(shipment.carrier),
-    trackingNumber: shipment.trackingNumber || undefined,
-    items: orderItems.map(item => ({
-      orderItemId: item.sku, // In real implementation, this would be the Amazon OrderItemId
-      quantity: item.quantity,
-    })),
+  await client.confirmShipment({
+    orderId: order.externalOrderId,
+    packageDetails: {
+      carrierCode: mapCarrierToAmazon(shipment.carrier),
+      trackingNumber: shipment.trackingNumber || "",
+      shipDate: new Date(),
+      orderItems: orderItems.map(item => ({
+        orderItemId: item.sku || item.id,
+        quantity: item.quantity,
+      })),
+    },
   });
 
   return {
     success: true,
-    externalFulfillmentId: result.shipmentId,
+    externalFulfillmentId: order.externalOrderId,
   };
 }
 
@@ -171,7 +175,8 @@ async function confirmShopifyShipment(
 ): Promise<ShipmentConfirmationResult> {
   const client = createShopifyClient({
     shopDomain: credentials.shopDomain,
-    accessToken: credentials.accessToken,
+    clientId: credentials.clientId,
+    clientSecret: credentials.clientSecret,
   });
 
   // Get order items to include in fulfillment
@@ -182,19 +187,20 @@ async function confirmShopifyShipment(
   // For this MVP, we'll store and use the order name, but in production,
   // we'd store the numeric ID in a separate field
   
-  const result = await client.createFulfillment(order.externalOrderId, {
-    tracking_number: shipment.trackingNumber || undefined,
-    tracking_company: mapCarrierToShopify(shipment.carrier),
-    notify_customer: true,
-    line_items: orderItems.map(item => ({
-      id: 0, // In real implementation, this would be the Shopify line item ID
-      quantity: item.quantity,
-    })),
+  // Extract order ID from external order ID (e.g., "#1001" -> 1001 or use stored numeric ID)
+  const orderIdMatch = order.externalOrderId.match(/\d+/);
+  const shopifyOrderId = orderIdMatch ? parseInt(orderIdMatch[0], 10) : 0;
+  
+  const result = await client.createFulfillment({
+    orderId: shopifyOrderId,
+    trackingNumber: shipment.trackingNumber || "",
+    trackingCompany: mapCarrierToShopify(shipment.carrier),
+    notifyCustomer: true,
   });
 
   return {
     success: true,
-    externalFulfillmentId: result.id,
+    externalFulfillmentId: String(result.id),
   };
 }
 

@@ -1,6 +1,7 @@
 interface ShopifyCredentials {
   shopDomain: string;
-  accessToken: string;
+  clientId: string;
+  clientSecret: string;
 }
 
 interface ShopifyOrder {
@@ -64,8 +65,14 @@ interface ShopifyFulfillment {
   updated_at: string;
 }
 
-interface ShopifyApiError {
+interface ShopifyApiErrorResponse {
   errors: string | Record<string, string[]>;
+}
+
+interface TokenResponse {
+  access_token: string;
+  scope: string;
+  expires_in?: number;
 }
 
 const MAX_RETRIES = 3;
@@ -74,9 +81,48 @@ const INITIAL_BACKOFF_MS = 1000;
 export class ShopifyApiClient {
   private credentials: ShopifyCredentials;
   private apiVersion = "2024-01";
+  private accessToken: string | null = null;
+  private tokenExpiresAt: Date | null = null;
 
   constructor(credentials: ShopifyCredentials) {
     this.credentials = credentials;
+  }
+
+  private async getAccessToken(): Promise<string> {
+    if (this.accessToken && this.tokenExpiresAt && new Date() < this.tokenExpiresAt) {
+      return this.accessToken;
+    }
+
+    const tokenUrl = `https://${this.credentials.shopDomain}/admin/oauth/access_token`;
+    
+    const response = await fetch(tokenUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams({
+        client_id: this.credentials.clientId,
+        client_secret: this.credentials.clientSecret,
+        grant_type: "client_credentials",
+      }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new ShopifyApiError(
+        "AUTH_FAILED",
+        `Failed to obtain access token: ${errorText}`,
+        response.status
+      );
+    }
+
+    const tokenData = await response.json() as TokenResponse;
+    this.accessToken = tokenData.access_token;
+    
+    const expiresIn = tokenData.expires_in || 86400;
+    this.tokenExpiresAt = new Date(Date.now() + (expiresIn - 300) * 1000);
+
+    return this.accessToken;
   }
 
   private getBaseUrl(): string {
@@ -92,13 +138,14 @@ export class ShopifyApiClient {
 
     for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
       try {
+        const accessToken = await this.getAccessToken();
         const url = `${this.getBaseUrl()}${path}`;
         
         const response = await fetch(url, {
           method,
           headers: {
             "Content-Type": "application/json",
-            "X-Shopify-Access-Token": this.credentials.accessToken,
+            "X-Shopify-Access-Token": accessToken,
           },
           body: body ? JSON.stringify(body) : undefined,
         });
@@ -109,12 +156,20 @@ export class ShopifyApiClient {
           continue;
         }
 
+        if (response.status === 401) {
+          this.accessToken = null;
+          this.tokenExpiresAt = null;
+          if (attempt < MAX_RETRIES - 1) {
+            continue;
+          }
+        }
+
         if (!response.ok) {
           const errorBody = await response.text();
           let errorMessage = errorBody;
           
           try {
-            const errorData = JSON.parse(errorBody) as ShopifyApiError;
+            const errorData = JSON.parse(errorBody) as ShopifyApiErrorResponse;
             if (typeof errorData.errors === "string") {
               errorMessage = errorData.errors;
             } else if (errorData.errors) {
@@ -157,6 +212,16 @@ export class ShopifyApiClient {
 
   private sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  async testConnection(): Promise<boolean> {
+    try {
+      await this.getAccessToken();
+      await this.makeRequest<{ shop: object }>("GET", "/shop.json");
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async getOrders(options: {
@@ -319,7 +384,8 @@ export class ShopifyApiError extends Error {
 
 export function createShopifyClient(credentials: {
   shopDomain: string;
-  accessToken: string;
+  clientId: string;
+  clientSecret: string;
 }): ShopifyApiClient {
   return new ShopifyApiClient(credentials);
 }
