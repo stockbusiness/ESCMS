@@ -255,6 +255,26 @@ function AdminPage() {
     },
   });
 
+  // Cleanup mock data mutation
+  const cleanupMockDataMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("DELETE", "/api/admin/cleanup-mock-data");
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || "モックデータの削除に失敗しました");
+      }
+      return res.json();
+    },
+    onSuccess: (data: { deletedCount: number }) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/orders"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      toast({ title: `${data.deletedCount}件のモックデータを削除しました` });
+    },
+    onError: (error: Error) => {
+      toast({ title: "エラー", description: error.message, variant: "destructive" });
+    },
+  });
+
   // Helper functions
   const openEditOrgDialog = (org: Organization) => {
     setEditingOrg(org);
@@ -329,12 +349,24 @@ function AdminPage() {
 
   return (
     <div className="h-full overflow-auto p-6">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold flex items-center gap-2" data-testid="text-admin-title">
-          <Shield className="w-6 h-6" />
-          管理者ダッシュボード
-        </h1>
-        <p className="text-muted-foreground">組織とユーザーの管理</p>
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold flex items-center gap-2" data-testid="text-admin-title">
+            <Shield className="w-6 h-6" />
+            管理者ダッシュボード
+          </h1>
+          <p className="text-muted-foreground">組織とユーザーの管理</p>
+        </div>
+        <Button
+          variant="destructive"
+          size="sm"
+          onClick={() => cleanupMockDataMutation.mutate()}
+          disabled={cleanupMockDataMutation.isPending}
+          data-testid="button-cleanup-mock-data"
+        >
+          <Trash2 className="w-4 h-4 mr-1" />
+          {cleanupMockDataMutation.isPending ? "削除中..." : "モックデータ削除"}
+        </Button>
       </div>
 
       <Tabs defaultValue="organizations" className="space-y-4">
