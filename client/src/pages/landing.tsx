@@ -178,6 +178,11 @@ export default function Landing() {
               <ShoppingBag className="h-5 w-5 text-primary" />
               <span className="font-semibold">ESCMS</span>
             </div>
+            <div className="flex flex-wrap justify-center gap-4 text-sm">
+              <Link href="/company" className="text-muted-foreground hover:text-foreground">会社概要</Link>
+              <Link href="/privacy" className="text-muted-foreground hover:text-foreground">プライバシーポリシー</Link>
+              <Link href="/terms" className="text-muted-foreground hover:text-foreground">利用規約</Link>
+            </div>
             <p className="text-sm text-muted-foreground">
               © 2026 ESCMS. All rights reserved.
             </p>

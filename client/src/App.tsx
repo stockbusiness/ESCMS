@@ -10,6 +10,9 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { useAuth } from "@/hooks/use-auth";
 import { Loader2 } from "lucide-react";
 import Landing from "@/pages/landing";
+import Company from "@/pages/company";
+import Privacy from "@/pages/privacy";
+import Terms from "@/pages/terms";
 import Dashboard from "@/pages/dashboard";
 import Orders from "@/pages/orders";
 import OrderDetail from "@/pages/order-detail";
@@ -77,6 +80,9 @@ function AppContent() {
       <Route path="/">
         {isAuthenticated ? <AuthenticatedLayout /> : <Landing />}
       </Route>
+      <Route path="/company" component={Company} />
+      <Route path="/privacy" component={Privacy} />
+      <Route path="/terms" component={Terms} />
       <Route path="/auth">
         {isAuthenticated ? <Redirect to="/" /> : <AuthPage />}
       </Route>
