@@ -215,13 +215,9 @@ export class ShopifyApiClient {
   }
 
   async testConnection(): Promise<boolean> {
-    try {
-      await this.getAccessToken();
-      await this.makeRequest<{ shop: object }>("GET", "/shop.json");
-      return true;
-    } catch {
-      return false;
-    }
+    await this.getAccessToken();
+    await this.makeRequest<{ shop: object }>("GET", "/shop.json");
+    return true;
   }
 
   async getOrders(options: {
