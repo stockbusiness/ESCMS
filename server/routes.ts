@@ -240,6 +240,8 @@ export async function registerRoutes(
       let errorMessage = "接続テストに失敗しました";
       if (error instanceof AmazonSpApiError || error instanceof ShopifyApiError || error instanceof WixApiError) {
         errorMessage = error.message;
+      } else if (error instanceof Error) {
+        errorMessage = `接続テストに失敗しました: ${error.message}`;
       }
 
       res.status(400).json({ error: errorMessage });
