@@ -2,11 +2,13 @@
 
 このドキュメントでは、受注一元管理システムでShopify Admin APIを使用するための設定手順を説明します。
 
+**更新日: 2026年2月**（新Dev Dashboard対応版）
+
 ## 目次
 
 1. [前提条件](#前提条件)
-2. [カスタムアプリの作成](#カスタムアプリの作成)
-3. [APIスコープの設定](#apiスコープの設定)
+2. [Dev Dashboardでアプリを作成](#dev-dashboardでアプリを作成)
+3. [ストアへのインストール](#ストアへのインストール)
 4. [アクセストークンの取得](#アクセストークンの取得)
 5. [システムへの設定](#システムへの設定)
 6. [トラブルシューティング](#トラブルシューティング)
@@ -18,106 +20,108 @@
 ### 必要な条件
 
 - **Shopifyストア**: 有効なShopifyストアアカウント
-- **管理者権限**: ストアの管理者権限、または「アプリの開発」権限を持つスタッフアカウント
+- **Shopify Partnersアカウント**: [partners.shopify.com](https://partners.shopify.com) でアカウント作成
+- **管理者権限**: ストアの管理者権限
 
-### 必要な権限
+### 重要な変更点（2026年1月〜）
 
-スタッフアカウントを使用する場合、以下の権限が必要です：
-- 「アプリの管理とインストール」権限
-- 「アプリの開発」権限
-- 注文管理に関連するリソース権限
-
----
-
-## カスタムアプリの作成
-
-### ステップ 1: カスタムアプリ開発を有効化
-
-1. **Shopify管理画面にログイン**
-   - https://your-store.myshopify.com/admin
-
-2. **アプリ設定に移動**
-   - 「設定」→「アプリと販売チャネル」をクリック
-
-3. **開発者向けアプリを開く**
-   - 「アプリを開発」をクリック
-
-4. **カスタムアプリ開発を許可**（初回のみ）
-   - 「カスタムアプリ開発を許可」をクリック
-   - 確認ダイアログで「許可」をクリック
-
-### ステップ 2: カスタムアプリを作成
-
-1. **新しいアプリを作成**
-   - 「アプリを作成」をクリック
-
-2. **アプリ情報を入力**
-   - **アプリ名**: 識別しやすい名前（例: 「受注管理システム連携」）
-   - **アプリ開発者**: 自分または権限を持つスタッフを選択
-
-3. **作成を完了**
-   - 「アプリを作成」をクリック
+2026年1月1日以降、Shopify管理画面からの新規レガシーカスタムアプリ作成はできなくなりました。
+**Dev Dashboard**を使用してアプリを作成する必要があります。
 
 ---
 
-## APIスコープの設定
+## Dev Dashboardでアプリを作成
 
-### ステップ 1: Admin APIスコープを設定
+### ステップ 1: Shopify Partners にアクセス
 
-1. **Admin API設定を開く**
-   - 作成したアプリの詳細画面で「Admin APIスコープを設定」をクリック
+1. **Shopify Partners にログイン**
+   - https://partners.shopify.com にアクセス
+   - Shopifyアカウントでログイン（なければ新規作成）
 
-2. **必要なスコープを選択**
+2. **Appsセクションに移動**
+   - 左メニューの「Apps」をクリック
 
-   受注一元管理システムに必要なスコープ：
+### ステップ 2: 新しいアプリを作成
+
+1. **「Create app」をクリック**
+
+2. **アプリの種類を選択**
+   - 「Create app manually」を選択
+
+3. **アプリ情報を入力**
+   - **App name**: 識別しやすい名前（例: 「ESCMS連携」）
+   - **App URL**: 任意のURL（例: `https://escms.work`）
+   - 「Create app」をクリック
+
+### ステップ 3: APIスコープを設定
+
+1. **Configuration タブを開く**
+   - 作成したアプリの詳細画面で「Configuration」をクリック
+
+2. **Access scopes を設定**
+   - 「Configure」をクリック
+   - 以下のスコープを追加：
 
    | スコープ | 説明 |
    |---------|------|
-   | `read_orders` | 注文情報の読み取り |
-   | `write_orders` | 注文情報の更新（オプション） |
-   | `read_products` | 商品情報の読み取り |
-   | `read_customers` | 顧客情報の読み取り |
-   | `read_fulfillments` | フルフィルメント情報の読み取り |
-   | `write_fulfillments` | フルフィルメントの作成（出荷登録用） |
-   | `read_shipping` | 配送情報の読み取り |
+   | `read_orders` | 注文情報の読み取り（必須） |
+   | `write_fulfillments` | 出荷情報の書き込み（必須） |
+   | `read_products` | 商品情報の読み取り（推奨） |
+   | `read_customers` | 顧客情報の読み取り（推奨） |
 
-3. **保存**
-   - 「保存」をクリック
+3. **「Save」をクリック**
 
-### 推奨スコープ
+---
 
-最小限必要なスコープ：
-- `read_orders` - 注文取得に必須
-- `write_fulfillments` - 出荷情報の送信に必須
+## ストアへのインストール
 
-追加推奨スコープ：
-- `read_products` - 商品詳細の表示
-- `read_customers` - 顧客情報の表示
+### ステップ 1: 開発ストアまたは本番ストアを選択
+
+1. **Distribution タブを開く**
+
+2. **インストール方法を選択**
+   - **Single-merchant install**: 自分のストア専用
+   - 「Select store」で対象ストアを選択
+
+### ステップ 2: インストールを実行
+
+1. **対象ストアを選択**
+   - 例: `flawlessresinbtob.myshopify.com`
+
+2. **「Install」をクリック**
+
+3. **権限を確認して承認**
+   - 要求されるスコープを確認
+   - 「Install app」をクリック
 
 ---
 
 ## アクセストークンの取得
 
-### ステップ 1: アプリをインストール
+### 方法A: インストール後のトークン取得（推奨）
 
-1. **インストールを実行**
-   - アプリ詳細画面の右上にある「アプリをインストール」をクリック
+1. **API credentials タブを開く**
+   - Dev Dashboard のアプリ詳細画面
 
-2. **確認**
-   - モーダルで「インストール」をクリック
+2. **「Reveal token once」をクリック**
+   - Admin API access token セクション
 
-### ステップ 2: アクセストークンを取得
-
-1. **API認証情報タブを開く**
-   - 「API認証情報」タブをクリック
-
-2. **トークンを表示**
-   - 「Admin APIアクセストークン」セクションで「トークンを一度だけ表示」をクリック
-
-3. **トークンを保存**（重要）
-   - 表示されたトークンをすぐにコピーして安全に保存
+3. **トークンをコピー**（重要）
    - **このトークンは一度しか表示されません**
-   - 以降はトークンの最後の4桁のみ表示されます
+   - すぐにコピーして安全に保存
+
+### 方法B: 既存アプリからトークンを再取得
+
+トークンを紛失した場合：
+
+1. **アプリをアンインストール**
+   - ストア管理画面 → 設定 → アプリと販売チャネル
+   - アプリを選択 → アンインストール
+
+2. **アプリを再インストール**
+   - Dev Dashboard から再度インストール
+
+3. **新しいトークンを取得**
 
 ### トークンの形式
 
@@ -136,25 +140,29 @@ shpat_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
 | 項目 | 説明 | 例 |
 |------|------|-----|
-| Shop Domain | Shopifyストアのドメイン | `your-store.myshopify.com` |
+| Shop Domain | Shopifyストアのドメイン | `flawlessresinbtob.myshopify.com` |
 | Access Token | Admin APIアクセストークン | `shpat_xxxxxxxxxx` |
 
 ### 設定手順
 
-1. **店舗一覧ページを開く**
-   - サイドバーの「店舗管理」をクリック
+1. **ESCMSにログイン**
+   - https://escms.work にアクセス
 
-2. **Shopify店舗の設定を開く**
-   - 対象のShopify店舗の「設定」ボタンをクリック
+2. **店舗設定ページを開く**
+   - サイドバーの「店舗設定」をクリック
 
-3. **認証情報を入力**
+3. **Shopify店舗を追加または編集**
+   - 「店舗追加」または既存店舗の「編集」をクリック
+
+4. **認証情報を入力**
+   - **プラットフォーム**: Shopify
    - **Shop Domain**: `your-store.myshopify.com`形式で入力
    - **Access Token**: 取得したアクセストークンを入力
 
-4. **接続テストを実行**
+5. **接続テストを実行**
    - 「接続テスト」ボタンで設定が正しいか確認
 
-5. **保存**
+6. **保存**
    - 「保存」ボタンで設定を保存
 
 ---
@@ -172,7 +180,7 @@ shpat_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 #### "Forbidden" (403) エラー
 - **原因**: 必要なAPIスコープが設定されていない
 - **対処**: 
-  - アプリのAdmin APIスコープ設定を確認
+  - Dev Dashboard でスコープ設定を確認
   - `read_orders`と`write_fulfillments`が有効か確認
   - スコープ変更後はアプリの再インストールが必要
 
@@ -186,16 +194,16 @@ shpat_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 - **原因**: スコープ不足または権限不足
 - **対処**: 
   - `read_orders`スコープが有効か確認
-  - スタッフアカウントに注文閲覧権限があるか確認
+  - アプリがストアにインストールされているか確認
 
 ### トークンのローテーション
 
-カスタムアプリのトークンは自動ローテーションに対応していません。新しいトークンを取得するには：
+新しいトークンを取得するには：
 
-1. アプリをアンインストール
-2. アプリを再インストール
+1. ストア管理画面でアプリをアンインストール
+2. Dev Dashboard から再インストール
 3. 新しいトークンを取得
-4. システムの設定を更新
+4. ESCMSの設定を更新
 
 **注意**: トークンを更新すると、古いトークンは即座に無効になります。
 
@@ -233,7 +241,7 @@ Shopifyは四半期ごとに新しいAPIバージョンをリリースします�
 
 ## 参考リンク
 
+- [Shopify Partners Dashboard](https://partners.shopify.com)
 - [Shopify Admin API公式ドキュメント](https://shopify.dev/docs/api/admin)
-- [カスタムアプリの作成ガイド](https://help.shopify.com/en/manual/apps/app-types/custom-apps)
-- [アクセストークンの生成](https://shopify.dev/docs/apps/build/authentication-authorization/access-tokens/generate-app-access-tokens-admin)
+- [アクセストークンの生成](https://shopify.dev/docs/apps/build/authentication-authorization/access-tokens)
 - [APIスコープ一覧](https://shopify.dev/docs/api/usage/access-scopes)
