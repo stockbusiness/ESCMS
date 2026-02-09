@@ -40,6 +40,7 @@ export interface IStorage {
   }): Promise<Order[]>;
   getOrder(id: string): Promise<OrderWithItems | undefined>;
   createOrder(order: InsertOrder): Promise<Order>;
+  updateOrder(id: string, data: Partial<InsertOrder>): Promise<Order | undefined>;
   updateOrderStatus(id: string, status: string): Promise<Order | undefined>;
   updateOrderStatusBulk(ids: string[], status: string): Promise<number>;
 
@@ -248,6 +249,15 @@ export class DatabaseStorage implements IStorage {
   async createOrder(order: InsertOrder): Promise<Order> {
     const [newOrder] = await db.insert(orders).values(order).returning();
     return newOrder;
+  }
+
+  async updateOrder(id: string, data: Partial<InsertOrder>): Promise<Order | undefined> {
+    const [updated] = await db
+      .update(orders)
+      .set({ ...data, updatedAt: new Date() } as any)
+      .where(eq(orders.id, id))
+      .returning();
+    return updated || undefined;
   }
 
   async updateOrderStatus(id: string, status: string): Promise<Order | undefined> {

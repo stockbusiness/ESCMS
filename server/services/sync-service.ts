@@ -304,14 +304,34 @@ async function syncWixOrders(
 
   for (const wixOrder of wixOrders) {
     try {
-      // Check if order already exists
-      const existingOrders = await storage.getOrders({ search: wixOrder.id });
-      if (existingOrders.some(o => o.externalOrderId === wixOrder.id)) {
-        continue;
-      }
+      // Log raw WIX order data for debugging
+      console.log(`WIX Order ${wixOrder.id} raw data:`, JSON.stringify({
+        buyerInfo: wixOrder.buyerInfo,
+        shippingInfo: wixOrder.shippingInfo,
+        billingInfo: wixOrder.billingInfo,
+      }, null, 2));
 
       // Map WIX order to internal format
       const mapped = mapWixOrderToInternal(wixOrder, store.id);
+
+      // Check if order already exists
+      const existingOrders = await storage.getOrders({ search: wixOrder.id });
+      const existingOrder = existingOrders.find(o => o.externalOrderId === wixOrder.id);
+      
+      if (existingOrder) {
+        // Update existing order with latest data (in case mapping was fixed)
+        await storage.updateOrder(existingOrder.id, {
+          customerName: mapped.order.customerName,
+          customerEmail: mapped.order.customerEmail,
+          customerPhone: mapped.order.customerPhone,
+          shippingAddress: mapped.order.shippingAddress,
+          shippingPostalCode: mapped.order.shippingPostalCode,
+          shippingCity: mapped.order.shippingCity,
+          shippingCountry: mapped.order.shippingCountry,
+          status: mapped.order.status,
+        });
+        continue;
+      }
 
       const order = await storage.createOrder(mapped.order);
 

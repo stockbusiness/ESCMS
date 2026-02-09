@@ -12,29 +12,62 @@ interface WixOrder {
   fulfillmentStatus: string;
   currency: string;
   priceSummary: {
-    subtotal: { amount: string };
-    shipping: { amount: string };
-    tax: { amount: string };
-    discount: { amount: string };
+    subtotal?: { amount: string };
+    shipping?: { amount: string };
+    tax?: { amount: string };
+    discount?: { amount: string };
     total: { amount: string };
   };
   buyerInfo: {
+    id?: string;
     contactId?: string;
+    memberId?: string;
     email?: string;
     firstName?: string;
     lastName?: string;
     phone?: string;
+    identityType?: string;
   };
   shippingInfo?: {
     shipmentDetails?: {
       address?: {
+        addressLine?: string;
         addressLine1?: string;
         addressLine2?: string;
         city?: string;
         subdivision?: string;
         country?: string;
         postalCode?: string;
+        zipCode?: string;
+        streetAddress?: {
+          name?: string;
+          number?: string;
+        };
       };
+      contactDetails?: {
+        firstName?: string;
+        lastName?: string;
+        phone?: string;
+        company?: string;
+      };
+    };
+  };
+  billingInfo?: {
+    address?: {
+      addressLine?: string;
+      addressLine1?: string;
+      addressLine2?: string;
+      city?: string;
+      subdivision?: string;
+      country?: string;
+      postalCode?: string;
+      zipCode?: string;
+    };
+    contactDetails?: {
+      firstName?: string;
+      lastName?: string;
+      phone?: string;
+      company?: string;
     };
   };
   lineItems: WixLineItem[];
@@ -265,12 +298,20 @@ export function mapWixOrderToInternal(
     totalPrice: string;
   }[];
 } {
+  const shippingContact = wixOrder.shippingInfo?.shipmentDetails?.contactDetails;
+  const billingContact = wixOrder.billingInfo?.contactDetails;
+
   const buyerName = [
-    wixOrder.buyerInfo?.firstName,
-    wixOrder.buyerInfo?.lastName,
+    wixOrder.buyerInfo?.firstName || shippingContact?.firstName || billingContact?.firstName,
+    wixOrder.buyerInfo?.lastName || shippingContact?.lastName || billingContact?.lastName,
   ].filter(Boolean).join(" ") || "Unknown";
 
-  const shippingAddress = wixOrder.shippingInfo?.shipmentDetails?.address;
+  const buyerPhone = wixOrder.buyerInfo?.phone || shippingContact?.phone || billingContact?.phone || null;
+
+  const shippingAddr = wixOrder.shippingInfo?.shipmentDetails?.address;
+
+  const addressLine = shippingAddr?.addressLine || shippingAddr?.addressLine1 || 
+    (shippingAddr?.streetAddress ? [shippingAddr.streetAddress.number, shippingAddr.streetAddress.name].filter(Boolean).join(" ") : null);
 
   let status: "pending" | "processing" | "shipped" | "cancelled" = "pending";
   if (wixOrder.fulfillmentStatus === "FULFILLED") {
@@ -289,13 +330,13 @@ export function mapWixOrderToInternal(
       status,
       customerName: buyerName,
       customerEmail: wixOrder.buyerInfo?.email || null,
-      customerPhone: wixOrder.buyerInfo?.phone || null,
-      shippingAddress: shippingAddress
-        ? [shippingAddress.addressLine1, shippingAddress.addressLine2].filter(Boolean).join(", ")
+      customerPhone: buyerPhone,
+      shippingAddress: shippingAddr
+        ? [addressLine, shippingAddr.addressLine2].filter(Boolean).join(", ")
         : null,
-      shippingPostalCode: shippingAddress?.postalCode || null,
-      shippingCity: shippingAddress?.city || null,
-      shippingCountry: shippingAddress?.country || null,
+      shippingPostalCode: shippingAddr?.postalCode || shippingAddr?.zipCode || null,
+      shippingCity: shippingAddr?.city || null,
+      shippingCountry: shippingAddr?.country || null,
       totalAmount: wixOrder.priceSummary.total.amount,
       currency: wixOrder.currency,
       orderDate: new Date(wixOrder.createdDate),
