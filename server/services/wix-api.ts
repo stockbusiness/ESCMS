@@ -63,7 +63,7 @@ interface WixFulfillment {
   createdDate: string;
 }
 
-interface WixApiError {
+interface WixApiErrorResponse {
   message: string;
   details?: {
     applicationError?: {
@@ -99,7 +99,7 @@ export class WixApiClient {
           method,
           headers: {
             "Content-Type": "application/json",
-            "Authorization": `Wix ${this.credentials.accessToken}`,
+            "Authorization": this.credentials.accessToken,
             "wix-site-id": this.credentials.siteId,
           },
           body: body ? JSON.stringify(body) : undefined,
@@ -116,7 +116,7 @@ export class WixApiClient {
           let errorMessage = errorBody;
           
           try {
-            const errorData = JSON.parse(errorBody) as WixApiError;
+            const errorData = JSON.parse(errorBody) as WixApiErrorResponse;
             errorMessage = errorData.message || errorData.details?.applicationError?.description || errorBody;
           } catch {
             // Use raw error body

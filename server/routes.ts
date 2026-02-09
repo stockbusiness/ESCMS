@@ -238,10 +238,34 @@ export async function registerRoutes(
       console.error("Connection test failed:", error);
       
       let errorMessage = "接続テストに失敗しました";
-      if (error instanceof AmazonSpApiError || error instanceof ShopifyApiError || error instanceof WixApiError) {
+      if (error instanceof WixApiError) {
+        if (error.statusCode === 401 || error.statusCode === 403) {
+          errorMessage = "WIX認証エラー: APIキーまたはSite IDが無効です。APIキーの権限設定を確認してください。";
+        } else if (error.statusCode === 404) {
+          errorMessage = "WIXサイトが見つかりません。Site IDを確認してください。";
+        } else {
+          errorMessage = error.message;
+        }
+      } else if (error instanceof AmazonSpApiError || error instanceof ShopifyApiError) {
         errorMessage = error.message;
       } else if (error instanceof Error) {
-        errorMessage = `接続テストに失敗しました: ${error.message}`;
+        if (error.message.includes("fetch failed") || error.message.includes("ENOTFOUND")) {
+          errorMessage = "接続テストに失敗しました: APIサーバーに接続できません。ネットワーク接続を確認してください。";
+        } else {
+          errorMessage = `接続テストに失敗しました: ${error.message}`;
+        }
+      }
+
+      const store = await storage.getStore(req.params.id);
+      if (store) {
+        await storage.createSyncLog({
+          storeId: store.id,
+          action: "connection_test",
+          status: "error",
+          message: errorMessage,
+          details: { platform: store.platform, error: error instanceof Error ? error.message : String(error) },
+          duration: null,
+        });
       }
 
       res.status(400).json({ error: errorMessage });
