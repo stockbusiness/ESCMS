@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
-import { Users, Search, RefreshCw, Copy } from "lucide-react";
+import { Users, Search, RefreshCw, Copy, TrendingUp, Repeat } from "lucide-react";
 import { formatCurrency, formatShortDate } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -25,29 +25,76 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+} from "recharts";
 
 interface DuplicateGroup {
   customer: Customer;
   duplicates: Customer[];
 }
 
+interface CustomerStats {
+  totalCustomers: number;
+  averageSpend: number;
+  repeatRate: number;
+}
+
+interface TrendDataPoint {
+  label: string;
+  count: number;
+}
+
 export default function Customers() {
   const [search, setSearch] = useState("");
+  const [sortValue, setSortValue] = useState("totalOrders-desc");
   const [duplicatesDialogOpen, setDuplicatesDialogOpen] = useState(false);
+  const [trendPeriod, setTrendPeriod] = useState<"monthly" | "yearly">("monthly");
   const { toast } = useToast();
+
+  const sortBy = sortValue.split("-")[0];
+  const sortOrder = sortValue.split("-")[1];
 
   const buildUrl = () => {
     const params = new URLSearchParams();
     if (search) params.set("search", search);
+    if (sortBy) params.set("sortBy", sortBy);
+    if (sortOrder) params.set("sortOrder", sortOrder);
     const qs = params.toString();
     return qs ? `/api/customers?${qs}` : "/api/customers";
   };
 
   const { data: customers, isLoading } = useQuery<Customer[]>({
-    queryKey: ["/api/customers", search],
+    queryKey: ["/api/customers", search, sortBy, sortOrder],
     queryFn: async () => {
       const res = await fetch(buildUrl(), { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch customers");
+      return res.json();
+    },
+  });
+
+  const { data: stats } = useQuery<CustomerStats>({
+    queryKey: ["/api/customers/stats"],
+  });
+
+  const { data: trendData } = useQuery<TrendDataPoint[]>({
+    queryKey: ["/api/customers/trend", trendPeriod],
+    queryFn: async () => {
+      const res = await fetch(`/api/customers/trend?period=${trendPeriod}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch trend");
       return res.json();
     },
   });
@@ -132,18 +179,131 @@ export default function Customers() {
         </div>
       </div>
 
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card data-testid="stat-total-customers">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">総顧客数</CardTitle>
+            <Users className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {stats?.totalCustomers ?? 0}
+            </div>
+          </CardContent>
+        </Card>
+        <Card data-testid="stat-average-spend">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">平均顧客単価</CardTitle>
+            <TrendingUp className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {formatCurrency(Math.round(stats?.averageSpend ?? 0))}
+            </div>
+          </CardContent>
+        </Card>
+        <Card data-testid="stat-repeat-rate">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">リピート率</CardTitle>
+            <Repeat className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {(stats?.repeatRate ?? 0).toFixed(1)}%
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 pb-4">
+          <CardTitle className="text-base flex items-center gap-2">
+            顧客数推移
+          </CardTitle>
+          <div className="flex items-center gap-1">
+            <Button
+              variant={trendPeriod === "monthly" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setTrendPeriod("monthly")}
+              data-testid="button-trend-monthly"
+            >
+              月別
+            </Button>
+            <Button
+              variant={trendPeriod === "yearly" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setTrendPeriod("yearly")}
+              data-testid="button-trend-yearly"
+            >
+              年別
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="h-[250px]" data-testid="chart-customer-trend">
+            {trendData && trendData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={trendData}>
+                  <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fontSize: 11 }}
+                    className="text-muted-foreground"
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 11 }}
+                    className="text-muted-foreground"
+                    tickLine={false}
+                    allowDecimals={false}
+                  />
+                  <Tooltip />
+                  <Line
+                    type="monotone"
+                    dataKey="count"
+                    stroke="hsl(var(--primary))"
+                    strokeWidth={2}
+                    dot={{ r: 3 }}
+                    name="顧客数"
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
+                データがありません
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 pb-4">
           <CardTitle className="text-base">顧客リスト</CardTitle>
-          <div className="relative w-full max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="名前・メール・電話で検索..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
-              data-testid="input-search-customers"
-            />
+          <div className="flex items-center gap-2 flex-wrap w-full max-w-xl">
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="名前・電話・郵便番号・住所・商品名・日付で検索..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-9"
+                data-testid="input-search-customers"
+              />
+            </div>
+            <Select value={sortValue} onValueChange={setSortValue}>
+              <SelectTrigger className="w-[200px]" data-testid="select-sort">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="totalOrders-desc">注文数が多い順</SelectItem>
+                <SelectItem value="totalOrders-asc">注文数が少ない順</SelectItem>
+                <SelectItem value="totalSpent-desc">購入金額が多い順</SelectItem>
+                <SelectItem value="totalSpent-asc">購入金額が少ない順</SelectItem>
+                <SelectItem value="canonicalName-asc">名前順</SelectItem>
+                <SelectItem value="lastOrderDate-desc">最終注文日が新しい順</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </CardHeader>
         <CardContent>
@@ -279,6 +439,18 @@ function CustomersListSkeleton() {
       <div className="flex items-center gap-3">
         <Skeleton className="h-6 w-6" />
         <Skeleton className="h-8 w-32" />
+      </div>
+      <div className="grid gap-4 md:grid-cols-3">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <Card key={i}>
+            <CardHeader className="pb-2">
+              <Skeleton className="h-4 w-20" />
+            </CardHeader>
+            <CardContent>
+              <Skeleton className="h-8 w-24" />
+            </CardContent>
+          </Card>
+        ))}
       </div>
       <Card>
         <CardHeader>

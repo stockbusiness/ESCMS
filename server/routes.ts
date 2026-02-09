@@ -612,14 +612,37 @@ export async function registerRoutes(
 
   app.get("/api/customers", async (req, res) => {
     try {
-      const { search } = req.query;
+      const { search, sortBy, sortOrder } = req.query;
       const customersList = await storage.getCustomers({
         search: search as string,
+        sortBy: sortBy as string,
+        sortOrder: sortOrder as string,
       });
       res.json(customersList);
     } catch (error) {
       console.error("Failed to get customers:", error);
       res.status(500).json({ error: "顧客一覧の取得に失敗しました" });
+    }
+  });
+
+  app.get("/api/customers/stats", async (req, res) => {
+    try {
+      const stats = await storage.getCustomerStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Failed to get customer stats:", error);
+      res.status(500).json({ error: "顧客統計の取得に失敗しました" });
+    }
+  });
+
+  app.get("/api/customers/trend", async (req, res) => {
+    try {
+      const period = (req.query.period as string) === 'yearly' ? 'yearly' : 'monthly';
+      const trend = await storage.getCustomerTrend(period);
+      res.json(trend);
+    } catch (error) {
+      console.error("Failed to get customer trend:", error);
+      res.status(500).json({ error: "顧客推移データの取得に失敗しました" });
     }
   });
 

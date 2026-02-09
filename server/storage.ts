@@ -14,7 +14,7 @@ import {
   type Customer, type InsertCustomer, type CustomerWithOrders,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, sql, gte, lte, count, inArray, isNull, or, ilike } from "drizzle-orm";
+import { eq, desc, asc, and, sql, gte, lte, count, inArray, isNull, or, ilike } from "drizzle-orm";
 
 export interface IStorage {
   // Stores
@@ -95,7 +95,7 @@ export interface IStorage {
   removeMember(id: string): Promise<boolean>;
 
   // Customers
-  getCustomers(filters?: { search?: string }): Promise<Customer[]>;
+  getCustomers(filters?: { search?: string; sortBy?: string; sortOrder?: string }): Promise<Customer[]>;
   getCustomer(id: string): Promise<CustomerWithOrders | undefined>;
   createCustomer(customer: InsertCustomer): Promise<Customer>;
   updateCustomer(id: string, data: Partial<InsertCustomer>): Promise<Customer | undefined>;
@@ -103,6 +103,8 @@ export interface IStorage {
   mergeCustomers(targetId: string, sourceId: string): Promise<Customer | undefined>;
   getDuplicateCandidates(): Promise<{ customer: Customer; duplicates: Customer[] }[]>;
   recalcCustomerStats(customerId: string): Promise<void>;
+  getCustomerStats(): Promise<{ totalCustomers: number; averageSpend: number; repeatRate: number }>;
+  getCustomerTrend(period: 'monthly' | 'yearly'): Promise<{ label: string; count: number }[]>;
 
   // Users
   getAllUsers(): Promise<User[]>;
@@ -530,7 +532,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Customers
-  async getCustomers(filters?: { search?: string }): Promise<Customer[]> {
+  async getCustomers(filters?: { search?: string; sortBy?: string; sortOrder?: string }): Promise<Customer[]> {
     const conditions: any[] = [isNull(customers.mergedIntoId)];
 
     if (filters?.search && filters.search.trim() !== "") {
@@ -540,15 +542,46 @@ export class DatabaseStorage implements IStorage {
           ilike(customers.canonicalName, searchTerm),
           ilike(customers.email, searchTerm),
           ilike(customers.phone, searchTerm),
+          ilike(customers.address, searchTerm),
+          ilike(customers.postalCode, searchTerm),
+          sql`EXISTS (
+            SELECT 1 FROM ${orders}
+            LEFT JOIN ${orderItems} ON ${orderItems.orderId} = ${orders.id}
+            WHERE ${orders.customerId} = ${customers.id}
+            AND (
+              ${ilike(orderItems.productName, searchTerm)}
+              OR CAST(${orders.orderDate} AS TEXT) ILIKE ${searchTerm}
+            )
+          )`,
         )
       );
     }
 
+    let orderByClause;
+    const sortBy = filters?.sortBy || 'totalOrders';
+    const sortDir = filters?.sortOrder === 'asc' ? asc : desc;
+
+    switch (sortBy) {
+      case 'totalSpent':
+        orderByClause = sortDir(customers.totalSpent);
+        break;
+      case 'canonicalName':
+        orderByClause = sortDir(customers.canonicalName);
+        break;
+      case 'lastOrderDate':
+        orderByClause = sortDir(customers.lastOrderDate);
+        break;
+      case 'totalOrders':
+      default:
+        orderByClause = sortDir(customers.totalOrders);
+        break;
+    }
+
     const result = await db
-      .select()
+      .selectDistinct()
       .from(customers)
       .where(and(...conditions))
-      .orderBy(desc(customers.totalOrders));
+      .orderBy(orderByClause);
     return result;
   }
 
@@ -754,6 +787,70 @@ export class DatabaseStorage implements IStorage {
         updatedAt: new Date(),
       })
       .where(eq(customers.id, customerId));
+  }
+
+  async getCustomerStats(): Promise<{ totalCustomers: number; averageSpend: number; repeatRate: number }> {
+    const totalResult = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(customers)
+      .where(isNull(customers.mergedIntoId));
+    const totalCustomers = Number(totalResult[0]?.count || 0);
+
+    const avgResult = await db
+      .select({ avg: sql<number>`COALESCE(AVG(${customers.totalSpent}::numeric), 0)` })
+      .from(customers)
+      .where(and(isNull(customers.mergedIntoId), sql`${customers.totalOrders} > 0`));
+    const averageSpend = Number(avgResult[0]?.avg || 0);
+
+    const withOrdersResult = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(customers)
+      .where(and(isNull(customers.mergedIntoId), gte(customers.totalOrders, 1)));
+    const withOrders = Number(withOrdersResult[0]?.count || 0);
+
+    const repeatResult = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(customers)
+      .where(and(isNull(customers.mergedIntoId), gte(customers.totalOrders, 2)));
+    const repeatCount = Number(repeatResult[0]?.count || 0);
+
+    const repeatRate = withOrders > 0 ? (repeatCount / withOrders) * 100 : 0;
+
+    return { totalCustomers, averageSpend, repeatRate };
+  }
+
+  async getCustomerTrend(period: 'monthly' | 'yearly'): Promise<{ label: string; count: number }[]> {
+    if (period === 'monthly') {
+      const twelveMonthsAgo = new Date();
+      twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - 12);
+
+      const result = await db
+        .select({
+          label: sql<string>`TO_CHAR(${customers.createdAt}, 'YYYY/MM')`,
+          count: sql<number>`count(*)`,
+        })
+        .from(customers)
+        .where(and(
+          isNull(customers.mergedIntoId),
+          gte(customers.createdAt, twelveMonthsAgo),
+        ))
+        .groupBy(sql`TO_CHAR(${customers.createdAt}, 'YYYY/MM')`)
+        .orderBy(sql`TO_CHAR(${customers.createdAt}, 'YYYY/MM')`);
+
+      return result.map(r => ({ label: r.label, count: Number(r.count) }));
+    } else {
+      const result = await db
+        .select({
+          label: sql<string>`TO_CHAR(${customers.createdAt}, 'YYYY')`,
+          count: sql<number>`count(*)`,
+        })
+        .from(customers)
+        .where(isNull(customers.mergedIntoId))
+        .groupBy(sql`TO_CHAR(${customers.createdAt}, 'YYYY')`)
+        .orderBy(sql`TO_CHAR(${customers.createdAt}, 'YYYY')`);
+
+      return result.map(r => ({ label: r.label, count: Number(r.count) }));
+    }
   }
 
   // Users
