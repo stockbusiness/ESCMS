@@ -65,10 +65,30 @@ export const connections = pgTable("connections", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+// 顧客マスタテーブル（名寄せ用）
+export const customers = pgTable("customers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  canonicalName: text("canonical_name").notNull(),
+  email: text("email"),
+  phone: text("phone"),
+  address: text("address"),
+  postalCode: text("postal_code"),
+  city: text("city"),
+  country: text("country"),
+  note: text("note"),
+  mergedIntoId: varchar("merged_into_id"),
+  totalOrders: integer("total_orders").notNull().default(0),
+  totalSpent: decimal("total_spent", { precision: 14, scale: 2 }).notNull().default("0"),
+  lastOrderDate: timestamp("last_order_date"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 // 受注テーブル
 export const orders = pgTable("orders", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   storeId: varchar("store_id").notNull().references(() => stores.id, { onDelete: "cascade" }),
+  customerId: varchar("customer_id").references(() => customers.id, { onDelete: "set null" }),
   externalOrderId: text("external_order_id").notNull(),
   platform: text("platform").notNull().$type<PlatformType>(),
   status: text("status").notNull().$type<OrderStatus>().default("pending"),
@@ -154,10 +174,18 @@ export const connectionsRelations = relations(connections, ({ one }) => ({
   }),
 }));
 
+export const customersRelations = relations(customers, ({ many }) => ({
+  orders: many(orders),
+}));
+
 export const ordersRelations = relations(orders, ({ one, many }) => ({
   store: one(stores, {
     fields: [orders.storeId],
     references: [stores.id],
+  }),
+  customer: one(customers, {
+    fields: [orders.customerId],
+    references: [customers.id],
   }),
   items: many(orderItems),
   shipment: one(shipments, {
@@ -188,6 +216,7 @@ export const syncLogsRelations = relations(syncLogs, ({ one }) => ({
 }));
 
 // Insert Schemas
+export const insertCustomerSchema = createInsertSchema(customers).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertOrganizationSchema = createInsertSchema(organizations).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertOrganizationMemberSchema = createInsertSchema(organizationMembers).omit({ id: true, createdAt: true });
 export const insertStoreSchema = createInsertSchema(stores).omit({ id: true, createdAt: true });
@@ -198,6 +227,9 @@ export const insertShipmentSchema = createInsertSchema(shipments).omit({ id: tru
 export const insertSyncLogSchema = createInsertSchema(syncLogs).omit({ id: true, createdAt: true });
 
 // Types
+export type Customer = typeof customers.$inferSelect;
+export type InsertCustomer = z.infer<typeof insertCustomerSchema>;
+
 export type Organization = typeof organizations.$inferSelect;
 export type InsertOrganization = z.infer<typeof insertOrganizationSchema>;
 
@@ -227,6 +259,11 @@ export type OrderWithItems = Order & {
   items: OrderItem[];
   shipment?: Shipment | null;
   store?: Store;
+  customer?: Customer | null;
+};
+
+export type CustomerWithOrders = Customer & {
+  orders: Order[];
 };
 
 export type StoreWithConnection = Store & {

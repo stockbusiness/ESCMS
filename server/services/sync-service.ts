@@ -5,6 +5,33 @@ import { createShopifyClient, ShopifyApiClient } from "./shopify-api";
 import { createWixClient, mapWixOrderToInternal } from "./wix-api";
 import type { StoreWithConnection, InsertOrder, InsertOrderItem, PlatformType } from "@shared/schema";
 
+async function linkOrderToCustomer(
+  orderId: string,
+  customerName: string,
+  customerEmail: string | null,
+  customerPhone: string | null,
+  shippingAddress?: string | null,
+  shippingPostalCode?: string | null,
+  shippingCity?: string | null,
+  shippingCountry?: string | null,
+): Promise<void> {
+  try {
+    const customer = await storage.findOrCreateCustomer(
+      customerName,
+      customerEmail,
+      customerPhone,
+      shippingAddress,
+      shippingPostalCode,
+      shippingCity,
+      shippingCountry,
+    );
+    await storage.updateOrder(orderId, { customerId: customer.id });
+    await storage.recalcCustomerStats(customer.id);
+  } catch (error) {
+    console.error(`Failed to link order ${orderId} to customer:`, error);
+  }
+}
+
 interface SyncResult {
   success: boolean;
   ordersCount: number;
@@ -177,6 +204,17 @@ async function syncAmazonOrders(
         await storage.createOrderItems(items);
       }
 
+      await linkOrderToCustomer(
+        order.id,
+        amazonOrder.ShippingAddress?.Name || amazonOrder.BuyerInfo?.BuyerName || "Unknown",
+        amazonOrder.BuyerInfo?.BuyerEmail || null,
+        amazonOrder.ShippingAddress?.Phone || null,
+        amazonOrder.ShippingAddress?.AddressLine1 || null,
+        amazonOrder.ShippingAddress?.PostalCode || null,
+        amazonOrder.ShippingAddress?.City || null,
+        amazonOrder.ShippingAddress?.CountryCode || null,
+      );
+
       newOrdersCount++;
     } catch (error) {
       errors.push(`Order ${amazonOrder.AmazonOrderId}: ${error instanceof Error ? error.message : String(error)}`);
@@ -267,6 +305,17 @@ async function syncShopifyOrders(
         await storage.createOrderItems(items);
       }
 
+      await linkOrderToCustomer(
+        order.id,
+        customerName,
+        shopifyOrder.customer?.email || null,
+        shopifyOrder.customer?.phone || null,
+        shopifyOrder.shipping_address?.address1 || null,
+        shopifyOrder.shipping_address?.zip || null,
+        shopifyOrder.shipping_address?.city || null,
+        shopifyOrder.shipping_address?.country_code || null,
+      );
+
       newOrdersCount++;
     } catch (error) {
       errors.push(`Order ${shopifyOrder.name}: ${error instanceof Error ? error.message : String(error)}`);
@@ -320,7 +369,6 @@ async function syncWixOrders(
       const existingOrder = existingOrders.find(o => o.externalOrderId === wixOrder.id);
       
       if (existingOrder) {
-        // Update existing order with latest data (in case mapping was fixed)
         await storage.updateOrder(existingOrder.id, {
           customerName: mapped.order.customerName,
           customerEmail: mapped.order.customerEmail,
@@ -331,6 +379,18 @@ async function syncWixOrders(
           shippingCountry: mapped.order.shippingCountry,
           status: mapped.order.status,
         });
+        if (!existingOrder.customerId) {
+          await linkOrderToCustomer(
+            existingOrder.id,
+            mapped.order.customerName,
+            mapped.order.customerEmail || null,
+            mapped.order.customerPhone || null,
+            mapped.order.shippingAddress || null,
+            mapped.order.shippingPostalCode || null,
+            mapped.order.shippingCity || null,
+            mapped.order.shippingCountry || null,
+          );
+        }
         continue;
       }
 
@@ -345,6 +405,17 @@ async function syncWixOrders(
       if (items.length > 0) {
         await storage.createOrderItems(items);
       }
+
+      await linkOrderToCustomer(
+        order.id,
+        mapped.order.customerName,
+        mapped.order.customerEmail || null,
+        mapped.order.customerPhone || null,
+        mapped.order.shippingAddress || null,
+        mapped.order.shippingPostalCode || null,
+        mapped.order.shippingCity || null,
+        mapped.order.shippingCountry || null,
+      );
 
       newOrdersCount++;
     } catch (error) {

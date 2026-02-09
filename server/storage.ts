@@ -1,6 +1,6 @@
 import {
   stores, connections, orders, orderItems, shipments, syncLogs,
-  organizations, organizationMembers, users,
+  organizations, organizationMembers, users, customers,
   type Store, type InsertStore,
   type Connection, type InsertConnection,
   type Order, type InsertOrder, type OrderWithItems,
@@ -11,9 +11,10 @@ import {
   type Organization, type InsertOrganization,
   type OrganizationMember, type InsertOrganizationMember,
   type User, type UserRole,
+  type Customer, type InsertCustomer, type CustomerWithOrders,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, sql, gte, lte, count, inArray } from "drizzle-orm";
+import { eq, desc, and, sql, gte, lte, count, inArray, isNull, or, ilike } from "drizzle-orm";
 
 export interface IStorage {
   // Stores
@@ -92,6 +93,16 @@ export interface IStorage {
   addMember(member: InsertOrganizationMember): Promise<OrganizationMember>;
   updateMemberRole(id: string, role: UserRole): Promise<OrganizationMember | undefined>;
   removeMember(id: string): Promise<boolean>;
+
+  // Customers
+  getCustomers(filters?: { search?: string }): Promise<Customer[]>;
+  getCustomer(id: string): Promise<CustomerWithOrders | undefined>;
+  createCustomer(customer: InsertCustomer): Promise<Customer>;
+  updateCustomer(id: string, data: Partial<InsertCustomer>): Promise<Customer | undefined>;
+  findOrCreateCustomer(name: string, email: string | null, phone: string | null, address?: string | null, postalCode?: string | null, city?: string | null, country?: string | null): Promise<Customer>;
+  mergeCustomers(targetId: string, sourceId: string): Promise<Customer | undefined>;
+  getDuplicateCandidates(): Promise<{ customer: Customer; duplicates: Customer[] }[]>;
+  recalcCustomerStats(customerId: string): Promise<void>;
 
   // Users
   getAllUsers(): Promise<User[]>;
@@ -241,6 +252,7 @@ export class DatabaseStorage implements IStorage {
         items: true,
         shipment: true,
         store: true,
+        customer: true,
       },
     });
     return result || undefined;
@@ -515,6 +527,233 @@ export class DatabaseStorage implements IStorage {
   async removeMember(id: string): Promise<boolean> {
     const result = await db.delete(organizationMembers).where(eq(organizationMembers.id, id)).returning();
     return result.length > 0;
+  }
+
+  // Customers
+  async getCustomers(filters?: { search?: string }): Promise<Customer[]> {
+    const conditions: any[] = [isNull(customers.mergedIntoId)];
+
+    if (filters?.search && filters.search.trim() !== "") {
+      const searchTerm = `%${filters.search.toLowerCase()}%`;
+      conditions.push(
+        or(
+          ilike(customers.canonicalName, searchTerm),
+          ilike(customers.email, searchTerm),
+          ilike(customers.phone, searchTerm),
+        )
+      );
+    }
+
+    const result = await db
+      .select()
+      .from(customers)
+      .where(and(...conditions))
+      .orderBy(desc(customers.totalOrders));
+    return result;
+  }
+
+  async getCustomer(id: string): Promise<CustomerWithOrders | undefined> {
+    const customer = await db.query.customers.findFirst({
+      where: eq(customers.id, id),
+      with: {
+        orders: {
+          orderBy: [desc(orders.orderDate)],
+        },
+      },
+    });
+    return customer ? (customer as CustomerWithOrders) : undefined;
+  }
+
+  async createCustomer(customer: InsertCustomer): Promise<Customer> {
+    const [newCustomer] = await db.insert(customers).values(customer).returning();
+    return newCustomer;
+  }
+
+  async updateCustomer(id: string, data: Partial<InsertCustomer>): Promise<Customer | undefined> {
+    const [updated] = await db
+      .update(customers)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(customers.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async findOrCreateCustomer(
+    name: string,
+    email: string | null,
+    phone: string | null,
+    address?: string | null,
+    postalCode?: string | null,
+    city?: string | null,
+    country?: string | null,
+  ): Promise<Customer> {
+    const matchConditions: any[] = [];
+
+    if (email && email.trim() !== "") {
+      matchConditions.push(
+        and(
+          ilike(customers.email, email.trim().toLowerCase()),
+          isNull(customers.mergedIntoId),
+        )
+      );
+    }
+
+    if (phone && phone.trim() !== "") {
+      const normalizedPhone = phone.replace(/[-\s\(\)]/g, "");
+      matchConditions.push(
+        and(
+          sql`REPLACE(REPLACE(REPLACE(REPLACE(${customers.phone}, '-', ''), ' ', ''), '(', ''), ')', '') = ${normalizedPhone}`,
+          isNull(customers.mergedIntoId),
+        )
+      );
+    }
+
+    if (matchConditions.length > 0) {
+      const existing = await db
+        .select()
+        .from(customers)
+        .where(or(...matchConditions))
+        .limit(1);
+
+      if (existing.length > 0) {
+        const cust = existing[0];
+        const updates: Partial<InsertCustomer> = {};
+        if (!cust.email && email) updates.email = email.trim().toLowerCase();
+        if (!cust.phone && phone) updates.phone = phone.trim();
+        if (!cust.address && address) updates.address = address;
+        if (!cust.postalCode && postalCode) updates.postalCode = postalCode;
+        if (!cust.city && city) updates.city = city;
+        if (!cust.country && country) updates.country = country;
+        if (Object.keys(updates).length > 0) {
+          await this.updateCustomer(cust.id, updates);
+        }
+        return cust;
+      }
+    }
+
+    return this.createCustomer({
+      canonicalName: name,
+      email: email?.trim().toLowerCase() || null,
+      phone: phone?.trim() || null,
+      address: address || null,
+      postalCode: postalCode || null,
+      city: city || null,
+      country: country || null,
+      note: null,
+      mergedIntoId: null,
+      totalOrders: 0,
+      totalSpent: "0",
+      lastOrderDate: null,
+    });
+  }
+
+  async mergeCustomers(targetId: string, sourceId: string): Promise<Customer | undefined> {
+    return await db.transaction(async (tx) => {
+      await tx
+        .update(orders)
+        .set({ customerId: targetId })
+        .where(eq(orders.customerId, sourceId));
+
+      await tx
+        .update(customers)
+        .set({ mergedIntoId: targetId, updatedAt: new Date() })
+        .where(eq(customers.id, sourceId));
+
+      const orderStats = await tx
+        .select({
+          totalOrders: sql<number>`count(*)`,
+          totalSpent: sql<string>`COALESCE(sum(${orders.totalAmount}::numeric), 0)`,
+          lastOrderDate: sql<Date>`max(${orders.orderDate})`,
+        })
+        .from(orders)
+        .where(eq(orders.customerId, targetId));
+
+      const stats = orderStats[0];
+      const [updated] = await tx
+        .update(customers)
+        .set({
+          totalOrders: Number(stats?.totalOrders || 0),
+          totalSpent: String(stats?.totalSpent || "0"),
+          lastOrderDate: stats?.lastOrderDate || null,
+          updatedAt: new Date(),
+        })
+        .where(eq(customers.id, targetId))
+        .returning();
+
+      return updated || undefined;
+    });
+  }
+
+  async getDuplicateCandidates(): Promise<{ customer: Customer; duplicates: Customer[] }[]> {
+    const allCustomers = await db
+      .select()
+      .from(customers)
+      .where(isNull(customers.mergedIntoId))
+      .orderBy(customers.canonicalName);
+
+    const groups: { customer: Customer; duplicates: Customer[] }[] = [];
+    const processed = new Set<string>();
+
+    for (let i = 0; i < allCustomers.length; i++) {
+      if (processed.has(allCustomers[i].id)) continue;
+
+      const dupes: Customer[] = [];
+      for (let j = i + 1; j < allCustomers.length; j++) {
+        if (processed.has(allCustomers[j].id)) continue;
+
+        const a = allCustomers[i];
+        const b = allCustomers[j];
+
+        let isMatch = false;
+        if (a.email && b.email && a.email.toLowerCase() === b.email.toLowerCase()) {
+          isMatch = true;
+        }
+        if (!isMatch && a.phone && b.phone) {
+          const normA = a.phone.replace(/[-\s\(\)]/g, "");
+          const normB = b.phone.replace(/[-\s\(\)]/g, "");
+          if (normA === normB) isMatch = true;
+        }
+        if (!isMatch) {
+          const normNameA = a.canonicalName.replace(/[\s　]/g, "").toLowerCase();
+          const normNameB = b.canonicalName.replace(/[\s　]/g, "").toLowerCase();
+          if (normNameA === normNameB && normNameA.length > 1) isMatch = true;
+        }
+
+        if (isMatch) {
+          dupes.push(allCustomers[j]);
+          processed.add(allCustomers[j].id);
+        }
+      }
+
+      if (dupes.length > 0) {
+        processed.add(allCustomers[i].id);
+        groups.push({ customer: allCustomers[i], duplicates: dupes });
+      }
+    }
+
+    return groups;
+  }
+
+  async recalcCustomerStats(customerId: string): Promise<void> {
+    const orderStats = await db
+      .select({
+        totalOrders: sql<number>`count(*)`,
+        totalSpent: sql<string>`COALESCE(sum(${orders.totalAmount}::numeric), 0)`,
+        lastOrderDate: sql<Date>`max(${orders.orderDate})`,
+      })
+      .from(orders)
+      .where(eq(orders.customerId, customerId));
+
+    const stats = orderStats[0];
+    await db
+      .update(customers)
+      .set({
+        totalOrders: Number(stats?.totalOrders || 0),
+        totalSpent: String(stats?.totalSpent || "0"),
+        lastOrderDate: stats?.lastOrderDate || null,
+        updatedAt: new Date(),
+      })
+      .where(eq(customers.id, customerId));
   }
 
   // Users

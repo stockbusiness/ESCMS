@@ -607,6 +607,134 @@ export async function registerRoutes(
   });
 
   // ============================================
+  // Customer Management Routes (名寄せ)
+  // ============================================
+
+  app.get("/api/customers", async (req, res) => {
+    try {
+      const { search } = req.query;
+      const customersList = await storage.getCustomers({
+        search: search as string,
+      });
+      res.json(customersList);
+    } catch (error) {
+      console.error("Failed to get customers:", error);
+      res.status(500).json({ error: "顧客一覧の取得に失敗しました" });
+    }
+  });
+
+  app.get("/api/customers/duplicates/candidates", async (req, res) => {
+    try {
+      const candidates = await storage.getDuplicateCandidates();
+      res.json(candidates);
+    } catch (error) {
+      console.error("Failed to get duplicate candidates:", error);
+      res.status(500).json({ error: "重複候補の取得に失敗しました" });
+    }
+  });
+
+  app.get("/api/customers/:id", async (req, res) => {
+    try {
+      const customer = await storage.getCustomer(req.params.id);
+      if (!customer) {
+        return res.status(404).json({ error: "顧客が見つかりません" });
+      }
+      res.json(customer);
+    } catch (error) {
+      console.error("Failed to get customer:", error);
+      res.status(500).json({ error: "顧客情報の取得に失敗しました" });
+    }
+  });
+
+  app.patch("/api/customers/:id", async (req, res) => {
+    try {
+      const { canonicalName, email, phone, address, postalCode, city, country, note } = req.body;
+      const updated = await storage.updateCustomer(req.params.id, {
+        ...(canonicalName !== undefined && { canonicalName }),
+        ...(email !== undefined && { email }),
+        ...(phone !== undefined && { phone }),
+        ...(address !== undefined && { address }),
+        ...(postalCode !== undefined && { postalCode }),
+        ...(city !== undefined && { city }),
+        ...(country !== undefined && { country }),
+        ...(note !== undefined && { note }),
+      });
+      if (!updated) {
+        return res.status(404).json({ error: "顧客が見つかりません" });
+      }
+      res.json(updated);
+    } catch (error) {
+      console.error("Failed to update customer:", error);
+      res.status(500).json({ error: "顧客情報の更新に失敗しました" });
+    }
+  });
+
+  app.post("/api/customers/merge", async (req, res) => {
+    try {
+      const mergeSchema = z.object({
+        targetId: z.string().min(1),
+        sourceId: z.string().min(1),
+      });
+
+      const parsed = mergeSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "入力データが不正です" });
+      }
+
+      const { targetId, sourceId } = parsed.data;
+      if (targetId === sourceId) {
+        return res.status(400).json({ error: "同じ顧客を統合することはできません" });
+      }
+
+      const result = await storage.mergeCustomers(targetId, sourceId);
+      if (!result) {
+        return res.status(404).json({ error: "顧客が見つかりません" });
+      }
+
+      res.json({ success: true, customer: result });
+    } catch (error) {
+      console.error("Failed to merge customers:", error);
+      res.status(500).json({ error: "顧客の統合に失敗しました" });
+    }
+  });
+
+  app.post("/api/customers/backfill", async (req, res) => {
+    try {
+      const allOrders = await storage.getOrders();
+      let linked = 0;
+      let skipped = 0;
+
+      for (const order of allOrders) {
+        if (order.customerId) {
+          skipped++;
+          continue;
+        }
+        try {
+          const customer = await storage.findOrCreateCustomer(
+            order.customerName,
+            order.customerEmail,
+            order.customerPhone,
+            order.shippingAddress,
+            order.shippingPostalCode,
+            order.shippingCity,
+            order.shippingCountry,
+          );
+          await storage.updateOrder(order.id, { customerId: customer.id });
+          await storage.recalcCustomerStats(customer.id);
+          linked++;
+        } catch (err) {
+          console.error(`Failed to backfill customer for order ${order.id}:`, err);
+        }
+      }
+
+      res.json({ success: true, linked, skipped, total: allOrders.length });
+    } catch (error) {
+      console.error("Failed to backfill customers:", error);
+      res.status(500).json({ error: "顧客データの一括紐付けに失敗しました" });
+    }
+  });
+
+  // ============================================
   // CSV Export Routes
   // ============================================
 

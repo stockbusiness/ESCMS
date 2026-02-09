@@ -3,6 +3,7 @@ import {
   LayoutDashboard,
   ShoppingCart,
   Truck,
+  Users,
   Link2,
   History,
   Settings,
@@ -39,6 +40,11 @@ const mainMenuItems = [
     title: "出荷管理",
     url: "/shipments",
     icon: Truck,
+  },
+  {
+    title: "顧客管理",
+    url: "/customers",
+    icon: Users,
   },
 ];
 

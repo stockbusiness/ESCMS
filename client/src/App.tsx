@@ -20,6 +20,8 @@ import Connections from "@/pages/connections";
 import Shipments from "@/pages/shipments";
 import SyncLogs from "@/pages/sync-logs";
 import Admin from "@/pages/admin";
+import Customers from "@/pages/customers";
+import CustomerDetail from "@/pages/customer-detail";
 import Settings from "@/pages/settings";
 import AuthPage from "@/pages/auth";
 import NotFound from "@/pages/not-found";
@@ -30,6 +32,8 @@ function Router() {
       <Route path="/" component={Dashboard} />
       <Route path="/orders" component={Orders} />
       <Route path="/orders/:id" component={OrderDetail} />
+      <Route path="/customers" component={Customers} />
+      <Route path="/customers/:id" component={CustomerDetail} />
       <Route path="/connections" component={Connections} />
       <Route path="/shipments" component={Shipments} />
       <Route path="/logs" component={SyncLogs} />
