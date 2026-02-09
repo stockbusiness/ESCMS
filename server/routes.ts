@@ -167,6 +167,46 @@ export async function registerRoutes(
     }
   });
 
+  // Debug: fetch raw WIX order data
+  app.post("/api/stores/:id/debug-raw-orders", async (req, res) => {
+    try {
+      const store = await storage.getStore(req.params.id);
+      if (!store || store.platform !== "wix") {
+        return res.status(400).json({ error: "WIX店舗が見つかりません" });
+      }
+
+      const credentials = store.connection?.additionalData as Record<string, string> | null;
+      if (!credentials) {
+        return res.status(400).json({ error: "認証情報が設定されていません" });
+      }
+
+      const decryptedCreds: Record<string, string> = {};
+      const sensitiveFields = ["clientSecret", "refreshToken", "awsSecretAccessKey", "accessToken"];
+      for (const [key, value] of Object.entries(credentials)) {
+        if (sensitiveFields.includes(key) && typeof value === "string") {
+          decryptedCreds[key] = decryptToken(value) || value;
+        } else {
+          decryptedCreds[key] = value;
+        }
+      }
+
+      const { createWixClient } = await import("./services/wix-api");
+      const client = createWixClient({
+        siteId: decryptedCreds.siteId,
+        accessToken: decryptedCreds.accessToken,
+      });
+
+      const orders = await client.getOrders({ limit: 3 });
+      
+      res.json({
+        orderCount: orders.length,
+        rawOrders: orders,
+      });
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : String(error) });
+    }
+  });
+
   // Test store connection
   app.post("/api/stores/:id/test-connection", async (req, res) => {
     try {

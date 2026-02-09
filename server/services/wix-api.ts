@@ -70,6 +70,28 @@ interface WixOrder {
       company?: string;
     };
   };
+  recipientInfo?: {
+    address?: {
+      addressLine?: string;
+      addressLine1?: string;
+      addressLine2?: string;
+      city?: string;
+      subdivision?: string;
+      country?: string;
+      postalCode?: string;
+      zipCode?: string;
+      streetAddress?: {
+        name?: string;
+        number?: string;
+      };
+    };
+    contactDetails?: {
+      firstName?: string;
+      lastName?: string;
+      phone?: string;
+      company?: string;
+    };
+  };
   lineItems: WixLineItem[];
 }
 
@@ -298,17 +320,18 @@ export function mapWixOrderToInternal(
     totalPrice: string;
   }[];
 } {
+  const recipientContact = wixOrder.recipientInfo?.contactDetails;
   const shippingContact = wixOrder.shippingInfo?.shipmentDetails?.contactDetails;
   const billingContact = wixOrder.billingInfo?.contactDetails;
 
-  const buyerName = [
-    wixOrder.buyerInfo?.firstName || shippingContact?.firstName || billingContact?.firstName,
-    wixOrder.buyerInfo?.lastName || shippingContact?.lastName || billingContact?.lastName,
-  ].filter(Boolean).join(" ") || "Unknown";
+  const firstName = wixOrder.buyerInfo?.firstName || recipientContact?.firstName || shippingContact?.firstName || billingContact?.firstName;
+  const lastName = wixOrder.buyerInfo?.lastName || recipientContact?.lastName || shippingContact?.lastName || billingContact?.lastName;
+  const buyerName = [firstName, lastName].filter(Boolean).join(" ") || "Unknown";
 
-  const buyerPhone = wixOrder.buyerInfo?.phone || shippingContact?.phone || billingContact?.phone || null;
+  const buyerPhone = wixOrder.buyerInfo?.phone || recipientContact?.phone || shippingContact?.phone || billingContact?.phone || null;
 
-  const shippingAddr = wixOrder.shippingInfo?.shipmentDetails?.address;
+  const recipientAddr = wixOrder.recipientInfo?.address;
+  const shippingAddr = recipientAddr || wixOrder.shippingInfo?.shipmentDetails?.address;
 
   const addressLine = shippingAddr?.addressLine || shippingAddr?.addressLine1 || 
     (shippingAddr?.streetAddress ? [shippingAddr.streetAddress.number, shippingAddr.streetAddress.name].filter(Boolean).join(" ") : null);

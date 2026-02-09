@@ -307,8 +307,9 @@ async function syncWixOrders(
       // Log raw WIX order data for debugging
       console.log(`WIX Order ${wixOrder.id} raw data:`, JSON.stringify({
         buyerInfo: wixOrder.buyerInfo,
+        recipientInfo: (wixOrder as any).recipientInfo,
         shippingInfo: wixOrder.shippingInfo,
-        billingInfo: wixOrder.billingInfo,
+        billingInfo: (wixOrder as any).billingInfo,
       }, null, 2));
 
       // Map WIX order to internal format
