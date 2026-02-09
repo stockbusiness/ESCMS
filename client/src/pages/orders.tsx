@@ -31,6 +31,7 @@ import { Eye, Truck, Search, ShoppingCart, RefreshCw, Download, CheckSquare, Fil
 import { PlatformBadge, StatusBadge } from "@/components/status-badge";
 import { StoreSelector } from "@/components/store-selector";
 import { ShipmentDialog } from "@/components/shipment-dialog";
+import { BulkShipmentDialog } from "@/components/bulk-shipment-dialog";
 import { formatCurrency, formatShortDate } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -63,6 +64,7 @@ export default function Orders() {
   const [selectedOrderIds, setSelectedOrderIds] = useState<Set<string>>(new Set());
   const [bulkStatus, setBulkStatus] = useState<string>("");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [bulkShipmentDialogOpen, setBulkShipmentDialogOpen] = useState(false);
   const { toast } = useToast();
 
   const buildOrdersUrl = () => {
@@ -146,6 +148,39 @@ export default function Orders() {
     },
   });
 
+  const bulkShipmentMutation = useMutation({
+    mutationFn: async ({ orderIds, carrier, trackingNumber }: { orderIds: string[]; carrier: string; trackingNumber: string }) => {
+      return apiRequest("POST", "/api/orders/bulk-shipment", { orderIds, carrier, trackingNumber });
+    },
+    onSuccess: async (res) => {
+      const data = await res.json();
+      queryClient.invalidateQueries({ queryKey: ["/api/orders"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/shipments"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      setSelectedOrderIds(new Set());
+      setBulkShipmentDialogOpen(false);
+      if (data.failCount > 0) {
+        toast({
+          title: "一括出荷登録完了",
+          description: `${data.successCount}件成功、${data.failCount}件失敗`,
+          variant: data.successCount > 0 ? "default" : "destructive",
+        });
+      } else {
+        toast({
+          title: "一括出荷登録完了",
+          description: `${data.successCount}件の出荷を登録しました`,
+        });
+      }
+    },
+    onError: () => {
+      toast({
+        title: "エラー",
+        description: "一括出荷登録に失敗しました",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleShipmentSubmit = (orderId: string, data: { carrier: string; trackingNumber: string }) => {
     createShipmentMutation.mutate({ orderId, data });
   };
@@ -164,6 +199,21 @@ export default function Orders() {
     }
     if (filters.search) {
       params.set("search", filters.search);
+    }
+    if (filters.dateFrom) {
+      params.set("dateFrom", filters.dateFrom);
+    }
+    if (filters.dateTo) {
+      params.set("dateTo", filters.dateTo);
+    }
+    if (filters.minAmount) {
+      params.set("minAmount", filters.minAmount);
+    }
+    if (filters.maxAmount) {
+      params.set("maxAmount", filters.maxAmount);
+    }
+    if (filters.status && filters.status !== "all") {
+      params.set("status", filters.status);
     }
     const queryString = params.toString();
     const url = queryString ? `/api/export/orders?${queryString}` : "/api/export/orders";
@@ -263,6 +313,14 @@ export default function Orders() {
                   data-testid="button-bulk-update"
                 >
                   {bulkUpdateMutation.isPending ? "更新中..." : "一括更新"}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => setBulkShipmentDialogOpen(true)}
+                  data-testid="button-open-bulk-shipment"
+                >
+                  <Truck className="mr-2 h-4 w-4" />
+                  一括出荷登録
                 </Button>
                 <Button
                   variant="ghost"
@@ -470,6 +528,20 @@ export default function Orders() {
         onOpenChange={setShipmentDialogOpen}
         onSubmit={handleShipmentSubmit}
         isPending={createShipmentMutation.isPending}
+      />
+
+      <BulkShipmentDialog
+        orderCount={selectedOrderIds.size}
+        open={bulkShipmentDialogOpen}
+        onOpenChange={setBulkShipmentDialogOpen}
+        onSubmit={(data) => {
+          bulkShipmentMutation.mutate({
+            orderIds: Array.from(selectedOrderIds),
+            carrier: data.carrier,
+            trackingNumber: data.trackingNumber,
+          });
+        }}
+        isPending={bulkShipmentMutation.isPending}
       />
     </div>
   );

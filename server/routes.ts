@@ -444,6 +444,88 @@ export async function registerRoutes(
     }
   });
 
+  // Bulk shipment registration
+  app.post("/api/orders/bulk-shipment", async (req, res) => {
+    try {
+      const bulkShipmentSchema = z.object({
+        orderIds: z.array(z.string()).min(1, "注文を選択してください"),
+        carrier: z.string().min(1, "配送業者を選択してください"),
+        trackingNumber: z.string().min(1, "追跡番号を入力してください"),
+      });
+
+      const parsed = bulkShipmentSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "入力データが不正です", details: parsed.error.errors });
+      }
+
+      const { orderIds, carrier, trackingNumber } = parsed.data;
+      const results: { orderId: string; success: boolean; error?: string }[] = [];
+
+      for (const orderId of orderIds) {
+        try {
+          const order = await storage.getOrder(orderId);
+          if (!order) {
+            results.push({ orderId, success: false, error: "注文が見つかりません" });
+            continue;
+          }
+
+          if (order.status === "shipped" || order.status === "cancelled") {
+            results.push({ orderId, success: false, error: "出荷済みまたはキャンセル済みです" });
+            continue;
+          }
+
+          const store = await storage.getStore(order.storeId);
+
+          const shipment = await storage.createShipment({
+            orderId,
+            carrier,
+            trackingNumber,
+            shippedAt: new Date(),
+            syncedToExternal: false,
+          });
+
+          await storage.updateOrderStatus(orderId, "shipped");
+
+          if (store) {
+            const externalResult = await confirmShipmentToExternalPlatform(order, store, shipment);
+            if (externalResult.success) {
+              await storage.updateShipmentSyncStatus(shipment.id, true, externalResult.externalFulfillmentId);
+            }
+
+            await storage.createSyncLog({
+              storeId: order.storeId,
+              action: "shipment_created",
+              status: externalResult.success ? "success" : "partial",
+              message: externalResult.success
+                ? `出荷を登録しました: ${trackingNumber}`
+                : `出荷を登録しましたが、外部連携に失敗しました: ${externalResult.error}`,
+              details: {
+                orderId,
+                carrier,
+                trackingNumber,
+                externalSync: externalResult.success,
+                bulk: true,
+              },
+              duration: null,
+            });
+          }
+
+          results.push({ orderId, success: true });
+        } catch (err) {
+          results.push({ orderId, success: false, error: "処理中にエラーが発生しました" });
+        }
+      }
+
+      const successCount = results.filter((r) => r.success).length;
+      const failCount = results.filter((r) => !r.success).length;
+
+      res.json({ success: true, successCount, failCount, results });
+    } catch (error) {
+      console.error("Failed to bulk create shipments:", error);
+      res.status(500).json({ error: "一括出荷登録に失敗しました" });
+    }
+  });
+
   // Sync Logs
   app.get("/api/sync-logs", async (req, res) => {
     try {
@@ -465,10 +547,15 @@ export async function registerRoutes(
   // Export orders as CSV
   app.get("/api/export/orders", async (req, res) => {
     try {
-      const { platform, search } = req.query;
+      const { platform, search, dateFrom, dateTo, minAmount, maxAmount, status } = req.query;
       const ordersData = await storage.getOrders({
         platform: platform as string,
         search: search as string,
+        dateFrom: dateFrom as string,
+        dateTo: dateTo as string,
+        minAmount: minAmount ? Number(minAmount) : undefined,
+        maxAmount: maxAmount ? Number(maxAmount) : undefined,
+        status: status as string,
       });
 
       // Get shipment info for each order
