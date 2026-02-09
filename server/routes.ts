@@ -239,8 +239,10 @@ export async function registerRoutes(
       
       let errorMessage = "接続テストに失敗しました";
       if (error instanceof WixApiError) {
-        if (error.statusCode === 401 || error.statusCode === 403) {
-          errorMessage = "WIX認証エラー: APIキーまたはSite IDが無効です。APIキーの権限設定を確認してください。";
+        if (error.statusCode === 401) {
+          errorMessage = "WIX認証エラー: APIキーまたはSite IDが無効です。正しい値が入力されているか確認してください。";
+        } else if (error.statusCode === 403) {
+          errorMessage = "WIX権限エラー: APIキーに注文の読み取り権限がありません。WIXダッシュボードでAPIキーの権限設定を確認し、「注文の読み取り」「注文の管理」権限を追加してください。";
         } else if (error.statusCode === 404) {
           errorMessage = "WIXサイトが見つかりません。Site IDを確認してください。";
         } else {
