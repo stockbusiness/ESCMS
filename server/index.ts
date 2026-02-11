@@ -4,6 +4,7 @@ import { serveStatic } from "./static";
 import { createServer } from "http";
 import { startScheduler } from "./services/scheduler";
 import { seedInitialAdmin } from "./seed";
+import { storage } from "./storage";
 
 const app = express();
 const httpServer = createServer(app);
@@ -66,6 +67,9 @@ app.use((req, res, next) => {
 
   // Seed initial admin account if none exists
   await seedInitialAdmin();
+
+  // Seed default plugins
+  await storage.seedDefaultPlugins();
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;

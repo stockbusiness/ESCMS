@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertStoreSchema, insertShipmentSchema, insertOrganizationSchema } from "@shared/schema";
+import { insertStoreSchema, insertShipmentSchema, insertOrganizationSchema, insertPluginSchema } from "@shared/schema";
 import { z } from "zod";
 import { encryptToken, decryptToken } from "./encryption";
 import { createAmazonClient, AmazonSpApiError } from "./services/amazon-sp-api";
@@ -1202,6 +1202,148 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Failed to check admin status:", error);
       res.status(500).json({ error: "管理者権限の確認に失敗しました" });
+    }
+  });
+
+  // ============================================
+  // Plugin Routes
+  // ============================================
+
+  // Plugin check middleware
+  const requirePlugin = (pluginId: string) => {
+    return async (req: Request, res: Response, next: NextFunction) => {
+      if (!req.user) {
+        return res.status(401).json({ error: "認証が必要です" });
+      }
+      const user = req.user as { id: string };
+      const memberships = await storage.getMembershipsByUser(user.id);
+      if (memberships.length === 0) {
+        return res.status(403).json({ error: "この機能はプラグインが有効化されていません", pluginId });
+      }
+      const orgId = memberships[0].organizationId;
+      const enabled = await storage.isPluginEnabled(orgId, pluginId);
+      if (!enabled) {
+        return res.status(403).json({ error: "この機能はプラグインが有効化されていません", pluginId });
+      }
+      next();
+    };
+  };
+
+  // Admin plugin CRUD (system admin only)
+  app.get("/api/admin/plugins", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const allPlugins = await storage.getPlugins();
+      res.json(allPlugins);
+    } catch (error) {
+      console.error("Failed to get plugins:", error);
+      res.status(500).json({ error: "プラグイン一覧の取得に失敗しました" });
+    }
+  });
+
+  app.post("/api/admin/plugins", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const parsed = insertPluginSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "入力データが不正です", details: parsed.error.errors });
+      }
+      const plugin = await storage.createPlugin(parsed.data);
+      res.status(201).json(plugin);
+    } catch (error) {
+      console.error("Failed to create plugin:", error);
+      res.status(500).json({ error: "プラグインの作成に失敗しました" });
+    }
+  });
+
+  app.patch("/api/admin/plugins/:id", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const updated = await storage.updatePlugin(req.params.id, req.body);
+      if (!updated) {
+        return res.status(404).json({ error: "プラグインが見つかりません" });
+      }
+      res.json(updated);
+    } catch (error) {
+      console.error("Failed to update plugin:", error);
+      res.status(500).json({ error: "プラグインの更新に失敗しました" });
+    }
+  });
+
+  app.delete("/api/admin/plugins/:id", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const deleted = await storage.deletePlugin(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "プラグインが見つかりません" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Failed to delete plugin:", error);
+      res.status(500).json({ error: "プラグインの削除に失敗しました" });
+    }
+  });
+
+  // Organization plugin management (with org membership check)
+  const requireOrgMembership = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const user = req.user as { id: string };
+      const orgId = req.params.orgId;
+      const memberships = await storage.getMembershipsByUser(user.id);
+      const isMember = memberships.some(m => m.organizationId === orgId);
+      const isAdmin = await storage.isSystemAdmin(user.id);
+      if (!isMember && !isAdmin) {
+        return res.status(403).json({ error: "この組織へのアクセス権限がありません" });
+      }
+      next();
+    } catch (error) {
+      res.status(500).json({ error: "権限の確認に失敗しました" });
+    }
+  };
+
+  app.get("/api/organizations/:orgId/plugins", requireAuth, requireOrgMembership, async (req, res) => {
+    try {
+      const orgPlugins = await storage.getOrganizationPlugins(req.params.orgId);
+      res.json(orgPlugins);
+    } catch (error) {
+      console.error("Failed to get organization plugins:", error);
+      res.status(500).json({ error: "プラグイン情報の取得に失敗しました" });
+    }
+  });
+
+  app.post("/api/organizations/:orgId/plugins/:pluginId/enable", requireAuth, requireOrgMembership, async (req, res) => {
+    try {
+      const result = await storage.enablePlugin(req.params.orgId, req.params.pluginId);
+      res.json(result);
+    } catch (error) {
+      console.error("Failed to enable plugin:", error);
+      res.status(500).json({ error: "プラグインの有効化に失敗しました" });
+    }
+  });
+
+  app.post("/api/organizations/:orgId/plugins/:pluginId/disable", requireAuth, requireOrgMembership, async (req, res) => {
+    try {
+      const result = await storage.disablePlugin(req.params.orgId, req.params.pluginId);
+      res.json({ success: result });
+    } catch (error) {
+      console.error("Failed to disable plugin:", error);
+      res.status(500).json({ error: "プラグインの無効化に失敗しました" });
+    }
+  });
+
+  // Get current user's active plugin IDs
+  app.get("/api/user/plugins", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as { id: string };
+      const memberships = await storage.getMembershipsByUser(user.id);
+      if (memberships.length === 0) {
+        return res.json({ plugins: [] });
+      }
+      const orgId = memberships[0].organizationId;
+      const orgPlugins = await storage.getOrganizationPlugins(orgId);
+      const activePluginIds = orgPlugins
+        .filter(p => p.isEnabled)
+        .map(p => p.id);
+      res.json({ plugins: activePluginIds });
+    } catch (error) {
+      console.error("Failed to get user plugins:", error);
+      res.status(500).json({ error: "プラグイン情報の取得に失敗しました" });
     }
   });
 

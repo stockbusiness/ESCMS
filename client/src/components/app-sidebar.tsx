@@ -9,6 +9,7 @@ import {
   Settings,
   Shield,
   LogOut,
+  Puzzle,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -26,44 +27,17 @@ import {
 } from "@/components/ui/sidebar";
 
 const mainMenuItems = [
-  {
-    title: "ダッシュボード",
-    url: "/",
-    icon: LayoutDashboard,
-  },
-  {
-    title: "受注一覧",
-    url: "/orders",
-    icon: ShoppingCart,
-  },
-  {
-    title: "出荷管理",
-    url: "/shipments",
-    icon: Truck,
-  },
-  {
-    title: "顧客管理",
-    url: "/customers",
-    icon: Users,
-  },
+  { title: "ダッシュボード", url: "/", icon: LayoutDashboard, pluginId: null },
+  { title: "受注一覧", url: "/orders", icon: ShoppingCart, pluginId: null },
+  { title: "出荷管理", url: "/shipments", icon: Truck, pluginId: "shipment_management" },
+  { title: "顧客管理", url: "/customers", icon: Users, pluginId: "customer_management" },
 ];
 
 const settingsMenuItems = [
-  {
-    title: "EC接続設定",
-    url: "/connections",
-    icon: Link2,
-  },
-  {
-    title: "同期ログ",
-    url: "/logs",
-    icon: History,
-  },
-  {
-    title: "アカウント設定",
-    url: "/settings",
-    icon: Settings,
-  },
+  { title: "EC接続設定", url: "/connections", icon: Link2, pluginId: null },
+  { title: "同期ログ", url: "/logs", icon: History, pluginId: "sync_logs" },
+  { title: "プラグイン設定", url: "/plugin-settings", icon: Puzzle, pluginId: null },
+  { title: "アカウント設定", url: "/settings", icon: Settings, pluginId: null },
 ];
 
 export function AppSidebar() {
@@ -73,7 +47,7 @@ export function AppSidebar() {
   const { data: isAdminData } = useQuery<{ isSystemAdmin: boolean }>({
     queryKey: ["/api/user/is-admin"],
     enabled: !!user,
-    staleTime: 30 * 1000, // 30 seconds - allow refetch
+    staleTime: 30 * 1000,
     retry: 1,
     queryFn: async () => {
       const res = await fetch("/api/user/is-admin", {
@@ -88,6 +62,22 @@ export function AppSidebar() {
       return res.json();
     },
   });
+
+  const { data: pluginsData } = useQuery<{ plugins: string[] }>({
+    queryKey: ["/api/user/plugins"],
+    enabled: !!user,
+    staleTime: 30 * 1000,
+  });
+
+  const activePlugins = pluginsData?.plugins || [];
+
+  const visibleMainItems = mainMenuItems.filter(
+    item => item.pluginId === null || activePlugins.includes(item.pluginId)
+  );
+
+  const visibleSettingsItems = settingsMenuItems.filter(
+    item => item.pluginId === null || activePlugins.includes(item.pluginId)
+  );
 
   return (
     <Sidebar>
@@ -107,7 +97,7 @@ export function AppSidebar() {
           <SidebarGroupLabel>メインメニュー</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {mainMenuItems.map((item) => (
+              {visibleMainItems.map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton
                     asChild
@@ -128,7 +118,7 @@ export function AppSidebar() {
           <SidebarGroupLabel>設定</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {settingsMenuItems.map((item) => (
+              {visibleSettingsItems.map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton
                     asChild

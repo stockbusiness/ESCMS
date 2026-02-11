@@ -1,6 +1,7 @@
 import {
   stores, connections, orders, orderItems, shipments, syncLogs,
   organizations, organizationMembers, users, customers,
+  plugins, organizationPlugins,
   type Store, type InsertStore,
   type Connection, type InsertConnection,
   type Order, type InsertOrder, type OrderWithItems,
@@ -12,6 +13,9 @@ import {
   type OrganizationMember, type InsertOrganizationMember,
   type User, type UserRole,
   type Customer, type InsertCustomer, type CustomerWithOrders,
+  type Plugin, type InsertPlugin,
+  type OrganizationPlugin, type InsertOrganizationPlugin,
+  type PluginWithStatus,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, sql, gte, lte, count, inArray, isNull, or, ilike } from "drizzle-orm";
@@ -113,6 +117,18 @@ export interface IStorage {
   createUser(data: { email: string; password: string; firstName: string; lastName: string }): Promise<User>;
   updateUser(id: string, data: { email?: string; firstName?: string; lastName?: string; password?: string }): Promise<User | undefined>;
   deleteUser(id: string): Promise<boolean>;
+
+  // Plugins
+  getPlugins(): Promise<Plugin[]>;
+  getPlugin(id: string): Promise<Plugin | undefined>;
+  createPlugin(plugin: InsertPlugin): Promise<Plugin>;
+  updatePlugin(id: string, data: Partial<InsertPlugin>): Promise<Plugin | undefined>;
+  deletePlugin(id: string): Promise<boolean>;
+  getOrganizationPlugins(organizationId: string): Promise<PluginWithStatus[]>;
+  enablePlugin(organizationId: string, pluginId: string): Promise<OrganizationPlugin>;
+  disablePlugin(organizationId: string, pluginId: string): Promise<boolean>;
+  isPluginEnabled(organizationId: string, pluginId: string): Promise<boolean>;
+  seedDefaultPlugins(): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -906,6 +922,126 @@ export class DatabaseStorage implements IStorage {
     await db.delete(organizationMembers).where(eq(organizationMembers.userId, id));
     const result = await db.delete(users).where(eq(users.id, id)).returning();
     return result.length > 0;
+  }
+
+  // Plugins
+  async getPlugins(): Promise<Plugin[]> {
+    const result = await db.query.plugins.findMany({
+      orderBy: [asc(plugins.sortOrder)],
+    });
+    return result;
+  }
+
+  async getPlugin(id: string): Promise<Plugin | undefined> {
+    const result = await db.query.plugins.findFirst({
+      where: eq(plugins.id, id),
+    });
+    return result || undefined;
+  }
+
+  async createPlugin(plugin: InsertPlugin): Promise<Plugin> {
+    const [newPlugin] = await db.insert(plugins).values(plugin).returning();
+    return newPlugin;
+  }
+
+  async updatePlugin(id: string, data: Partial<InsertPlugin>): Promise<Plugin | undefined> {
+    const [updated] = await db.update(plugins).set(data).where(eq(plugins.id, id)).returning();
+    return updated || undefined;
+  }
+
+  async deletePlugin(id: string): Promise<boolean> {
+    const result = await db.delete(plugins).where(eq(plugins.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async getOrganizationPlugins(organizationId: string): Promise<PluginWithStatus[]> {
+    const allPlugins = await db.query.plugins.findMany({
+      orderBy: [asc(plugins.sortOrder)],
+    });
+
+    const orgPlugins = await db
+      .select()
+      .from(organizationPlugins)
+      .where(and(
+        eq(organizationPlugins.organizationId, organizationId),
+        eq(organizationPlugins.isActive, true),
+      ));
+
+    const enabledMap = new Map(orgPlugins.map(op => [op.pluginId, op]));
+
+    return allPlugins.map(plugin => ({
+      ...plugin,
+      isEnabled: plugin.isCore || enabledMap.has(plugin.id),
+      activatedAt: enabledMap.get(plugin.id)?.activatedAt || null,
+    }));
+  }
+
+  async enablePlugin(organizationId: string, pluginId: string): Promise<OrganizationPlugin> {
+    const existing = await db.query.organizationPlugins.findFirst({
+      where: and(
+        eq(organizationPlugins.organizationId, organizationId),
+        eq(organizationPlugins.pluginId, pluginId),
+      ),
+    });
+
+    if (existing) {
+      const [updated] = await db
+        .update(organizationPlugins)
+        .set({ isActive: true, activatedAt: new Date(), deactivatedAt: null })
+        .where(eq(organizationPlugins.id, existing.id))
+        .returning();
+      return updated;
+    }
+
+    const [newOrgPlugin] = await db
+      .insert(organizationPlugins)
+      .values({ organizationId, pluginId, isActive: true })
+      .returning();
+    return newOrgPlugin;
+  }
+
+  async disablePlugin(organizationId: string, pluginId: string): Promise<boolean> {
+    const result = await db
+      .update(organizationPlugins)
+      .set({ isActive: false, deactivatedAt: new Date() })
+      .where(and(
+        eq(organizationPlugins.organizationId, organizationId),
+        eq(organizationPlugins.pluginId, pluginId),
+      ))
+      .returning();
+    return result.length > 0;
+  }
+
+  async isPluginEnabled(organizationId: string, pluginId: string): Promise<boolean> {
+    const plugin = await this.getPlugin(pluginId);
+    if (plugin?.isCore) return true;
+
+    const orgPlugin = await db.query.organizationPlugins.findFirst({
+      where: and(
+        eq(organizationPlugins.organizationId, organizationId),
+        eq(organizationPlugins.pluginId, pluginId),
+        eq(organizationPlugins.isActive, true),
+      ),
+    });
+    return !!orgPlugin;
+  }
+
+  async seedDefaultPlugins(): Promise<void> {
+    const defaultPlugins = [
+      { id: "dashboard", name: "ダッシュボード", description: "売上・注文推移チャート、統計カード表示", category: "core", monthlyPrice: 0, isCore: true, sortOrder: 0 },
+      { id: "orders", name: "受注管理", description: "全ECプラットフォームの注文一覧・詳細表示・CSV出力", category: "core", monthlyPrice: 0, isCore: true, sortOrder: 1 },
+      { id: "amazon_jp", name: "Amazon JP連携", description: "Amazon.co.jpの注文同期・出荷連携", category: "ec_integration", monthlyPrice: 1500, isCore: false, sortOrder: 10 },
+      { id: "amazon_us", name: "Amazon US連携", description: "Amazon.comの注文同期・出荷連携", category: "ec_integration", monthlyPrice: 1500, isCore: false, sortOrder: 11 },
+      { id: "shopify", name: "Shopify連携", description: "Shopifyストアの注文同期・フルフィルメント連携", category: "ec_integration", monthlyPrice: 1500, isCore: false, sortOrder: 12 },
+      { id: "wix", name: "WIX連携", description: "WIX eCommerceの注文同期", category: "ec_integration", monthlyPrice: 1500, isCore: false, sortOrder: 13 },
+      { id: "customer_management", name: "顧客管理（名寄せ）", description: "顧客の自動マッチング・統合・分析", category: "operations", monthlyPrice: 2000, isCore: false, sortOrder: 20 },
+      { id: "shipment_management", name: "出荷管理", description: "出荷登録・追跡・外部プラットフォーム連携", category: "operations", monthlyPrice: 1000, isCore: false, sortOrder: 21 },
+      { id: "sync_logs", name: "同期ログ", description: "同期履歴の確認・エラー監視", category: "operations", monthlyPrice: 0, isCore: false, sortOrder: 22 },
+    ];
+
+    for (const plugin of defaultPlugins) {
+      await db.insert(plugins).values(plugin).onConflictDoNothing({ target: plugins.id });
+    }
   }
 
   async deleteMockOrders(): Promise<number> {

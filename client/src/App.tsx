@@ -24,6 +24,7 @@ import Customers from "@/pages/customers";
 import CustomerDetail from "@/pages/customer-detail";
 import Settings from "@/pages/settings";
 import AuthPage from "@/pages/auth";
+import PluginSettings from "@/pages/plugin-settings";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -38,6 +39,7 @@ function Router() {
       <Route path="/shipments" component={Shipments} />
       <Route path="/logs" component={SyncLogs} />
       <Route path="/admin" component={Admin} />
+      <Route path="/plugin-settings" component={PluginSettings} />
       <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>

@@ -58,11 +58,25 @@ The backend uses a modular service architecture for EC platform integrations:
 - The scheduler uses `updateConnectionLastSyncAt()` to update sync times without overwriting encrypted credentials
 - Production deployment requires `ENCRYPTION_KEY` environment variable
 
+### Plugin System Architecture
+The system uses a modular plugin architecture for feature monetization:
+- **Plugins Table**: Defines available modules with IDs like "amazon_jp", "customer_management", pricing, and categories
+- **Organization Plugins Table**: Tracks which plugins are enabled per organization
+- **Plugin Categories**: core (always enabled), ec_integration, operations, analytics, automation
+- **Core Plugins**: Dashboard and Orders are always available (isCore=true, free)
+- **Paid Plugins**: EC integrations (¥1,500/月), Customer Management (¥2,000/月), Shipment Management (¥1,000/月)
+- **Dynamic Sidebar**: Menu items show/hide based on active plugins via `/api/user/plugins`
+- **Plugin Settings Page**: `/plugin-settings` allows org admins to toggle plugins on/off
+- **requirePlugin Middleware**: Available for gating API routes by plugin (not yet applied to routes)
+- **Org Membership Check**: Plugin management routes verify user belongs to the target organization
+
 ### Database Schema
 The system models:
 - **Organizations**: Client companies/tenants with isolated data
 - **Organization Members**: User-to-organization mappings with roles (system_admin, org_admin, member)
 - **Users**: Authenticated users via Replit Auth (OIDC)
+- **Plugins**: Available feature modules with pricing and categories
+- **Organization Plugins**: Plugin activation status per organization
 - **Stores**: E-commerce platform connections (Amazon JP/US, Shopify, WIX), scoped to organizations
 - **Connections**: OAuth tokens and API credentials per store
 - **Orders**: Unified order records with customer and shipping information

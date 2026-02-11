@@ -141,10 +141,33 @@ export const syncLogs = pgTable("sync_logs", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+// プラグインテーブル
+export const plugins = pgTable("plugins", {
+  id: varchar("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+  category: text("category").notNull(),
+  monthlyPrice: integer("monthly_price").notNull().default(0),
+  isCore: boolean("is_core").notNull().default(false),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// 組織プラグインテーブル
+export const organizationPlugins = pgTable("organization_plugins", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  pluginId: varchar("plugin_id").notNull().references(() => plugins.id, { onDelete: "cascade" }),
+  isActive: boolean("is_active").notNull().default(true),
+  activatedAt: timestamp("activated_at").notNull().defaultNow(),
+  deactivatedAt: timestamp("deactivated_at"),
+});
+
 // リレーション定義
 export const organizationsRelations = relations(organizations, ({ many }) => ({
   members: many(organizationMembers),
   stores: many(stores),
+  plugins: many(organizationPlugins),
 }));
 
 export const organizationMembersRelations = relations(organizationMembers, ({ one }) => ({
@@ -215,6 +238,21 @@ export const syncLogsRelations = relations(syncLogs, ({ one }) => ({
   }),
 }));
 
+export const pluginsRelations = relations(plugins, ({ many }) => ({
+  organizationPlugins: many(organizationPlugins),
+}));
+
+export const organizationPluginsRelations = relations(organizationPlugins, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [organizationPlugins.organizationId],
+    references: [organizations.id],
+  }),
+  plugin: one(plugins, {
+    fields: [organizationPlugins.pluginId],
+    references: [plugins.id],
+  }),
+}));
+
 // Insert Schemas
 export const insertCustomerSchema = createInsertSchema(customers).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertOrganizationSchema = createInsertSchema(organizations).omit({ id: true, createdAt: true, updatedAt: true });
@@ -225,6 +263,8 @@ export const insertOrderSchema = createInsertSchema(orders).omit({ id: true, cre
 export const insertOrderItemSchema = createInsertSchema(orderItems).omit({ id: true });
 export const insertShipmentSchema = createInsertSchema(shipments).omit({ id: true, createdAt: true });
 export const insertSyncLogSchema = createInsertSchema(syncLogs).omit({ id: true, createdAt: true });
+export const insertPluginSchema = createInsertSchema(plugins).omit({ createdAt: true });
+export const insertOrganizationPluginSchema = createInsertSchema(organizationPlugins).omit({ id: true });
 
 // Types
 export type Customer = typeof customers.$inferSelect;
@@ -253,6 +293,16 @@ export type InsertShipment = z.infer<typeof insertShipmentSchema>;
 
 export type SyncLog = typeof syncLogs.$inferSelect;
 export type InsertSyncLog = z.infer<typeof insertSyncLogSchema>;
+
+export type Plugin = typeof plugins.$inferSelect;
+export type InsertPlugin = z.infer<typeof insertPluginSchema>;
+export type OrganizationPlugin = typeof organizationPlugins.$inferSelect;
+export type InsertOrganizationPlugin = z.infer<typeof insertOrganizationPluginSchema>;
+
+export type PluginWithStatus = Plugin & {
+  isEnabled?: boolean;
+  activatedAt?: Date | null;
+};
 
 // Extended types for frontend
 export type OrderWithItems = Order & {
