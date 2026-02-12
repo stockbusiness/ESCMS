@@ -35,6 +35,9 @@ import ApiDocs from "@/pages/api-docs";
 import Manual from "@/pages/manual";
 import Contact from "@/pages/contact";
 import Brochure from "@/pages/brochure";
+import Alerts from "@/pages/alerts";
+import DependencyAnalysis from "@/pages/dependency-analysis";
+import Webhooks from "@/pages/webhooks";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -58,6 +61,9 @@ function Router() {
       <Route path="/api-keys" component={ApiKeys} />
       <Route path="/api-docs" component={ApiDocs} />
       <Route path="/settings" component={Settings} />
+      <Route path="/alerts" component={Alerts} />
+      <Route path="/dependency-analysis" component={DependencyAnalysis} />
+      <Route path="/webhooks" component={Webhooks} />
       <Route component={NotFound} />
     </Switch>
   );

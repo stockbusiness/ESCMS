@@ -330,5 +330,81 @@ export function createApiV1Router(): Router {
     }
   });
 
+  // ===== New OS Endpoints =====
+
+  router.get("/alerts", requirePermission("read:analytics"), async (req, res) => {
+    const startTime = Date.now();
+    try {
+      const orgId = req.apiOrganizationId!;
+      const filters: any = {};
+      if (req.query.severity) filters.severity = req.query.severity as string;
+      if (req.query.status) filters.status = req.query.status as string;
+      if (req.query.type) filters.type = req.query.type as string;
+      const alertList = await storage.getAlerts(orgId, filters);
+      res.json({ data: alertList });
+    } catch (error) {
+      res.status(500).json({ error: "internal_error", message: "Failed to fetch alerts" });
+    } finally {
+      trackUsage(req, res, startTime);
+    }
+  });
+
+  router.get("/alerts/stats", requirePermission("read:analytics"), async (req, res) => {
+    const startTime = Date.now();
+    try {
+      const orgId = req.apiOrganizationId!;
+      const stats = await storage.getAlertStats(orgId);
+      res.json({ data: stats });
+    } catch (error) {
+      res.status(500).json({ error: "internal_error", message: "Failed to fetch alert stats" });
+    } finally {
+      trackUsage(req, res, startTime);
+    }
+  });
+
+  router.get("/inventory/snapshots", requirePermission("read:products"), async (req, res) => {
+    const startTime = Date.now();
+    try {
+      const orgId = req.apiOrganizationId!;
+      const snapshots = await storage.getInventorySnapshots(
+        orgId,
+        req.query.productId as string | undefined,
+        req.query.dateFrom as string | undefined,
+        req.query.dateTo as string | undefined,
+      );
+      res.json({ data: snapshots });
+    } catch (error) {
+      res.status(500).json({ error: "internal_error", message: "Failed to fetch inventory snapshots" });
+    } finally {
+      trackUsage(req, res, startTime);
+    }
+  });
+
+  router.get("/inventory/stockouts", requirePermission("read:products"), async (req, res) => {
+    const startTime = Date.now();
+    try {
+      const orgId = req.apiOrganizationId!;
+      const stockouts = await storage.getInventoryStockouts(orgId, req.query.productId as string | undefined);
+      res.json({ data: stockouts });
+    } catch (error) {
+      res.status(500).json({ error: "internal_error", message: "Failed to fetch stockouts" });
+    } finally {
+      trackUsage(req, res, startTime);
+    }
+  });
+
+  router.get("/dependency-analysis", requirePermission("read:analytics"), async (req, res) => {
+    const startTime = Date.now();
+    try {
+      const orgId = req.apiOrganizationId!;
+      const latest = await storage.getLatestDependencyMetrics(orgId);
+      res.json({ data: latest || null });
+    } catch (error) {
+      res.status(500).json({ error: "internal_error", message: "Failed to fetch dependency analysis" });
+    } finally {
+      trackUsage(req, res, startTime);
+    }
+  });
+
   return router;
 }

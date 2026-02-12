@@ -44,6 +44,10 @@ Preferred communication style: Simple, everyday language.
 - **Automation Rules**: No-code rule builder for order processing based on conditions and actions.
 - **Email Templates**: Customizable, bilingual templates with variable substitution.
 - **Advanced Analytics**: Platform comparison, revenue trends, top products, date filtering, CSV export.
+- **Decision Engine**: Rule-based alert system detecting profit margin decline, revenue sudden decline, dependency risk. Priority scoring with severity levels (info/warning/critical).
+- **Inventory History Layer**: Daily snapshots with turnover rate & sell-through rate calculation. Stockout detection and duration tracking.
+- **Dependency Analysis**: Mall dependency ratio, SKU concentration (top 5), customer dependency (top 10), profit concentration, HHI calculation.
+- **Webhook Infrastructure**: HMAC-signed event delivery with subscription management, retry logic, and delivery logging.
 
 ### Database Schema Highlights
 - **Organizations**: Multi-tenant data isolation.
@@ -56,6 +60,30 @@ Preferred communication style: Simple, everyday language.
 - **Change History**: Event-sourcing audit trail.
 - **Subscriptions**: Stripe subscription tracking.
 - **API Keys**: Scoped and rate-limited API access.
+- **Inventory Snapshots**: Daily quantity/turnover/sell-through snapshots per product/store.
+- **Inventory Stockouts**: Stockout event records with start/end timestamps and duration.
+- **Webhook Subscriptions**: Org-scoped webhook endpoints with event filtering and HMAC secrets.
+- **Webhook Deliveries**: Delivery attempt logs with status, response codes, retry tracking.
+- **Dependency Metrics**: Periodic mall/SKU/customer/profit concentration metrics with HHI.
+- **Alerts**: Decision engine alerts with severity, status lifecycle (active→acknowledged→resolved), and priority scoring.
+
+### OS Strategy Services (server/services/)
+- **inventory-history.ts**: Snapshot generation, turnover/sell-through calculation, stockout detection/resolution.
+- **dependency-analysis.ts**: Platform revenue/profit aggregation, SKU/customer concentration, HHI calculation.
+- **decision-engine.ts**: Profit margin decline, revenue sudden decline, dependency risk detection. Priority scoring. Auto-resolution.
+- **webhook-service.ts**: HMAC-signed dispatch, delivery logging, failure tracking, auto-disable after 10 failures.
+
+### New API Endpoints
+- Internal: `/api/alerts`, `/api/alerts/stats`, `/api/alerts/:id/status`, `/api/alerts/run-detection`
+- Internal: `/api/webhooks`, `/api/webhooks/:id`, `/api/webhooks/:id/deliveries`
+- Internal: `/api/inventory/snapshots`, `/api/inventory/snapshots/generate`, `/api/inventory/trend/:productId`, `/api/inventory/stockouts`
+- Internal: `/api/dependency-analysis`, `/api/dependency-analysis/history`, `/api/dependency-analysis/calculate`
+- Public v1: `/api/v1/alerts`, `/api/v1/alerts/stats`, `/api/v1/inventory/snapshots`, `/api/v1/inventory/stockouts`, `/api/v1/dependency-analysis`
+
+### New UI Pages
+- `/alerts` - Alert management with filtering, acknowledge/resolve, run detection
+- `/dependency-analysis` - Dependency metrics visualization with charts
+- `/webhooks` - Webhook subscription CRUD and delivery history
 
 ## External Dependencies
 

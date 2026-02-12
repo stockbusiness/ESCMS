@@ -38,6 +38,14 @@ import {
   type ProductPerformance, type InsertProductPerformance,
   apiKeys, apiKeyUsage,
   type ApiKey, type InsertApiKey,
+  inventorySnapshots, inventoryStockouts, webhookSubscriptions, webhookDeliveries, dependencyMetrics, alerts,
+  type InventorySnapshot, type InsertInventorySnapshot,
+  type InventoryStockout, type InsertInventoryStockout,
+  type WebhookSubscription, type InsertWebhookSubscription,
+  type WebhookDelivery, type InsertWebhookDelivery,
+  type DependencyMetric, type InsertDependencyMetric,
+  type Alert, type InsertAlert,
+  type AlertSeverity, type AlertStatus,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, sql, gte, lte, count, sum, avg, inArray, isNull, or, ilike } from "drizzle-orm";
@@ -246,6 +254,42 @@ export interface IStorage {
 
   // Order profit update
   updateOrderProfit(id: string, data: { platformFee?: string; shippingCost?: string; costTotal?: string; profit?: string }): Promise<Order | undefined>;
+
+  // Inventory Snapshots
+  getInventorySnapshots(organizationId: string, productId?: string, dateFrom?: string, dateTo?: string): Promise<InventorySnapshot[]>;
+  createInventorySnapshot(snapshot: InsertInventorySnapshot): Promise<InventorySnapshot>;
+
+  // Inventory Stockouts
+  getInventoryStockouts(organizationId: string, productId?: string): Promise<InventoryStockout[]>;
+  createInventoryStockout(stockout: InsertInventoryStockout): Promise<InventoryStockout>;
+  resolveInventoryStockout(id: string): Promise<InventoryStockout | undefined>;
+
+  // Webhook Subscriptions
+  getWebhookSubscriptions(organizationId: string): Promise<WebhookSubscription[]>;
+  getWebhookSubscription(id: string): Promise<WebhookSubscription | undefined>;
+  createWebhookSubscription(subscription: InsertWebhookSubscription): Promise<WebhookSubscription>;
+  updateWebhookSubscription(id: string, data: Partial<InsertWebhookSubscription>): Promise<WebhookSubscription | undefined>;
+  deleteWebhookSubscription(id: string): Promise<boolean>;
+  getActiveWebhooksByEvent(event: string, organizationId: string): Promise<WebhookSubscription[]>;
+
+  // Webhook Deliveries
+  getWebhookDeliveries(subscriptionId: string, limit?: number): Promise<WebhookDelivery[]>;
+  createWebhookDelivery(delivery: InsertWebhookDelivery): Promise<WebhookDelivery>;
+  updateWebhookDelivery(id: string, data: Partial<{ statusCode: number; responseBody: string; attemptCount: number; status: string; nextRetryAt: Date | null }>): Promise<WebhookDelivery | undefined>;
+
+  // Dependency Metrics
+  getDependencyMetrics(organizationId: string, limit?: number): Promise<DependencyMetric[]>;
+  getLatestDependencyMetrics(organizationId: string): Promise<DependencyMetric | undefined>;
+  createDependencyMetrics(metrics: InsertDependencyMetric): Promise<DependencyMetric>;
+
+  // Alerts
+  getAlerts(organizationId: string, filters?: { severity?: string; status?: string; type?: string }): Promise<Alert[]>;
+  getAlert(id: string): Promise<Alert | undefined>;
+  createAlert(alert: InsertAlert): Promise<Alert>;
+  updateAlertStatus(id: string, status: AlertStatus, userId?: string): Promise<Alert | undefined>;
+  getActiveAlertsByType(organizationId: string, type: string): Promise<Alert[]>;
+  resolveAlertsByType(organizationId: string, type: string): Promise<number>;
+  getAlertStats(organizationId: string): Promise<{ active: number; warning: number; critical: number }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2085,6 +2129,170 @@ export class DatabaseStorage implements IStorage {
       allowed: minuteCount < rateLimitPerMinute && dayCount < rateLimitPerDay,
       minuteCount,
       dayCount,
+    };
+  }
+
+  // Inventory Snapshots
+  async getInventorySnapshots(organizationId: string, productId?: string, dateFrom?: string, dateTo?: string): Promise<InventorySnapshot[]> {
+    const conditions: any[] = [eq(inventorySnapshots.organizationId, organizationId)];
+    if (productId) conditions.push(eq(inventorySnapshots.productId, productId));
+    if (dateFrom) conditions.push(gte(inventorySnapshots.date, new Date(dateFrom)));
+    if (dateTo) conditions.push(lte(inventorySnapshots.date, new Date(dateTo)));
+    return db.select().from(inventorySnapshots).where(and(...conditions)).orderBy(desc(inventorySnapshots.date));
+  }
+
+  async createInventorySnapshot(snapshot: InsertInventorySnapshot): Promise<InventorySnapshot> {
+    const [created] = await db.insert(inventorySnapshots).values(snapshot).returning();
+    return created;
+  }
+
+  // Inventory Stockouts
+  async getInventoryStockouts(organizationId: string, productId?: string): Promise<InventoryStockout[]> {
+    const conditions: any[] = [eq(inventoryStockouts.organizationId, organizationId)];
+    if (productId) conditions.push(eq(inventoryStockouts.productId, productId));
+    return db.select().from(inventoryStockouts).where(and(...conditions)).orderBy(desc(inventoryStockouts.startedAt));
+  }
+
+  async createInventoryStockout(stockout: InsertInventoryStockout): Promise<InventoryStockout> {
+    const [created] = await db.insert(inventoryStockouts).values(stockout).returning();
+    return created;
+  }
+
+  async resolveInventoryStockout(id: string): Promise<InventoryStockout | undefined> {
+    const [updated] = await db.update(inventoryStockouts)
+      .set({ 
+        endedAt: new Date(),
+        durationDays: sql`EXTRACT(DAY FROM NOW() - ${inventoryStockouts.startedAt})::integer`
+      })
+      .where(eq(inventoryStockouts.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  // Webhook Subscriptions
+  async getWebhookSubscriptions(organizationId: string): Promise<WebhookSubscription[]> {
+    return db.select().from(webhookSubscriptions).where(eq(webhookSubscriptions.organizationId, organizationId)).orderBy(desc(webhookSubscriptions.createdAt));
+  }
+
+  async getWebhookSubscription(id: string): Promise<WebhookSubscription | undefined> {
+    const result = await db.select().from(webhookSubscriptions).where(eq(webhookSubscriptions.id, id));
+    return result[0] || undefined;
+  }
+
+  async createWebhookSubscription(subscription: InsertWebhookSubscription): Promise<WebhookSubscription> {
+    const [created] = await db.insert(webhookSubscriptions).values(subscription as any).returning();
+    return created;
+  }
+
+  async updateWebhookSubscription(id: string, data: Partial<InsertWebhookSubscription>): Promise<WebhookSubscription | undefined> {
+    const [updated] = await db.update(webhookSubscriptions).set({ ...data, updatedAt: new Date() } as any).where(eq(webhookSubscriptions.id, id)).returning();
+    return updated || undefined;
+  }
+
+  async deleteWebhookSubscription(id: string): Promise<boolean> {
+    const result = await db.delete(webhookSubscriptions).where(eq(webhookSubscriptions.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async getActiveWebhooksByEvent(event: string, organizationId: string): Promise<WebhookSubscription[]> {
+    const results = await db.select().from(webhookSubscriptions)
+      .where(and(
+        eq(webhookSubscriptions.organizationId, organizationId),
+        eq(webhookSubscriptions.isActive, true),
+        sql`${webhookSubscriptions.events}::jsonb @> ${JSON.stringify([event])}::jsonb`
+      ));
+    return results;
+  }
+
+  // Webhook Deliveries
+  async getWebhookDeliveries(subscriptionId: string, limit: number = 50): Promise<WebhookDelivery[]> {
+    return db.select().from(webhookDeliveries).where(eq(webhookDeliveries.subscriptionId, subscriptionId)).orderBy(desc(webhookDeliveries.createdAt)).limit(limit);
+  }
+
+  async createWebhookDelivery(delivery: InsertWebhookDelivery): Promise<WebhookDelivery> {
+    const [created] = await db.insert(webhookDeliveries).values(delivery as any).returning();
+    return created;
+  }
+
+  async updateWebhookDelivery(id: string, data: Partial<{ statusCode: number; responseBody: string; attemptCount: number; status: string; nextRetryAt: Date | null }>): Promise<WebhookDelivery | undefined> {
+    const [updated] = await db.update(webhookDeliveries).set(data as any).where(eq(webhookDeliveries.id, id)).returning();
+    return updated || undefined;
+  }
+
+  // Dependency Metrics
+  async getDependencyMetrics(organizationId: string, limit: number = 30): Promise<DependencyMetric[]> {
+    return db.select().from(dependencyMetrics).where(eq(dependencyMetrics.organizationId, organizationId)).orderBy(desc(dependencyMetrics.periodEnd)).limit(limit);
+  }
+
+  async getLatestDependencyMetrics(organizationId: string): Promise<DependencyMetric | undefined> {
+    const result = await db.select().from(dependencyMetrics).where(eq(dependencyMetrics.organizationId, organizationId)).orderBy(desc(dependencyMetrics.periodEnd)).limit(1);
+    return result[0] || undefined;
+  }
+
+  async createDependencyMetrics(metrics: InsertDependencyMetric): Promise<DependencyMetric> {
+    const [created] = await db.insert(dependencyMetrics).values(metrics).returning();
+    return created;
+  }
+
+  // Alerts
+  async getAlerts(organizationId: string, filters?: { severity?: string; status?: string; type?: string }): Promise<Alert[]> {
+    const conditions: any[] = [eq(alerts.organizationId, organizationId)];
+    if (filters?.severity) conditions.push(sql`${alerts.severity} = ${filters.severity}`);
+    if (filters?.status) conditions.push(sql`${alerts.status} = ${filters.status}`);
+    if (filters?.type) conditions.push(eq(alerts.type, filters.type));
+    return db.select().from(alerts).where(and(...conditions)).orderBy(desc(alerts.priorityScore), desc(alerts.createdAt));
+  }
+
+  async getAlert(id: string): Promise<Alert | undefined> {
+    const result = await db.select().from(alerts).where(eq(alerts.id, id));
+    return result[0] || undefined;
+  }
+
+  async createAlert(alert: InsertAlert): Promise<Alert> {
+    const [created] = await db.insert(alerts).values(alert as any).returning();
+    return created;
+  }
+
+  async updateAlertStatus(id: string, status: AlertStatus, userId?: string): Promise<Alert | undefined> {
+    const updateData: any = { status };
+    if (status === 'acknowledged') {
+      updateData.acknowledgedAt = new Date();
+      updateData.acknowledgedBy = userId || null;
+    } else if (status === 'resolved') {
+      updateData.resolvedAt = new Date();
+      updateData.resolvedBy = userId || null;
+    }
+    const [updated] = await db.update(alerts).set(updateData).where(eq(alerts.id, id)).returning();
+    return updated || undefined;
+  }
+
+  async getActiveAlertsByType(organizationId: string, type: string): Promise<Alert[]> {
+    return db.select().from(alerts).where(and(
+      eq(alerts.organizationId, organizationId),
+      eq(alerts.type, type),
+      sql`${alerts.status} = 'active'`
+    ));
+  }
+
+  async resolveAlertsByType(organizationId: string, type: string): Promise<number> {
+    const result = await db.update(alerts)
+      .set({ status: 'resolved' as AlertStatus, resolvedAt: new Date() })
+      .where(and(
+        eq(alerts.organizationId, organizationId),
+        eq(alerts.type, type),
+        sql`${alerts.status} = 'active'`
+      ))
+      .returning();
+    return result.length;
+  }
+
+  async getAlertStats(organizationId: string): Promise<{ active: number; warning: number; critical: number }> {
+    const activeAlerts = await db.select().from(alerts)
+      .where(and(eq(alerts.organizationId, organizationId), sql`${alerts.status} = 'active'`));
+    return {
+      active: activeAlerts.length,
+      warning: activeAlerts.filter(a => a.severity === 'warning').length,
+      critical: activeAlerts.filter(a => a.severity === 'critical').length,
     };
   }
 }

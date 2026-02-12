@@ -16,6 +16,9 @@ import {
   BarChart3,
   Key,
   BookOpen,
+  Bell,
+  GitBranch,
+  Webhook,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -42,6 +45,9 @@ const mainMenuItems = [
   { title: "自動処理ルール", url: "/automation-rules", icon: Zap, pluginId: "automation_rules" },
   { title: "メール通知", url: "/email-templates", icon: Mail, pluginId: "email_automation" },
   { title: "売上分析", url: "/analytics", icon: BarChart3, pluginId: "advanced_analytics" },
+  { title: "アラート", url: "/alerts", icon: Bell, pluginId: null },
+  { title: "依存度分析", url: "/dependency-analysis", icon: GitBranch, pluginId: "advanced_analytics" },
+  { title: "Webhook管理", url: "/webhooks", icon: Webhook, pluginId: null },
 ];
 
 const settingsMenuItems = [

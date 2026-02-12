@@ -595,6 +595,24 @@ export type InsertDailySummary = z.infer<typeof insertDailySummarySchema>;
 export type ProductPerformance = typeof productPerformance.$inferSelect;
 export type InsertProductPerformance = z.infer<typeof insertProductPerformanceSchema>;
 
+export type InventorySnapshot = typeof inventorySnapshots.$inferSelect;
+export type InsertInventorySnapshot = z.infer<typeof insertInventorySnapshotSchema>;
+
+export type InventoryStockout = typeof inventoryStockouts.$inferSelect;
+export type InsertInventoryStockout = z.infer<typeof insertInventoryStockoutSchema>;
+
+export type WebhookSubscription = typeof webhookSubscriptions.$inferSelect;
+export type InsertWebhookSubscription = z.infer<typeof insertWebhookSubscriptionSchema>;
+
+export type WebhookDelivery = typeof webhookDeliveries.$inferSelect;
+export type InsertWebhookDelivery = z.infer<typeof insertWebhookDeliverySchema>;
+
+export type DependencyMetric = typeof dependencyMetrics.$inferSelect;
+export type InsertDependencyMetric = z.infer<typeof insertDependencyMetricsSchema>;
+
+export type Alert = typeof alerts.$inferSelect;
+export type InsertAlert = z.infer<typeof insertAlertSchema>;
+
 export type PluginWithStatus = Plugin & {
   isEnabled?: boolean;
   activatedAt?: Date | null;
@@ -641,6 +659,113 @@ export const apiKeyUsage = pgTable("api_key_usage", {
 });
 
 export type ApiKeyUsage = typeof apiKeyUsage.$inferSelect;
+
+// 在庫スナップショット
+export const inventorySnapshots = pgTable("inventory_snapshots", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  productId: varchar("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  storeId: varchar("store_id").references(() => stores.id, { onDelete: "set null" }),
+  date: timestamp("date").notNull(),
+  quantity: integer("quantity").notNull().default(0),
+  reservedQuantity: integer("reserved_quantity").notNull().default(0),
+  availableQuantity: integer("available_quantity").notNull().default(0),
+  turnoverRate: decimal("turnover_rate", { precision: 8, scale: 4 }),
+  sellThroughRate: decimal("sell_through_rate", { precision: 8, scale: 4 }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// 欠品記録
+export const inventoryStockouts = pgTable("inventory_stockouts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  productId: varchar("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  storeId: varchar("store_id").references(() => stores.id, { onDelete: "set null" }),
+  startedAt: timestamp("started_at").notNull(),
+  endedAt: timestamp("ended_at"),
+  durationDays: integer("duration_days"),
+});
+
+// Webhookサブスクリプション
+export const webhookSubscriptions = pgTable("webhook_subscriptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  targetUrl: text("target_url").notNull(),
+  secret: text("secret").notNull(),
+  events: jsonb("events").notNull().$type<string[]>(),
+  isActive: boolean("is_active").notNull().default(true),
+  lastDeliveredAt: timestamp("last_delivered_at"),
+  failureCount: integer("failure_count").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Webhook配信ログ
+export const webhookDeliveries = pgTable("webhook_deliveries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  subscriptionId: varchar("subscription_id").notNull().references(() => webhookSubscriptions.id, { onDelete: "cascade" }),
+  event: text("event").notNull(),
+  payload: jsonb("payload").notNull(),
+  statusCode: integer("status_code"),
+  responseBody: text("response_body"),
+  attemptCount: integer("attempt_count").notNull().default(1),
+  status: text("status").notNull().default("pending").$type<"pending" | "success" | "failed">(),
+  nextRetryAt: timestamp("next_retry_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// 依存度メトリクス
+export const dependencyMetrics = pgTable("dependency_metrics", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  periodStart: timestamp("period_start").notNull(),
+  periodEnd: timestamp("period_end").notNull(),
+  mallDependencyRatio: decimal("mall_dependency_ratio", { precision: 8, scale: 4 }),
+  topMallPlatform: text("top_mall_platform"),
+  skuConcentrationRatio: decimal("sku_concentration_ratio", { precision: 8, scale: 4 }),
+  customerDependencyRatio: decimal("customer_dependency_ratio", { precision: 8, scale: 4 }),
+  profitConcentrationIndex: decimal("profit_concentration_index", { precision: 8, scale: 4 }),
+  topProfitPlatform: text("top_profit_platform"),
+  hhi: decimal("hhi", { precision: 10, scale: 2 }),
+  details: jsonb("details"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// アラート
+export const alertSeverities = ["info", "warning", "critical"] as const;
+export type AlertSeverity = typeof alertSeverities[number];
+
+export const alertStatuses = ["active", "acknowledged", "resolved"] as const;
+export type AlertStatus = typeof alertStatuses[number];
+
+export const alerts = pgTable("alerts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  type: text("type").notNull(),
+  severity: text("severity").notNull().$type<AlertSeverity>().default("warning"),
+  status: text("status").notNull().$type<AlertStatus>().default("active"),
+  title: text("title").notNull(),
+  description: text("description"),
+  metrics: jsonb("metrics"),
+  entityType: text("entity_type"),
+  entityId: varchar("entity_id"),
+  platform: text("platform"),
+  priorityScore: integer("priority_score").notNull().default(50),
+  acknowledgedAt: timestamp("acknowledged_at"),
+  acknowledgedBy: varchar("acknowledged_by"),
+  resolvedAt: timestamp("resolved_at"),
+  resolvedBy: varchar("resolved_by"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// Insert Schemas for new OS tables
+export const insertInventorySnapshotSchema = createInsertSchema(inventorySnapshots).omit({ id: true, createdAt: true });
+export const insertInventoryStockoutSchema = createInsertSchema(inventoryStockouts).omit({ id: true });
+export const insertWebhookSubscriptionSchema = createInsertSchema(webhookSubscriptions).omit({ id: true, createdAt: true, updatedAt: true, lastDeliveredAt: true, failureCount: true });
+export const insertWebhookDeliverySchema = createInsertSchema(webhookDeliveries).omit({ id: true, createdAt: true });
+export const insertDependencyMetricsSchema = createInsertSchema(dependencyMetrics).omit({ id: true, createdAt: true });
+export const insertAlertSchema = createInsertSchema(alerts).omit({ id: true, createdAt: true, acknowledgedAt: true, acknowledgedBy: true, resolvedAt: true, resolvedBy: true });
 
 // Extended types for frontend
 export type OrderWithItems = Order & {
