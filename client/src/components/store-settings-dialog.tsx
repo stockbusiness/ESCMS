@@ -64,6 +64,70 @@ const wixCredentialsSchema = z.object({
   accessToken: z.string().min(1, "Access Tokenは必須です"),
 });
 
+const rakutenCredentialsSchema = z.object({
+  serviceSecret: z.string().min(1, "Service Secretは必須です"),
+  licenseKey: z.string().min(1, "License Keyは必須です"),
+});
+
+const yahooShoppingCredentialsSchema = z.object({
+  accessToken: z.string().min(1, "Access Tokenは必須です"),
+  sellerId: z.string().min(1, "Seller IDは必須です"),
+});
+
+const baseCredentialsSchema = z.object({
+  clientId: z.string().min(1, "Client IDは必須です"),
+  clientSecret: z.string().min(1, "Client Secretは必須です"),
+  accessToken: z.string().min(1, "Access Tokenは必須です"),
+  refreshToken: z.string().min(1, "Refresh Tokenは必須です"),
+});
+
+const colorMeCredentialsSchema = z.object({
+  accessToken: z.string().min(1, "Access Tokenは必須です"),
+});
+
+const qoo10CredentialsSchema = z.object({
+  apiKey: z.string().min(1, "API Keyは必須です"),
+  userInfo: z.string().optional(),
+});
+
+const ebayCredentialsSchema = z.object({
+  clientId: z.string().min(1, "Client IDは必須です"),
+  clientSecret: z.string().min(1, "Client Secretは必須です"),
+  refreshToken: z.string().min(1, "Refresh Tokenは必須です"),
+});
+
+const etsyCredentialsSchema = z.object({
+  apiKey: z.string().min(1, "API Keyは必須です"),
+  accessToken: z.string().min(1, "Access Tokenは必須です"),
+  shopId: z.string().min(1, "Shop IDは必須です"),
+});
+
+const makeShopCredentialsSchema = z.object({
+  shopId: z.string().min(1, "Shop IDは必須です"),
+  authToken: z.string().min(1, "認証トークンは必須です"),
+});
+
+const auPayCredentialsSchema = z.object({
+  shopId: z.string().min(1, "Shop IDは必須です"),
+  accessToken: z.string().min(1, "Access Tokenは必須です"),
+  apiKey: z.string().optional(),
+});
+
+const mercariCredentialsSchema = z.object({
+  shopId: z.string().min(1, "Shop IDは必須です"),
+  accessToken: z.string().min(1, "Access Tokenは必須です"),
+});
+
+const storesCredentialsSchema = z.object({
+  accessToken: z.string().min(1, "Access Tokenは必須です"),
+  storeId: z.string().min(1, "Store IDは必須です"),
+});
+
+const futureshopCredentialsSchema = z.object({
+  shopId: z.string().min(1, "Shop IDは必須です"),
+  apiKey: z.string().min(1, "API Keyは必須です"),
+});
+
 type AmazonCredentials = z.infer<typeof amazonCredentialsSchema>;
 type ShopifyCredentials = z.infer<typeof shopifyCredentialsSchema>;
 type WixCredentials = z.infer<typeof wixCredentialsSchema>;
@@ -74,13 +138,23 @@ export function StoreSettingsDialog({ store, open, onOpenChange }: StoreSettings
   const isAmazon = store.platform === "amazon_jp" || store.platform === "amazon_us";
   const isShopify = store.platform === "shopify";
   const isWix = store.platform === "wix";
-  const comingSoonPlatforms = ["rakuten", "yahoo_shopping", "au_pay", "mercari_shops", "base", "stores_jp", "color_me", "makeshop", "futureshop", "qoo10", "ebay", "etsy"];
-  const isComingSoon = comingSoonPlatforms.includes(store.platform);
+  const isRakuten = store.platform === "rakuten";
+  const isYahooShopping = store.platform === "yahoo_shopping";
+  const isBase = store.platform === "base";
+  const isColorMe = store.platform === "color_me";
+  const isQoo10 = store.platform === "qoo10";
+  const isEbay = store.platform === "ebay";
+  const isEtsy = store.platform === "etsy";
+  const isMakeShop = store.platform === "makeshop";
+  const isAuPay = store.platform === "au_pay";
+  const isMercari = store.platform === "mercari_shops";
+  const isStores = store.platform === "stores_jp";
+  const isFutureshop = store.platform === "futureshop";
 
   const existingCredentials = store.connection?.additionalData as Record<string, string> | null;
 
   const updateCredentialsMutation = useMutation({
-    mutationFn: async (credentials: AmazonCredentials | ShopifyCredentials | WixCredentials) => {
+    mutationFn: async (credentials: Record<string, string>) => {
       return apiRequest("PUT", `/api/stores/${store.id}/credentials`, { credentials });
     },
     onSuccess: () => {
@@ -140,7 +214,18 @@ export function StoreSettingsDialog({ store, open, onOpenChange }: StoreSettings
             {isAmazon && "Amazon SP-APIの認証情報を設定してください"}
             {isShopify && "Shopify Admin APIの認証情報を設定してください"}
             {isWix && "WIX eCommerce APIの認証情報を設定してください"}
-            {isComingSoon && "このプラットフォームのAPI連携は現在準備中です"}
+            {isRakuten && "楽天市場 RMS APIの認証情報を設定してください"}
+            {isYahooShopping && "Yahoo!ショッピングのAPI認証情報を設定してください"}
+            {isBase && "BASE APIの認証情報を設定してください"}
+            {isColorMe && "カラーミーショップのAPI認証情報を設定してください"}
+            {isQoo10 && "Qoo10のAPI認証情報を設定してください"}
+            {isEbay && "eBay APIの認証情報を設定してください"}
+            {isEtsy && "Etsy Open APIの認証情報を設定してください"}
+            {isMakeShop && "MakeShopのAPI認証情報を設定してください"}
+            {isAuPay && "au PAY マーケットのAPI認証情報を設定してください"}
+            {isMercari && "メルカリShopsのAPI認証情報を設定してください"}
+            {isStores && "STORESのAPI認証情報を設定してください"}
+            {isFutureshop && "futureshopのAPI認証情報を設定してください"}
           </DialogDescription>
         </DialogHeader>
 
@@ -186,16 +271,200 @@ export function StoreSettingsDialog({ store, open, onOpenChange }: StoreSettings
           />
         )}
 
-        {isComingSoon && (
-          <div className="flex flex-col items-center gap-4 py-8" data-testid="coming-soon-settings">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
-              <AlertCircle className="h-8 w-8 text-muted-foreground" />
-            </div>
-            <p className="text-lg font-medium text-center">API連携準備中</p>
-            <p className="text-sm text-muted-foreground text-center">
-              このプラットフォームのAPI連携機能は現在開発中です。今後のアップデートで対応予定です。
-            </p>
-          </div>
+        {isRakuten && (
+          <GenericCredentialsForm
+            schema={rakutenCredentialsSchema}
+            fields={[
+              { name: "serviceSecret", label: "Service Secret", placeholder: "xxxxx", type: "password", description: "RMSで発行されたService Secret" },
+              { name: "licenseKey", label: "License Key", placeholder: "xxxxx", type: "password", description: "RMSで発行されたライセンスキー" },
+            ]}
+            existingCredentials={existingCredentials}
+            onSubmit={(data) => updateCredentialsMutation.mutate(data)}
+            onTestConnection={() => testConnectionMutation.mutate()}
+            isSubmitting={updateCredentialsMutation.isPending}
+            isTesting={testConnectionMutation.isPending}
+            infoText="楽天市場 RMS APIを利用するには、RMS管理画面からService SecretとLicense Keyを取得してください。"
+          />
+        )}
+
+        {isYahooShopping && (
+          <GenericCredentialsForm
+            schema={yahooShoppingCredentialsSchema}
+            fields={[
+              { name: "accessToken", label: "Access Token", placeholder: "xxxxx", type: "password", description: "Yahoo!デベロッパーネットワークで取得" },
+              { name: "sellerId", label: "Seller ID", placeholder: "your-store-id", description: "Yahoo!ショッピングのストアアカウントID" },
+            ]}
+            existingCredentials={existingCredentials}
+            onSubmit={(data) => updateCredentialsMutation.mutate(data)}
+            onTestConnection={() => testConnectionMutation.mutate()}
+            isSubmitting={updateCredentialsMutation.isPending}
+            isTesting={testConnectionMutation.isPending}
+            infoText="Yahoo!ショッピングAPIを利用するには、Yahoo!デベロッパーネットワークでアプリケーションを作成してください。"
+          />
+        )}
+
+        {isBase && (
+          <GenericCredentialsForm
+            schema={baseCredentialsSchema}
+            fields={[
+              { name: "clientId", label: "Client ID", placeholder: "xxxxx", description: "BASEデベロッパーで取得したClient ID" },
+              { name: "clientSecret", label: "Client Secret", placeholder: "xxxxx", type: "password" },
+              { name: "accessToken", label: "Access Token", placeholder: "xxxxx", type: "password", description: "OAuth認証で取得" },
+              { name: "refreshToken", label: "Refresh Token", placeholder: "xxxxx", type: "password" },
+            ]}
+            existingCredentials={existingCredentials}
+            onSubmit={(data) => updateCredentialsMutation.mutate(data)}
+            onTestConnection={() => testConnectionMutation.mutate()}
+            isSubmitting={updateCredentialsMutation.isPending}
+            isTesting={testConnectionMutation.isPending}
+            infoText="BASE APIを利用するには、BASE Developersでアプリケーションを作成し、OAuth認証を完了してください。"
+          />
+        )}
+
+        {isColorMe && (
+          <GenericCredentialsForm
+            schema={colorMeCredentialsSchema}
+            fields={[
+              { name: "accessToken", label: "Access Token", placeholder: "xxxxx", type: "password", description: "カラーミーショップAPIのアクセストークン" },
+            ]}
+            existingCredentials={existingCredentials}
+            onSubmit={(data) => updateCredentialsMutation.mutate(data)}
+            onTestConnection={() => testConnectionMutation.mutate()}
+            isSubmitting={updateCredentialsMutation.isPending}
+            isTesting={testConnectionMutation.isPending}
+            infoText="カラーミーショップAPIを利用するには、管理画面からAPIアクセストークンを発行してください。"
+          />
+        )}
+
+        {isQoo10 && (
+          <GenericCredentialsForm
+            schema={qoo10CredentialsSchema}
+            fields={[
+              { name: "apiKey", label: "API Key", placeholder: "xxxxx", type: "password", description: "Qoo10 QSMで発行されたAPIキー" },
+              { name: "userInfo", label: "User ID（任意）", placeholder: "your-seller-id", description: "販売者ユーザーID" },
+            ]}
+            existingCredentials={existingCredentials}
+            onSubmit={(data) => updateCredentialsMutation.mutate(data)}
+            onTestConnection={() => testConnectionMutation.mutate()}
+            isSubmitting={updateCredentialsMutation.isPending}
+            isTesting={testConnectionMutation.isPending}
+            infoText="Qoo10 APIを利用するには、QSM管理画面からAPIキーを取得してください。"
+          />
+        )}
+
+        {isEbay && (
+          <GenericCredentialsForm
+            schema={ebayCredentialsSchema}
+            fields={[
+              { name: "clientId", label: "Client ID (App ID)", placeholder: "xxxxx", description: "eBay Developer Programで取得" },
+              { name: "clientSecret", label: "Client Secret (Cert ID)", placeholder: "xxxxx", type: "password" },
+              { name: "refreshToken", label: "Refresh Token", placeholder: "xxxxx", type: "password", description: "OAuth認証で取得したRefresh Token" },
+            ]}
+            existingCredentials={existingCredentials}
+            onSubmit={(data) => updateCredentialsMutation.mutate(data)}
+            onTestConnection={() => testConnectionMutation.mutate()}
+            isSubmitting={updateCredentialsMutation.isPending}
+            isTesting={testConnectionMutation.isPending}
+            infoText="eBay APIを利用するには、eBay Developer Programでアプリケーションを作成し、OAuth認証を完了してください。"
+          />
+        )}
+
+        {isEtsy && (
+          <GenericCredentialsForm
+            schema={etsyCredentialsSchema}
+            fields={[
+              { name: "apiKey", label: "API Key (Keystring)", placeholder: "xxxxx", description: "Etsy Developer Portalで取得" },
+              { name: "accessToken", label: "Access Token", placeholder: "xxxxx", type: "password", description: "OAuth2認証で取得" },
+              { name: "shopId", label: "Shop ID", placeholder: "12345678", description: "EtsyショップのID" },
+            ]}
+            existingCredentials={existingCredentials}
+            onSubmit={(data) => updateCredentialsMutation.mutate(data)}
+            onTestConnection={() => testConnectionMutation.mutate()}
+            isSubmitting={updateCredentialsMutation.isPending}
+            isTesting={testConnectionMutation.isPending}
+            infoText="Etsy Open APIを利用するには、Etsy Developer Portalでアプリケーションを作成してください。"
+          />
+        )}
+
+        {isMakeShop && (
+          <GenericCredentialsForm
+            schema={makeShopCredentialsSchema}
+            fields={[
+              { name: "shopId", label: "Shop ID", placeholder: "your-shop-id", description: "MakeShopの店舗ID" },
+              { name: "authToken", label: "認証トークン", placeholder: "xxxxx", type: "password", description: "MakeShop管理画面で発行" },
+            ]}
+            existingCredentials={existingCredentials}
+            onSubmit={(data) => updateCredentialsMutation.mutate(data)}
+            onTestConnection={() => testConnectionMutation.mutate()}
+            isSubmitting={updateCredentialsMutation.isPending}
+            isTesting={testConnectionMutation.isPending}
+            infoText="MakeShop APIを利用するには、MakeShop管理画面からAPI認証トークンを取得してください。"
+          />
+        )}
+
+        {isAuPay && (
+          <GenericCredentialsForm
+            schema={auPayCredentialsSchema}
+            fields={[
+              { name: "shopId", label: "Shop ID", placeholder: "your-shop-id", description: "au PAY マーケットの店舗ID" },
+              { name: "accessToken", label: "Access Token", placeholder: "xxxxx", type: "password", description: "au PAY マーケット管理画面で取得" },
+              { name: "apiKey", label: "API Key（任意）", placeholder: "xxxxx", type: "password" },
+            ]}
+            existingCredentials={existingCredentials}
+            onSubmit={(data) => updateCredentialsMutation.mutate(data)}
+            onTestConnection={() => testConnectionMutation.mutate()}
+            isSubmitting={updateCredentialsMutation.isPending}
+            isTesting={testConnectionMutation.isPending}
+            infoText="au PAY マーケット（Wowma）APIを利用するには、出店者管理画面からAPI認証情報を取得してください。"
+          />
+        )}
+
+        {isMercari && (
+          <GenericCredentialsForm
+            schema={mercariCredentialsSchema}
+            fields={[
+              { name: "shopId", label: "Shop ID", placeholder: "your-shop-id", description: "メルカリShopsの店舗ID" },
+              { name: "accessToken", label: "Access Token", placeholder: "xxxxx", type: "password", description: "メルカリShops管理画面で取得" },
+            ]}
+            existingCredentials={existingCredentials}
+            onSubmit={(data) => updateCredentialsMutation.mutate(data)}
+            onTestConnection={() => testConnectionMutation.mutate()}
+            isSubmitting={updateCredentialsMutation.isPending}
+            isTesting={testConnectionMutation.isPending}
+            infoText="メルカリShops APIを利用するには、メルカリShops管理画面からAPI認証情報を取得してください。"
+          />
+        )}
+
+        {isStores && (
+          <GenericCredentialsForm
+            schema={storesCredentialsSchema}
+            fields={[
+              { name: "storeId", label: "Store ID", placeholder: "your-store-id", description: "STORESの店舗ID" },
+              { name: "accessToken", label: "Access Token", placeholder: "xxxxx", type: "password", description: "STORES管理画面で取得" },
+            ]}
+            existingCredentials={existingCredentials}
+            onSubmit={(data) => updateCredentialsMutation.mutate(data)}
+            onTestConnection={() => testConnectionMutation.mutate()}
+            isSubmitting={updateCredentialsMutation.isPending}
+            isTesting={testConnectionMutation.isPending}
+            infoText="STORES APIを利用するには、STORES管理画面からAPI認証情報を取得してください。"
+          />
+        )}
+
+        {isFutureshop && (
+          <GenericCredentialsForm
+            schema={futureshopCredentialsSchema}
+            fields={[
+              { name: "shopId", label: "Shop ID", placeholder: "your-shop-id", description: "futureshopの店舗ID" },
+              { name: "apiKey", label: "API Key", placeholder: "xxxxx", type: "password", description: "futureshop管理画面で発行されたAPIキー" },
+            ]}
+            existingCredentials={existingCredentials}
+            onSubmit={(data) => updateCredentialsMutation.mutate(data)}
+            onTestConnection={() => testConnectionMutation.mutate()}
+            isSubmitting={updateCredentialsMutation.isPending}
+            isTesting={testConnectionMutation.isPending}
+            infoText="futureshop APIを利用するには、futureshop管理画面からAPI認証情報を取得してください。"
+          />
         )}
       </DialogContent>
     </Dialog>
@@ -613,6 +882,99 @@ function WixCredentialsForm({
             接続テスト
           </Button>
           <Button type="submit" disabled={isSubmitting} data-testid="button-save-credentials-wix">
+            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            保存
+          </Button>
+        </DialogFooter>
+      </form>
+    </Form>
+  );
+}
+
+interface CredentialFieldConfig {
+  name: string;
+  label: string;
+  placeholder: string;
+  description?: string;
+  type?: "text" | "password";
+}
+
+function GenericCredentialsForm({
+  schema,
+  fields,
+  existingCredentials,
+  onSubmit,
+  onTestConnection,
+  isSubmitting,
+  isTesting,
+  infoText,
+}: {
+  schema: z.ZodObject<any>;
+  fields: CredentialFieldConfig[];
+  existingCredentials: Record<string, string> | null;
+  onSubmit: (data: Record<string, string>) => void;
+  onTestConnection: () => void;
+  isSubmitting: boolean;
+  isTesting: boolean;
+  infoText?: string;
+}) {
+  const defaults: Record<string, string> = {};
+  for (const f of fields) {
+    defaults[f.name] = existingCredentials?.[f.name] || "";
+  }
+
+  const form = useForm({
+    resolver: zodResolver(schema),
+    defaultValues: defaults,
+  });
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        {infoText && (
+          <Alert>
+            <Key className="h-4 w-4" />
+            <AlertDescription>{infoText}</AlertDescription>
+          </Alert>
+        )}
+
+        {fields.map((fieldConfig) => (
+          <FormField
+            key={fieldConfig.name}
+            control={form.control}
+            name={fieldConfig.name}
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{fieldConfig.label}</FormLabel>
+                <FormControl>
+                  <Input
+                    type={fieldConfig.type || "text"}
+                    placeholder={fieldConfig.placeholder}
+                    data-testid={`input-${fieldConfig.name}`}
+                    {...field}
+                  />
+                </FormControl>
+                {fieldConfig.description && (
+                  <FormDescription>{fieldConfig.description}</FormDescription>
+                )}
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        ))}
+
+        <DialogFooter className="flex flex-col sm:flex-row gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onTestConnection}
+            disabled={isTesting}
+            data-testid="button-test-connection"
+          >
+            {isTesting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            接続テスト
+          </Button>
+          <Button type="submit" disabled={isSubmitting} data-testid="button-save-credentials">
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             保存
           </Button>
