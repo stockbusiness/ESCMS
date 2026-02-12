@@ -1,0 +1,271 @@
+interface EtsyCredentials {
+  apiKey: string;
+  accessToken: string;
+  shopId: string;
+}
+
+interface EtsyMoney {
+  amount: number;
+  divisor: number;
+  currency_code: string;
+}
+
+interface EtsyTransaction {
+  transaction_id: number;
+  title: string;
+  quantity: number;
+  price: EtsyMoney;
+  sku: string | null;
+  listing_id: number;
+}
+
+interface EtsyReceipt {
+  receipt_id: number;
+  receipt_type: number;
+  order_id: number;
+  status: string;
+  create_timestamp: number;
+  update_timestamp: number;
+  grandtotal: EtsyMoney;
+  name: string;
+  buyer_email: string | null;
+  formatted_address: string | null;
+  first_line: string | null;
+  second_line: string | null;
+  city: string | null;
+  state: string | null;
+  zip: string | null;
+  country_iso: string | null;
+  transactions: EtsyTransaction[];
+}
+
+interface EtsyReceiptsResponse {
+  count: number;
+  results: EtsyReceipt[];
+}
+
+interface EtsyApiErrorResponse {
+  error: string;
+  error_description?: string;
+}
+
+const MAX_RETRIES = 3;
+const INITIAL_BACKOFF_MS = 1000;
+
+export class EtsyApiClient {
+  private credentials: EtsyCredentials;
+  private baseUrl = "https://openapi.etsy.com/v3/application";
+
+  constructor(credentials: EtsyCredentials) {
+    this.credentials = credentials;
+  }
+
+  private async makeRequest<T>(
+    method: string,
+    path: string,
+    body?: object
+  ): Promise<T> {
+    let lastError: Error | null = null;
+
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      try {
+        const url = `${this.baseUrl}${path}`;
+
+        const headers: Record<string, string> = {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${this.credentials.accessToken}`,
+          "x-api-key": this.credentials.apiKey,
+        };
+
+        const response = await fetch(url, {
+          method,
+          headers,
+          body: body ? JSON.stringify(body) : undefined,
+        });
+
+        if (response.status === 429) {
+          const retryAfter = parseInt(response.headers.get("Retry-After") || "2", 10);
+          await this.sleep(retryAfter * 1000);
+          continue;
+        }
+
+        if (!response.ok) {
+          const errorBody = await response.text();
+          let errorMessage = errorBody;
+
+          try {
+            const errorData = JSON.parse(errorBody) as EtsyApiErrorResponse;
+            errorMessage = errorData.error_description || errorData.error || errorBody;
+          } catch {
+          }
+
+          throw new EtsyApiError(
+            response.status,
+            `Etsy API Error (${response.status}): ${errorMessage}`
+          );
+        }
+
+        return await response.json() as T;
+      } catch (error) {
+        lastError = error as Error;
+        if (error instanceof EtsyApiError) {
+          throw error;
+        }
+        if (attempt < MAX_RETRIES - 1) {
+          await this.sleep(INITIAL_BACKOFF_MS * Math.pow(2, attempt));
+        }
+      }
+    }
+
+    throw lastError || new Error("Etsy API request failed after retries");
+  }
+
+  private sleep(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  async testConnection(): Promise<boolean> {
+    try {
+      await this.getOrders({ limit: 1 });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async getOrders(options: {
+    limit?: number;
+    offset?: number;
+    createdAfter?: Date;
+    createdBefore?: Date;
+  } = {}): Promise<EtsyReceipt[]> {
+    const { limit = 25, offset = 0, createdAfter, createdBefore } = options;
+
+    const params = new URLSearchParams();
+    params.set("limit", String(limit));
+    params.set("offset", String(offset));
+    params.set("was_paid", "true");
+
+    if (createdAfter) {
+      params.set("min_created", String(Math.floor(createdAfter.getTime() / 1000)));
+    }
+    if (createdBefore) {
+      params.set("max_created", String(Math.floor(createdBefore.getTime() / 1000)));
+    }
+
+    const response = await this.makeRequest<EtsyReceiptsResponse>(
+      "GET",
+      `/shops/${this.credentials.shopId}/receipts?${params.toString()}`
+    );
+
+    return response.results || [];
+  }
+
+  async createShipment(params: {
+    receiptId: number;
+    trackingCode: string;
+    carrierName: string;
+  }): Promise<void> {
+    await this.makeRequest<object>(
+      "POST",
+      `/shops/${this.credentials.shopId}/receipts/${params.receiptId}/tracking`,
+      {
+        tracking_code: params.trackingCode,
+        carrier_name: params.carrierName,
+      }
+    );
+  }
+}
+
+export class EtsyApiError extends Error {
+  constructor(
+    public statusCode: number,
+    message: string
+  ) {
+    super(message);
+    this.name = "EtsyApiError";
+  }
+}
+
+export function createEtsyClient(credentials: EtsyCredentials): EtsyApiClient {
+  return new EtsyApiClient(credentials);
+}
+
+export function mapEtsyOrderToInternal(
+  receipt: EtsyReceipt,
+  storeId: string
+): {
+  order: {
+    storeId: string;
+    externalOrderId: string;
+    platform: "etsy";
+    status: "pending" | "processing" | "shipped" | "cancelled";
+    customerName: string;
+    customerEmail: string | null;
+    customerPhone: string | null;
+    shippingAddress: string | null;
+    shippingPostalCode: string | null;
+    shippingCity: string | null;
+    shippingCountry: string | null;
+    totalAmount: string;
+    currency: string;
+    orderDate: Date;
+  };
+  items: {
+    productName: string;
+    sku: string | null;
+    quantity: number;
+    unitPrice: string;
+    totalPrice: string;
+  }[];
+} {
+  let status: "pending" | "processing" | "shipped" | "cancelled" = "pending";
+  const receiptStatus = receipt.status?.toLowerCase() || "";
+
+  if (receiptStatus === "completed" || receiptStatus === "shipped") {
+    status = "shipped";
+  } else if (receiptStatus === "paid") {
+    status = "processing";
+  } else if (receiptStatus === "canceled" || receiptStatus === "refunded") {
+    status = "cancelled";
+  }
+
+  const addressParts = [receipt.first_line, receipt.second_line].filter(Boolean);
+  const shippingAddress = addressParts.length > 0 ? addressParts.join(", ") : (receipt.formatted_address || null);
+
+  const currency = receipt.grandtotal?.currency_code || "USD";
+  const totalAmount = receipt.grandtotal
+    ? String(receipt.grandtotal.amount / receipt.grandtotal.divisor)
+    : "0";
+
+  return {
+    order: {
+      storeId,
+      externalOrderId: String(receipt.receipt_id),
+      platform: "etsy",
+      status,
+      customerName: receipt.name || "Unknown",
+      customerEmail: receipt.buyer_email || null,
+      customerPhone: null,
+      shippingAddress,
+      shippingPostalCode: receipt.zip || null,
+      shippingCity: receipt.city || null,
+      shippingCountry: receipt.country_iso || null,
+      totalAmount,
+      currency,
+      orderDate: new Date(receipt.create_timestamp * 1000),
+    },
+    items: (receipt.transactions || []).map(tx => {
+      const unitPrice = tx.price ? String(tx.price.amount / tx.price.divisor) : "0";
+      const totalPrice = tx.price ? String((tx.price.amount / tx.price.divisor) * tx.quantity) : "0";
+
+      return {
+        productName: tx.title,
+        sku: tx.sku || null,
+        quantity: tx.quantity,
+        unitPrice,
+        totalPrice,
+      };
+    }),
+  };
+}

@@ -1,0 +1,252 @@
+interface ColorMeCredentials {
+  accessToken: string;
+  clientId: string;
+  clientSecret: string;
+}
+
+interface ColorMeCustomer {
+  name?: string;
+  mail?: string;
+  tel?: string;
+}
+
+interface ColorMeDelivery {
+  name?: string;
+  zip?: string;
+  pref_name?: string;
+  address1?: string;
+  address2?: string;
+  tel?: string;
+}
+
+interface ColorMeLineItem {
+  product_name: string;
+  product_id: number;
+  product_num: number;
+  price: number;
+  subtotal_price: number;
+}
+
+interface ColorMeOrder {
+  id: number;
+  make_date: string;
+  update_date: string;
+  accepted: boolean;
+  delivered: boolean;
+  cancelled: boolean;
+  paid: boolean;
+  total_price: number;
+  customer: ColorMeCustomer;
+  delivery: ColorMeDelivery;
+  details: ColorMeLineItem[];
+}
+
+interface ColorMeApiErrorResponse {
+  errors?: string[];
+  message?: string;
+}
+
+const MAX_RETRIES = 3;
+const INITIAL_BACKOFF_MS = 1000;
+
+export class ColorMeApiClient {
+  private credentials: ColorMeCredentials;
+  private baseUrl = "https://api.shop-pro.jp/v1";
+
+  constructor(credentials: ColorMeCredentials) {
+    this.credentials = credentials;
+  }
+
+  private async makeRequest<T>(
+    method: string,
+    path: string,
+    body?: object
+  ): Promise<T> {
+    let lastError: Error | null = null;
+
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      try {
+        const url = `${this.baseUrl}${path}`;
+
+        const options: RequestInit = {
+          method,
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${this.credentials.accessToken}`,
+          },
+        };
+
+        if (body) {
+          options.body = JSON.stringify(body);
+        }
+
+        const response = await fetch(url, options);
+
+        if (response.status === 429) {
+          const retryAfter = parseInt(response.headers.get("Retry-After") || "2", 10);
+          await this.sleep(retryAfter * 1000);
+          continue;
+        }
+
+        if (!response.ok) {
+          const errorBody = await response.text();
+          let errorMessage = errorBody;
+
+          try {
+            const errorData = JSON.parse(errorBody) as ColorMeApiErrorResponse;
+            errorMessage = errorData.errors?.join(", ") || errorData.message || errorBody;
+          } catch {
+          }
+
+          throw new ColorMeApiError(
+            response.status,
+            `ColorMe API Error (${response.status}): ${errorMessage}`
+          );
+        }
+
+        return await response.json() as T;
+      } catch (error) {
+        lastError = error as Error;
+        if (error instanceof ColorMeApiError) {
+          throw error;
+        }
+        if (attempt < MAX_RETRIES - 1) {
+          await this.sleep(INITIAL_BACKOFF_MS * Math.pow(2, attempt));
+        }
+      }
+    }
+
+    throw lastError || new Error("ColorMe API request failed after retries");
+  }
+
+  private sleep(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  async testConnection(): Promise<boolean> {
+    try {
+      await this.getOrders({ limit: 1 });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async getOrders(options: {
+    limit?: number;
+    offset?: number;
+    createdAfter?: Date;
+  } = {}): Promise<ColorMeOrder[]> {
+    const { limit = 50, offset = 0, createdAfter } = options;
+
+    const params = new URLSearchParams();
+    params.set("limit", String(limit));
+    params.set("offset", String(offset));
+
+    if (createdAfter) {
+      params.set("after", createdAfter.toISOString());
+    }
+
+    const response = await this.makeRequest<{
+      sales: ColorMeOrder[];
+      meta: { total: number; limit: number; offset: number };
+    }>("GET", `/sales.json?${params.toString()}`);
+
+    return response.sales || [];
+  }
+
+  async createShipment(params: {
+    saleId: number;
+    trackingNumber: string;
+  }): Promise<void> {
+    await this.makeRequest<object>("PUT", `/sales/${params.saleId}.json`, {
+      sale: {
+        delivered: true,
+        delivery_slip_number: params.trackingNumber,
+      },
+    });
+  }
+}
+
+export class ColorMeApiError extends Error {
+  constructor(
+    public statusCode: number,
+    message: string
+  ) {
+    super(message);
+    this.name = "ColorMeApiError";
+  }
+}
+
+export function createColorMeClient(credentials: ColorMeCredentials): ColorMeApiClient {
+  return new ColorMeApiClient(credentials);
+}
+
+export function mapColorMeOrderToInternal(
+  colorMeOrder: ColorMeOrder,
+  storeId: string
+): {
+  order: {
+    storeId: string;
+    externalOrderId: string;
+    platform: "color_me";
+    status: "pending" | "processing" | "shipped" | "cancelled";
+    customerName: string;
+    customerEmail: string | null;
+    customerPhone: string | null;
+    shippingAddress: string | null;
+    shippingPostalCode: string | null;
+    shippingCity: string | null;
+    shippingCountry: string | null;
+    totalAmount: string;
+    currency: string;
+    orderDate: Date;
+  };
+  items: {
+    productName: string;
+    sku: string | null;
+    quantity: number;
+    unitPrice: string;
+    totalPrice: string;
+  }[];
+} {
+  let status: "pending" | "processing" | "shipped" | "cancelled" = "pending";
+  if (colorMeOrder.cancelled) {
+    status = "cancelled";
+  } else if (colorMeOrder.delivered) {
+    status = "shipped";
+  } else if (colorMeOrder.accepted && colorMeOrder.paid) {
+    status = "processing";
+  }
+
+  const delivery = colorMeOrder.delivery;
+  const shippingAddress = delivery
+    ? [delivery.pref_name, delivery.address1, delivery.address2].filter(Boolean).join(" ")
+    : null;
+
+  return {
+    order: {
+      storeId,
+      externalOrderId: String(colorMeOrder.id),
+      platform: "color_me",
+      status,
+      customerName: colorMeOrder.customer?.name || "Unknown",
+      customerEmail: colorMeOrder.customer?.mail || null,
+      customerPhone: colorMeOrder.customer?.tel || null,
+      shippingAddress: shippingAddress || null,
+      shippingPostalCode: delivery?.zip || null,
+      shippingCity: delivery?.pref_name || null,
+      shippingCountry: "JP",
+      totalAmount: String(colorMeOrder.total_price),
+      currency: "JPY",
+      orderDate: new Date(colorMeOrder.make_date),
+    },
+    items: (colorMeOrder.details || []).map(item => ({
+      productName: item.product_name,
+      sku: item.product_id ? String(item.product_id) : null,
+      quantity: item.product_num,
+      unitPrice: String(item.price),
+      totalPrice: String(item.subtotal_price),
+    })),
+  };
+}

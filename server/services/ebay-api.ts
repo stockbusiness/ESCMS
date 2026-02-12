@@ -1,0 +1,381 @@
+interface EbayCredentials {
+  clientId: string;
+  clientSecret: string;
+  refreshToken: string;
+  environment?: string;
+}
+
+interface EbayOrder {
+  orderId: string;
+  creationDate: string;
+  orderFulfillmentStatus: string;
+  orderPaymentStatus: string;
+  pricingSummary: {
+    total: {
+      value: string;
+      currency: string;
+    };
+  };
+  buyer: {
+    username: string;
+    buyerRegistrationAddress?: {
+      fullName?: string;
+      email?: string;
+      contactAddress?: {
+        addressLine1?: string;
+        addressLine2?: string;
+        city?: string;
+        stateOrProvince?: string;
+        postalCode?: string;
+        countryCode?: string;
+      };
+    };
+  };
+  fulfillmentStartInstructions?: Array<{
+    shippingStep?: {
+      shipTo?: {
+        fullName?: string;
+        contactAddress?: {
+          addressLine1?: string;
+          addressLine2?: string;
+          city?: string;
+          stateOrProvince?: string;
+          postalCode?: string;
+          countryCode?: string;
+        };
+        primaryPhone?: {
+          phoneNumber?: string;
+        };
+      };
+    };
+  }>;
+  lineItems: EbayLineItem[];
+}
+
+interface EbayLineItem {
+  lineItemId: string;
+  title: string;
+  sku: string | null;
+  quantity: number;
+  lineItemCost: {
+    value: string;
+    currency: string;
+  };
+}
+
+interface EbayOrdersResponse {
+  orders: EbayOrder[];
+  total: number;
+  offset: number;
+  limit: number;
+}
+
+interface EbayTokenResponse {
+  access_token: string;
+  expires_in: number;
+  token_type: string;
+}
+
+interface EbayShippingFulfillment {
+  fulfillmentId: string;
+}
+
+const MAX_RETRIES = 3;
+const INITIAL_BACKOFF_MS = 1000;
+
+export class EbayApiClient {
+  private credentials: EbayCredentials;
+  private baseUrl: string;
+  private accessToken: string | null = null;
+  private tokenExpiresAt: Date | null = null;
+
+  constructor(credentials: EbayCredentials) {
+    this.credentials = credentials;
+    const env = credentials.environment || "production";
+    this.baseUrl = env === "sandbox"
+      ? "https://api.sandbox.ebay.com"
+      : "https://api.ebay.com";
+  }
+
+  private async refreshAccessToken(): Promise<string> {
+    if (this.accessToken && this.tokenExpiresAt && new Date() < this.tokenExpiresAt) {
+      return this.accessToken;
+    }
+
+    const tokenUrl = `${this.baseUrl}/identity/v1/oauth2/token`;
+    const basicAuth = Buffer.from(
+      `${this.credentials.clientId}:${this.credentials.clientSecret}`
+    ).toString("base64");
+
+    const response = await fetch(tokenUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Authorization": `Basic ${basicAuth}`,
+      },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: this.credentials.refreshToken,
+        scope: "https://api.ebay.com/oauth/api_scope/sell.fulfillment",
+      }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new EbayApiError(
+        response.status,
+        `Failed to refresh access token: ${errorText}`
+      );
+    }
+
+    const tokenData = await response.json() as EbayTokenResponse;
+    this.accessToken = tokenData.access_token;
+    this.tokenExpiresAt = new Date(Date.now() + (tokenData.expires_in - 300) * 1000);
+
+    return this.accessToken;
+  }
+
+  private async makeRequest<T>(
+    method: string,
+    path: string,
+    body?: object
+  ): Promise<T> {
+    let lastError: Error | null = null;
+
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      try {
+        const token = await this.refreshAccessToken();
+        const url = `${this.baseUrl}${path}`;
+
+        const response = await fetch(url, {
+          method,
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`,
+          },
+          body: body ? JSON.stringify(body) : undefined,
+        });
+
+        if (response.status === 429) {
+          const retryAfter = parseInt(response.headers.get("Retry-After") || "2", 10);
+          await this.sleep(retryAfter * 1000);
+          continue;
+        }
+
+        if (response.status === 401) {
+          this.accessToken = null;
+          this.tokenExpiresAt = null;
+          if (attempt < MAX_RETRIES - 1) {
+            continue;
+          }
+        }
+
+        if (!response.ok) {
+          const errorBody = await response.text();
+          let errorMessage = errorBody;
+
+          try {
+            const errorData = JSON.parse(errorBody);
+            if (errorData.errors && Array.isArray(errorData.errors)) {
+              errorMessage = errorData.errors
+                .map((e: { message?: string }) => e.message || "Unknown error")
+                .join("; ");
+            }
+          } catch {
+            // Use raw error body
+          }
+
+          throw new EbayApiError(
+            response.status,
+            `eBay API Error (${response.status}): ${errorMessage}`
+          );
+        }
+
+        const text = await response.text();
+        if (!text) {
+          return {} as T;
+        }
+        return JSON.parse(text) as T;
+      } catch (error) {
+        lastError = error as Error;
+        if (error instanceof EbayApiError && !error.isRetryable()) {
+          throw error;
+        }
+        if (attempt < MAX_RETRIES - 1) {
+          await this.sleep(INITIAL_BACKOFF_MS * Math.pow(2, attempt));
+        }
+      }
+    }
+
+    throw lastError || new Error("eBay API request failed after retries");
+  }
+
+  private sleep(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  async testConnection(): Promise<boolean> {
+    try {
+      await this.refreshAccessToken();
+      await this.getOrders({ limit: 1 });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async getOrders(options: {
+    createdAfter?: Date;
+    createdBefore?: Date;
+    limit?: number;
+    offset?: number;
+  } = {}): Promise<EbayOrder[]> {
+    const { limit = 50, offset = 0, createdAfter, createdBefore } = options;
+
+    const params = new URLSearchParams();
+    params.set("limit", limit.toString());
+    params.set("offset", offset.toString());
+
+    if (createdAfter || createdBefore) {
+      const from = createdAfter ? createdAfter.toISOString() : "";
+      const to = createdBefore ? createdBefore.toISOString() : "";
+      params.set("filter", `creationdate:[${from}..${to}]`);
+    }
+
+    const queryString = params.toString();
+    const path = `/sell/fulfillment/v1/order${queryString ? `?${queryString}` : ""}`;
+
+    const response = await this.makeRequest<EbayOrdersResponse>("GET", path);
+    return response.orders || [];
+  }
+
+  async createShipment(params: {
+    orderId: string;
+    trackingNumber: string;
+    carrier: string;
+    lineItems: { lineItemId: string; quantity: number }[];
+  }): Promise<EbayShippingFulfillment> {
+    const body = {
+      lineItems: params.lineItems,
+      trackingNumber: params.trackingNumber,
+      shippingCarrierCode: EbayApiClient.getCarrierCode(params.carrier),
+    };
+
+    const response = await this.makeRequest<EbayShippingFulfillment>(
+      "POST",
+      `/sell/fulfillment/v1/order/${params.orderId}/shipping_fulfillment`,
+      body
+    );
+
+    return response;
+  }
+
+  static getCarrierCode(carrierName: string): string {
+    const carrierMap: Record<string, string> = {
+      yamato: "OTHER",
+      sagawa: "OTHER",
+      japan_post: "JAPAN_POST",
+      fedex: "FEDEX",
+      ups: "UPS",
+      dhl: "DHL",
+      usps: "USPS",
+    };
+    return carrierMap[carrierName] || carrierName;
+  }
+}
+
+export class EbayApiError extends Error {
+  public readonly statusCode: number;
+
+  constructor(statusCode: number, message: string) {
+    super(message);
+    this.name = "EbayApiError";
+    this.statusCode = statusCode;
+  }
+
+  isRetryable(): boolean {
+    const retryableStatuses = [429, 500, 502, 503, 504];
+    return retryableStatuses.includes(this.statusCode);
+  }
+}
+
+export function createEbayClient(credentials: EbayCredentials): EbayApiClient {
+  return new EbayApiClient(credentials);
+}
+
+export function mapEbayOrderToInternal(
+  ebayOrder: EbayOrder,
+  storeId: string
+): {
+  order: {
+    storeId: string;
+    externalOrderId: string;
+    platform: "ebay";
+    status: "pending" | "processing" | "shipped" | "cancelled";
+    customerName: string;
+    customerEmail: string | null;
+    customerPhone: string | null;
+    shippingAddress: string | null;
+    shippingPostalCode: string | null;
+    shippingCity: string | null;
+    shippingCountry: string | null;
+    totalAmount: string;
+    currency: string;
+    orderDate: Date;
+  };
+  items: {
+    productName: string;
+    sku: string | null;
+    quantity: number;
+    unitPrice: string;
+    totalPrice: string;
+  }[];
+} {
+  const shipTo = ebayOrder.fulfillmentStartInstructions?.[0]?.shippingStep?.shipTo;
+  const buyerAddr = ebayOrder.buyer?.buyerRegistrationAddress;
+  const shippingAddr = shipTo?.contactAddress || buyerAddr?.contactAddress;
+
+  const customerName = shipTo?.fullName || buyerAddr?.fullName || ebayOrder.buyer?.username || "Unknown";
+  const customerEmail = buyerAddr?.email || null;
+  const customerPhone = shipTo?.primaryPhone?.phoneNumber || null;
+
+  let status: "pending" | "processing" | "shipped" | "cancelled" = "pending";
+  if (ebayOrder.orderPaymentStatus === "REFUNDED") {
+    status = "cancelled";
+  } else if (ebayOrder.orderFulfillmentStatus === "FULFILLED") {
+    status = "shipped";
+  } else if (ebayOrder.orderFulfillmentStatus === "IN_PROGRESS") {
+    status = "processing";
+  }
+
+  const addressParts = [
+    shippingAddr?.addressLine1,
+    shippingAddr?.addressLine2,
+  ].filter(Boolean);
+
+  return {
+    order: {
+      storeId,
+      externalOrderId: ebayOrder.orderId,
+      platform: "ebay",
+      status,
+      customerName,
+      customerEmail,
+      customerPhone,
+      shippingAddress: addressParts.length > 0 ? addressParts.join(", ") : null,
+      shippingPostalCode: shippingAddr?.postalCode || null,
+      shippingCity: shippingAddr?.city || null,
+      shippingCountry: shippingAddr?.countryCode || null,
+      totalAmount: ebayOrder.pricingSummary.total.value,
+      currency: ebayOrder.pricingSummary.total.currency,
+      orderDate: new Date(ebayOrder.creationDate),
+    },
+    items: ebayOrder.lineItems.map(item => ({
+      productName: item.title,
+      sku: item.sku || null,
+      quantity: item.quantity,
+      unitPrice: item.lineItemCost.value,
+      totalPrice: (parseFloat(item.lineItemCost.value) * item.quantity).toFixed(2),
+    })),
+  };
+}

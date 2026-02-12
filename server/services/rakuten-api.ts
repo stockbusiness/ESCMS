@@ -1,0 +1,353 @@
+interface RakutenCredentials {
+  serviceSecret: string;
+  licenseKey: string;
+}
+
+interface RakutenOrder {
+  orderNumber: string;
+  orderDatetime: string;
+  totalPrice: number;
+  currency?: string;
+  orderProgress: number;
+  ordererModel: {
+    fullName?: string;
+    emailAddress?: string;
+    phoneNumber1?: string;
+  };
+  senderModel?: {
+    fullName?: string;
+    zipCode?: string;
+    prefecture?: string;
+    city?: string;
+    subAddress?: string;
+    phoneNumber1?: string;
+  };
+  packageModelList: RakutenPackage[];
+}
+
+interface RakutenPackage {
+  basketId?: number;
+  itemModelList: RakutenLineItem[];
+  shippingModelList?: RakutenShippingEntry[];
+}
+
+interface RakutenLineItem {
+  itemName: string;
+  itemNumber?: string;
+  units: number;
+  price: number;
+  selectedChoice?: string;
+}
+
+interface RakutenShippingEntry {
+  shippingCompany?: string;
+  shippingNumber?: string;
+}
+
+interface RakutenFulfillment {
+  orderNumber: string;
+  packageModelList: {
+    basketId: number;
+    shippingModelList: {
+      shippingCompany: string;
+      shippingNumber: string;
+    }[];
+  }[];
+}
+
+interface RakutenApiErrorResponse {
+  error?: string;
+  error_description?: string;
+  message?: string;
+}
+
+const MAX_RETRIES = 3;
+const INITIAL_BACKOFF_MS = 1000;
+
+export class RakutenApiClient {
+  private credentials: RakutenCredentials;
+  private baseUrl = "https://api.rms.rakuten.co.jp/es/2.0/order";
+
+  constructor(credentials: RakutenCredentials) {
+    this.credentials = credentials;
+  }
+
+  private getAuthHeader(): string {
+    const encoded = Buffer.from(
+      `${this.credentials.serviceSecret}:${this.credentials.licenseKey}`
+    ).toString("base64");
+    return `Basic ${encoded}`;
+  }
+
+  private async makeRequest<T>(
+    method: string,
+    path: string,
+    body?: object
+  ): Promise<T> {
+    let lastError: Error | null = null;
+
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      try {
+        const url = `${this.baseUrl}${path}`;
+
+        const response = await fetch(url, {
+          method,
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": this.getAuthHeader(),
+          },
+          body: body ? JSON.stringify(body) : undefined,
+        });
+
+        if (response.status === 429) {
+          const retryAfter = parseInt(response.headers.get("Retry-After") || "2", 10);
+          await this.sleep(retryAfter * 1000);
+          continue;
+        }
+
+        if (!response.ok) {
+          const errorBody = await response.text();
+          let errorMessage = errorBody;
+
+          try {
+            const errorData = JSON.parse(errorBody) as RakutenApiErrorResponse;
+            errorMessage = errorData.message || errorData.error_description || errorData.error || errorBody;
+          } catch {
+          }
+
+          throw new RakutenApiError(
+            response.status,
+            `Rakuten API Error (${response.status}): ${errorMessage}`
+          );
+        }
+
+        return await response.json() as T;
+      } catch (error) {
+        lastError = error as Error;
+        if (error instanceof RakutenApiError) {
+          throw error;
+        }
+        if (attempt < MAX_RETRIES - 1) {
+          await this.sleep(INITIAL_BACKOFF_MS * Math.pow(2, attempt));
+        }
+      }
+    }
+
+    throw lastError || new Error("Rakuten API request failed after retries");
+  }
+
+  private sleep(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  async testConnection(): Promise<boolean> {
+    try {
+      const now = new Date();
+      const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+      await this.makeRequest<{
+        orderSearchResponse: {
+          orderNumberList: string[];
+          PaginationResponseModel: { totalRecordsAmount: number; totalPages: number };
+        };
+      }>("POST", "/searchOrder", {
+        dateType: 1,
+        startDatetime: this.formatDatetime(oneDayAgo),
+        endDatetime: this.formatDatetime(now),
+        PaginationRequestModel: {
+          requestRecordsAmount: 1,
+          requestPage: 1,
+        },
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async getOrders(options: {
+    startDate?: Date;
+    endDate?: Date;
+    page?: number;
+    limit?: number;
+  } = {}): Promise<RakutenOrder[]> {
+    const now = new Date();
+    const defaultStart = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const startDate = options.startDate || defaultStart;
+    const endDate = options.endDate || now;
+    const page = options.page || 1;
+    const limit = options.limit || 30;
+
+    const searchResponse = await this.makeRequest<{
+      orderSearchResponse: {
+        orderNumberList: string[];
+        PaginationResponseModel: { totalRecordsAmount: number; totalPages: number };
+      };
+    }>("POST", "/searchOrder", {
+      dateType: 1,
+      startDatetime: this.formatDatetime(startDate),
+      endDatetime: this.formatDatetime(endDate),
+      PaginationRequestModel: {
+        requestRecordsAmount: limit,
+        requestPage: page,
+      },
+    });
+
+    const orderNumbers = searchResponse.orderSearchResponse?.orderNumberList;
+    if (!orderNumbers || orderNumbers.length === 0) {
+      return [];
+    }
+
+    const detailResponse = await this.makeRequest<{
+      orderModelList: RakutenOrder[];
+    }>("POST", "/getOrder", {
+      orderNumberList: orderNumbers,
+    });
+
+    return detailResponse.orderModelList || [];
+  }
+
+  async getOrder(orderNumber: string): Promise<RakutenOrder> {
+    const response = await this.makeRequest<{
+      orderModelList: RakutenOrder[];
+    }>("POST", "/getOrder", {
+      orderNumberList: [orderNumber],
+    });
+
+    if (!response.orderModelList || response.orderModelList.length === 0) {
+      throw new RakutenApiError(404, `Order not found: ${orderNumber}`);
+    }
+
+    return response.orderModelList[0];
+  }
+
+  async createShipment(params: {
+    orderNumber: string;
+    basketId: number;
+    shippingCompany: string;
+    shippingNumber: string;
+  }): Promise<void> {
+    await this.makeRequest<object>("POST", "/updateOrderShipping", {
+      orderNumber: params.orderNumber,
+      packageModelList: [
+        {
+          basketId: params.basketId,
+          shippingModelList: [
+            {
+              shippingCompany: params.shippingCompany,
+              shippingNumber: params.shippingNumber,
+            },
+          ],
+        },
+      ],
+    });
+  }
+
+  private formatDatetime(date: Date): string {
+    const pad = (n: number) => n.toString().padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  }
+}
+
+export class RakutenApiError extends Error {
+  constructor(
+    public statusCode: number,
+    message: string
+  ) {
+    super(message);
+    this.name = "RakutenApiError";
+  }
+}
+
+export function createRakutenClient(credentials: RakutenCredentials): RakutenApiClient {
+  return new RakutenApiClient(credentials);
+}
+
+export function mapRakutenOrderToInternal(
+  rakutenOrder: RakutenOrder,
+  storeId: string
+): {
+  order: {
+    storeId: string;
+    externalOrderId: string;
+    platform: "rakuten";
+    status: "pending" | "processing" | "shipped" | "cancelled";
+    customerName: string;
+    customerEmail: string | null;
+    customerPhone: string | null;
+    shippingAddress: string | null;
+    shippingPostalCode: string | null;
+    shippingCity: string | null;
+    shippingCountry: string | null;
+    totalAmount: string;
+    currency: string;
+    orderDate: Date;
+  };
+  items: {
+    productName: string;
+    sku: string | null;
+    quantity: number;
+    unitPrice: string;
+    totalPrice: string;
+  }[];
+} {
+  let status: "pending" | "processing" | "shipped" | "cancelled" = "pending";
+  switch (rakutenOrder.orderProgress) {
+    case 100:
+      status = "processing";
+      break;
+    case 300:
+      status = "shipped";
+      break;
+    case 500:
+      status = "cancelled";
+      break;
+    default:
+      status = "pending";
+      break;
+  }
+
+  const sender = rakutenOrder.senderModel;
+  const shippingAddress = sender
+    ? [sender.prefecture, sender.city, sender.subAddress].filter(Boolean).join(" ")
+    : null;
+
+  const items: {
+    productName: string;
+    sku: string | null;
+    quantity: number;
+    unitPrice: string;
+    totalPrice: string;
+  }[] = [];
+
+  for (const pkg of rakutenOrder.packageModelList || []) {
+    for (const item of pkg.itemModelList || []) {
+      items.push({
+        productName: item.itemName,
+        sku: item.itemNumber || null,
+        quantity: item.units,
+        unitPrice: String(item.price),
+        totalPrice: String(item.price * item.units),
+      });
+    }
+  }
+
+  return {
+    order: {
+      storeId,
+      externalOrderId: rakutenOrder.orderNumber,
+      platform: "rakuten",
+      status,
+      customerName: rakutenOrder.ordererModel?.fullName || "Unknown",
+      customerEmail: rakutenOrder.ordererModel?.emailAddress || null,
+      customerPhone: rakutenOrder.ordererModel?.phoneNumber1 || null,
+      shippingAddress: shippingAddress || null,
+      shippingPostalCode: sender?.zipCode || null,
+      shippingCity: sender?.city || null,
+      shippingCountry: "JP",
+      totalAmount: String(rakutenOrder.totalPrice),
+      currency: rakutenOrder.currency || "JPY",
+      orderDate: new Date(rakutenOrder.orderDatetime),
+    },
+    items,
+  };
+}

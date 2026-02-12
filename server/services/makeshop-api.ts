@@ -1,0 +1,260 @@
+interface MakeShopCredentials {
+  shopId: string;
+  authToken: string;
+}
+
+interface MakeShopOrder {
+  order_id: string;
+  order_date: string;
+  status: string;
+  total_price: number;
+  customer: {
+    name: string;
+    email?: string;
+    phone?: string;
+  };
+  shipping: {
+    name?: string;
+    zip_code?: string;
+    prefecture?: string;
+    city?: string;
+    address?: string;
+    phone?: string;
+  };
+  items: MakeShopLineItem[];
+}
+
+interface MakeShopLineItem {
+  product_name: string;
+  product_code?: string;
+  quantity: number;
+  unit_price: number;
+  subtotal: number;
+}
+
+interface MakeShopApiErrorResponse {
+  error?: string;
+  message?: string;
+  error_description?: string;
+}
+
+const MAX_RETRIES = 3;
+const INITIAL_BACKOFF_MS = 1000;
+
+export class MakeShopApiClient {
+  private credentials: MakeShopCredentials;
+  private baseUrl = "https://api.makeshop.jp/v1";
+
+  constructor(credentials: MakeShopCredentials) {
+    this.credentials = credentials;
+  }
+
+  private async makeRequest<T>(
+    method: string,
+    path: string,
+    body?: object
+  ): Promise<T> {
+    let lastError: Error | null = null;
+
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      try {
+        const url = `${this.baseUrl}${path}`;
+
+        const headers: Record<string, string> = {
+          "Content-Type": "application/json",
+          "X-MakeShop-API-Auth": this.credentials.authToken,
+        };
+
+        const response = await fetch(url, {
+          method,
+          headers,
+          body: body ? JSON.stringify(body) : undefined,
+        });
+
+        if (response.status === 429) {
+          const retryAfter = parseInt(response.headers.get("Retry-After") || "2", 10);
+          await this.sleep(retryAfter * 1000);
+          continue;
+        }
+
+        if (!response.ok) {
+          const errorBody = await response.text();
+          let errorMessage = errorBody;
+
+          try {
+            const errorData = JSON.parse(errorBody) as MakeShopApiErrorResponse;
+            errorMessage = errorData.message || errorData.error_description || errorData.error || errorBody;
+          } catch {
+          }
+
+          throw new MakeShopApiError(
+            response.status,
+            `MakeShop API Error (${response.status}): ${errorMessage}`
+          );
+        }
+
+        return await response.json() as T;
+      } catch (error) {
+        lastError = error as Error;
+        if (error instanceof MakeShopApiError) {
+          throw error;
+        }
+        if (attempt < MAX_RETRIES - 1) {
+          await this.sleep(INITIAL_BACKOFF_MS * Math.pow(2, attempt));
+        }
+      }
+    }
+
+    throw lastError || new Error("MakeShop API request failed after retries");
+  }
+
+  private sleep(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  async testConnection(): Promise<boolean> {
+    try {
+      await this.getOrders({ limit: 1 });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async getOrders(options: {
+    startDate?: Date;
+    endDate?: Date;
+    limit?: number;
+    offset?: number;
+  } = {}): Promise<MakeShopOrder[]> {
+    const now = new Date();
+    const defaultStart = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const startDate = options.startDate || defaultStart;
+    const endDate = options.endDate || now;
+    const limit = options.limit || 50;
+    const offset = options.offset || 0;
+
+    const params = new URLSearchParams({
+      start_date: startDate.toISOString(),
+      end_date: endDate.toISOString(),
+      limit: String(limit),
+      offset: String(offset),
+    });
+
+    const response = await this.makeRequest<{ orders: MakeShopOrder[] }>(
+      "GET",
+      `/shops/${this.credentials.shopId}/orders?${params.toString()}`
+    );
+
+    return response.orders || [];
+  }
+
+  async createShipment(params: {
+    orderId: string;
+    trackingNumber: string;
+    shippingCompany: string;
+  }): Promise<void> {
+    await this.makeRequest<object>(
+      "PUT",
+      `/shops/${this.credentials.shopId}/orders/${params.orderId}`,
+      {
+        status: "shipped",
+        tracking_number: params.trackingNumber,
+        shipping_company: params.shippingCompany,
+      }
+    );
+  }
+}
+
+export class MakeShopApiError extends Error {
+  constructor(
+    public statusCode: number,
+    message: string
+  ) {
+    super(message);
+    this.name = "MakeShopApiError";
+  }
+}
+
+export function createMakeShopClient(credentials: MakeShopCredentials): MakeShopApiClient {
+  return new MakeShopApiClient(credentials);
+}
+
+export function mapMakeShopOrderToInternal(
+  makeshopOrder: MakeShopOrder,
+  storeId: string
+): {
+  order: {
+    storeId: string;
+    externalOrderId: string;
+    platform: "makeshop";
+    status: "pending" | "processing" | "shipped" | "cancelled";
+    customerName: string;
+    customerEmail: string | null;
+    customerPhone: string | null;
+    shippingAddress: string | null;
+    shippingPostalCode: string | null;
+    shippingCity: string | null;
+    shippingCountry: string | null;
+    totalAmount: string;
+    currency: string;
+    orderDate: Date;
+  };
+  items: {
+    productName: string;
+    sku: string | null;
+    quantity: number;
+    unitPrice: string;
+    totalPrice: string;
+  }[];
+} {
+  let status: "pending" | "processing" | "shipped" | "cancelled" = "pending";
+  switch (makeshopOrder.status) {
+    case "new":
+      status = "pending";
+      break;
+    case "confirmed":
+      status = "processing";
+      break;
+    case "shipped":
+      status = "shipped";
+      break;
+    case "cancelled":
+      status = "cancelled";
+      break;
+    default:
+      status = "pending";
+      break;
+  }
+
+  const shipping = makeshopOrder.shipping;
+  const shippingAddress = shipping
+    ? [shipping.prefecture, shipping.city, shipping.address].filter(Boolean).join(" ")
+    : null;
+
+  return {
+    order: {
+      storeId,
+      externalOrderId: makeshopOrder.order_id,
+      platform: "makeshop",
+      status,
+      customerName: makeshopOrder.customer?.name || "Unknown",
+      customerEmail: makeshopOrder.customer?.email || null,
+      customerPhone: makeshopOrder.customer?.phone || null,
+      shippingAddress: shippingAddress || null,
+      shippingPostalCode: shipping?.zip_code || null,
+      shippingCity: shipping?.city || null,
+      shippingCountry: "JP",
+      totalAmount: String(makeshopOrder.total_price),
+      currency: "JPY",
+      orderDate: new Date(makeshopOrder.order_date),
+    },
+    items: (makeshopOrder.items || []).map(item => ({
+      productName: item.product_name,
+      sku: item.product_code || null,
+      quantity: item.quantity,
+      unitPrice: String(item.unit_price),
+      totalPrice: String(item.subtotal),
+    })),
+  };
+}

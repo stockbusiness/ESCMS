@@ -1,0 +1,274 @@
+interface MercariCredentials {
+  shopId: string;
+  accessToken: string;
+}
+
+interface MercariLineItem {
+  id: string;
+  name: string;
+  sku: string | null;
+  quantity: number;
+  price: number;
+  subtotal: number;
+}
+
+interface MercariOrder {
+  id: string;
+  order_number: string;
+  created_at: string;
+  status: string;
+  total_amount: number;
+  buyer_name: string;
+  buyer_email: string | null;
+  shipping_name: string | null;
+  shipping_zip_code: string | null;
+  shipping_prefecture: string | null;
+  shipping_city: string | null;
+  shipping_address: string | null;
+  shipping_phone: string | null;
+  items: MercariLineItem[];
+}
+
+interface MercariOrdersResponse {
+  orders: MercariOrder[];
+  total_count: number;
+}
+
+interface MercariApiErrorResponse {
+  error?: string;
+  error_description?: string;
+  message?: string;
+}
+
+const MAX_RETRIES = 3;
+const INITIAL_BACKOFF_MS = 1000;
+
+export class MercariApiClient {
+  private credentials: MercariCredentials;
+  private baseUrl = "https://api.mercari-shops.com/v1";
+
+  constructor(credentials: MercariCredentials) {
+    this.credentials = credentials;
+  }
+
+  private getAuthHeader(): string {
+    return `Bearer ${this.credentials.accessToken}`;
+  }
+
+  private async makeRequest<T>(
+    method: string,
+    path: string,
+    body?: object
+  ): Promise<T> {
+    let lastError: Error | null = null;
+
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      try {
+        const url = `${this.baseUrl}${path}`;
+
+        const response = await fetch(url, {
+          method,
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": this.getAuthHeader(),
+          },
+          body: body ? JSON.stringify(body) : undefined,
+        });
+
+        if (response.status === 429) {
+          const retryAfter = parseInt(response.headers.get("Retry-After") || "2", 10);
+          await this.sleep(retryAfter * 1000);
+          continue;
+        }
+
+        if (!response.ok) {
+          const errorBody = await response.text();
+          let errorMessage = errorBody;
+
+          try {
+            const errorData = JSON.parse(errorBody) as MercariApiErrorResponse;
+            errorMessage = errorData.message || errorData.error_description || errorData.error || errorBody;
+          } catch {
+          }
+
+          throw new MercariApiError(
+            response.status,
+            `Mercari API Error (${response.status}): ${errorMessage}`
+          );
+        }
+
+        return await response.json() as T;
+      } catch (error) {
+        lastError = error as Error;
+        if (error instanceof MercariApiError) {
+          throw error;
+        }
+        if (attempt < MAX_RETRIES - 1) {
+          await this.sleep(INITIAL_BACKOFF_MS * Math.pow(2, attempt));
+        }
+      }
+    }
+
+    throw lastError || new Error("Mercari API request failed after retries");
+  }
+
+  private sleep(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  async testConnection(): Promise<boolean> {
+    try {
+      const now = new Date();
+      const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+      await this.makeRequest<MercariOrdersResponse>(
+        "GET",
+        `/shops/${this.credentials.shopId}/orders?created_after=${oneDayAgo.toISOString()}&created_before=${now.toISOString()}&limit=1&offset=0`
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async getOrders(options: {
+    startDate?: Date;
+    endDate?: Date;
+    limit?: number;
+    offset?: number;
+  } = {}): Promise<MercariOrder[]> {
+    const now = new Date();
+    const defaultStart = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const startDate = options.startDate || defaultStart;
+    const endDate = options.endDate || now;
+    const limit = options.limit || 50;
+    const offset = options.offset || 0;
+
+    const params = new URLSearchParams({
+      created_after: startDate.toISOString(),
+      created_before: endDate.toISOString(),
+      limit: String(limit),
+      offset: String(offset),
+    });
+
+    const response = await this.makeRequest<MercariOrdersResponse>(
+      "GET",
+      `/shops/${this.credentials.shopId}/orders?${params.toString()}`
+    );
+
+    return response.orders || [];
+  }
+
+  async createShipment(params: {
+    orderId: string;
+    trackingNumber: string;
+    shippingCompany: string;
+  }): Promise<void> {
+    await this.makeRequest<object>(
+      "POST",
+      `/shops/${this.credentials.shopId}/orders/${params.orderId}/ship`,
+      {
+        tracking_number: params.trackingNumber,
+        shipping_company: params.shippingCompany,
+      }
+    );
+  }
+}
+
+export class MercariApiError extends Error {
+  constructor(
+    public statusCode: number,
+    message: string
+  ) {
+    super(message);
+    this.name = "MercariApiError";
+  }
+}
+
+export function createMercariClient(credentials: MercariCredentials): MercariApiClient {
+  return new MercariApiClient(credentials);
+}
+
+export function mapMercariOrderToInternal(
+  mercariOrder: MercariOrder,
+  storeId: string
+): {
+  order: {
+    storeId: string;
+    externalOrderId: string;
+    platform: "mercari_shops";
+    status: "pending" | "processing" | "shipped" | "cancelled";
+    customerName: string;
+    customerEmail: string | null;
+    customerPhone: string | null;
+    shippingAddress: string | null;
+    shippingPostalCode: string | null;
+    shippingCity: string | null;
+    shippingCountry: string | null;
+    totalAmount: string;
+    currency: string;
+    orderDate: Date;
+  };
+  items: {
+    productName: string;
+    sku: string | null;
+    quantity: number;
+    unitPrice: string;
+    totalPrice: string;
+  }[];
+} {
+  let status: "pending" | "processing" | "shipped" | "cancelled" = "pending";
+  switch (mercariOrder.status) {
+    case "pending":
+      status = "pending";
+      break;
+    case "paid":
+      status = "processing";
+      break;
+    case "shipped":
+      status = "shipped";
+      break;
+    case "cancelled":
+      status = "cancelled";
+      break;
+    case "completed":
+      status = "shipped";
+      break;
+    default:
+      status = "pending";
+      break;
+  }
+
+  const shippingAddress = [
+    mercariOrder.shipping_prefecture,
+    mercariOrder.shipping_city,
+    mercariOrder.shipping_address,
+  ].filter(Boolean).join(" ") || null;
+
+  const items = (mercariOrder.items || []).map(item => ({
+    productName: item.name,
+    sku: item.sku || null,
+    quantity: item.quantity,
+    unitPrice: String(item.price),
+    totalPrice: String(item.subtotal),
+  }));
+
+  return {
+    order: {
+      storeId,
+      externalOrderId: mercariOrder.order_number,
+      platform: "mercari_shops",
+      status,
+      customerName: mercariOrder.buyer_name || "Unknown",
+      customerEmail: mercariOrder.buyer_email || null,
+      customerPhone: mercariOrder.shipping_phone || null,
+      shippingAddress,
+      shippingPostalCode: mercariOrder.shipping_zip_code || null,
+      shippingCity: mercariOrder.shipping_city || null,
+      shippingCountry: "JP",
+      totalAmount: String(mercariOrder.total_amount),
+      currency: "JPY",
+      orderDate: new Date(mercariOrder.created_at),
+    },
+    items,
+  };
+}

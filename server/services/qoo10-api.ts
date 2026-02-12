@@ -1,0 +1,255 @@
+interface Qoo10Credentials {
+  apiKey: string;
+  userInfo: string;
+}
+
+interface Qoo10Order {
+  orderNo: string;
+  orderDate: string;
+  orderAmt: number;
+  buyer_nm: string;
+  buyer_email: string;
+  buyer_tel: string;
+  receiver_nm: string;
+  receiver_zipcode: string;
+  receiver_addr: string;
+  receiver_tel: string;
+  shippingCompany: string;
+  invoiceNo: string;
+  itemTitle: string;
+  itemCode: string;
+  orderQty: number;
+  itemPrice: number;
+}
+
+interface Qoo10LineItem {
+  itemTitle: string;
+  itemCode: string;
+  orderQty: number;
+  itemPrice: number;
+}
+
+interface Qoo10ApiResponse<T> {
+  ResultCode: number;
+  ResultMsg: string;
+  ResultObject: T;
+}
+
+const MAX_RETRIES = 3;
+const INITIAL_BACKOFF_MS = 1000;
+
+export class Qoo10ApiClient {
+  private credentials: Qoo10Credentials;
+  private baseUrl = "https://api.qoo10.jp/GMKT.INC.Front.QAPIService/ebayjapan.qapi";
+
+  constructor(credentials: Qoo10Credentials) {
+    this.credentials = credentials;
+  }
+
+  private async makeRequest<T>(params: Record<string, string>): Promise<T> {
+    let lastError: Error | null = null;
+
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      try {
+        const queryParams = new URLSearchParams({
+          ...params,
+          key: this.credentials.apiKey,
+        });
+        const url = `${this.baseUrl}?${queryParams.toString()}`;
+
+        const response = await fetch(url, { method: "GET" });
+
+        if (response.status === 429) {
+          const retryAfter = parseInt(response.headers.get("Retry-After") || "2", 10);
+          await this.sleep(retryAfter * 1000);
+          continue;
+        }
+
+        if (!response.ok) {
+          const errorBody = await response.text();
+          throw new Qoo10ApiError(
+            response.status,
+            `Qoo10 API Error (${response.status}): ${errorBody}`
+          );
+        }
+
+        const data = await response.json() as Qoo10ApiResponse<T>;
+
+        if (data.ResultCode !== 0) {
+          throw new Qoo10ApiError(
+            data.ResultCode,
+            `Qoo10 API Error: ${data.ResultMsg}`
+          );
+        }
+
+        return data.ResultObject;
+      } catch (error) {
+        lastError = error as Error;
+        if (error instanceof Qoo10ApiError) {
+          throw error;
+        }
+        if (attempt < MAX_RETRIES - 1) {
+          await this.sleep(INITIAL_BACKOFF_MS * Math.pow(2, attempt));
+        }
+      }
+    }
+
+    throw lastError || new Error("Qoo10 API request failed after retries");
+  }
+
+  private sleep(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  async testConnection(): Promise<boolean> {
+    try {
+      const now = new Date();
+      const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+      await this.makeRequest<Qoo10Order[] | string>({
+        method: "ShippingBasic.GetShippingInfo_v2",
+        ShippingStat: "0",
+        search_Sdate: this.formatDate(oneDayAgo),
+        search_Edate: this.formatDate(now),
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async getOrders(options: {
+    startDate?: Date;
+    endDate?: Date;
+    shippingStat?: number;
+  } = {}): Promise<Qoo10Order[]> {
+    const now = new Date();
+    const defaultStart = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const startDate = options.startDate || defaultStart;
+    const endDate = options.endDate || now;
+    const shippingStat = options.shippingStat ?? 0;
+
+    const result = await this.makeRequest<Qoo10Order[] | string>({
+      method: "ShippingBasic.GetShippingInfo_v2",
+      ShippingStat: String(shippingStat),
+      search_Sdate: this.formatDate(startDate),
+      search_Edate: this.formatDate(endDate),
+    });
+
+    if (!result || (typeof result === "string" && result === "")) {
+      return [];
+    }
+
+    if (Array.isArray(result)) {
+      return result;
+    }
+
+    return [];
+  }
+
+  async createShipment(params: {
+    orderNo: string;
+    shippingComp: string;
+    trackingNumber: string;
+  }): Promise<void> {
+    await this.makeRequest<string>({
+      method: "ShippingBasic.SetSendingInfo",
+      OrderNo: params.orderNo,
+      ShippingComp: params.shippingComp,
+      TrackingNo: params.trackingNumber,
+    });
+  }
+
+  private formatDate(date: Date): string {
+    const pad = (n: number) => n.toString().padStart(2, "0");
+    return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
+  }
+}
+
+export class Qoo10ApiError extends Error {
+  constructor(
+    public statusCode: number,
+    message: string
+  ) {
+    super(message);
+    this.name = "Qoo10ApiError";
+  }
+}
+
+export function createQoo10Client(credentials: Qoo10Credentials): Qoo10ApiClient {
+  return new Qoo10ApiClient(credentials);
+}
+
+export function mapQoo10OrderToInternal(
+  qoo10Order: Qoo10Order,
+  storeId: string,
+  shippingStat?: number
+): {
+  order: {
+    storeId: string;
+    externalOrderId: string;
+    platform: "qoo10";
+    status: "pending" | "processing" | "shipped" | "cancelled";
+    customerName: string;
+    customerEmail: string | null;
+    customerPhone: string | null;
+    shippingAddress: string | null;
+    shippingPostalCode: string | null;
+    shippingCity: string | null;
+    shippingCountry: string | null;
+    totalAmount: string;
+    currency: string;
+    orderDate: Date;
+  };
+  items: {
+    productName: string;
+    sku: string | null;
+    quantity: number;
+    unitPrice: string;
+    totalPrice: string;
+  }[];
+} {
+  let status: "pending" | "processing" | "shipped" | "cancelled" = "pending";
+  switch (shippingStat) {
+    case 0:
+      status = "pending";
+      break;
+    case 1:
+      status = "processing";
+      break;
+    case 2:
+    case 3:
+      status = "shipped";
+      break;
+    default:
+      status = "pending";
+      break;
+  }
+
+  return {
+    order: {
+      storeId,
+      externalOrderId: qoo10Order.orderNo,
+      platform: "qoo10",
+      status,
+      customerName: qoo10Order.buyer_nm || "Unknown",
+      customerEmail: qoo10Order.buyer_email || null,
+      customerPhone: qoo10Order.buyer_tel || null,
+      shippingAddress: qoo10Order.receiver_addr || null,
+      shippingPostalCode: qoo10Order.receiver_zipcode || null,
+      shippingCity: null,
+      shippingCountry: "JP",
+      totalAmount: String(qoo10Order.orderAmt),
+      currency: "JPY",
+      orderDate: new Date(qoo10Order.orderDate),
+    },
+    items: [
+      {
+        productName: qoo10Order.itemTitle,
+        sku: qoo10Order.itemCode || null,
+        quantity: qoo10Order.orderQty,
+        unitPrice: String(qoo10Order.itemPrice),
+        totalPrice: String(qoo10Order.itemPrice * qoo10Order.orderQty),
+      },
+    ],
+  };
+}
