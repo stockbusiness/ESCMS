@@ -3,6 +3,7 @@ import {
   organizations, organizationMembers, users, customers,
   plugins, organizationPlugins,
   products, inventory,
+  systemSettings, subscriptions,
   type Store, type InsertStore,
   type Connection, type InsertConnection,
   type Order, type InsertOrder, type OrderWithItems,
@@ -20,6 +21,8 @@ import {
   type Product, type InsertProduct,
   type Inventory, type InsertInventory,
   type ProductWithInventory,
+  type SystemSetting, type InsertSystemSetting,
+  type Subscription, type InsertSubscription,
   automationRules,
   type AutomationRule, type InsertAutomationRule,
   emailTemplates,
@@ -137,6 +140,19 @@ export interface IStorage {
   disablePlugin(organizationId: string, pluginId: string): Promise<boolean>;
   isPluginEnabled(organizationId: string, pluginId: string): Promise<boolean>;
   seedDefaultPlugins(): Promise<void>;
+
+  // System Settings
+  getSystemSetting(key: string): Promise<SystemSetting | undefined>;
+  setSystemSetting(key: string, value: string | null, isEncrypted?: boolean): Promise<SystemSetting>;
+  getSystemSettings(): Promise<SystemSetting[]>;
+
+  // Subscriptions
+  getSubscription(organizationId: string, pluginId: string): Promise<Subscription | undefined>;
+  getSubscriptionByCheckoutSession(sessionId: string): Promise<Subscription | undefined>;
+  getSubscriptionByStripeId(stripeSubscriptionId: string): Promise<Subscription | undefined>;
+  getOrganizationSubscriptions(organizationId: string): Promise<Subscription[]>;
+  createSubscription(data: InsertSubscription): Promise<Subscription>;
+  updateSubscription(id: string, data: Partial<Subscription>): Promise<Subscription | undefined>;
 
   // Products & Inventory
   getProducts(filters?: { search?: string; category?: string; lowStock?: boolean; organizationId?: string }): Promise<ProductWithInventory[]>;
@@ -1009,12 +1025,20 @@ export class DatabaseStorage implements IStorage {
         eq(organizationPlugins.isActive, true),
       ));
 
+    const orgSubs = await db
+      .select()
+      .from(subscriptions)
+      .where(eq(subscriptions.organizationId, organizationId));
+
     const enabledMap = new Map(orgPlugins.map(op => [op.pluginId, op]));
+    const subsMap = new Map(orgSubs.map(s => [s.pluginId, s]));
 
     return allPlugins.map(plugin => ({
       ...plugin,
       isEnabled: plugin.isCore || enabledMap.has(plugin.id),
       activatedAt: enabledMap.get(plugin.id)?.activatedAt || null,
+      subscriptionStatus: subsMap.get(plugin.id)?.status || null,
+      stripeSubscriptionId: subsMap.get(plugin.id)?.stripeSubscriptionId || null,
     }));
   }
 
@@ -1088,6 +1112,80 @@ export class DatabaseStorage implements IStorage {
     for (const plugin of defaultPlugins) {
       await db.insert(plugins).values(plugin).onConflictDoNothing({ target: plugins.id });
     }
+  }
+
+  // System Settings
+  async getSystemSetting(key: string): Promise<SystemSetting | undefined> {
+    const result = await db.query.systemSettings.findFirst({
+      where: eq(systemSettings.key, key),
+    });
+    return result || undefined;
+  }
+
+  async setSystemSetting(key: string, value: string | null, isEncrypted: boolean = false): Promise<SystemSetting> {
+    const existing = await this.getSystemSetting(key);
+    if (existing) {
+      const [updated] = await db
+        .update(systemSettings)
+        .set({ value, isEncrypted, updatedAt: new Date() })
+        .where(eq(systemSettings.key, key))
+        .returning();
+      return updated;
+    }
+    const [created] = await db
+      .insert(systemSettings)
+      .values({ key, value, isEncrypted })
+      .returning();
+    return created;
+  }
+
+  async getSystemSettings(): Promise<SystemSetting[]> {
+    return await db.query.systemSettings.findMany();
+  }
+
+  // Subscriptions
+  async getSubscription(organizationId: string, pluginId: string): Promise<Subscription | undefined> {
+    const result = await db.query.subscriptions.findFirst({
+      where: and(
+        eq(subscriptions.organizationId, organizationId),
+        eq(subscriptions.pluginId, pluginId),
+      ),
+    });
+    return result || undefined;
+  }
+
+  async getSubscriptionByCheckoutSession(sessionId: string): Promise<Subscription | undefined> {
+    const result = await db.query.subscriptions.findFirst({
+      where: eq(subscriptions.stripeCheckoutSessionId, sessionId),
+    });
+    return result || undefined;
+  }
+
+  async getSubscriptionByStripeId(stripeSubscriptionId: string): Promise<Subscription | undefined> {
+    const result = await db.query.subscriptions.findFirst({
+      where: eq(subscriptions.stripeSubscriptionId, stripeSubscriptionId),
+    });
+    return result || undefined;
+  }
+
+  async getOrganizationSubscriptions(organizationId: string): Promise<Subscription[]> {
+    return await db.query.subscriptions.findMany({
+      where: eq(subscriptions.organizationId, organizationId),
+    });
+  }
+
+  async createSubscription(data: InsertSubscription): Promise<Subscription> {
+    const [created] = await db.insert(subscriptions).values(data).returning();
+    return created;
+  }
+
+  async updateSubscription(id: string, data: Partial<Subscription>): Promise<Subscription | undefined> {
+    const [updated] = await db
+      .update(subscriptions)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(subscriptions.id, id))
+      .returning();
+    return updated || undefined;
   }
 
   // Products & Inventory

@@ -222,11 +222,32 @@ export const emailTemplates = pgTable("email_templates", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+export const systemSettings = pgTable("system_settings", {
+  key: varchar("key").primaryKey(),
+  value: text("value"),
+  isEncrypted: boolean("is_encrypted").notNull().default(false),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const subscriptions = pgTable("subscriptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  pluginId: varchar("plugin_id").notNull().references(() => plugins.id, { onDelete: "cascade" }),
+  status: text("status").notNull().default("pending"),
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
+  stripeCheckoutSessionId: text("stripe_checkout_session_id"),
+  currentPeriodEnd: timestamp("current_period_end"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 // リレーション定義
 export const organizationsRelations = relations(organizations, ({ many }) => ({
   members: many(organizationMembers),
   stores: many(stores),
   plugins: many(organizationPlugins),
+  subscriptions: many(subscriptions),
 }));
 
 export const organizationMembersRelations = relations(organizationMembers, ({ one }) => ({
@@ -345,6 +366,17 @@ export const emailTemplatesRelations = relations(emailTemplates, ({ one }) => ({
   }),
 }));
 
+export const subscriptionsRelations = relations(subscriptions, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [subscriptions.organizationId],
+    references: [organizations.id],
+  }),
+  plugin: one(plugins, {
+    fields: [subscriptions.pluginId],
+    references: [plugins.id],
+  }),
+}));
+
 // Insert Schemas
 export const insertCustomerSchema = createInsertSchema(customers).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertOrganizationSchema = createInsertSchema(organizations).omit({ id: true, createdAt: true, updatedAt: true });
@@ -361,6 +393,8 @@ export const insertProductSchema = createInsertSchema(products).omit({ id: true,
 export const insertInventorySchema = createInsertSchema(inventory).omit({ id: true });
 export const insertAutomationRuleSchema = createInsertSchema(automationRules).omit({ id: true, createdAt: true, updatedAt: true, executionCount: true, lastExecutedAt: true });
 export const insertEmailTemplateSchema = createInsertSchema(emailTemplates).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertSystemSettingSchema = createInsertSchema(systemSettings);
+export const insertSubscriptionSchema = createInsertSchema(subscriptions).omit({ id: true, createdAt: true, updatedAt: true });
 
 // Types
 export type Customer = typeof customers.$inferSelect;
@@ -413,9 +447,17 @@ export type ProductWithInventory = Product & {
   availableStock: number;
 };
 
+export type SystemSetting = typeof systemSettings.$inferSelect;
+export type InsertSystemSetting = z.infer<typeof insertSystemSettingSchema>;
+
+export type Subscription = typeof subscriptions.$inferSelect;
+export type InsertSubscription = z.infer<typeof insertSubscriptionSchema>;
+
 export type PluginWithStatus = Plugin & {
   isEnabled?: boolean;
   activatedAt?: Date | null;
+  subscriptionStatus?: string | null;
+  stripeSubscriptionId?: string | null;
 };
 
 // Extended types for frontend

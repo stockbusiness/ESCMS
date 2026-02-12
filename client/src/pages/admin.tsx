@@ -12,11 +12,11 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye } from "lucide-react";
+import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check } from "lucide-react";
 import { useState } from "react";
 import { format } from "date-fns";
 import { ja } from "date-fns/locale";
-import type { Organization, User as UserType, OrganizationMember } from "@shared/schema";
+import type { Organization, User as UserType, OrganizationMember, Plugin } from "@shared/schema";
 
 type MemberWithUser = OrganizationMember & { user?: UserType };
 
@@ -50,6 +50,16 @@ function AdminPage() {
   const [editUserFirstName, setEditUserFirstName] = useState("");
   const [editUserLastName, setEditUserLastName] = useState("");
   const [editUserPassword, setEditUserPassword] = useState("");
+
+  const [editingPlugin, setEditingPlugin] = useState<Plugin | null>(null);
+  const [editPluginName, setEditPluginName] = useState("");
+  const [editPluginDesc, setEditPluginDesc] = useState("");
+  const [editPluginPrice, setEditPluginPrice] = useState(0);
+  const [editPluginCategory, setEditPluginCategory] = useState("");
+  
+  const [stripePublishableKey, setStripePublishableKey] = useState("");
+  const [stripeSecretKey, setStripeSecretKey] = useState("");
+  const [stripeWebhookSecret, setStripeWebhookSecret] = useState("");
 
   const { data: isAdminData, isLoading: adminCheckLoading } = useQuery<{ isSystemAdmin: boolean }>({
     queryKey: ["/api/user/is-admin"],
@@ -88,6 +98,16 @@ function AdminPage() {
     queryKey: ["/api/admin/organizations", selectedOrgId, "members"],
     enabled: !!selectedOrgId && isSystemAdmin,
     staleTime: 30 * 1000,
+  });
+
+  const { data: allPlugins = [], isLoading: pluginsLoading } = useQuery<Plugin[]>({
+    queryKey: ["/api/admin/plugins"],
+    enabled: isSystemAdmin,
+  });
+
+  const { data: stripeSettings } = useQuery<{ hasPublishableKey: boolean; hasSecretKey: boolean; hasWebhookSecret: boolean; publishableKeyPreview: string | null }>({
+    queryKey: ["/api/admin/settings/stripe"],
+    enabled: isSystemAdmin,
   });
 
   const createOrgMutation = useMutation({
@@ -275,6 +295,36 @@ function AdminPage() {
     },
   });
 
+  const updatePluginMutation = useMutation({
+    mutationFn: async (data: { id: string; name: string; description?: string; monthlyPrice: number; category: string }) => {
+      const { id, ...body } = data;
+      const res = await apiRequest("PATCH", `/api/admin/plugins/${id}`, body);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/plugins"] });
+      toast({ title: "プラグインを更新しました" });
+      setEditingPlugin(null);
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "プラグインの更新に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const saveStripeSettingsMutation = useMutation({
+    mutationFn: async (data: { publishableKey?: string; secretKey?: string; webhookSecret?: string }) => {
+      const res = await apiRequest("PUT", "/api/admin/settings/stripe", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/settings/stripe"] });
+      toast({ title: "Stripe設定を保存しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "設定の保存に失敗しました", variant: "destructive" });
+    },
+  });
+
   // Helper functions
   const openEditOrgDialog = (org: Organization) => {
     setEditingOrg(org);
@@ -378,6 +428,14 @@ function AdminPage() {
           <TabsTrigger value="users" className="gap-2" data-testid="tab-users">
             <Users className="w-4 h-4" />
             ユーザー一覧
+          </TabsTrigger>
+          <TabsTrigger value="plugins" className="gap-2" data-testid="tab-plugins">
+            <Puzzle className="w-4 h-4" />
+            プラグイン管理
+          </TabsTrigger>
+          <TabsTrigger value="settings" className="gap-2" data-testid="tab-settings">
+            <Settings className="w-4 h-4" />
+            システム設定
           </TabsTrigger>
         </TabsList>
 
@@ -787,6 +845,228 @@ function AdminPage() {
                   </TableBody>
                 </Table>
               )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="plugins" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Puzzle className="w-5 h-5" />
+                プラグイン一覧
+              </CardTitle>
+              <CardDescription>プラグインの価格や説明を編集できます</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {pluginsLoading ? (
+                <div className="flex justify-center py-8">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>ID</TableHead>
+                      <TableHead>名前</TableHead>
+                      <TableHead>カテゴリ</TableHead>
+                      <TableHead>月額</TableHead>
+                      <TableHead>基本</TableHead>
+                      <TableHead>操作</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {allPlugins.map(plugin => (
+                      <TableRow key={plugin.id} data-testid={`row-plugin-${plugin.id}`}>
+                        <TableCell className="font-mono text-xs">{plugin.id}</TableCell>
+                        <TableCell data-testid={`text-admin-plugin-name-${plugin.id}`}>{plugin.name}</TableCell>
+                        <TableCell>
+                          <Badge variant="secondary">{plugin.category}</Badge>
+                        </TableCell>
+                        <TableCell data-testid={`text-admin-plugin-price-${plugin.id}`}>
+                          {plugin.monthlyPrice === 0 ? "無料" : `¥${plugin.monthlyPrice.toLocaleString()}`}
+                        </TableCell>
+                        <TableCell>
+                          {plugin.isCore ? <Badge variant="default">基本</Badge> : null}
+                        </TableCell>
+                        <TableCell>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => {
+                              setEditingPlugin(plugin);
+                              setEditPluginName(plugin.name);
+                              setEditPluginDesc(plugin.description || "");
+                              setEditPluginPrice(plugin.monthlyPrice);
+                              setEditPluginCategory(plugin.category);
+                            }}
+                            data-testid={`button-edit-plugin-${plugin.id}`}
+                          >
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+
+          <Dialog open={!!editingPlugin} onOpenChange={(open) => !open && setEditingPlugin(null)}>
+            <DialogContent data-testid="dialog-edit-plugin">
+              <DialogHeader>
+                <DialogTitle>プラグイン編集</DialogTitle>
+                <DialogDescription>プラグインの名前、説明、価格を変更できます</DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label>名前</Label>
+                  <Input
+                    value={editPluginName}
+                    onChange={(e) => setEditPluginName(e.target.value)}
+                    data-testid="input-edit-plugin-name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>説明</Label>
+                  <Input
+                    value={editPluginDesc}
+                    onChange={(e) => setEditPluginDesc(e.target.value)}
+                    data-testid="input-edit-plugin-desc"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>カテゴリ</Label>
+                  <Select value={editPluginCategory} onValueChange={setEditPluginCategory}>
+                    <SelectTrigger data-testid="select-edit-plugin-category">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="core">基本機能</SelectItem>
+                      <SelectItem value="ec_integration">EC連携</SelectItem>
+                      <SelectItem value="operations">運用管理</SelectItem>
+                      <SelectItem value="analytics">分析</SelectItem>
+                      <SelectItem value="automation">自動化</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>月額料金（円）</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    step={100}
+                    value={editPluginPrice}
+                    onChange={(e) => setEditPluginPrice(Number(e.target.value))}
+                    data-testid="input-edit-plugin-price"
+                  />
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setEditingPlugin(null)}>
+                  キャンセル
+                </Button>
+                <Button
+                  onClick={() => editingPlugin && updatePluginMutation.mutate({
+                    id: editingPlugin.id,
+                    name: editPluginName,
+                    description: editPluginDesc,
+                    monthlyPrice: editPluginPrice,
+                    category: editPluginCategory,
+                  })}
+                  disabled={updatePluginMutation.isPending || !editPluginName.trim()}
+                  data-testid="button-submit-edit-plugin"
+                >
+                  {updatePluginMutation.isPending ? "更新中..." : "更新"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </TabsContent>
+
+        <TabsContent value="settings" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <CreditCard className="w-5 h-5" />
+                Stripe決済設定
+              </CardTitle>
+              <CardDescription>
+                プラグインの月額課金にStripe決済を利用します。StripeダッシュボードからAPIキーを取得して設定してください。
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex flex-wrap gap-3 mb-4">
+                <Badge variant={stripeSettings?.hasPublishableKey ? "default" : "secondary"}>
+                  {stripeSettings?.hasPublishableKey ? <Check className="w-3 h-3 mr-1" /> : null}
+                  公開キー: {stripeSettings?.hasPublishableKey ? "設定済み" : "未設定"}
+                </Badge>
+                <Badge variant={stripeSettings?.hasSecretKey ? "default" : "secondary"}>
+                  {stripeSettings?.hasSecretKey ? <Check className="w-3 h-3 mr-1" /> : null}
+                  シークレットキー: {stripeSettings?.hasSecretKey ? "設定済み" : "未設定"}
+                </Badge>
+                <Badge variant={stripeSettings?.hasWebhookSecret ? "default" : "secondary"}>
+                  {stripeSettings?.hasWebhookSecret ? <Check className="w-3 h-3 mr-1" /> : null}
+                  Webhookシークレット: {stripeSettings?.hasWebhookSecret ? "設定済み" : "未設定"}
+                </Badge>
+              </div>
+
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="stripe-pk">Publishable Key（公開キー）</Label>
+                  <Input
+                    id="stripe-pk"
+                    placeholder={stripeSettings?.hasPublishableKey ? "設定済み（変更する場合のみ入力）" : "pk_test_ または pk_live_ で始まるキー"}
+                    value={stripePublishableKey}
+                    onChange={(e) => setStripePublishableKey(e.target.value)}
+                    data-testid="input-stripe-publishable-key"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="stripe-sk">Secret Key（シークレットキー）</Label>
+                  <Input
+                    id="stripe-sk"
+                    type="password"
+                    placeholder={stripeSettings?.hasSecretKey ? "設定済み（変更する場合のみ入力）" : "sk_test_ または sk_live_ で始まるキー"}
+                    value={stripeSecretKey}
+                    onChange={(e) => setStripeSecretKey(e.target.value)}
+                    data-testid="input-stripe-secret-key"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="stripe-wh">Webhook Secret（任意）</Label>
+                  <Input
+                    id="stripe-wh"
+                    type="password"
+                    placeholder={stripeSettings?.hasWebhookSecret ? "設定済み（変更する場合のみ入力）" : "whsec_ で始まるキー"}
+                    value={stripeWebhookSecret}
+                    onChange={(e) => setStripeWebhookSecret(e.target.value)}
+                    data-testid="input-stripe-webhook-secret"
+                  />
+                </div>
+                <Button
+                  onClick={() => {
+                    const data: Record<string, string> = {};
+                    if (stripePublishableKey) data.publishableKey = stripePublishableKey;
+                    if (stripeSecretKey) data.secretKey = stripeSecretKey;
+                    if (stripeWebhookSecret) data.webhookSecret = stripeWebhookSecret;
+                    if (Object.keys(data).length === 0) {
+                      toast({ title: "変更がありません", variant: "destructive" });
+                      return;
+                    }
+                    saveStripeSettingsMutation.mutate(data);
+                    setStripePublishableKey("");
+                    setStripeSecretKey("");
+                    setStripeWebhookSecret("");
+                  }}
+                  disabled={saveStripeSettingsMutation.isPending || (!stripePublishableKey && !stripeSecretKey && !stripeWebhookSecret)}
+                  data-testid="button-save-stripe-settings"
+                >
+                  <Save className="w-4 h-4 mr-2" />
+                  {saveStripeSettingsMutation.isPending ? "保存中..." : "設定を保存"}
+                </Button>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>

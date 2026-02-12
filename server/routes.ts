@@ -1,4 +1,4 @@
-import type { Express, Request, Response, NextFunction } from "express";
+import express, { type Express, type Request, type Response, type NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertStoreSchema, insertShipmentSchema, insertOrganizationSchema, insertPluginSchema, insertProductSchema, insertAutomationRuleSchema, insertEmailTemplateSchema } from "@shared/schema";
@@ -20,6 +20,19 @@ export async function registerRoutes(
   // Setup authentication BEFORE other routes
   setupAuth(app);
   registerAuthRoutes(app);
+
+  // Stripe webhook (needs raw body - must be before json parsing takes effect on this route)
+  app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), async (req, res) => {
+    try {
+      const { handleWebhookEvent } = await import("./services/stripe-service");
+      const signature = req.headers["stripe-signature"] as string;
+      await handleWebhookEvent(req.rawBody as Buffer, signature);
+      res.json({ received: true });
+    } catch (error) {
+      console.error("Stripe webhook error:", error);
+      res.status(400).json({ error: "Webhook処理に失敗しました" });
+    }
+  });
   
   // Dashboard stats
   app.get("/api/dashboard/stats", async (req, res) => {
@@ -1336,6 +1349,65 @@ export async function registerRoutes(
     }
   });
 
+  // System Settings (admin only)
+  app.get("/api/admin/settings", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const settings = await storage.getSystemSettings();
+      const safeSettings = settings.map(s => ({
+        key: s.key,
+        hasValue: !!s.value,
+        isEncrypted: s.isEncrypted,
+        updatedAt: s.updatedAt,
+      }));
+      res.json(safeSettings);
+    } catch (error) {
+      console.error("Failed to get settings:", error);
+      res.status(500).json({ error: "設定の取得に失敗しました" });
+    }
+  });
+
+  app.put("/api/admin/settings/stripe", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const { publishableKey, secretKey, webhookSecret } = req.body;
+
+      if (publishableKey !== undefined) {
+        await storage.setSystemSetting("stripe_publishable_key", publishableKey || null, false);
+      }
+      if (secretKey !== undefined) {
+        const { encryptToken } = await import("./encryption");
+        const encrypted = secretKey ? encryptToken(secretKey) : null;
+        await storage.setSystemSetting("stripe_secret_key", encrypted, true);
+      }
+      if (webhookSecret !== undefined) {
+        const { encryptToken } = await import("./encryption");
+        const encrypted = webhookSecret ? encryptToken(webhookSecret) : null;
+        await storage.setSystemSetting("stripe_webhook_secret", encrypted, true);
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Failed to update stripe settings:", error);
+      res.status(500).json({ error: "Stripe設定の更新に失敗しました" });
+    }
+  });
+
+  app.get("/api/admin/settings/stripe", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const pk = await storage.getSystemSetting("stripe_publishable_key");
+      const sk = await storage.getSystemSetting("stripe_secret_key");
+      const wh = await storage.getSystemSetting("stripe_webhook_secret");
+      res.json({
+        hasPublishableKey: !!pk?.value,
+        hasSecretKey: !!sk?.value,
+        hasWebhookSecret: !!wh?.value,
+        publishableKeyPreview: pk?.value ? pk.value.substring(0, 12) + "..." : null,
+      });
+    } catch (error) {
+      console.error("Failed to get stripe settings:", error);
+      res.status(500).json({ error: "Stripe設定の取得に失敗しました" });
+    }
+  });
+
   // Products & Inventory
   app.get("/api/products", requireAuth, async (req, res) => {
     try {
@@ -1454,6 +1526,22 @@ export async function registerRoutes(
 
   app.post("/api/organizations/:orgId/plugins/:pluginId/enable", requireAuth, requireOrgMembership, async (req, res) => {
     try {
+      const plugin = await storage.getPlugin(req.params.pluginId);
+      if (!plugin) {
+        return res.status(404).json({ error: "プラグインが見つかりません" });
+      }
+
+      if (plugin.monthlyPrice > 0 && !plugin.isCore) {
+        const existingSub = await storage.getSubscription(req.params.orgId, req.params.pluginId);
+        if (!existingSub || existingSub.status !== "active") {
+          return res.status(402).json({ 
+            error: "このプラグインは有料です。決済が必要です。",
+            requiresPayment: true,
+            monthlyPrice: plugin.monthlyPrice,
+          });
+        }
+      }
+
       const result = await storage.enablePlugin(req.params.orgId, req.params.pluginId);
       res.json(result);
     } catch (error) {
@@ -1469,6 +1557,52 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Failed to disable plugin:", error);
       res.status(500).json({ error: "プラグインの無効化に失敗しました" });
+    }
+  });
+
+  // Stripe checkout for plugin purchase
+  app.post("/api/organizations/:orgId/plugins/:pluginId/checkout", requireAuth, requireOrgMembership, async (req, res) => {
+    try {
+      const { orgId, pluginId } = req.params;
+      const plugin = await storage.getPlugin(pluginId);
+      if (!plugin) {
+        return res.status(404).json({ error: "プラグインが見つかりません" });
+      }
+      if (plugin.isCore || plugin.monthlyPrice === 0) {
+        await storage.enablePlugin(orgId, pluginId);
+        return res.json({ success: true, free: true });
+      }
+
+      const { createCheckoutSession } = await import("./services/stripe-service");
+      const baseUrl = `${req.protocol}://${req.get("host")}`;
+      const result = await createCheckoutSession(
+        orgId,
+        pluginId,
+        plugin.name,
+        plugin.monthlyPrice,
+        `${baseUrl}/plugin-settings?success=true&plugin=${pluginId}`,
+        `${baseUrl}/plugin-settings?cancelled=true&plugin=${pluginId}`,
+      );
+
+      if (!result) {
+        return res.status(400).json({ error: "Stripe決済が設定されていません。管理者にお問い合わせください。" });
+      }
+
+      res.json({ checkoutUrl: result.url, sessionId: result.sessionId });
+    } catch (error) {
+      console.error("Failed to create checkout session:", error);
+      res.status(500).json({ error: "決済セッションの作成に失敗しました" });
+    }
+  });
+
+  // Get Stripe publishable key (public)
+  app.get("/api/stripe/config", async (req, res) => {
+    try {
+      const { getStripePublishableKey } = await import("./services/stripe-service");
+      const publishableKey = await getStripePublishableKey();
+      res.json({ publishableKey, configured: !!publishableKey });
+    } catch (error) {
+      res.json({ publishableKey: null, configured: false });
     }
   });
 
