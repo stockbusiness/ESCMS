@@ -22,6 +22,12 @@ import {
   Puzzle,
   Printer,
   ArrowLeft,
+  Bell,
+  Brain,
+  Activity,
+  Webhook,
+  AlertTriangle,
+  PieChart,
 } from "lucide-react";
 import { Link } from "wouter";
 
@@ -52,7 +58,7 @@ export default function Brochure() {
             <h1 className="text-4xl font-bold tracking-tight">ESCMS</h1>
           </div>
           <p className="text-2xl font-semibold text-blue-600 mb-2">EC受注一元管理システム</p>
-          <p className="text-gray-500 text-sm">EC Sales Channel Management System</p>
+          <p className="text-gray-500 text-sm">EC Sales Channel Management System - ECデータOS</p>
         </header>
 
         <section className="mb-10">
@@ -61,7 +67,8 @@ export default function Brochure() {
             <p className="text-gray-700 leading-relaxed">
               ESCMSは、Amazon、楽天市場、Shopifyなど<strong>16以上のECプラットフォーム</strong>の受注を
               一つのダッシュボードで効率的に管理できるクラウド型の受注一元管理システムです。
-              複数店舗の受注データを自動で取得・統合し、出荷管理、顧客管理、売上分析まで
+              複数店舗の受注データを自動で取得・統合し、出荷管理、顧客管理、売上・利益分析に加え、
+              <strong>統計的異常検知</strong>や<strong>依存度分析</strong>による経営リスクの可視化まで、
               EC運営に必要な業務をワンストップでサポートします。
             </p>
           </div>
@@ -79,8 +86,8 @@ export default function Brochure() {
               "出荷登録を各プラットフォームで個別に行っている",
               "受注状況の全体像が把握できない",
               "データのエクスポートや集計に手間がかかる",
-              "注文の対応漏れ・二重対応が発生する",
-              "売上や在庫の把握がリアルタイムにできない",
+              "売上や在庫の変動に気づくのが遅い",
+              "特定チャネルへの依存リスクが把握できない",
             ].map((item, i) => (
               <div key={i} className="flex items-start gap-2 text-sm">
                 <CheckCircle className="h-4 w-4 text-blue-600 mt-0.5 shrink-0" />
@@ -131,7 +138,7 @@ export default function Brochure() {
               { icon: History, title: "同期ログ・監査証跡", desc: "すべての同期処理履歴を記録。成功・失敗・エラー内容を確認でき、問題の原因特定が容易に。" },
               { icon: Building2, title: "マルチテナント・組織管理", desc: "組織ごとにデータを完全分離。複数事業部門やクライアント企業を独立した環境で管理。" },
               { icon: Users, title: "ユーザー権限管理", desc: "システム管理者・組織管理者・メンバーの3段階ロール。操作権限を細かく制御できます。" },
-              { icon: Shield, title: "セキュリティ", desc: "API認証情報はAES-256-GCM暗号化で保護。OAuth認証・AWS SigV4署名に対応。" },
+              { icon: Shield, title: "セキュリティ", desc: "API認証情報はAES-256-GCM暗号化で保護。bcryptハッシュ化によるパスワード管理。" },
             ].map((f, i) => (
               <div key={i} className="flex gap-3">
                 <f.icon className="h-5 w-5 text-blue-600 mt-0.5 shrink-0" />
@@ -147,6 +154,32 @@ export default function Brochure() {
         <div className="print:break-before-page" />
 
         <section className="mb-10 print:mt-8">
+          <h2 className="text-xl font-bold mb-1 flex items-center gap-2">
+            <span className="w-1.5 h-6 bg-blue-600 rounded-full inline-block" />
+            異常検知・リスク管理
+          </h2>
+          <p className="text-sm text-gray-500 mb-4 ml-4">統計分析とルールベースのデュアルエンジンでリスクを自動検出</p>
+          <div className="grid grid-cols-2 gap-4">
+            {[
+              { icon: Brain, title: "統計的異常検知（INSIGHT）", desc: "MAD/robust_zスコアによる需要異常・欠品リスクの統計的検出。曜日パターン考慮、信頼度スコア付き。17パラメータのカスタマイズ対応。" },
+              { icon: Bell, title: "アラートシステム", desc: "利益率低下・売上急減・依存度リスクをルールベースで自動検知。重要度と優先度スコアで対応すべき事項を明確化。" },
+              { icon: PieChart, title: "依存度分析", desc: "モール依存率・SKU集中率・顧客依存率・HHI指数で、特定チャネルやSKUへの集中リスクを定量評価。" },
+              { icon: Activity, title: "在庫履歴・トレンド", desc: "日次スナップショット蓄積、回転率・消化率の自動算出、欠品発生の検知と期間記録。" },
+              { icon: AlertTriangle, title: "欠品リスク検知", desc: "在庫切れの兆候を統計的に早期検知。欠品による機会損失を未然に防止します。" },
+              { icon: Webhook, title: "Webhook通知", desc: "アラート・在庫変動等のイベントを外部システムにリアルタイム通知。HMAC署名で改ざんを防止。" },
+            ].map((f, i) => (
+              <div key={i} className="flex gap-3">
+                <f.icon className="h-5 w-5 text-blue-600 mt-0.5 shrink-0" />
+                <div>
+                  <h4 className="text-sm font-semibold mb-0.5">{f.title}</h4>
+                  <p className="text-xs text-gray-600 leading-relaxed">{f.desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="mb-10">
           <h2 className="text-xl font-bold mb-1 flex items-center gap-2">
             <span className="w-1.5 h-6 bg-blue-600 rounded-full inline-block" />
             拡張機能（プラグイン）
@@ -184,12 +217,12 @@ export default function Brochure() {
               "出荷登録と同時に各プラットフォームへ自動通知",
               "一括操作で日々のオペレーション工数を大幅削減",
               "15分間隔の自動同期で最新データを常に維持",
-              "CSVエクスポートでデータの二次利用・分析が簡単",
-              "売上推移・注文数推移をダッシュボードで可視化",
+              "利益分析と顧客LTV分析でデータドリブンな経営判断",
+              "統計的異常検知で需要変動・欠品リスクを自動検出",
+              "依存度分析でチャネル集中リスクを定量把握",
+              "Webhook通知で重要イベントを外部連携",
               "マルチテナント対応で組織ごとにデータを安全に分離",
-              "役割ベースのアクセス制御でセキュリティを確保",
-              "ガイド付きウィザードで店舗接続を簡単にセットアップ",
-              "同期ログで全処理の履歴を追跡・監査",
+              "公開REST APIで外部システムとデータ連携",
               "必要な機能だけ選べるプラグイン課金で無駄のない運用",
               "ノーコード自動化ルールで受注処理を省力化",
             ].map((item, i) => (
@@ -240,11 +273,13 @@ export default function Brochure() {
                 {[
                   ["システム形態", "クラウド型 SaaS（Webブラウザからアクセス）"],
                   ["動作環境", "Google Chrome / Safari / Firefox / Edge（最新版）"],
-                  ["データ保護", "AES-256-GCM暗号化、OAuth 2.0認証"],
-                  ["認証方式", "Google / GitHub / Apple / メール認証に対応"],
+                  ["データ保護", "AES-256-GCM暗号化、bcryptパスワードハッシュ化"],
+                  ["認証方式", "メール/パスワード認証（セッション管理）"],
                   ["同期間隔", "15分間隔の自動同期（手動同期も可能）"],
                   ["マルチテナント", "組織単位でデータ完全分離"],
-                  ["API連携", "各ECプラットフォーム公式APIを使用"],
+                  ["異常検知", "統計的エンジン（MAD/robust_z）+ ルールベース"],
+                  ["API連携", "各ECプラットフォーム公式API / 公開REST API v1"],
+                  ["通知連携", "Webhook（HMAC-SHA256署名付き）"],
                   ["決済システム", "Stripe（プラグイン課金用）"],
                 ].map(([key, value], i) => (
                   <tr key={i} className={i % 2 === 0 ? "bg-gray-50" : ""}>
@@ -265,10 +300,10 @@ export default function Brochure() {
           <p className="text-sm text-gray-500 mb-4 ml-4">安心してご利用いただけるセキュリティ体制</p>
           <div className="grid grid-cols-2 gap-3">
             {[
-              { title: "データ暗号化", desc: "API認証情報をAES-256-GCM方式で暗号化保存。通信はすべてHTTPS/TLSで保護。" },
-              { title: "認証・認可", desc: "OAuth 2.0ベースの認証。ロールベースのアクセス制御で操作権限を厳密に管理。" },
+              { title: "データ暗号化", desc: "API認証情報をAES-256-GCM方式で暗号化保存。パスワードはbcryptハッシュ化。通信はすべてHTTPS/TLSで保護。" },
+              { title: "認証・認可", desc: "メール/パスワードによるセキュアな認証。ロールベースのアクセス制御で操作権限を厳密に管理。" },
               { title: "データ分離", desc: "マルチテナント設計により組織ごとにデータを完全分離。他組織のデータにはアクセス不可。" },
-              { title: "監査ログ", desc: "すべての同期処理・操作履歴を記録。問題発生時の原因追跡と内部統制に対応。" },
+              { title: "Webhook署名", desc: "HMAC-SHA256による改ざん防止。APIキーはSHA-256ハッシュ化保存。レート制限で不正アクセスを防止。" },
             ].map((item, i) => (
               <div key={i} className="border rounded-md p-3">
                 <div className="flex items-center gap-2 mb-1">
@@ -286,7 +321,7 @@ export default function Brochure() {
             <ShoppingBag className="h-8 w-8 text-blue-600" />
             <span className="text-2xl font-bold">ESCMS</span>
           </div>
-          <p className="text-sm text-gray-500 mb-4">EC受注一元管理システム</p>
+          <p className="text-sm text-gray-500 mb-4">EC受注一元管理システム - ECデータOS</p>
           <div className="text-sm text-gray-600 space-y-1">
             <p>お問い合わせ・資料請求はお気軽にご連絡ください</p>
             <p className="font-medium text-blue-600">https://escms.work/contact</p>
