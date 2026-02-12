@@ -131,7 +131,7 @@ export async function registerRoutes(
 
       // Encrypt sensitive fields before storing
       const encryptedCredentials: Record<string, string | null> = {};
-      const sensitiveFields = ["clientSecret", "refreshToken", "awsSecretAccessKey", "accessToken"];
+      const sensitiveFields = ["clientSecret", "refreshToken", "awsSecretAccessKey", "accessToken", "authToken", "apiKey", "serviceSecret", "licenseKey"];
       
       for (const [key, value] of Object.entries(credentials)) {
         if (sensitiveFields.includes(key) && typeof value === "string") {
@@ -182,7 +182,7 @@ export async function registerRoutes(
       }
 
       const decryptedCreds: Record<string, string> = {};
-      const sensitiveFields = ["clientSecret", "refreshToken", "awsSecretAccessKey", "accessToken"];
+      const sensitiveFields = ["clientSecret", "refreshToken", "awsSecretAccessKey", "accessToken", "authToken", "apiKey", "serviceSecret", "licenseKey"];
       for (const [key, value] of Object.entries(credentials)) {
         if (sensitiveFields.includes(key) && typeof value === "string") {
           decryptedCreds[key] = decryptToken(value) || value;
