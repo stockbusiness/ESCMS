@@ -31,6 +31,7 @@ import EmailTemplates from "@/pages/email-templates";
 import Analytics from "@/pages/analytics";
 import Manual from "@/pages/manual";
 import Contact from "@/pages/contact";
+import Brochure from "@/pages/brochure";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -98,6 +99,7 @@ function AppContent() {
       </Route>
       <Route path="/manual" component={Manual} />
       <Route path="/contact" component={Contact} />
+      <Route path="/brochure" component={Brochure} />
       <Route path="/company" component={Company} />
       <Route path="/privacy" component={Privacy} />
       <Route path="/terms" component={Terms} />

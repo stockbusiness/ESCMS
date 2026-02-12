@@ -2,6 +2,33 @@
 @tailwind components;
 @tailwind utilities;
 
+@media print {
+  body {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .print\:hidden {
+    display: none !important;
+  }
+  .print\:break-before-page {
+    break-before: page;
+  }
+  .print\:mt-8 {
+    margin-top: 2rem;
+  }
+  .print\:px-12 {
+    padding-left: 3rem;
+    padding-right: 3rem;
+  }
+  .print\:py-8 {
+    padding-top: 2rem;
+    padding-bottom: 2rem;
+  }
+  .print\:bg-blue-50 {
+    background-color: #eff6ff !important;
+  }
+}
+
 /* LIGHT MODE */
 :root {
   --button-outline: rgba(0,0,0, .10);
