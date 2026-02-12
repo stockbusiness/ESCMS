@@ -40,10 +40,34 @@ interface SyncResult {
   errors: string[];
 }
 
+export const comingSoonPlatformNames: Record<string, string> = {
+  rakuten: "楽天市場",
+  yahoo_shopping: "Yahoo!ショッピング",
+  au_pay: "au PAY マーケット",
+  mercari_shops: "メルカリShops",
+  base: "BASE",
+  stores_jp: "STORES",
+  color_me: "カラーミーショップ",
+  makeshop: "MakeShop",
+  futureshop: "futureshop",
+  qoo10: "Qoo10",
+  ebay: "eBay",
+  etsy: "Etsy",
+};
+
 export async function syncStoreOrders(store: StoreWithConnection): Promise<SyncResult> {
+  const comingSoonName = comingSoonPlatformNames[store.platform];
+  if (comingSoonName) {
+    return {
+      success: false,
+      ordersCount: 0,
+      newOrdersCount: 0,
+      errors: [`${comingSoonName}のAPI連携は現在準備中です。今後のアップデートで対応予定です。`],
+    };
+  }
+
   const credentials = store.connection?.additionalData as Record<string, string> | null;
   
-  // If no credentials configured, return an error
   if (!credentials || Object.keys(credentials).length === 0) {
     return {
       success: false,
@@ -53,7 +77,6 @@ export async function syncStoreOrders(store: StoreWithConnection): Promise<SyncR
     };
   }
   
-  // Validate required credentials for the platform
   if (!hasValidCredentials(store.platform as PlatformType, credentials)) {
     return {
       success: false,
@@ -63,7 +86,6 @@ export async function syncStoreOrders(store: StoreWithConnection): Promise<SyncR
     };
   }
 
-  // Decrypt sensitive credentials
   const decryptedCreds = decryptCredentials(credentials);
 
   try {
@@ -73,14 +95,6 @@ export async function syncStoreOrders(store: StoreWithConnection): Promise<SyncR
       return await syncShopifyOrders(store, decryptedCreds);
     } else if (store.platform === "wix") {
       return await syncWixOrders(store, decryptedCreds);
-    } else if (store.platform === "rakuten" || store.platform === "yahoo_shopping") {
-      const platformName = store.platform === "rakuten" ? "楽天市場" : "Yahoo!ショッピング";
-      return {
-        success: false,
-        ordersCount: 0,
-        newOrdersCount: 0,
-        errors: [`${platformName}のAPI連携は現在準備中です。今後のアップデートで対応予定です。`],
-      };
     }
     
     return { success: false, ordersCount: 0, newOrdersCount: 0, errors: ["Unknown platform"] };

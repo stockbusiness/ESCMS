@@ -33,6 +33,16 @@ export function getPlatformLabel(platform: string): string {
     wix: "WIX",
     rakuten: "楽天市場",
     yahoo_shopping: "Yahoo!ショッピング",
+    au_pay: "au PAY マーケット",
+    mercari_shops: "メルカリShops",
+    base: "BASE",
+    stores_jp: "STORES",
+    color_me: "カラーミーショップ",
+    makeshop: "MakeShop",
+    futureshop: "futureshop",
+    qoo10: "Qoo10",
+    ebay: "eBay",
+    etsy: "Etsy",
   };
   return labels[platform] || platform;
 }

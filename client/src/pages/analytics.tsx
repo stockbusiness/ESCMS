@@ -41,6 +41,18 @@ const platformColors: Record<string, string> = {
   amazon_us: "hsl(var(--chart-2))",
   shopify: "hsl(var(--chart-3))",
   wix: "hsl(var(--chart-4))",
+  rakuten: "hsl(var(--chart-5))",
+  yahoo_shopping: "#FF9900",
+  au_pay: "#E85298",
+  mercari_shops: "#FF0211",
+  base: "#FFD400",
+  stores_jp: "#1DA1F2",
+  color_me: "#E91E63",
+  makeshop: "#4A148C",
+  futureshop: "#00ACC1",
+  qoo10: "#E53935",
+  ebay: "#0064D2",
+  etsy: "#F56400",
 };
 
 const platformLabels: Record<string, string> = {
@@ -48,6 +60,18 @@ const platformLabels: Record<string, string> = {
   amazon_us: "Amazon US",
   shopify: "Shopify",
   wix: "WIX",
+  rakuten: "楽天市場",
+  yahoo_shopping: "Yahoo!ショッピング",
+  au_pay: "au PAY マーケット",
+  mercari_shops: "メルカリShops",
+  base: "BASE",
+  stores_jp: "STORES",
+  color_me: "カラーミーショップ",
+  makeshop: "MakeShop",
+  futureshop: "futureshop",
+  qoo10: "Qoo10",
+  ebay: "eBay",
+  etsy: "Etsy",
 };
 
 const formatCurrency = (value: string | number) => {

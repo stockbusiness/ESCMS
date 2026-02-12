@@ -74,6 +74,8 @@ export function StoreSettingsDialog({ store, open, onOpenChange }: StoreSettings
   const isAmazon = store.platform === "amazon_jp" || store.platform === "amazon_us";
   const isShopify = store.platform === "shopify";
   const isWix = store.platform === "wix";
+  const comingSoonPlatforms = ["rakuten", "yahoo_shopping", "au_pay", "mercari_shops", "base", "stores_jp", "color_me", "makeshop", "futureshop", "qoo10", "ebay", "etsy"];
+  const isComingSoon = comingSoonPlatforms.includes(store.platform);
 
   const existingCredentials = store.connection?.additionalData as Record<string, string> | null;
 
@@ -138,6 +140,7 @@ export function StoreSettingsDialog({ store, open, onOpenChange }: StoreSettings
             {isAmazon && "Amazon SP-APIの認証情報を設定してください"}
             {isShopify && "Shopify Admin APIの認証情報を設定してください"}
             {isWix && "WIX eCommerce APIの認証情報を設定してください"}
+            {isComingSoon && "このプラットフォームのAPI連携は現在準備中です"}
           </DialogDescription>
         </DialogHeader>
 
@@ -181,6 +184,18 @@ export function StoreSettingsDialog({ store, open, onOpenChange }: StoreSettings
             isSubmitting={updateCredentialsMutation.isPending}
             isTesting={testConnectionMutation.isPending}
           />
+        )}
+
+        {isComingSoon && (
+          <div className="flex flex-col items-center gap-4 py-8" data-testid="coming-soon-settings">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
+              <AlertCircle className="h-8 w-8 text-muted-foreground" />
+            </div>
+            <p className="text-lg font-medium text-center">API連携準備中</p>
+            <p className="text-sm text-muted-foreground text-center">
+              このプラットフォームのAPI連携機能は現在開発中です。今後のアップデートで対応予定です。
+            </p>
+          </div>
         )}
       </DialogContent>
     </Dialog>

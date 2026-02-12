@@ -38,6 +38,7 @@ import { SiAmazon, SiShopify } from "react-icons/si";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { StoreWithConnection, PlatformType } from "@shared/schema";
+import { getPlatformLabel } from "@/lib/format";
 
 interface ConnectionWizardProps {
   store: StoreWithConnection;
@@ -51,6 +52,8 @@ export function ConnectionWizard({ store, open, onOpenChange }: ConnectionWizard
   const isAmazon = store.platform === "amazon_jp" || store.platform === "amazon_us";
   const isShopify = store.platform === "shopify";
   const isWix = store.platform === "wix";
+  const comingSoonPlatforms = ["rakuten", "yahoo_shopping", "au_pay", "mercari_shops", "base", "stores_jp", "color_me", "makeshop", "futureshop", "qoo10", "ebay", "etsy"];
+  const isComingSoon = comingSoonPlatforms.includes(store.platform);
 
   if (isAmazon) {
     return <AmazonWizard store={store} open={open} onOpenChange={onOpenChange} />;
@@ -61,8 +64,39 @@ export function ConnectionWizard({ store, open, onOpenChange }: ConnectionWizard
   if (isWix) {
     return <WixWizard store={store} open={open} onOpenChange={onOpenChange} />;
   }
+  if (isComingSoon) {
+    return <ComingSoonWizard store={store} open={open} onOpenChange={onOpenChange} />;
+  }
 
   return null;
+}
+
+function ComingSoonWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
+  const platformName = getPlatformLabel(store.platform);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md" data-testid="dialog-coming-soon-wizard">
+        <DialogHeader>
+          <DialogTitle>{platformName} 接続設定</DialogTitle>
+          <DialogDescription>
+            {platformName}との連携設定
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col items-center gap-4 py-8">
+          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
+            <AlertCircle className="h-8 w-8 text-muted-foreground" />
+          </div>
+          <p className="text-lg font-medium text-center">準備中</p>
+          <p className="text-sm text-muted-foreground text-center">
+            {platformName}のAPI連携機能は現在開発中です。今後のアップデートで対応予定です。
+          </p>
+          <Button variant="outline" onClick={() => onOpenChange(false)} data-testid="button-coming-soon-close">
+            閉じる
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 const shopifyStep1Schema = z.object({

@@ -108,13 +108,26 @@ The system supports multi-tenant operation with role-based access:
 ### Database
 - PostgreSQL (required, configured via `DATABASE_URL` environment variable)
 
-### E-Commerce Platforms (Integration Ready)
+### E-Commerce Platforms (16 Platforms)
+**API連携済み:**
 - Amazon JP (SP-API)
 - Amazon US (SP-API)  
 - Shopify (Admin API)
 - WIX (eCommerce API)
-- 楽天市場 (準備中)
-- Yahoo!ショッピング (準備中)
+
+**準備中（UI・設定画面対応済み、API連携開発中）:**
+- 楽天市場
+- Yahoo!ショッピング
+- au PAY マーケット
+- メルカリShops
+- BASE
+- STORES
+- カラーミーショップ
+- MakeShop
+- futureshop
+- Qoo10
+- eBay
+- Etsy
 
 ### Environment Variables
 - `DATABASE_URL`: PostgreSQL connection string (required)

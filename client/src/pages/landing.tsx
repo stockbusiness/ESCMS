@@ -27,14 +27,26 @@ export default function Landing() {
     { icon: SiAmazon, name: "Amazon JP", color: "text-orange-500" },
     { icon: SiAmazon, name: "Amazon US", color: "text-orange-500" },
     { icon: SiShopify, name: "Shopify", color: "text-green-500" },
-    { icon: SiWix, name: "WIX", color: "text-blue-500" }
+    { icon: SiWix, name: "WIX", color: "text-blue-500" },
+    { icon: ShoppingBag, name: "楽天市場", color: "text-red-500" },
+    { icon: ShoppingBag, name: "Yahoo!ショッピング", color: "text-yellow-600" },
+    { icon: ShoppingBag, name: "au PAY マーケット", color: "text-orange-600" },
+    { icon: ShoppingBag, name: "メルカリShops", color: "text-red-500" },
+    { icon: ShoppingBag, name: "BASE", color: "text-yellow-500" },
+    { icon: ShoppingBag, name: "STORES", color: "text-emerald-500" },
+    { icon: ShoppingBag, name: "カラーミーショップ", color: "text-pink-500" },
+    { icon: ShoppingBag, name: "MakeShop", color: "text-indigo-600" },
+    { icon: ShoppingBag, name: "futureshop", color: "text-cyan-500" },
+    { icon: ShoppingBag, name: "Qoo10", color: "text-rose-500" },
+    { icon: ShoppingBag, name: "eBay", color: "text-blue-600" },
+    { icon: ShoppingBag, name: "Etsy", color: "text-orange-500" },
   ];
 
   const coreFeatures = [
     {
       icon: ShoppingBag,
       title: "マルチチャネル受注管理",
-      description: "Amazon JP・US、Shopify、WIXの注文を一つの画面で一元管理。プラットフォームごとの管理画面を行き来する必要がなくなります。"
+      description: "Amazon、Shopify、楽天市場、Yahoo!ショッピング、BASE、メルカリShopsなど16以上のECプラットフォームの注文を一つの画面で一元管理。"
     },
     {
       icon: RefreshCw,
@@ -138,7 +150,7 @@ export default function Landing() {
                 <span className="text-primary">一元管理</span>
               </h1>
               <p className="text-lg md:text-xl text-muted-foreground mb-4 leading-relaxed">
-                Amazon、Shopify、WIXなど複数のECプラットフォームの受注を
+                Amazon、楽天市場、Shopifyなど16以上のECプラットフォームの受注を
                 一つのダッシュボードで効率的に管理できます
               </p>
               <p className="text-sm text-muted-foreground mb-8">
@@ -159,11 +171,11 @@ export default function Landing() {
         <section id="platforms" className="py-16 border-y bg-muted/30">
           <div className="container mx-auto px-4">
             <p className="text-center text-sm text-muted-foreground mb-8">対応プラットフォーム</p>
-            <div className="flex flex-wrap justify-center items-center gap-8 md:gap-16">
+            <div className="flex flex-wrap justify-center items-center gap-4 md:gap-8">
               {platforms.map((platform) => (
                 <div key={platform.name} className="flex items-center gap-2" data-testid={`platform-${platform.name.replace(/\s/g, '-').toLowerCase()}`}>
-                  <platform.icon className={`h-8 w-8 ${platform.color}`} />
-                  <span className="font-medium">{platform.name}</span>
+                  <platform.icon className={`h-6 w-6 ${platform.color}`} />
+                  <span className="text-sm font-medium">{platform.name}</span>
                 </div>
               ))}
             </div>

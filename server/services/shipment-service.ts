@@ -16,9 +16,15 @@ export async function confirmShipmentToExternalPlatform(
   store: StoreWithConnection,
   shipment: Shipment
 ): Promise<ShipmentConfirmationResult> {
+  if (comingSoonPlatforms.includes(store.platform)) {
+    return {
+      success: false,
+      error: `このプラットフォームのAPI連携は現在準備中のため、出荷情報の外部連携はスキップされました。`,
+    };
+  }
+
   const credentials = store.connection?.additionalData as Record<string, string> | null;
   
-  // If no real credentials, return error - credentials are required for production
   if (!credentials || !hasValidCredentials(store.platform as PlatformType, credentials)) {
     console.log("No valid credentials for external shipment confirmation");
     return { 
@@ -65,6 +71,8 @@ function hasValidCredentials(platform: PlatformType, credentials: Record<string,
   }
   return false;
 }
+
+const comingSoonPlatforms = ["rakuten", "yahoo_shopping", "au_pay", "mercari_shops", "base", "stores_jp", "color_me", "makeshop", "futureshop", "qoo10", "ebay", "etsy"];
 
 function decryptCredentials(credentials: Record<string, string>): Record<string, string> {
   const sensitiveFields = ["clientSecret", "refreshToken", "awsSecretAccessKey", "accessToken"];

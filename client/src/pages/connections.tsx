@@ -87,11 +87,71 @@ const platformInfo = {
     color: "text-yellow-600",
     description: "Yahoo!ショッピング ストア（準備中）",
   },
+  au_pay: {
+    name: "au PAY マーケット",
+    icon: Store,
+    color: "text-orange-600",
+    description: "au PAY マーケット（準備中）",
+  },
+  mercari_shops: {
+    name: "メルカリShops",
+    icon: Store,
+    color: "text-red-500",
+    description: "メルカリShops ストア（準備中）",
+  },
+  base: {
+    name: "BASE",
+    icon: Store,
+    color: "text-yellow-500",
+    description: "BASEネットショップ（準備中）",
+  },
+  stores_jp: {
+    name: "STORES",
+    icon: Store,
+    color: "text-emerald-500",
+    description: "STORESネットショップ（準備中）",
+  },
+  color_me: {
+    name: "カラーミーショップ",
+    icon: Store,
+    color: "text-pink-500",
+    description: "カラーミーショップ（準備中）",
+  },
+  makeshop: {
+    name: "MakeShop",
+    icon: Store,
+    color: "text-indigo-600",
+    description: "MakeShopストア（準備中）",
+  },
+  futureshop: {
+    name: "futureshop",
+    icon: Store,
+    color: "text-cyan-500",
+    description: "futureshopストア（準備中）",
+  },
+  qoo10: {
+    name: "Qoo10",
+    icon: Store,
+    color: "text-rose-500",
+    description: "Qoo10マーケットプレイス（準備中）",
+  },
+  ebay: {
+    name: "eBay",
+    icon: Store,
+    color: "text-blue-600",
+    description: "eBayマーケットプレイス（準備中）",
+  },
+  etsy: {
+    name: "Etsy",
+    icon: Store,
+    color: "text-orange-500",
+    description: "Etsyマーケットプレイス（準備中）",
+  },
 };
 
 const addStoreSchema = z.object({
   name: z.string().min(1, "店舗名を入力してください"),
-  platform: z.enum(["amazon_jp", "amazon_us", "shopify", "wix", "rakuten", "yahoo_shopping"], {
+  platform: z.enum(["amazon_jp", "amazon_us", "shopify", "wix", "rakuten", "yahoo_shopping", "au_pay", "mercari_shops", "base", "stores_jp", "color_me", "makeshop", "futureshop", "qoo10", "ebay", "etsy"], {
     required_error: "プラットフォームを選択してください",
   }),
 });
