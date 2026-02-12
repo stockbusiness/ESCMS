@@ -46,6 +46,12 @@ import {
   type DependencyMetric, type InsertDependencyMetric,
   type Alert, type InsertAlert,
   type AlertSeverity, type AlertStatus,
+  dailyInventoryData, madCache, engineConfig, insights,
+  type DailyInventoryData, type InsertDailyInventoryData,
+  type MadCache, type InsertMadCache,
+  type EngineConfig, type InsertEngineConfig,
+  type Insight, type InsertInsight,
+  type InsightSeverity, type InsightStatus,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, sql, gte, lte, count, sum, avg, inArray, isNull, or, ilike } from "drizzle-orm";
@@ -290,6 +296,33 @@ export interface IStorage {
   getActiveAlertsByType(organizationId: string, type: string): Promise<Alert[]>;
   resolveAlertsByType(organizationId: string, type: string): Promise<number>;
   getAlertStats(organizationId: string): Promise<{ active: number; warning: number; critical: number }>;
+
+  // v2.2 Daily Inventory Data
+  getDailyInventoryData(organizationId: string, productId: string, storeId: string | null, dateFrom: Date, dateTo: Date): Promise<DailyInventoryData[]>;
+  createDailyInventoryData(data: InsertDailyInventoryData): Promise<DailyInventoryData>;
+  bulkCreateDailyInventoryData(data: InsertDailyInventoryData[]): Promise<number>;
+  getInStockDays(organizationId: string, productId: string, storeId: string | null, dateFrom: Date, dateTo: Date): Promise<number>;
+
+  // v2.2 MAD Cache
+  getMadCache(organizationId: string, productId: string, storeId: string | null, metricType: string, days?: number): Promise<MadCache[]>;
+  upsertMadCache(data: InsertMadCache): Promise<MadCache>;
+
+  // v2.2 Engine Config
+  getEngineConfig(organizationId: string): Promise<EngineConfig[]>;
+  getEngineConfigValue(organizationId: string, paramKey: string): Promise<string | undefined>;
+  setEngineConfig(organizationId: string, paramKey: string, paramValue: string, description?: string): Promise<EngineConfig>;
+
+  // v2.2 Insights
+  getInsights(organizationId: string, filters?: { severity?: string; status?: string; ruleType?: string; productId?: string }): Promise<Insight[]>;
+  getInsight(id: string): Promise<Insight | undefined>;
+  createInsight(insight: InsertInsight): Promise<Insight>;
+  updateInsightStatus(id: string, status: InsightStatus, userId?: string): Promise<Insight | undefined>;
+  suppressInsight(id: string, until: Date): Promise<Insight | undefined>;
+  getActiveInsightsByRule(organizationId: string, ruleType: string, productId?: string): Promise<Insight[]>;
+  resolveInsightsByRule(organizationId: string, ruleType: string, productId?: string): Promise<number>;
+  getInsightStats(organizationId: string): Promise<{ active: number; warning: number; critical: number; suppressed: number; avgConfidence: number }>;
+  getCategorySalesMedian(organizationId: string, category: string): Promise<number>;
+  getTenantSalesMedian(organizationId: string): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2294,6 +2327,194 @@ export class DatabaseStorage implements IStorage {
       warning: activeAlerts.filter(a => a.severity === 'warning').length,
       critical: activeAlerts.filter(a => a.severity === 'critical').length,
     };
+  }
+
+  // ===== v2.2 Daily Inventory Data =====
+  async getDailyInventoryData(organizationId: string, productId: string, storeId: string | null, dateFrom: Date, dateTo: Date): Promise<DailyInventoryData[]> {
+    let conditions = [
+      eq(dailyInventoryData.organizationId, organizationId),
+      eq(dailyInventoryData.productId, productId),
+      gte(dailyInventoryData.date, dateFrom),
+      lte(dailyInventoryData.date, dateTo),
+    ];
+    if (storeId) {
+      conditions.push(eq(dailyInventoryData.storeId, storeId));
+    }
+    return db.select().from(dailyInventoryData).where(and(...conditions)).orderBy(asc(dailyInventoryData.date));
+  }
+
+  async createDailyInventoryData(data: InsertDailyInventoryData): Promise<DailyInventoryData> {
+    const [result] = await db.insert(dailyInventoryData).values(data).returning();
+    return result;
+  }
+
+  async bulkCreateDailyInventoryData(data: InsertDailyInventoryData[]): Promise<number> {
+    if (data.length === 0) return 0;
+    await db.insert(dailyInventoryData).values(data);
+    return data.length;
+  }
+
+  async getInStockDays(organizationId: string, productId: string, storeId: string | null, dateFrom: Date, dateTo: Date): Promise<number> {
+    let conditions = [
+      eq(dailyInventoryData.organizationId, organizationId),
+      eq(dailyInventoryData.productId, productId),
+      eq(dailyInventoryData.isInStock, true),
+      gte(dailyInventoryData.date, dateFrom),
+      lte(dailyInventoryData.date, dateTo),
+    ];
+    if (storeId) {
+      conditions.push(eq(dailyInventoryData.storeId, storeId));
+    }
+    const result = await db.select({ count: count() }).from(dailyInventoryData).where(and(...conditions));
+    return result[0]?.count || 0;
+  }
+
+  // ===== v2.2 MAD Cache =====
+  async getMadCache(organizationId: string, productId: string, storeId: string | null, metricType: string, days: number = 90): Promise<MadCache[]> {
+    const dateFrom = new Date();
+    dateFrom.setDate(dateFrom.getDate() - days);
+    let conditions = [
+      eq(madCache.organizationId, organizationId),
+      eq(madCache.productId, productId),
+      eq(madCache.metricType, metricType),
+      gte(madCache.date, dateFrom),
+    ];
+    if (storeId) {
+      conditions.push(eq(madCache.storeId, storeId));
+    }
+    return db.select().from(madCache).where(and(...conditions)).orderBy(desc(madCache.date));
+  }
+
+  async upsertMadCache(data: InsertMadCache): Promise<MadCache> {
+    const [result] = await db.insert(madCache).values(data).returning();
+    return result;
+  }
+
+  // ===== v2.2 Engine Config =====
+  async getEngineConfig(organizationId: string): Promise<EngineConfig[]> {
+    return db.select().from(engineConfig).where(eq(engineConfig.organizationId, organizationId));
+  }
+
+  async getEngineConfigValue(organizationId: string, paramKey: string): Promise<string | undefined> {
+    const result = await db.select().from(engineConfig).where(
+      and(eq(engineConfig.organizationId, organizationId), eq(engineConfig.paramKey, paramKey))
+    );
+    return result[0]?.paramValue;
+  }
+
+  async setEngineConfig(organizationId: string, paramKey: string, paramValue: string, description?: string): Promise<EngineConfig> {
+    const existing = await db.select().from(engineConfig).where(
+      and(eq(engineConfig.organizationId, organizationId), eq(engineConfig.paramKey, paramKey))
+    );
+    if (existing.length > 0) {
+      const [updated] = await db.update(engineConfig)
+        .set({ paramValue, description: description || existing[0].description, updatedAt: new Date() })
+        .where(eq(engineConfig.id, existing[0].id))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(engineConfig).values({
+      organizationId, paramKey, paramValue, description,
+    }).returning();
+    return created;
+  }
+
+  // ===== v2.2 Insights =====
+  async getInsights(organizationId: string, filters?: { severity?: string; status?: string; ruleType?: string; productId?: string }): Promise<Insight[]> {
+    let conditions = [eq(insights.organizationId, organizationId)];
+    if (filters?.severity) conditions.push(eq(insights.severity, filters.severity as InsightSeverity));
+    if (filters?.status) conditions.push(eq(insights.status, filters.status as InsightStatus));
+    if (filters?.ruleType) conditions.push(eq(insights.ruleType, filters.ruleType));
+    if (filters?.productId) conditions.push(eq(insights.productId, filters.productId));
+    return db.select().from(insights).where(and(...conditions)).orderBy(desc(insights.createdAt));
+  }
+
+  async getInsight(id: string): Promise<Insight | undefined> {
+    const result = await db.select().from(insights).where(eq(insights.id, id));
+    return result[0];
+  }
+
+  async createInsight(insight: InsertInsight): Promise<Insight> {
+    const [result] = await db.insert(insights).values(insight).returning();
+    return result;
+  }
+
+  async updateInsightStatus(id: string, status: InsightStatus, userId?: string): Promise<Insight | undefined> {
+    const updates: any = { status };
+    if (status === 'acknowledged') {
+      updates.acknowledgedAt = new Date();
+      updates.acknowledgedBy = userId || null;
+    } else if (status === 'resolved') {
+      updates.resolvedAt = new Date();
+      updates.resolvedBy = userId || null;
+    }
+    const [result] = await db.update(insights).set(updates).where(eq(insights.id, id)).returning();
+    return result;
+  }
+
+  async suppressInsight(id: string, until: Date): Promise<Insight | undefined> {
+    const [result] = await db.update(insights)
+      .set({ status: 'suppressed' as InsightStatus, suppressedUntil: until })
+      .where(eq(insights.id, id)).returning();
+    return result;
+  }
+
+  async getActiveInsightsByRule(organizationId: string, ruleType: string, productId?: string): Promise<Insight[]> {
+    let conditions = [
+      eq(insights.organizationId, organizationId),
+      eq(insights.ruleType, ruleType),
+      eq(insights.status, 'active' as InsightStatus),
+    ];
+    if (productId) conditions.push(eq(insights.productId, productId));
+    return db.select().from(insights).where(and(...conditions));
+  }
+
+  async resolveInsightsByRule(organizationId: string, ruleType: string, productId?: string): Promise<number> {
+    let conditions = [
+      eq(insights.organizationId, organizationId),
+      eq(insights.ruleType, ruleType),
+      eq(insights.status, 'active' as InsightStatus),
+    ];
+    if (productId) conditions.push(eq(insights.productId, productId));
+    const result = await db.update(insights)
+      .set({ status: 'resolved' as InsightStatus, resolvedAt: new Date() })
+      .where(and(...conditions)).returning();
+    return result.length;
+  }
+
+  async getInsightStats(organizationId: string): Promise<{ active: number; warning: number; critical: number; suppressed: number; avgConfidence: number }> {
+    const allInsights = await db.select().from(insights).where(eq(insights.organizationId, organizationId));
+    const active = allInsights.filter(i => i.status === 'active').length;
+    const warning = allInsights.filter(i => i.severity === 'warning' && i.status === 'active').length;
+    const critical = allInsights.filter(i => i.severity === 'critical' && i.status === 'active').length;
+    const suppressed = allInsights.filter(i => i.status === 'suppressed').length;
+    const activeInsights = allInsights.filter(i => i.status === 'active');
+    const avgConfidence = activeInsights.length > 0 ? activeInsights.reduce((sum, i) => sum + i.confidence, 0) / activeInsights.length : 0;
+    return { active, warning, critical, suppressed, avgConfidence: Math.round(avgConfidence) };
+  }
+
+  async getCategorySalesMedian(organizationId: string, category: string): Promise<number> {
+    const result = await db.execute(sql`
+      SELECT COALESCE(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY did.quantity_sold), 0) as median_sales
+      FROM daily_inventory_data did
+      JOIN products p ON did."product_id" = p.id
+      WHERE did."organization_id" = ${organizationId}
+      AND p.category = ${category}
+      AND did.date >= NOW() - interval '30 days'
+      AND did.is_in_stock = true
+    `);
+    return parseFloat((result.rows[0] as any)?.median_sales || '0');
+  }
+
+  async getTenantSalesMedian(organizationId: string): Promise<number> {
+    const result = await db.execute(sql`
+      SELECT COALESCE(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY quantity_sold), 0) as median_sales
+      FROM daily_inventory_data
+      WHERE "organization_id" = ${organizationId}
+      AND date >= NOW() - interval '30 days'
+      AND is_in_stock = true
+    `);
+    return parseFloat((result.rows[0] as any)?.median_sales || '0');
   }
 }
 

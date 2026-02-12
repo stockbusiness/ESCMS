@@ -38,6 +38,8 @@ import Brochure from "@/pages/brochure";
 import Alerts from "@/pages/alerts";
 import DependencyAnalysis from "@/pages/dependency-analysis";
 import Webhooks from "@/pages/webhooks";
+import Insights from "@/pages/insights";
+import EngineConfig from "@/pages/engine-config";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -64,6 +66,8 @@ function Router() {
       <Route path="/alerts" component={Alerts} />
       <Route path="/dependency-analysis" component={DependencyAnalysis} />
       <Route path="/webhooks" component={Webhooks} />
+      <Route path="/insights" component={Insights} />
+      <Route path="/engine-config" component={EngineConfig} />
       <Route component={NotFound} />
     </Switch>
   );

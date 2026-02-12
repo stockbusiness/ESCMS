@@ -759,6 +759,77 @@ export const alerts = pgTable("alerts", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+// ===== v2.2 判断エンジン テーブル =====
+
+// 在庫需要異常検知 - 日次在庫・販売データ
+export const dailyInventoryData = pgTable("daily_inventory_data", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  productId: varchar("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  storeId: varchar("store_id").references(() => stores.id, { onDelete: "set null" }),
+  date: timestamp("date").notNull(),
+  quantitySold: integer("quantity_sold").notNull().default(0),
+  quantityInStock: integer("quantity_in_stock").notNull().default(0),
+  isInStock: boolean("is_in_stock").notNull().default(true),
+  dayOfWeek: integer("day_of_week").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// MADキャッシュ - 事前計算済みMAD値
+export const madCache = pgTable("mad_cache", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  productId: varchar("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  storeId: varchar("store_id").references(() => stores.id, { onDelete: "set null" }),
+  metricType: text("metric_type").notNull(),
+  date: timestamp("date").notNull(),
+  madValue: decimal("mad_value", { precision: 12, scale: 6 }).notNull(),
+  medianValue: decimal("median_value", { precision: 12, scale: 6 }).notNull(),
+  sampleSize: integer("sample_size").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// エンジン設定 - テナント別パラメータ
+export const engineConfig = pgTable("engine_config", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  paramKey: text("param_key").notNull(),
+  paramValue: text("param_value").notNull(),
+  description: text("description"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// INSIGHT結果
+export const insightSeverities = ["info", "warning", "critical"] as const;
+export type InsightSeverity = typeof insightSeverities[number];
+
+export const insightStatuses = ["active", "acknowledged", "resolved", "suppressed"] as const;
+export type InsightStatus = typeof insightStatuses[number];
+
+export const insights = pgTable("insights", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  productId: varchar("product_id").references(() => products.id, { onDelete: "cascade" }),
+  storeId: varchar("store_id").references(() => stores.id, { onDelete: "set null" }),
+  ruleType: text("rule_type").notNull(),
+  severity: text("severity").notNull().$type<InsightSeverity>().default("warning"),
+  status: text("status").notNull().$type<InsightStatus>().default("active"),
+  title: text("title").notNull(),
+  description: text("description"),
+  confidence: integer("confidence").notNull().default(100),
+  robustZ: decimal("robust_z", { precision: 10, scale: 4 }),
+  baselineAvg: decimal("baseline_avg", { precision: 12, scale: 4 }),
+  currentValue: decimal("current_value", { precision: 12, scale: 4 }),
+  evidence: jsonb("evidence"),
+  metrics: jsonb("metrics"),
+  acknowledgedAt: timestamp("acknowledged_at"),
+  acknowledgedBy: varchar("acknowledged_by"),
+  resolvedAt: timestamp("resolved_at"),
+  resolvedBy: varchar("resolved_by"),
+  suppressedUntil: timestamp("suppressed_until"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 // Insert Schemas for new OS tables
 export const insertInventorySnapshotSchema = createInsertSchema(inventorySnapshots).omit({ id: true, createdAt: true });
 export const insertInventoryStockoutSchema = createInsertSchema(inventoryStockouts).omit({ id: true });
@@ -766,6 +837,22 @@ export const insertWebhookSubscriptionSchema = createInsertSchema(webhookSubscri
 export const insertWebhookDeliverySchema = createInsertSchema(webhookDeliveries).omit({ id: true, createdAt: true });
 export const insertDependencyMetricsSchema = createInsertSchema(dependencyMetrics).omit({ id: true, createdAt: true });
 export const insertAlertSchema = createInsertSchema(alerts).omit({ id: true, createdAt: true, acknowledgedAt: true, acknowledgedBy: true, resolvedAt: true, resolvedBy: true });
+
+// v2.2 Insert Schemas
+export const insertDailyInventoryDataSchema = createInsertSchema(dailyInventoryData).omit({ id: true, createdAt: true });
+export const insertMadCacheSchema = createInsertSchema(madCache).omit({ id: true, createdAt: true });
+export const insertEngineConfigSchema = createInsertSchema(engineConfig).omit({ id: true, updatedAt: true });
+export const insertInsightSchema = createInsertSchema(insights).omit({ id: true, createdAt: true, acknowledgedAt: true, acknowledgedBy: true, resolvedAt: true, resolvedBy: true, suppressedUntil: true });
+
+// v2.2 Types
+export type DailyInventoryData = typeof dailyInventoryData.$inferSelect;
+export type InsertDailyInventoryData = z.infer<typeof insertDailyInventoryDataSchema>;
+export type MadCache = typeof madCache.$inferSelect;
+export type InsertMadCache = z.infer<typeof insertMadCacheSchema>;
+export type EngineConfig = typeof engineConfig.$inferSelect;
+export type InsertEngineConfig = z.infer<typeof insertEngineConfigSchema>;
+export type Insight = typeof insights.$inferSelect;
+export type InsertInsight = z.infer<typeof insertInsightSchema>;
 
 // Extended types for frontend
 export type OrderWithItems = Order & {

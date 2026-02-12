@@ -19,6 +19,8 @@ import {
   Bell,
   GitBranch,
   Webhook,
+  Brain,
+  Settings2,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -48,6 +50,7 @@ const mainMenuItems = [
   { title: "アラート", url: "/alerts", icon: Bell, pluginId: null },
   { title: "依存度分析", url: "/dependency-analysis", icon: GitBranch, pluginId: "advanced_analytics" },
   { title: "Webhook管理", url: "/webhooks", icon: Webhook, pluginId: null },
+  { title: "INSIGHT", url: "/insights", icon: Brain, pluginId: null },
 ];
 
 const settingsMenuItems = [
@@ -56,6 +59,7 @@ const settingsMenuItems = [
   { title: "プラグイン設定", url: "/plugin-settings", icon: Puzzle, pluginId: null },
   { title: "APIキー管理", url: "/api-keys", icon: Key, pluginId: null },
   { title: "APIドキュメント", url: "/api-docs", icon: BookOpen, pluginId: null },
+  { title: "判断エンジン設定", url: "/engine-config", icon: Settings2, pluginId: null },
   { title: "アカウント設定", url: "/settings", icon: Settings, pluginId: null },
 ];
 
