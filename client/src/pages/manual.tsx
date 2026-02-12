@@ -1,0 +1,557 @@
+import { useState } from "react";
+import { Link } from "wouter";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { ThemeToggle } from "@/components/theme-toggle";
+import {
+  ShoppingBag,
+  Package,
+  RefreshCw,
+  Shield,
+  BarChart3,
+  FileDown,
+  Search,
+  Users,
+  ClipboardList,
+  Truck,
+  Building2,
+  LayoutDashboard,
+  Link2,
+  History,
+  Boxes,
+  Zap,
+  Mail,
+  TrendingUp,
+  CreditCard,
+  Puzzle,
+  ArrowLeft,
+  ChevronDown,
+  ChevronRight,
+  Settings,
+  BookOpen,
+  CheckCircle,
+  AlertTriangle,
+  Info,
+} from "lucide-react";
+
+type Section = {
+  id: string;
+  title: string;
+  icon: typeof ShoppingBag;
+  badge?: string;
+  content: {
+    overview: string;
+    steps?: string[];
+    tips?: string[];
+    warnings?: string[];
+  };
+};
+
+const sections: Section[] = [
+  {
+    id: "dashboard",
+    title: "ダッシュボード",
+    icon: LayoutDashboard,
+    content: {
+      overview: "ダッシュボードはログイン後に最初に表示される画面です。売上や注文の状況を一目で把握できます。",
+      steps: [
+        "ログイン後、自動的にダッシュボードが表示されます",
+        "統計カード（総受注数・未処理・出荷済み・総売上）で全体像を確認できます",
+        "売上推移チャートで過去30日間の日別売上を棒グラフで表示します",
+        "注文数推移チャートで過去30日間の注文件数を折れ線グラフで確認できます",
+        "最近の受注セクションで直近5件の注文を一覧表示します",
+        "接続済み店舗セクションで各ECプラットフォームの接続状況を確認できます"
+      ],
+      tips: [
+        "ダッシュボードのデータは自動同期により15分ごとに更新されます",
+        "統計カードをクリックすると関連ページに遷移できます"
+      ]
+    }
+  },
+  {
+    id: "orders",
+    title: "受注管理",
+    icon: ShoppingBag,
+    content: {
+      overview: "全ECプラットフォームの注文を一元的に確認・管理できます。フィルタリング、検索、一括操作に対応しています。",
+      steps: [
+        "サイドバーの「受注一覧」をクリックして受注管理画面を開きます",
+        "検索バーに注文番号や顧客名を入力して絞り込みができます",
+        "フィルターを使ってプラットフォーム・ステータス・日付範囲・金額範囲で絞り込めます",
+        "注文をクリックすると詳細画面で顧客情報、商品明細、配送情報を確認できます",
+        "チェックボックスで複数注文を選択し、一括ステータス変更が可能です",
+        "CSVエクスポートボタンで、現在の絞り込み条件に基づいたデータをダウンロードできます"
+      ],
+      tips: [
+        "ステータスは「新規」「処理中」「出荷済み」「配達完了」「キャンセル」の5段階です",
+        "フィルターの組み合わせで複雑な条件での検索も可能です",
+        "CSVエクスポートは設定中のフィルター条件がそのまま反映されます"
+      ]
+    }
+  },
+  {
+    id: "shipments",
+    title: "出荷管理",
+    icon: Truck,
+    content: {
+      overview: "出荷の登録・管理を行います。配送業者と追跡番号を登録すると、各ECプラットフォームへ自動で出荷情報が通知されます。",
+      steps: [
+        "受注詳細画面から「出荷登録」ボタンをクリックします",
+        "配送業者（ヤマト運輸、佐川急便、日本郵便など）を選択します",
+        "追跡番号を入力します",
+        "「登録」をクリックすると、出荷情報が保存され、対応するECプラットフォームに自動通知されます",
+        "受注一覧から複数注文を選択して「一括出荷登録」も可能です"
+      ],
+      tips: [
+        "出荷登録後、ECプラットフォーム側の出荷ステータスも自動更新されます（Amazon SP-API, Shopify等）",
+        "サイドバーの「出荷管理」から全出荷の一覧を確認できます"
+      ],
+      warnings: [
+        "追跡番号の入力ミスにご注意ください。一度登録した出荷情報は各プラットフォームに即時送信されます"
+      ]
+    }
+  },
+  {
+    id: "connections",
+    title: "店舗接続",
+    icon: Link2,
+    content: {
+      overview: "各ECプラットフォームとの接続設定を行います。ステップバイステップのウィザードで簡単にセットアップできます。",
+      steps: [
+        "サイドバーの「店舗接続」をクリックします",
+        "「新規接続」ボタンをクリックして接続ウィザードを起動します",
+        "プラットフォーム（Amazon JP/US、Shopify、楽天市場など16種類）を選択します",
+        "店舗名を入力し、必要なAPI認証情報（APIキー、シークレット、トークンなど）を入力します",
+        "「接続テスト」ボタンで認証情報の有効性を確認できます",
+        "テスト成功後、「保存」をクリックして接続を完了します"
+      ],
+      tips: [
+        "各プラットフォームのAPI設定マニュアル（Amazon SP-API、Shopify、WIX）はdocsフォルダに用意されています",
+        "接続テスト機能を使って、正しく認証できるか事前に確認することをお勧めします",
+        "APIキーなどの認証情報はAES-256-GCM暗号化で安全に保存されます"
+      ],
+      warnings: [
+        "APIキーやシークレットは第三者に共有しないでください",
+        "各プラットフォームの開発者アカウント登録が事前に必要です"
+      ]
+    }
+  },
+  {
+    id: "sync",
+    title: "自動同期・同期ログ",
+    icon: RefreshCw,
+    content: {
+      overview: "全店舗の注文データを15分間隔で自動同期します。同期の履歴はログとして記録され、いつでも確認できます。",
+      steps: [
+        "自動同期は接続済み店舗に対して15分ごとに自動実行されます",
+        "手動同期が必要な場合は、店舗接続画面から「同期」ボタンをクリックします",
+        "サイドバーの「同期ログ」で全同期処理の履歴を確認できます",
+        "ログには同期日時、店舗名、取得件数、成功/失敗のステータスが表示されます",
+        "エラーが発生した場合、エラー内容が詳細に記録されます"
+      ],
+      tips: [
+        "初回接続時は手動同期を実行して、正常に注文が取得されることを確認してください",
+        "エラーログが続く場合は、店舗接続の認証情報を再確認してください"
+      ]
+    }
+  },
+  {
+    id: "customers",
+    title: "顧客管理",
+    icon: Users,
+    badge: "プラグイン",
+    content: {
+      overview: "顧客情報を一元管理し、名寄せ（同一顧客の統合）、購入履歴の追跡を行います。リピーター分析に活用できます。",
+      steps: [
+        "サイドバーの「顧客管理」をクリックします（プラグイン有効化が必要）",
+        "顧客一覧から名前・メールアドレスで検索できます",
+        "顧客詳細画面で購入履歴、注文合計金額、最終注文日を確認できます",
+        "同一と思われる顧客を選択して「名寄せ」機能で統合できます"
+      ],
+      tips: [
+        "名寄せ後のデータは元に戻せないため、慎重に確認してから統合してください",
+        "ECプラットフォームごとに異なる名前で登録されている同一顧客を統合できます"
+      ]
+    }
+  },
+  {
+    id: "products",
+    title: "在庫管理",
+    icon: Boxes,
+    badge: "プラグイン",
+    content: {
+      overview: "商品マスターの管理、店舗別の在庫追跡、在庫低下アラートを提供します。SKU・JANコード管理に対応しています。",
+      steps: [
+        "サイドバーの「商品・在庫」をクリックします（プラグイン有効化が必要）",
+        "「商品追加」ボタンで新しい商品を登録します（商品名、SKU、JANコード、価格、カテゴリ）",
+        "商品ごとに店舗別の在庫数を設定できます",
+        "在庫低下閾値を設定すると、在庫が閾値を下回った場合にアラートが表示されます",
+        "在庫統計ダッシュボードで全体の在庫状況を把握できます"
+      ],
+      tips: [
+        "SKUコードを正確に設定すると、ECプラットフォーム間での在庫連携がスムーズになります",
+        "在庫低下アラートの閾値は商品ごとに個別設定できます"
+      ]
+    }
+  },
+  {
+    id: "automation",
+    title: "自動化ルール",
+    icon: Zap,
+    badge: "プラグイン",
+    content: {
+      overview: "ノーコードで条件ベースのルールを作成し、注文処理を自動化します。手動作業を大幅に削減できます。",
+      steps: [
+        "サイドバーの「自動化ルール」をクリックします（プラグイン有効化が必要）",
+        "「新規ルール作成」ボタンをクリックします",
+        "トリガーを設定します（注文作成時、ステータス変更時など）",
+        "条件を追加します（プラットフォーム、金額、ステータス、国など）",
+        "アクションを設定します（ステータス変更、メモ追加など）",
+        "「保存」をクリックしてルールを有効化します"
+      ],
+      tips: [
+        "例: 「Amazon JPで1万円以上の注文が入ったら自動的にステータスを処理中に変更」といったルールが作れます",
+        "複数の条件を組み合わせることで、より細かい自動化が可能です",
+        "ルールの一時停止・再開もワンクリックで行えます"
+      ],
+      warnings: [
+        "ルールの条件が広すぎると意図しない注文にも適用される可能性があります。テスト後に本番運用してください"
+      ]
+    }
+  },
+  {
+    id: "email-templates",
+    title: "メールテンプレート",
+    icon: Mail,
+    badge: "プラグイン",
+    content: {
+      overview: "注文確認・発送通知・フォローアップメールのテンプレートを管理します。日本語・英語のバイリンガル対応で、注文情報の変数自動挿入に対応しています。",
+      steps: [
+        "サイドバーの「メールテンプレート」をクリックします（プラグイン有効化が必要）",
+        "テンプレートタイプを選択します（注文確認、発送通知、フォローアップ）",
+        "件名と本文を入力します（HTMLに対応）",
+        "変数（{{order_number}}, {{customer_name}}, {{tracking_number}}など）を使って動的な内容を挿入できます",
+        "日本語・英語の言語を選択してテンプレートを保存します"
+      ],
+      tips: [
+        "変数は二重波括弧 {{ }} で囲んで使います",
+        "プレビュー機能で実際の表示を確認してから保存できます",
+        "同じタイプのテンプレートを日本語・英語で用意しておくと、顧客の言語に応じて使い分けられます"
+      ]
+    }
+  },
+  {
+    id: "analytics",
+    title: "高度な分析",
+    icon: TrendingUp,
+    badge: "プラグイン",
+    content: {
+      overview: "プラットフォーム比較、売上トレンド分析、売れ筋商品ランキングなど、詳細な分析を提供します。日付範囲フィルターとCSVエクスポートに対応。",
+      steps: [
+        "サイドバーの「分析」をクリックします（プラグイン有効化が必要）",
+        "日付範囲を指定して分析期間を設定します",
+        "プラットフォーム比較チャートで各ECサイトの売上・注文数を比較できます",
+        "売上トレンドグラフで期間内の推移を確認できます",
+        "売れ筋商品ランキングでトップ商品を把握できます",
+        "CSVエクスポートで分析データをダウンロードできます"
+      ],
+      tips: [
+        "日付範囲を長期間に設定すると、季節のトレンドを把握できます",
+        "ダッシュボードとは異なり、より詳細な分析が可能です"
+      ]
+    }
+  },
+  {
+    id: "plugin-settings",
+    title: "プラグイン管理",
+    icon: Puzzle,
+    content: {
+      overview: "必要な機能だけを選んで有効化できるプラグインシステムです。有料プラグインはStripe決済による月額サブスクリプションで利用できます。",
+      steps: [
+        "サイドバーの「プラグイン設定」をクリックします",
+        "利用可能なプラグインの一覧が表示されます",
+        "無料プラグインはスイッチをオンにするだけで有効化されます",
+        "有料プラグインの場合、スイッチをオンにするとStripe決済画面に遷移します",
+        "決済完了後、自動的にプラグインが有効化されます",
+        "プラグインを無効化する場合はスイッチをオフにします"
+      ],
+      tips: [
+        "基本機能（ダッシュボード・受注管理）は常に無料で利用できます",
+        "サブスクリプションの管理はプラグイン設定ページで確認できます",
+        "決済はStripeの安全な決済基盤を利用しています"
+      ],
+      warnings: [
+        "有料プラグインの解約はいつでも可能ですが、解約後すぐに機能が無効化されます"
+      ]
+    }
+  },
+  {
+    id: "org-management",
+    title: "組織・ユーザー管理",
+    icon: Building2,
+    content: {
+      overview: "組織（テナント）ごとにデータを分離し、ユーザーの権限を管理します。3段階のロール設定でセキュリティを確保します。",
+      steps: [
+        "サイドバーの「設定」からユーザーアカウント情報を確認できます",
+        "組織管理者は組織のメンバー追加・削除、権限変更が可能です",
+        "システム管理者は管理画面（/admin）で全組織・全ユーザーを管理できます"
+      ],
+      tips: [
+        "ロールは3段階: システム管理者（全権限）、組織管理者（組織内管理）、メンバー（閲覧・操作）",
+        "認証はGoogle、GitHub、Apple、メールアドレスに対応しています",
+        "組織管理者が退職する場合は、事前に別のメンバーに管理者権限を付与してください"
+      ]
+    }
+  },
+  {
+    id: "admin",
+    title: "管理者機能",
+    icon: Shield,
+    content: {
+      overview: "システム管理者向けの管理機能です。組織管理、ユーザー管理、プラグイン管理、Stripe決済設定を行えます。",
+      steps: [
+        "サイドバーの「管理画面」をクリックします（システム管理者権限が必要）",
+        "「組織管理」タブ: 組織の作成・編集・削除、メンバー管理を行います",
+        "「ユーザー一覧」タブ: 全ユーザーの確認・編集を行います",
+        "「プラグイン管理」タブ: プラグインの名前・説明・価格・カテゴリを編集します",
+        "「システム設定」タブ: Stripe APIキー（公開キー、シークレットキー、Webhookシークレット）を設定します"
+      ],
+      tips: [
+        "Stripe設定は決済機能を利用するために必須です。Stripeダッシュボードから取得したAPIキーを入力してください",
+        "プラグインの価格はいつでも変更可能です（既存のサブスクリプションには影響しません）",
+        "APIキーはAES-256-GCM暗号化で保存されるため、安全です"
+      ],
+      warnings: [
+        "管理者権限は信頼できるメンバーにのみ付与してください",
+        "Stripeテストキー（pk_test_/sk_test_）と本番キー（pk_live_/sk_live_）を間違えないようご注意ください"
+      ]
+    }
+  },
+  {
+    id: "csv-export",
+    title: "CSVエクスポート",
+    icon: FileDown,
+    content: {
+      overview: "受注データや出荷データをCSV形式でダウンロードできます。フィルター条件がそのまま反映されます。",
+      steps: [
+        "受注一覧や出荷一覧ページで、必要に応じてフィルターを設定します",
+        "「CSVエクスポート」ボタンをクリックします",
+        "設定中のフィルター条件がそのまま反映されたCSVファイルがダウンロードされます"
+      ],
+      tips: [
+        "CSVファイルはExcelやGoogleスプレッドシートで開けます",
+        "日付フィルターを使って期間を絞り込んでからエクスポートすると便利です"
+      ]
+    }
+  },
+  {
+    id: "security",
+    title: "セキュリティ",
+    icon: Shield,
+    content: {
+      overview: "ESCMSはセキュリティを最優先に設計されています。API認証情報の暗号化、安全なOAuth認証、ロールベースのアクセス制御を提供します。",
+      steps: [
+        "APIキー・トークンなどの認証情報はAES-256-GCM暗号化で保存されます",
+        "Stripe決済情報のWebhook通信は署名検証で保護されています",
+        "ユーザー認証はOIDC（OpenID Connect）に対応しています",
+        "セッション管理にはセキュアなCookieを使用しています"
+      ],
+      tips: [
+        "定期的にAPIキーをローテーション（更新）することをお勧めします",
+        "不審なアクティビティを発見した場合は、すぐにパスワードを変更してください"
+      ]
+    }
+  }
+];
+
+export default function ManualPage() {
+  const [expandedSection, setExpandedSection] = useState<string | null>("dashboard");
+
+  const toggleSection = (id: string) => {
+    setExpandedSection(prev => prev === id ? null : id);
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50">
+        <div className="container mx-auto px-4 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <Link href="/">
+              <Button variant="ghost" size="icon" data-testid="button-back-home">
+                <ArrowLeft className="h-5 w-5" />
+              </Button>
+            </Link>
+            <div className="flex items-center gap-2">
+              <ShoppingBag className="h-6 w-6 text-primary" />
+              <span className="text-lg font-bold" data-testid="text-manual-logo">ESCMS</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-4">
+            <ThemeToggle />
+            <Link href="/auth">
+              <Button size="sm" data-testid="button-manual-login">ログイン</Button>
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1">
+        <section className="py-12 md:py-16 bg-muted/30 border-b">
+          <div className="container mx-auto px-4">
+            <div className="max-w-3xl mx-auto text-center">
+              <BookOpen className="h-12 w-12 text-primary mx-auto mb-4" />
+              <h1 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-manual-title">ESCMSマニュアル</h1>
+              <p className="text-muted-foreground leading-relaxed">
+                EC受注一元管理システム ESCMSの各機能の使い方を解説します。
+                基本操作から拡張機能まで、画面ごとに手順を説明しています。
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <div className="container mx-auto px-4 py-8">
+          <div className="max-w-4xl mx-auto grid md:grid-cols-[240px_1fr] gap-8">
+            <nav className="hidden md:block sticky top-24 self-start">
+              <p className="text-sm font-semibold text-muted-foreground mb-3">目次</p>
+              <ul className="space-y-1">
+                {sections.map((section) => (
+                  <li key={section.id}>
+                    <button
+                      onClick={() => {
+                        setExpandedSection(section.id);
+                        document.getElementById(`section-${section.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+                      }}
+                      className={`w-full text-left px-3 py-1.5 rounded-md text-sm flex items-center gap-2 hover-elevate ${
+                        expandedSection === section.id ? "bg-primary/10 text-primary font-medium" : "text-muted-foreground"
+                      }`}
+                      data-testid={`nav-manual-${section.id}`}
+                    >
+                      <section.icon className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{section.title}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+
+            <div className="space-y-4">
+              {sections.map((section) => {
+                const isExpanded = expandedSection === section.id;
+                return (
+                  <Card key={section.id} id={`section-${section.id}`} data-testid={`card-manual-${section.id}`}>
+                    <button
+                      onClick={() => toggleSection(section.id)}
+                      className="w-full text-left"
+                      data-testid={`button-toggle-${section.id}`}
+                    >
+                      <CardHeader className="flex flex-row items-center justify-between gap-2 cursor-pointer">
+                        <div className="flex items-center gap-3 flex-wrap">
+                          <div className="flex items-center justify-center w-9 h-9 rounded-md bg-primary/10 shrink-0">
+                            <section.icon className="h-5 w-5 text-primary" />
+                          </div>
+                          <div>
+                            <CardTitle className="text-base">{section.title}</CardTitle>
+                          </div>
+                          {section.badge && (
+                            <Badge variant="secondary">{section.badge}</Badge>
+                          )}
+                        </div>
+                        {isExpanded ? (
+                          <ChevronDown className="h-5 w-5 text-muted-foreground shrink-0" />
+                        ) : (
+                          <ChevronRight className="h-5 w-5 text-muted-foreground shrink-0" />
+                        )}
+                      </CardHeader>
+                    </button>
+
+                    {isExpanded && (
+                      <CardContent className="pt-0 space-y-6">
+                        <p className="text-sm text-muted-foreground leading-relaxed" data-testid={`text-manual-overview-${section.id}`}>
+                          {section.content.overview}
+                        </p>
+
+                        {section.content.steps && section.content.steps.length > 0 && (
+                          <div>
+                            <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                              <ClipboardList className="h-4 w-4 text-primary" />
+                              操作手順
+                            </h4>
+                            <ol className="space-y-2">
+                              {section.content.steps.map((step, i) => (
+                                <li key={i} className="flex items-start gap-3 text-sm">
+                                  <span className="flex items-center justify-center w-6 h-6 rounded-md bg-primary/10 text-primary text-xs font-bold shrink-0 mt-0.5">
+                                    {i + 1}
+                                  </span>
+                                  <span className="leading-relaxed" data-testid={`text-step-${section.id}-${i}`}>{step}</span>
+                                </li>
+                              ))}
+                            </ol>
+                          </div>
+                        )}
+
+                        {section.content.tips && section.content.tips.length > 0 && (
+                          <div className="bg-muted/50 rounded-md p-4">
+                            <h4 className="text-sm font-semibold mb-2 flex items-center gap-2">
+                              <Info className="h-4 w-4 text-blue-500 dark:text-blue-400" />
+                              ヒント
+                            </h4>
+                            <ul className="space-y-1.5">
+                              {section.content.tips.map((tip, i) => (
+                                <li key={i} className="flex items-start gap-2 text-sm text-muted-foreground">
+                                  <CheckCircle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-blue-500 dark:text-blue-400" />
+                                  <span>{tip}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        {section.content.warnings && section.content.warnings.length > 0 && (
+                          <div className="bg-destructive/5 rounded-md p-4">
+                            <h4 className="text-sm font-semibold mb-2 flex items-center gap-2">
+                              <AlertTriangle className="h-4 w-4 text-destructive" />
+                              注意事項
+                            </h4>
+                            <ul className="space-y-1.5">
+                              {section.content.warnings.map((warning, i) => (
+                                <li key={i} className="flex items-start gap-2 text-sm text-muted-foreground">
+                                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-destructive" />
+                                  <span>{warning}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </CardContent>
+                    )}
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <footer className="border-t py-8">
+        <div className="container mx-auto px-4">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-4 flex-wrap">
+            <div className="flex items-center gap-2">
+              <ShoppingBag className="h-5 w-5 text-primary" />
+              <span className="font-semibold">ESCMS</span>
+            </div>
+            <div className="flex flex-wrap justify-center gap-4 text-sm">
+              <Link href="/" className="text-muted-foreground hover:text-foreground" data-testid="link-home">トップページ</Link>
+              <Link href="/company" className="text-muted-foreground hover:text-foreground">会社概要</Link>
+              <Link href="/privacy" className="text-muted-foreground hover:text-foreground">プライバシーポリシー</Link>
+              <Link href="/terms" className="text-muted-foreground hover:text-foreground">利用規約</Link>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              &copy; 2026 ESCMS. All rights reserved.
+            </p>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}

@@ -29,6 +29,7 @@ import Products from "@/pages/products";
 import AutomationRules from "@/pages/automation-rules";
 import EmailTemplates from "@/pages/email-templates";
 import Analytics from "@/pages/analytics";
+import Manual from "@/pages/manual";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -94,6 +95,7 @@ function AppContent() {
       <Route path="/">
         {isAuthenticated ? <AuthenticatedLayout /> : <Landing />}
       </Route>
+      <Route path="/manual" component={Manual} />
       <Route path="/company" component={Company} />
       <Route path="/privacy" component={Privacy} />
       <Route path="/terms" component={Terms} />

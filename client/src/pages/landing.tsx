@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { 
   ShoppingBag, 
@@ -18,7 +19,14 @@ import {
   Building2,
   LayoutDashboard,
   Link2,
-  History
+  History,
+  Boxes,
+  Zap,
+  Mail,
+  TrendingUp,
+  CreditCard,
+  Puzzle,
+  BookOpen
 } from "lucide-react";
 import { SiAmazon, SiShopify, SiWix } from "react-icons/si";
 
@@ -105,6 +113,45 @@ export default function Landing() {
     }
   ];
 
+  const advancedFeatures = [
+    {
+      icon: Boxes,
+      title: "在庫管理",
+      description: "商品マスター管理、店舗別在庫追跡、在庫低下アラート機能を搭載。SKU・JANコード管理で複数店舗の在庫を一元把握できます。",
+      badge: "プラグイン"
+    },
+    {
+      icon: Zap,
+      title: "自動化ルール",
+      description: "ノーコードでルールを構築し、注文処理を自動化。プラットフォーム・金額・ステータス・国などの条件に基づき、ステータス変更やメモ追加を自動実行。",
+      badge: "プラグイン"
+    },
+    {
+      icon: Mail,
+      title: "メールテンプレート",
+      description: "注文確認・発送通知・フォローアップメールのテンプレート管理。日本語・英語のバイリンガル対応、注文情報の変数自動挿入に対応。",
+      badge: "プラグイン"
+    },
+    {
+      icon: TrendingUp,
+      title: "高度な分析",
+      description: "プラットフォーム比較チャート、売上トレンド分析、売れ筋商品ランキング、日付範囲フィルターによる詳細な分析とCSVエクスポート。",
+      badge: "プラグイン"
+    },
+    {
+      icon: Users,
+      title: "顧客管理",
+      description: "顧客の名寄せ（同一顧客の統合）、購入履歴追跡、顧客別の注文一覧など、リピーター分析と顧客関係管理を支援。",
+      badge: "プラグイン"
+    },
+    {
+      icon: Puzzle,
+      title: "プラグインシステム",
+      description: "必要な機能だけを選んで有効化できるモジュール型アーキテクチャ。Stripe決済による月額サブスクリプションで、コストを最適化できます。",
+      badge: "標準搭載"
+    },
+  ];
+
   const benefits = [
     "複数ECサイトの受注を一画面で確認・管理",
     "出荷登録と同時に各プラットフォームへ自動通知",
@@ -115,7 +162,9 @@ export default function Landing() {
     "マルチテナント対応で組織ごとにデータを安全に分離",
     "役割ベースのアクセス制御でセキュリティを確保",
     "ガイド付きウィザードで店舗接続を簡単にセットアップ",
-    "同期ログで全処理の履歴を追跡・監査"
+    "同期ログで全処理の履歴を追跡・監査",
+    "必要な機能だけ選べるプラグイン課金で無駄のない運用",
+    "ノーコード自動化ルールで受注処理を省力化"
   ];
 
   return (
@@ -128,8 +177,10 @@ export default function Landing() {
           </div>
           <nav className="hidden md:flex items-center gap-6 text-sm">
             <a href="#features" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-features">機能一覧</a>
+            <a href="#advanced" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-advanced">拡張機能</a>
             <a href="#platforms" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-platforms">対応プラットフォーム</a>
             <a href="#benefits" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-benefits">選ばれる理由</a>
+            <Link href="/manual" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-manual">マニュアル</Link>
           </nav>
           <div className="flex items-center gap-4">
             <ThemeToggle />
@@ -154,13 +205,19 @@ export default function Landing() {
                 一つのダッシュボードで効率的に管理できます
               </p>
               <p className="text-sm text-muted-foreground mb-8">
-                自動同期 / 一括出荷登録 / CSVエクスポート / 売上分析 / マルチテナント対応
+                自動同期 / 一括出荷登録 / CSVエクスポート / 売上分析 / 在庫管理 / 自動化ルール / マルチテナント対応
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <Link href="/auth">
                   <Button size="lg" className="gap-2" data-testid="button-get-started">
                     無料で始める
                     <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </Link>
+                <Link href="/manual">
+                  <Button size="lg" variant="outline" className="gap-2" data-testid="button-view-manual">
+                    <BookOpen className="h-4 w-4" />
+                    マニュアルを見る
                   </Button>
                 </Link>
               </div>
@@ -185,7 +242,7 @@ export default function Landing() {
         <section id="features" className="py-20">
           <div className="container mx-auto px-4">
             <div className="text-center mb-16">
-              <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-features">機能一覧</h2>
+              <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-features">基本機能</h2>
               <p className="text-muted-foreground max-w-2xl mx-auto">
                 ESCMSはEC運営に必要な機能を豊富に搭載。受注管理から出荷、分析まで、日々の業務を効率化します。
               </p>
@@ -253,7 +310,32 @@ export default function Landing() {
           </div>
         </section>
 
-        <section className="py-20 bg-muted/30">
+        <section id="advanced" className="py-20 bg-muted/30">
+          <div className="container mx-auto px-4">
+            <div className="text-center mb-16">
+              <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-advanced">拡張機能</h2>
+              <p className="text-muted-foreground max-w-2xl mx-auto">
+                プラグインシステムで必要な機能だけを追加。在庫管理、自動化、高度な分析など、ビジネスの成長に合わせて拡張できます。
+              </p>
+            </div>
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {advancedFeatures.map((feature, i) => (
+                <Card key={feature.title} className="hover-elevate" data-testid={`card-advanced-${i}`}>
+                  <CardContent className="p-6">
+                    <div className="flex items-start justify-between gap-2 mb-4 flex-wrap">
+                      <feature.icon className="h-10 w-10 text-primary" />
+                      <Badge variant="secondary" data-testid={`badge-advanced-${i}`}>{feature.badge}</Badge>
+                    </div>
+                    <h4 className="text-lg font-semibold mb-2" data-testid={`text-advanced-title-${i}`}>{feature.title}</h4>
+                    <p className="text-muted-foreground text-sm leading-relaxed" data-testid={`text-advanced-desc-${i}`}>{feature.description}</p>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="py-20">
           <div className="container mx-auto px-4">
             <div className="max-w-4xl mx-auto">
               <div className="text-center mb-12">
@@ -281,6 +363,68 @@ export default function Landing() {
           </div>
         </section>
 
+        <section className="py-20 bg-muted/30">
+          <div className="container mx-auto px-4">
+            <div className="text-center mb-12">
+              <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-pricing">プラグイン料金</h2>
+              <p className="text-muted-foreground max-w-2xl mx-auto">
+                基本機能（ダッシュボード・受注管理）は無料。必要な機能だけ追加して、最適なコストで運用できます。
+              </p>
+            </div>
+            <div className="max-w-4xl mx-auto grid md:grid-cols-2 gap-6">
+              <Card data-testid="card-pricing-free">
+                <CardContent className="p-6">
+                  <h3 className="text-xl font-bold mb-2">基本プラン</h3>
+                  <p className="text-3xl font-bold text-primary mb-4">無料</p>
+                  <ul className="space-y-3">
+                    {[
+                      "ダッシュボード",
+                      "受注管理・一覧表示",
+                      "出荷管理",
+                      "CSVエクスポート",
+                      "店舗接続（4プラットフォームまで）",
+                      "自動同期（15分間隔）",
+                      "同期ログ",
+                      "マルチテナント・ユーザー管理"
+                    ].map((item, i) => (
+                      <li key={i} className="flex items-start gap-2 text-sm">
+                        <CheckCircle className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
+
+              <Card data-testid="card-pricing-plugins">
+                <CardContent className="p-6">
+                  <h3 className="text-xl font-bold mb-2">プラグイン（月額課金）</h3>
+                  <p className="text-sm text-muted-foreground mb-4">必要な機能だけ追加</p>
+                  <ul className="space-y-3">
+                    {[
+                      { name: "EC連携プラグイン（各プラットフォーム）", price: "¥1,500/月" },
+                      { name: "顧客管理", price: "¥2,000/月" },
+                      { name: "出荷管理（拡張）", price: "¥1,000/月" },
+                      { name: "在庫管理", price: "¥1,500/月" },
+                      { name: "自動化ルール", price: "¥2,000/月" },
+                      { name: "メールテンプレート", price: "¥1,500/月" },
+                      { name: "高度な分析", price: "¥2,000/月" },
+                    ].map((item, i) => (
+                      <li key={i} className="flex items-center justify-between gap-2 text-sm">
+                        <span className="flex items-start gap-2">
+                          <CreditCard className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                          {item.name}
+                        </span>
+                        <span className="font-semibold text-muted-foreground shrink-0">{item.price}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </section>
+
         <section id="benefits" className="py-20">
           <div className="container mx-auto px-4">
             <div className="max-w-3xl mx-auto">
@@ -303,12 +447,20 @@ export default function Landing() {
             <p className="text-muted-foreground mb-8 max-w-xl mx-auto">
               ESCMSで複数ECサイトの受注管理を効率化しませんか？
             </p>
-            <Link href="/auth">
-              <Button size="lg" className="gap-2" data-testid="button-signup">
-                アカウントを作成
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            </Link>
+            <div className="flex flex-col sm:flex-row gap-4 justify-center">
+              <Link href="/auth">
+                <Button size="lg" className="gap-2" data-testid="button-signup">
+                  アカウントを作成
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+              <Link href="/manual">
+                <Button size="lg" variant="outline" className="gap-2" data-testid="button-view-manual-bottom">
+                  <BookOpen className="h-4 w-4" />
+                  マニュアルを見る
+                </Button>
+              </Link>
+            </div>
           </div>
         </section>
       </main>
@@ -321,6 +473,7 @@ export default function Landing() {
               <span className="font-semibold">ESCMS</span>
             </div>
             <div className="flex flex-wrap justify-center gap-4 text-sm">
+              <Link href="/manual" className="text-muted-foreground hover:text-foreground" data-testid="link-manual">マニュアル</Link>
               <Link href="/company" className="text-muted-foreground hover:text-foreground" data-testid="link-company">会社概要</Link>
               <Link href="/privacy" className="text-muted-foreground hover:text-foreground" data-testid="link-privacy">プライバシーポリシー</Link>
               <Link href="/terms" className="text-muted-foreground hover:text-foreground" data-testid="link-terms">利用規約</Link>
