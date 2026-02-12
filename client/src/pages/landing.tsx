@@ -29,6 +29,7 @@ import {
   BookOpen
 } from "lucide-react";
 import { SiAmazon, SiShopify, SiWix } from "react-icons/si";
+import heroImage from "@assets/images/hero-ecommerce.png";
 
 export default function Landing() {
   const platforms = [
@@ -195,31 +196,41 @@ export default function Landing() {
         <section className="relative py-20 md:py-32 overflow-hidden">
           <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-primary/10" />
           <div className="container mx-auto px-4 relative">
-            <div className="max-w-3xl mx-auto text-center">
-              <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight mb-6">
-                EC受注を
-                <span className="text-primary">一元管理</span>
-              </h1>
-              <p className="text-lg md:text-xl text-muted-foreground mb-4 leading-relaxed">
-                Amazon、楽天市場、Shopifyなど16以上のECプラットフォームの受注を
-                一つのダッシュボードで効率的に管理できます
-              </p>
-              <p className="text-sm text-muted-foreground mb-8">
-                自動同期 / 一括出荷登録 / CSVエクスポート / 売上分析 / 在庫管理 / 自動化ルール / マルチテナント対応
-              </p>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                <Link href="/auth">
-                  <Button size="lg" className="gap-2" data-testid="button-get-started">
-                    無料で始める
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </Link>
-                <Link href="/manual">
-                  <Button size="lg" variant="outline" className="gap-2" data-testid="button-view-manual">
-                    <BookOpen className="h-4 w-4" />
-                    マニュアルを見る
-                  </Button>
-                </Link>
+            <div className="grid lg:grid-cols-2 gap-12 items-center">
+              <div className="text-center lg:text-left">
+                <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight mb-6">
+                  EC受注を
+                  <span className="text-primary">一元管理</span>
+                </h1>
+                <p className="text-lg md:text-xl text-muted-foreground mb-4 leading-relaxed">
+                  Amazon、楽天市場、Shopifyなど16以上のECプラットフォームの受注を
+                  一つのダッシュボードで効率的に管理できます
+                </p>
+                <p className="text-sm text-muted-foreground mb-8">
+                  自動同期 / 一括出荷登録 / CSVエクスポート / 売上分析 / 在庫管理 / 自動化ルール / マルチテナント対応
+                </p>
+                <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
+                  <Link href="/auth">
+                    <Button size="lg" className="gap-2" data-testid="button-get-started">
+                      無料で始める
+                      <ArrowRight className="h-4 w-4" />
+                    </Button>
+                  </Link>
+                  <Link href="/manual">
+                    <Button size="lg" variant="outline" className="gap-2" data-testid="button-view-manual">
+                      <BookOpen className="h-4 w-4" />
+                      マニュアルを見る
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+              <div className="flex justify-center lg:justify-end">
+                <img
+                  src={heroImage}
+                  alt="EC受注一元管理のイメージ"
+                  className="w-full max-w-lg rounded-md"
+                  data-testid="img-hero"
+                />
               </div>
             </div>
           </div>
