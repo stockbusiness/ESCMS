@@ -363,69 +363,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section className="py-20 bg-muted/30">
-          <div className="container mx-auto px-4">
-            <div className="text-center mb-12">
-              <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-pricing">プラグイン料金</h2>
-              <p className="text-muted-foreground max-w-2xl mx-auto">
-                基本機能（ダッシュボード・受注管理）は無料。必要な機能だけ追加して、最適なコストで運用できます。
-              </p>
-            </div>
-            <div className="max-w-4xl mx-auto grid md:grid-cols-2 gap-6">
-              <Card data-testid="card-pricing-free">
-                <CardContent className="p-6">
-                  <h3 className="text-xl font-bold mb-2">基本プラン</h3>
-                  <p className="text-3xl font-bold text-primary mb-4">無料</p>
-                  <ul className="space-y-3">
-                    {[
-                      "ダッシュボード",
-                      "受注管理・一覧表示",
-                      "出荷管理",
-                      "CSVエクスポート",
-                      "店舗接続（4プラットフォームまで）",
-                      "自動同期（15分間隔）",
-                      "同期ログ",
-                      "マルチテナント・ユーザー管理"
-                    ].map((item, i) => (
-                      <li key={i} className="flex items-start gap-2 text-sm">
-                        <CheckCircle className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </CardContent>
-              </Card>
-
-              <Card data-testid="card-pricing-plugins">
-                <CardContent className="p-6">
-                  <h3 className="text-xl font-bold mb-2">プラグイン（月額課金）</h3>
-                  <p className="text-sm text-muted-foreground mb-4">必要な機能だけ追加</p>
-                  <ul className="space-y-3">
-                    {[
-                      { name: "EC連携プラグイン（各プラットフォーム）", price: "¥1,500/月" },
-                      { name: "顧客管理", price: "¥2,000/月" },
-                      { name: "出荷管理（拡張）", price: "¥1,000/月" },
-                      { name: "在庫管理", price: "¥1,500/月" },
-                      { name: "自動化ルール", price: "¥2,000/月" },
-                      { name: "メールテンプレート", price: "¥1,500/月" },
-                      { name: "高度な分析", price: "¥2,000/月" },
-                    ].map((item, i) => (
-                      <li key={i} className="flex items-center justify-between gap-2 text-sm">
-                        <span className="flex items-start gap-2">
-                          <CreditCard className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
-                          {item.name}
-                        </span>
-                        <span className="font-semibold text-muted-foreground shrink-0">{item.price}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </CardContent>
-              </Card>
-            </div>
-          </div>
-        </section>
-
-        <section id="benefits" className="py-20">
+        <section id="benefits" className="py-20 bg-muted/30">
           <div className="container mx-auto px-4">
             <div className="max-w-3xl mx-auto">
               <h2 className="text-3xl md:text-4xl font-bold text-center mb-12" data-testid="text-heading-benefits">ESCMSが選ばれる理由</h2>
