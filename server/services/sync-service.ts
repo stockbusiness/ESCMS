@@ -3,6 +3,7 @@ import { decryptToken } from "../encryption";
 import { createAmazonClient, AmazonSpApiClient } from "./amazon-sp-api";
 import { createShopifyClient, ShopifyApiClient } from "./shopify-api";
 import { createWixClient, mapWixOrderToInternal } from "./wix-api";
+import { onOrderCreated } from "./automation-engine";
 import type { StoreWithConnection, InsertOrder, InsertOrderItem, PlatformType } from "@shared/schema";
 
 async function linkOrderToCustomer(
@@ -72,6 +73,14 @@ export async function syncStoreOrders(store: StoreWithConnection): Promise<SyncR
       return await syncShopifyOrders(store, decryptedCreds);
     } else if (store.platform === "wix") {
       return await syncWixOrders(store, decryptedCreds);
+    } else if (store.platform === "rakuten" || store.platform === "yahoo_shopping") {
+      const platformName = store.platform === "rakuten" ? "楽天市場" : "Yahoo!ショッピング";
+      return {
+        success: false,
+        ordersCount: 0,
+        newOrdersCount: 0,
+        errors: [`${platformName}のAPI連携は現在準備中です。今後のアップデートで対応予定です。`],
+      };
     }
     
     return { success: false, ordersCount: 0, newOrdersCount: 0, errors: ["Unknown platform"] };
@@ -215,6 +224,8 @@ async function syncAmazonOrders(
         amazonOrder.ShippingAddress?.CountryCode || null,
       );
 
+      onOrderCreated(order).catch(err => console.error(`[Automation] Error for order ${order.id}:`, err));
+
       newOrdersCount++;
     } catch (error) {
       errors.push(`Order ${amazonOrder.AmazonOrderId}: ${error instanceof Error ? error.message : String(error)}`);
@@ -316,6 +327,8 @@ async function syncShopifyOrders(
         shopifyOrder.shipping_address?.country_code || null,
       );
 
+      onOrderCreated(order).catch(err => console.error(`[Automation] Error for order ${order.id}:`, err));
+
       newOrdersCount++;
     } catch (error) {
       errors.push(`Order ${shopifyOrder.name}: ${error instanceof Error ? error.message : String(error)}`);
@@ -416,6 +429,8 @@ async function syncWixOrders(
         mapped.order.shippingCity || null,
         mapped.order.shippingCountry || null,
       );
+
+      onOrderCreated(order).catch(err => console.error(`[Automation] Error for order ${order.id}:`, err));
 
       newOrdersCount++;
     } catch (error) {

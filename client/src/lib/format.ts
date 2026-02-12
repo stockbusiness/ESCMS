@@ -30,6 +30,9 @@ export function getPlatformLabel(platform: string): string {
     amazon_jp: "Amazon JP",
     amazon_us: "Amazon US",
     shopify: "Shopify",
+    wix: "WIX",
+    rakuten: "楽天市場",
+    yahoo_shopping: "Yahoo!ショッピング",
   };
   return labels[platform] || platform;
 }
@@ -55,4 +58,16 @@ export function getCarrierLabel(carrier: string): string {
     other: "その他",
   };
   return labels[carrier] || carrier;
+}
+
+export function getTrackingUrl(carrier: string, trackingNumber: string): string | null {
+  const urlTemplates: Record<string, string> = {
+    yamato: `https://toi.kuronekoyamato.co.jp/cgi-bin/tneko?number01=${trackingNumber}`,
+    sagawa: `https://k2k.sagawa-exp.co.jp/p/web/okurijosearch.do?okurijoNo=${trackingNumber}`,
+    japan_post: `https://trackings.post.japanpost.jp/services/srv/search/?requestNo1=${trackingNumber}`,
+    fedex: `https://www.fedex.com/fedextrack/?trknbr=${trackingNumber}`,
+    ups: `https://www.ups.com/track?tracknum=${trackingNumber}`,
+    dhl: `https://www.dhl.com/jp-ja/home/tracking.html?tracking-id=${trackingNumber}`,
+  };
+  return urlTemplates[carrier] || null;
 }

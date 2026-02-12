@@ -165,6 +165,12 @@ export interface IStorage {
   updateEmailTemplate(id: string, data: Partial<InsertEmailTemplate>): Promise<EmailTemplate | undefined>;
   deleteEmailTemplate(id: string): Promise<boolean>;
   getTemplatesByType(templateType: string, organizationId?: string): Promise<EmailTemplate[]>;
+
+  // Analytics
+  getPlatformComparison(dateFrom?: string, dateTo?: string): Promise<any[]>;
+  getRevenueTrend(dateFrom?: string, dateTo?: string, period?: string): Promise<any[]>;
+  getAnalyticsSummary(dateFrom?: string, dateTo?: string): Promise<any>;
+  getTopProducts(dateFrom?: string, dateTo?: string, limit?: number): Promise<any[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1324,6 +1330,89 @@ export class DatabaseStorage implements IStorage {
     return db.query.emailTemplates.findMany({
       where: and(...conditions),
     });
+  }
+
+  // Analytics
+  async getPlatformComparison(dateFrom?: string, dateTo?: string): Promise<any[]> {
+    const conditions: any[] = [];
+    if (dateFrom) conditions.push(gte(orders.orderDate, new Date(dateFrom)));
+    if (dateTo) conditions.push(lte(orders.orderDate, new Date(dateTo)));
+
+    const result = await db
+      .select({
+        platform: orders.platform,
+        totalOrders: count(orders.id),
+        totalRevenue: sql<string>`COALESCE(SUM(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
+        avgOrderValue: sql<string>`COALESCE(AVG(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
+      })
+      .from(orders)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .groupBy(orders.platform);
+
+    return result;
+  }
+
+  async getRevenueTrend(dateFrom?: string, dateTo?: string, period?: string): Promise<any[]> {
+    const conditions: any[] = [];
+    if (dateFrom) conditions.push(gte(orders.orderDate, new Date(dateFrom)));
+    if (dateTo) conditions.push(lte(orders.orderDate, new Date(dateTo)));
+
+    let dateFormat = "YYYY-MM-DD";
+    if (period === "monthly") dateFormat = "YYYY-MM";
+    if (period === "yearly") dateFormat = "YYYY";
+
+    const result = await db
+      .select({
+        date: sql<string>`TO_CHAR(${orders.orderDate}, ${dateFormat})`,
+        totalOrders: count(orders.id),
+        totalRevenue: sql<string>`COALESCE(SUM(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
+      })
+      .from(orders)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .groupBy(sql`TO_CHAR(${orders.orderDate}, ${dateFormat})`)
+      .orderBy(sql`TO_CHAR(${orders.orderDate}, ${dateFormat})`);
+
+    return result;
+  }
+
+  async getAnalyticsSummary(dateFrom?: string, dateTo?: string): Promise<any> {
+    const conditions: any[] = [];
+    if (dateFrom) conditions.push(gte(orders.orderDate, new Date(dateFrom)));
+    if (dateTo) conditions.push(lte(orders.orderDate, new Date(dateTo)));
+
+    const [summary] = await db
+      .select({
+        totalOrders: count(orders.id),
+        totalRevenue: sql<string>`COALESCE(SUM(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
+        avgOrderValue: sql<string>`COALESCE(AVG(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
+        maxOrderValue: sql<string>`COALESCE(MAX(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
+      })
+      .from(orders)
+      .where(conditions.length > 0 ? and(...conditions) : undefined);
+
+    return summary;
+  }
+
+  async getTopProducts(dateFrom?: string, dateTo?: string, limit?: number): Promise<any[]> {
+    const conditions: any[] = [];
+    if (dateFrom) conditions.push(gte(orders.orderDate, new Date(dateFrom)));
+    if (dateTo) conditions.push(lte(orders.orderDate, new Date(dateTo)));
+
+    const result = await db
+      .select({
+        productName: orderItems.productName,
+        totalQuantity: sql<number>`CAST(SUM(${orderItems.quantity}) AS INTEGER)`,
+        totalRevenue: sql<string>`COALESCE(SUM(CAST(${orderItems.totalPrice} AS NUMERIC)), 0)::text`,
+        orderCount: count(sql`DISTINCT ${orderItems.orderId}`),
+      })
+      .from(orderItems)
+      .innerJoin(orders, eq(orderItems.orderId, orders.id))
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .groupBy(orderItems.productName)
+      .orderBy(sql`SUM(CAST(${orderItems.totalPrice} AS NUMERIC)) DESC`)
+      .limit(limit || 10);
+
+    return result;
   }
 
   async deleteMockOrders(): Promise<number> {

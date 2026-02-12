@@ -7,7 +7,7 @@ import { z } from "zod";
 export * from "./models/auth";
 
 // ECプラットフォームの種類
-export const platformTypes = ["amazon_jp", "amazon_us", "shopify", "wix"] as const;
+export const platformTypes = ["amazon_jp", "amazon_us", "shopify", "wix", "rakuten", "yahoo_shopping"] as const;
 export type PlatformType = typeof platformTypes[number];
 
 // 注文ステータス

@@ -21,6 +21,9 @@ const storeOptions = [
   { value: "amazon_jp", label: "Amazon JP" },
   { value: "amazon_us", label: "Amazon US" },
   { value: "shopify", label: "Shopify" },
+  { value: "wix", label: "WIX" },
+  { value: "rakuten", label: "楽天市場" },
+  { value: "yahoo_shopping", label: "Yahoo!ショッピング" },
 ];
 
 interface StoreSelectorProps {

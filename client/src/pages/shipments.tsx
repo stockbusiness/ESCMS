@@ -14,7 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Eye, Truck, Package, CheckCircle, ExternalLink, Download } from "lucide-react";
 import { PlatformBadge } from "@/components/status-badge";
-import { formatJapaneseDate, getCarrierLabel } from "@/lib/format";
+import { formatJapaneseDate, getCarrierLabel, getTrackingUrl } from "@/lib/format";
 import type { Shipment, Order, PlatformType } from "@shared/schema";
 
 interface ShipmentWithOrder extends Shipment {
@@ -87,7 +87,17 @@ export default function Shipments() {
                         {getCarrierLabel(shipment.carrier)}
                       </TableCell>
                       <TableCell className="font-mono text-sm">
-                        {shipment.trackingNumber}
+                        {(() => {
+                          const url = getTrackingUrl(shipment.carrier, shipment.trackingNumber);
+                          return url ? (
+                            <a href={url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-primary hover:underline" data-testid={`link-tracking-${shipment.id}`}>
+                              {shipment.trackingNumber}
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          ) : (
+                            shipment.trackingNumber
+                          );
+                        })()}
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">
                         {formatJapaneseDate(shipment.shippedAt)}

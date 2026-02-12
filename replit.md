@@ -49,6 +49,7 @@ The backend uses a modular service architecture for EC platform integrations:
 - **`server/services/shopify-api.ts`**: Shopify Admin API client with order fetching and fulfillment creation
 - **`server/services/sync-service.ts`**: Unified sync service that uses real APIs when credentials exist, falls back to mock data otherwise
 - **`server/services/shipment-service.ts`**: Automatically pushes tracking info to external platforms when shipments are registered
+- **`server/services/automation-engine.ts`**: Rule execution engine that evaluates automation rules on order events (creation, status change), checking conditions and executing actions
 - **`server/services/scheduler.ts`**: Auto-sync scheduler running every 15 minutes for periodic order fetching
 - **`server/encryption.ts`**: AES-256-GCM encryption for sensitive credential storage
 
@@ -112,6 +113,8 @@ The system supports multi-tenant operation with role-based access:
 - Amazon US (SP-API)  
 - Shopify (Admin API)
 - WIX (eCommerce API)
+- 楽天市場 (準備中)
+- Yahoo!ショッピング (準備中)
 
 ### Environment Variables
 - `DATABASE_URL`: PostgreSQL connection string (required)

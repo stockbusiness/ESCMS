@@ -37,6 +37,7 @@ import {
   RefreshCw,
   Trash2,
   ExternalLink,
+  Store,
 } from "lucide-react";
 import { SiAmazon, SiShopify } from "react-icons/si";
 import { useToast } from "@/hooks/use-toast";
@@ -74,11 +75,23 @@ const platformInfo = {
     color: "text-purple-500",
     description: "WIX eCommerceストア",
   },
+  rakuten: {
+    name: "楽天市場",
+    icon: Store,
+    color: "text-red-500",
+    description: "楽天市場 出店ストア（準備中）",
+  },
+  yahoo_shopping: {
+    name: "Yahoo!ショッピング",
+    icon: Store,
+    color: "text-yellow-600",
+    description: "Yahoo!ショッピング ストア（準備中）",
+  },
 };
 
 const addStoreSchema = z.object({
   name: z.string().min(1, "店舗名を入力してください"),
-  platform: z.enum(["amazon_jp", "amazon_us", "shopify", "wix"], {
+  platform: z.enum(["amazon_jp", "amazon_us", "shopify", "wix", "rakuten", "yahoo_shopping"], {
     required_error: "プラットフォームを選択してください",
   }),
 });
@@ -429,6 +442,18 @@ export default function Connections() {
                           <span className="flex items-center gap-2">
                             <Link2 className="h-4 w-4 text-purple-500" />
                             WIX
+                          </span>
+                        </SelectItem>
+                        <SelectItem value="rakuten" data-testid="option-rakuten">
+                          <span className="flex items-center gap-2">
+                            <Store className="h-4 w-4 text-red-500" />
+                            楽天市場
+                          </span>
+                        </SelectItem>
+                        <SelectItem value="yahoo_shopping" data-testid="option-yahoo-shopping">
+                          <span className="flex items-center gap-2">
+                            <Store className="h-4 w-4 text-yellow-600" />
+                            Yahoo!ショッピング
                           </span>
                         </SelectItem>
                       </SelectContent>

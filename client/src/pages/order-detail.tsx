@@ -20,10 +20,11 @@ import {
   CreditCard,
   Truck,
   CheckCircle,
+  ExternalLink,
 } from "lucide-react";
 import { PlatformBadge, StatusBadge } from "@/components/status-badge";
 import { ShipmentDialog } from "@/components/shipment-dialog";
-import { formatCurrency, formatJapaneseDate, getCarrierLabel } from "@/lib/format";
+import { formatCurrency, formatJapaneseDate, getCarrierLabel, getTrackingUrl } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useState } from "react";
@@ -137,7 +138,17 @@ export default function OrderDetail() {
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">追跡番号</p>
-                <p className="font-mono font-medium">{order.shipment.trackingNumber}</p>
+                {(() => {
+                  const url = getTrackingUrl(order.shipment.carrier, order.shipment.trackingNumber);
+                  return url ? (
+                    <a href={url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 font-mono font-medium text-primary hover:underline" data-testid="link-tracking-detail">
+                      {order.shipment.trackingNumber}
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  ) : (
+                    <p className="font-mono font-medium">{order.shipment.trackingNumber}</p>
+                  );
+                })()}
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">出荷日時</p>

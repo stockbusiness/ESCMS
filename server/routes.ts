@@ -1,10 +1,8 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { db } from "./db";
-import { insertStoreSchema, insertShipmentSchema, insertOrganizationSchema, insertPluginSchema, insertProductSchema, insertAutomationRuleSchema, insertEmailTemplateSchema, orders, orderItems } from "@shared/schema";
+import { insertStoreSchema, insertShipmentSchema, insertOrganizationSchema, insertPluginSchema, insertProductSchema, insertAutomationRuleSchema, insertEmailTemplateSchema } from "@shared/schema";
 import { z } from "zod";
-import { gte, lte, count, and, eq, sql } from "drizzle-orm";
 import { encryptToken, decryptToken } from "./encryption";
 import { createAmazonClient, AmazonSpApiError } from "./services/amazon-sp-api";
 import { createShopifyClient, ShopifyApiError } from "./services/shopify-api";
@@ -12,6 +10,7 @@ import { WixApiError } from "./services/wix-api";
 import { syncStoreOrders } from "./services/sync-service";
 import { confirmShipmentToExternalPlatform } from "./services/shipment-service";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./auth";
+import { onOrderCreated, onOrderStatusChanged } from "./services/automation-engine";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -421,6 +420,13 @@ export async function registerRoutes(
 
       const { orderIds, status } = parsed.data;
       const updatedCount = await storage.updateOrderStatusBulk(orderIds, status);
+
+      for (const orderId of orderIds) {
+        const order = await storage.getOrder(orderId);
+        if (order) {
+          onOrderStatusChanged(order).catch(err => console.error(`[Automation] Error for order ${orderId}:`, err));
+        }
+      }
 
       res.json({ success: true, updatedCount });
     } catch (error) {
@@ -1559,21 +1565,7 @@ export async function registerRoutes(
   app.get("/api/analytics/platform-comparison", requireAuth, async (req, res) => {
     try {
       const { dateFrom, dateTo } = req.query;
-      const conditions: any[] = [];
-      if (dateFrom) conditions.push(gte(orders.orderDate, new Date(dateFrom as string)));
-      if (dateTo) conditions.push(lte(orders.orderDate, new Date(dateTo as string)));
-
-      const result = await db
-        .select({
-          platform: orders.platform,
-          totalOrders: count(orders.id),
-          totalRevenue: sql<string>`COALESCE(SUM(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
-          avgOrderValue: sql<string>`COALESCE(AVG(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
-        })
-        .from(orders)
-        .where(conditions.length > 0 ? and(...conditions) : undefined)
-        .groupBy(orders.platform);
-
+      const result = await storage.getPlatformComparison(dateFrom as string, dateTo as string);
       res.json(result);
     } catch (error) {
       console.error("Failed to get platform comparison:", error);
@@ -1584,25 +1576,7 @@ export async function registerRoutes(
   app.get("/api/analytics/revenue-trend", requireAuth, async (req, res) => {
     try {
       const { dateFrom, dateTo, period } = req.query;
-      const conditions: any[] = [];
-      if (dateFrom) conditions.push(gte(orders.orderDate, new Date(dateFrom as string)));
-      if (dateTo) conditions.push(lte(orders.orderDate, new Date(dateTo as string)));
-
-      let dateFormat = "YYYY-MM-DD";
-      if (period === "monthly") dateFormat = "YYYY-MM";
-      if (period === "yearly") dateFormat = "YYYY";
-
-      const result = await db
-        .select({
-          date: sql<string>`TO_CHAR(${orders.orderDate}, ${dateFormat})`,
-          totalOrders: count(orders.id),
-          totalRevenue: sql<string>`COALESCE(SUM(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
-        })
-        .from(orders)
-        .where(conditions.length > 0 ? and(...conditions) : undefined)
-        .groupBy(sql`TO_CHAR(${orders.orderDate}, ${dateFormat})`)
-        .orderBy(sql`TO_CHAR(${orders.orderDate}, ${dateFormat})`);
-
+      const result = await storage.getRevenueTrend(dateFrom as string, dateTo as string, period as string);
       res.json(result);
     } catch (error) {
       console.error("Failed to get revenue trend:", error);
@@ -1613,21 +1587,8 @@ export async function registerRoutes(
   app.get("/api/analytics/summary", requireAuth, async (req, res) => {
     try {
       const { dateFrom, dateTo } = req.query;
-      const conditions: any[] = [];
-      if (dateFrom) conditions.push(gte(orders.orderDate, new Date(dateFrom as string)));
-      if (dateTo) conditions.push(lte(orders.orderDate, new Date(dateTo as string)));
-
-      const [summary] = await db
-        .select({
-          totalOrders: count(orders.id),
-          totalRevenue: sql<string>`COALESCE(SUM(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
-          avgOrderValue: sql<string>`COALESCE(AVG(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
-          maxOrderValue: sql<string>`COALESCE(MAX(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
-        })
-        .from(orders)
-        .where(conditions.length > 0 ? and(...conditions) : undefined);
-
-      res.json(summary);
+      const result = await storage.getAnalyticsSummary(dateFrom as string, dateTo as string);
+      res.json(result);
     } catch (error) {
       console.error("Failed to get analytics summary:", error);
       res.status(500).json({ error: "集計データの取得に失敗しました" });
@@ -1637,24 +1598,7 @@ export async function registerRoutes(
   app.get("/api/analytics/top-products", requireAuth, async (req, res) => {
     try {
       const { dateFrom, dateTo, limit: queryLimit } = req.query;
-      const conditions: any[] = [];
-      if (dateFrom) conditions.push(gte(orders.orderDate, new Date(dateFrom as string)));
-      if (dateTo) conditions.push(lte(orders.orderDate, new Date(dateTo as string)));
-
-      const result = await db
-        .select({
-          productName: orderItems.productName,
-          totalQuantity: sql<number>`CAST(SUM(${orderItems.quantity}) AS INTEGER)`,
-          totalRevenue: sql<string>`COALESCE(SUM(CAST(${orderItems.totalPrice} AS NUMERIC)), 0)::text`,
-          orderCount: count(sql`DISTINCT ${orderItems.orderId}`),
-        })
-        .from(orderItems)
-        .innerJoin(orders, eq(orderItems.orderId, orders.id))
-        .where(conditions.length > 0 ? and(...conditions) : undefined)
-        .groupBy(orderItems.productName)
-        .orderBy(sql`SUM(CAST(${orderItems.totalPrice} AS NUMERIC)) DESC`)
-        .limit(parseInt(queryLimit as string) || 10);
-
+      const result = await storage.getTopProducts(dateFrom as string, dateTo as string, parseInt(queryLimit as string) || 10);
       res.json(result);
     } catch (error) {
       console.error("Failed to get top products:", error);
@@ -1665,42 +1609,21 @@ export async function registerRoutes(
   app.get("/api/analytics/export-csv", requireAuth, async (req, res) => {
     try {
       const { dateFrom, dateTo, type } = req.query;
-      const conditions: any[] = [];
-      if (dateFrom) conditions.push(gte(orders.orderDate, new Date(dateFrom as string)));
-      if (dateTo) conditions.push(lte(orders.orderDate, new Date(dateTo as string)));
 
       if (type === "platform") {
-        const result = await db
-          .select({
-            platform: orders.platform,
-            totalOrders: count(orders.id),
-            totalRevenue: sql<string>`COALESCE(SUM(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
-            avgOrderValue: sql<string>`COALESCE(AVG(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
-          })
-          .from(orders)
-          .where(conditions.length > 0 ? and(...conditions) : undefined)
-          .groupBy(orders.platform);
+        const result = await storage.getPlatformComparison(dateFrom as string, dateTo as string);
 
         const csv = ["プラットフォーム,注文件数,売上合計,平均注文額"];
-        result.forEach(r => csv.push(`${r.platform},${r.totalOrders},${r.totalRevenue},${parseFloat(r.avgOrderValue).toFixed(0)}`));
+        result.forEach((r: any) => csv.push(`${r.platform},${r.totalOrders},${r.totalRevenue},${parseFloat(r.avgOrderValue).toFixed(0)}`));
 
         res.setHeader("Content-Type", "text/csv; charset=utf-8");
         res.setHeader("Content-Disposition", "attachment; filename=platform_report.csv");
         res.send("\uFEFF" + csv.join("\n"));
       } else {
-        const result = await db
-          .select({
-            date: sql<string>`TO_CHAR(${orders.orderDate}, 'YYYY-MM-DD')`,
-            totalOrders: count(orders.id),
-            totalRevenue: sql<string>`COALESCE(SUM(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
-          })
-          .from(orders)
-          .where(conditions.length > 0 ? and(...conditions) : undefined)
-          .groupBy(sql`TO_CHAR(${orders.orderDate}, 'YYYY-MM-DD')`)
-          .orderBy(sql`TO_CHAR(${orders.orderDate}, 'YYYY-MM-DD')`);
+        const result = await storage.getRevenueTrend(dateFrom as string, dateTo as string, "daily");
 
         const csv = ["日付,注文件数,売上合計"];
-        result.forEach(r => csv.push(`${r.date},${r.totalOrders},${r.totalRevenue}`));
+        result.forEach((r: any) => csv.push(`${r.date},${r.totalOrders},${r.totalRevenue}`));
 
         res.setHeader("Content-Type", "text/csv; charset=utf-8");
         res.setHeader("Content-Disposition", "attachment; filename=revenue_report.csv");
