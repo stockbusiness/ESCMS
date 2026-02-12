@@ -101,6 +101,10 @@ export const orders = pgTable("orders", {
   shippingCountry: text("shipping_country"),
   totalAmount: decimal("total_amount", { precision: 12, scale: 2 }).notNull(),
   currency: text("currency").notNull().default("JPY"),
+  platformFee: decimal("platform_fee", { precision: 12, scale: 2 }),
+  shippingCost: decimal("shipping_cost", { precision: 12, scale: 2 }),
+  costTotal: decimal("cost_total", { precision: 12, scale: 2 }),
+  profit: decimal("profit", { precision: 12, scale: 2 }),
   orderDate: timestamp("order_date").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -242,6 +246,43 @@ export const subscriptions = pgTable("subscriptions", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+// SKUマッピングテーブル（モール横断SKU正規化）
+export const skuMappings = pgTable("sku_mappings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  productId: varchar("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  storeId: varchar("store_id").references(() => stores.id, { onDelete: "set null" }),
+  platform: text("platform").notNull().$type<PlatformType>(),
+  externalSku: text("external_sku").notNull(),
+  externalProductId: text("external_product_id"),
+  externalProductName: text("external_product_name"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// 顧客識別子テーブル（横断的顧客ID統合）
+export const customerIdentifiers = pgTable("customer_identifiers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  customerId: varchar("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  identifierType: text("identifier_type").notNull().$type<"email" | "phone" | "external_id" | "address" | "name">(),
+  identifierValue: text("identifier_value").notNull(),
+  platform: text("platform").$type<PlatformType>(),
+  confidence: decimal("confidence", { precision: 3, scale: 2 }).default("1.00"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// 変更履歴テーブル（イベントソーシング型）
+export const changeHistory = pgTable("change_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  entityType: text("entity_type").notNull(),
+  entityId: varchar("entity_id").notNull(),
+  field: text("field").notNull(),
+  oldValue: text("old_value"),
+  newValue: text("new_value"),
+  changedBy: varchar("changed_by"),
+  changedAt: timestamp("changed_at").notNull().defaultNow(),
+  metadata: jsonb("metadata"),
+});
+
 // 問い合わせ・資料請求テーブル
 export const inquiries = pgTable("inquiries", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -292,6 +333,7 @@ export const connectionsRelations = relations(connections, ({ one }) => ({
 
 export const customersRelations = relations(customers, ({ many }) => ({
   orders: many(orders),
+  identifiers: many(customerIdentifiers),
 }));
 
 export const ordersRelations = relations(orders, ({ one, many }) => ({
@@ -352,6 +394,7 @@ export const productsRelations = relations(products, ({ one, many }) => ({
     references: [organizations.id],
   }),
   inventory: many(inventory),
+  skuMappings: many(skuMappings),
 }));
 
 export const inventoryRelations = relations(inventory, ({ one }) => ({
@@ -390,6 +433,24 @@ export const subscriptionsRelations = relations(subscriptions, ({ one }) => ({
   }),
 }));
 
+export const skuMappingsRelations = relations(skuMappings, ({ one }) => ({
+  product: one(products, {
+    fields: [skuMappings.productId],
+    references: [products.id],
+  }),
+  store: one(stores, {
+    fields: [skuMappings.storeId],
+    references: [stores.id],
+  }),
+}));
+
+export const customerIdentifiersRelations = relations(customerIdentifiers, ({ one }) => ({
+  customer: one(customers, {
+    fields: [customerIdentifiers.customerId],
+    references: [customers.id],
+  }),
+}));
+
 // Insert Schemas
 export const insertCustomerSchema = createInsertSchema(customers).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertOrganizationSchema = createInsertSchema(organizations).omit({ id: true, createdAt: true, updatedAt: true });
@@ -409,6 +470,9 @@ export const insertEmailTemplateSchema = createInsertSchema(emailTemplates).omit
 export const insertSystemSettingSchema = createInsertSchema(systemSettings);
 export const insertSubscriptionSchema = createInsertSchema(subscriptions).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertInquirySchema = createInsertSchema(inquiries).omit({ id: true, createdAt: true, status: true });
+export const insertSkuMappingSchema = createInsertSchema(skuMappings).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertCustomerIdentifierSchema = createInsertSchema(customerIdentifiers).omit({ id: true, createdAt: true });
+export const insertChangeHistorySchema = createInsertSchema(changeHistory).omit({ id: true, changedAt: true });
 
 // Types
 export type Customer = typeof customers.$inferSelect;
@@ -469,6 +533,15 @@ export type InsertSubscription = z.infer<typeof insertSubscriptionSchema>;
 
 export type Inquiry = typeof inquiries.$inferSelect;
 export type InsertInquiry = z.infer<typeof insertInquirySchema>;
+
+export type SkuMapping = typeof skuMappings.$inferSelect;
+export type InsertSkuMapping = z.infer<typeof insertSkuMappingSchema>;
+
+export type CustomerIdentifier = typeof customerIdentifiers.$inferSelect;
+export type InsertCustomerIdentifier = z.infer<typeof insertCustomerIdentifierSchema>;
+
+export type ChangeHistory = typeof changeHistory.$inferSelect;
+export type InsertChangeHistory = z.infer<typeof insertChangeHistorySchema>;
 
 export type PluginWithStatus = Plugin & {
   isEnabled?: boolean;

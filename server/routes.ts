@@ -1,7 +1,7 @@
 import express, { type Express, type Request, type Response, type NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertStoreSchema, insertShipmentSchema, insertOrganizationSchema, insertPluginSchema, insertProductSchema, insertAutomationRuleSchema, insertEmailTemplateSchema, insertInquirySchema } from "@shared/schema";
+import { insertStoreSchema, insertShipmentSchema, insertOrganizationSchema, insertPluginSchema, insertProductSchema, insertAutomationRuleSchema, insertEmailTemplateSchema, insertInquirySchema, insertSkuMappingSchema, insertCustomerIdentifierSchema } from "@shared/schema";
 import { z } from "zod";
 import { encryptToken, decryptToken } from "./encryption";
 import { createAmazonClient, AmazonSpApiError } from "./services/amazon-sp-api";
@@ -480,9 +480,25 @@ export async function registerRoutes(
       }
 
       const { orderIds, status } = parsed.data;
+
+      const ordersBefore = await Promise.all(orderIds.map(id => storage.getOrder(id)));
       const updatedCount = await storage.updateOrderStatusBulk(orderIds, status);
 
-      for (const orderId of orderIds) {
+      for (let i = 0; i < orderIds.length; i++) {
+        const orderId = orderIds[i];
+        const oldOrder = ordersBefore[i];
+        const oldStatus = oldOrder?.status || "unknown";
+
+        storage.createChangeHistory({
+          entityType: "order",
+          entityId: orderId,
+          field: "status",
+          oldValue: oldStatus,
+          newValue: status,
+          changedBy: (req.user as any)?.id || null,
+          metadata: { bulk: true },
+        }).catch(err => console.error(`[ChangeHistory] Error for order ${orderId}:`, err));
+
         const order = await storage.getOrder(orderId);
         if (order) {
           onOrderStatusChanged(order).catch(err => console.error(`[Automation] Error for order ${orderId}:`, err));
@@ -539,7 +555,18 @@ export async function registerRoutes(
       });
 
       // Update order status to shipped
+      const oldStatus = order.status;
       await storage.updateOrderStatus(order.id, "shipped");
+
+      storage.createChangeHistory({
+        entityType: "order",
+        entityId: order.id,
+        field: "status",
+        oldValue: oldStatus,
+        newValue: "shipped",
+        changedBy: (req.user as any)?.id || null,
+        metadata: { trigger: "shipment_created" },
+      }).catch(err => console.error(`[ChangeHistory] Error for order ${order.id}:`, err));
 
       // Attempt to sync shipment to external platform
       const externalResult = await confirmShipmentToExternalPlatform(order, store, shipment);
@@ -619,7 +646,18 @@ export async function registerRoutes(
             syncedToExternal: false,
           });
 
+          const prevStatus = order.status;
           await storage.updateOrderStatus(orderId, "shipped");
+
+          storage.createChangeHistory({
+            entityType: "order",
+            entityId: orderId,
+            field: "status",
+            oldValue: prevStatus,
+            newValue: "shipped",
+            changedBy: (req.user as any)?.id || null,
+            metadata: { trigger: "bulk_shipment_created" },
+          }).catch(err => console.error(`[ChangeHistory] Error for order ${orderId}:`, err));
 
           if (store) {
             const externalResult = await confirmShipmentToExternalPlatform(order, store, shipment);
@@ -1869,6 +1907,170 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Failed to update inquiry status:", error);
       res.status(500).json({ error: "ステータスの更新に失敗しました" });
+    }
+  });
+
+  // ============================================
+  // Data OS Routes - SKU Mappings, Customer Identifiers, Change History, Order Profit
+  // ============================================
+
+  // SKU Mappings - Get by productId
+  app.get("/api/sku-mappings", requireAuth, async (req, res) => {
+    try {
+      const { productId } = req.query;
+      if (!productId || typeof productId !== "string") {
+        return res.status(400).json({ error: "productIdは必須です" });
+      }
+      const mappings = await storage.getSkuMappings(productId);
+      res.json(mappings);
+    } catch (error) {
+      console.error("Failed to get SKU mappings:", error);
+      res.status(500).json({ error: "SKUマッピングの取得に失敗しました" });
+    }
+  });
+
+  // SKU Mappings - Get all for user's organization
+  app.get("/api/sku-mappings/org", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as { id: string };
+      const memberships = await storage.getMembershipsByUser(user.id);
+      if (memberships.length === 0) {
+        return res.json([]);
+      }
+      const orgId = memberships[0].organizationId;
+      const mappings = await storage.getSkuMappingsByOrg(orgId);
+      res.json(mappings);
+    } catch (error) {
+      console.error("Failed to get org SKU mappings:", error);
+      res.status(500).json({ error: "組織のSKUマッピング取得に失敗しました" });
+    }
+  });
+
+  // SKU Mappings - Create
+  app.post("/api/sku-mappings", requireAuth, async (req, res) => {
+    try {
+      const parsed = insertSkuMappingSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "入力データが不正です", details: parsed.error.errors });
+      }
+      const mapping = await storage.createSkuMapping(parsed.data);
+      res.status(201).json(mapping);
+    } catch (error) {
+      console.error("Failed to create SKU mapping:", error);
+      res.status(500).json({ error: "SKUマッピングの作成に失敗しました" });
+    }
+  });
+
+  // SKU Mappings - Update
+  app.patch("/api/sku-mappings/:id", requireAuth, async (req, res) => {
+    try {
+      const updated = await storage.updateSkuMapping(req.params.id, req.body);
+      if (!updated) {
+        return res.status(404).json({ error: "SKUマッピングが見つかりません" });
+      }
+      res.json(updated);
+    } catch (error) {
+      console.error("Failed to update SKU mapping:", error);
+      res.status(500).json({ error: "SKUマッピングの更新に失敗しました" });
+    }
+  });
+
+  // SKU Mappings - Delete
+  app.delete("/api/sku-mappings/:id", requireAuth, async (req, res) => {
+    try {
+      const deleted = await storage.deleteSkuMapping(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "SKUマッピングが見つかりません" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Failed to delete SKU mapping:", error);
+      res.status(500).json({ error: "SKUマッピングの削除に失敗しました" });
+    }
+  });
+
+  // Customer Identifiers - Get for a customer
+  app.get("/api/customers/:customerId/identifiers", requireAuth, async (req, res) => {
+    try {
+      const identifiers = await storage.getCustomerIdentifiers(req.params.customerId);
+      res.json(identifiers);
+    } catch (error) {
+      console.error("Failed to get customer identifiers:", error);
+      res.status(500).json({ error: "顧客識別子の取得に失敗しました" });
+    }
+  });
+
+  // Customer Identifiers - Create
+  app.post("/api/customers/:customerId/identifiers", requireAuth, async (req, res) => {
+    try {
+      const parsed = insertCustomerIdentifierSchema.safeParse({
+        ...req.body,
+        customerId: req.params.customerId,
+      });
+      if (!parsed.success) {
+        return res.status(400).json({ error: "入力データが不正です", details: parsed.error.errors });
+      }
+      const identifier = await storage.createCustomerIdentifier(parsed.data);
+      res.status(201).json(identifier);
+    } catch (error) {
+      console.error("Failed to create customer identifier:", error);
+      res.status(500).json({ error: "顧客識別子の作成に失敗しました" });
+    }
+  });
+
+  // Customer Identifiers - Delete
+  app.delete("/api/customer-identifiers/:id", requireAuth, async (req, res) => {
+    try {
+      const deleted = await storage.deleteCustomerIdentifier(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "顧客識別子が見つかりません" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Failed to delete customer identifier:", error);
+      res.status(500).json({ error: "顧客識別子の削除に失敗しました" });
+    }
+  });
+
+  // Change History - Get for an entity
+  app.get("/api/change-history/:entityType/:entityId", requireAuth, async (req, res) => {
+    try {
+      const history = await storage.getChangeHistory(req.params.entityType, req.params.entityId);
+      res.json(history);
+    } catch (error) {
+      console.error("Failed to get change history:", error);
+      res.status(500).json({ error: "変更履歴の取得に失敗しました" });
+    }
+  });
+
+  // Order Profit - Update profit fields
+  app.patch("/api/orders/:id/profit", requireAuth, async (req, res) => {
+    try {
+      const profitSchema = z.object({
+        platformFee: z.string().nullable().optional(),
+        shippingCost: z.string().nullable().optional(),
+        costTotal: z.string().nullable().optional(),
+        profit: z.string().nullable().optional(),
+      });
+
+      const parsed = profitSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "入力データが不正です", details: parsed.error.errors });
+      }
+
+      const cleanData: Record<string, string | null> = {};
+      for (const [key, value] of Object.entries(parsed.data)) {
+        cleanData[key] = value === "" ? null : (value ?? null);
+      }
+
+      const updated = await storage.updateOrderProfit(req.params.id, cleanData as any);
+      if (!updated) {
+        return res.status(404).json({ error: "注文が見つかりません" });
+      }
+      res.json(updated);
+    } catch (error) {
+      console.error("Failed to update order profit:", error);
+      res.status(500).json({ error: "利益情報の更新に失敗しました" });
     }
   });
 

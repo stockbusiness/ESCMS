@@ -4,6 +4,7 @@ import {
   plugins, organizationPlugins,
   products, inventory,
   systemSettings, subscriptions,
+  skuMappings, customerIdentifiers, changeHistory,
   type Store, type InsertStore,
   type Connection, type InsertConnection,
   type Order, type InsertOrder, type OrderWithItems,
@@ -23,6 +24,9 @@ import {
   type ProductWithInventory,
   type SystemSetting, type InsertSystemSetting,
   type Subscription, type InsertSubscription,
+  type SkuMapping, type InsertSkuMapping,
+  type CustomerIdentifier, type InsertCustomerIdentifier,
+  type ChangeHistory, type InsertChangeHistory,
   automationRules,
   type AutomationRule, type InsertAutomationRule,
   emailTemplates,
@@ -195,6 +199,27 @@ export interface IStorage {
   getInquiry(id: string): Promise<Inquiry | undefined>;
   createInquiry(inquiry: InsertInquiry): Promise<Inquiry>;
   updateInquiryStatus(id: string, status: string): Promise<Inquiry | undefined>;
+
+  // SKU Mappings
+  getSkuMappings(productId: string): Promise<SkuMapping[]>;
+  getSkuMappingsByOrg(organizationId: string): Promise<(SkuMapping & { product?: Product; store?: Store })[]>;
+  createSkuMapping(mapping: InsertSkuMapping): Promise<SkuMapping>;
+  updateSkuMapping(id: string, data: Partial<InsertSkuMapping>): Promise<SkuMapping | undefined>;
+  deleteSkuMapping(id: string): Promise<boolean>;
+  findProductByExternalSku(externalSku: string, platform: string, storeId?: string): Promise<Product | undefined>;
+
+  // Customer Identifiers
+  getCustomerIdentifiers(customerId: string): Promise<CustomerIdentifier[]>;
+  createCustomerIdentifier(identifier: InsertCustomerIdentifier): Promise<CustomerIdentifier>;
+  deleteCustomerIdentifier(id: string): Promise<boolean>;
+  findCustomerByIdentifier(identifierType: string, identifierValue: string): Promise<Customer | undefined>;
+
+  // Change History
+  getChangeHistory(entityType: string, entityId: string): Promise<ChangeHistory[]>;
+  createChangeHistory(entry: InsertChangeHistory): Promise<ChangeHistory>;
+
+  // Order profit update
+  updateOrderProfit(id: string, data: { platformFee?: string; shippingCost?: string; costTotal?: string; profit?: string }): Promise<Order | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1576,6 +1601,92 @@ export class DatabaseStorage implements IStorage {
   async updateInquiryStatus(id: string, status: string): Promise<Inquiry | undefined> {
     const [inquiry] = await db.update(inquiries).set({ status }).where(eq(inquiries.id, id)).returning();
     return inquiry;
+  }
+
+  // SKU Mappings
+  async getSkuMappings(productId: string): Promise<SkuMapping[]> {
+    return db.select().from(skuMappings).where(eq(skuMappings.productId, productId)).orderBy(desc(skuMappings.createdAt));
+  }
+
+  async getSkuMappingsByOrg(organizationId: string): Promise<(SkuMapping & { product?: Product; store?: Store })[]> {
+    const orgProducts = await db.select({ id: products.id }).from(products).where(eq(products.organizationId, organizationId));
+    if (orgProducts.length === 0) return [];
+    const productIds = orgProducts.map(p => p.id);
+    const mappings = await db.query.skuMappings.findMany({
+      where: inArray(skuMappings.productId, productIds),
+      with: { product: true, store: true },
+      orderBy: [desc(skuMappings.createdAt)],
+    });
+    return mappings as any;
+  }
+
+  async createSkuMapping(mapping: InsertSkuMapping): Promise<SkuMapping> {
+    const [result] = await db.insert(skuMappings).values(mapping as any).returning();
+    return result;
+  }
+
+  async updateSkuMapping(id: string, data: Partial<InsertSkuMapping>): Promise<SkuMapping | undefined> {
+    const [result] = await db.update(skuMappings).set({ ...data, updatedAt: new Date() } as any).where(eq(skuMappings.id, id)).returning();
+    return result;
+  }
+
+  async deleteSkuMapping(id: string): Promise<boolean> {
+    const result = await db.delete(skuMappings).where(eq(skuMappings.id, id));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async findProductByExternalSku(externalSku: string, platform: string, storeId?: string): Promise<Product | undefined> {
+    const conditions = [eq(skuMappings.externalSku, externalSku), eq(skuMappings.platform, platform as any)];
+    if (storeId) conditions.push(eq(skuMappings.storeId, storeId));
+    const [mapping] = await db.select().from(skuMappings).where(and(...conditions)).limit(1);
+    if (!mapping) return undefined;
+    const [product] = await db.select().from(products).where(eq(products.id, mapping.productId));
+    return product;
+  }
+
+  // Customer Identifiers
+  async getCustomerIdentifiers(customerId: string): Promise<CustomerIdentifier[]> {
+    return db.select().from(customerIdentifiers).where(eq(customerIdentifiers.customerId, customerId)).orderBy(desc(customerIdentifiers.createdAt));
+  }
+
+  async createCustomerIdentifier(identifier: InsertCustomerIdentifier): Promise<CustomerIdentifier> {
+    const [result] = await db.insert(customerIdentifiers).values(identifier as any).returning();
+    return result;
+  }
+
+  async deleteCustomerIdentifier(id: string): Promise<boolean> {
+    const result = await db.delete(customerIdentifiers).where(eq(customerIdentifiers.id, id));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async findCustomerByIdentifier(identifierType: string, identifierValue: string): Promise<Customer | undefined> {
+    const [identifier] = await db.select().from(customerIdentifiers)
+      .where(and(eq(customerIdentifiers.identifierType, identifierType as any), eq(customerIdentifiers.identifierValue, identifierValue)))
+      .limit(1);
+    if (!identifier) return undefined;
+    const [customer] = await db.select().from(customers).where(eq(customers.id, identifier.customerId));
+    return customer;
+  }
+
+  // Change History
+  async getChangeHistory(entityType: string, entityId: string): Promise<ChangeHistory[]> {
+    return db.select().from(changeHistory)
+      .where(and(eq(changeHistory.entityType, entityType), eq(changeHistory.entityId, entityId)))
+      .orderBy(desc(changeHistory.changedAt));
+  }
+
+  async createChangeHistory(entry: InsertChangeHistory): Promise<ChangeHistory> {
+    const [result] = await db.insert(changeHistory).values(entry).returning();
+    return result;
+  }
+
+  // Order profit update
+  async updateOrderProfit(id: string, data: { platformFee?: string; shippingCost?: string; costTotal?: string; profit?: string }): Promise<Order | undefined> {
+    const [result] = await db.update(orders).set({
+      ...data,
+      updatedAt: new Date(),
+    }).where(eq(orders.id, id)).returning();
+    return result;
   }
 }
 

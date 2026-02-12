@@ -78,6 +78,14 @@ The system uses a modular plugin architecture for feature monetization:
 - **requirePlugin Middleware**: Available for gating API routes by plugin (not yet applied to routes)
 - **Org Membership Check**: Plugin management routes verify user belongs to the target organization
 
+### EC Data OS Infrastructure (2026-02)
+The system is evolving from a feature SaaS to an "EC Data OS" — a data infrastructure layer for cross-platform e-commerce data normalization, history tracking, and profit analysis.
+
+- **SKU Mappings** (`/sku-mappings`, `sku_mappings` table): Maps external platform SKUs to internal product IDs, enabling cross-platform product identification. API: CRUD at `/api/sku-mappings/*`
+- **Customer Identifiers** (`customer_identifiers` table): Links multiple identifiers (email, phone, external_id, address, name) to a single customer record for cross-platform customer unification. API: CRUD at `/api/customers/:id/identifiers`
+- **Change History** (`change_history` table): Event-sourcing style audit trail recording field-level changes to entities (orders, etc.). Auto-recorded on order status changes. API: GET at `/api/change-history/:entityType/:entityId`
+- **Order Profit Calculation**: Orders have `platformFee`, `shippingCost`, `costTotal`, `profit` fields. Editable from order detail page with auto-calculation. API: PATCH at `/api/orders/:id/profit`
+
 ### New Feature Modules (2026-02)
 - **Inventory Management** (`/products`): Product master CRUD, stock tracking per store, low-stock alerts, inventory stats dashboard
 - **Automation Rules** (`/automation-rules`): No-code rule builder for auto-processing orders based on conditions (platform, amount, status, country) with actions (status change, note addition)
@@ -99,10 +107,13 @@ The system models:
 - **Subscriptions**: Stripe subscription tracking per organization/plugin with status management
 - **Stores**: E-commerce platform connections (Amazon JP/US, Shopify, WIX), scoped to organizations
 - **Connections**: OAuth tokens and API credentials per store
-- **Orders**: Unified order records with customer and shipping information
+- **Orders**: Unified order records with customer and shipping information, plus profit fields (platformFee, shippingCost, costTotal, profit)
 - **Order Items**: Line items within orders
 - **Shipments**: Tracking information linked to orders
 - **Sync Logs**: Audit trail for platform synchronization
+- **SKU Mappings**: External platform SKU to internal product mapping with platform and store scope
+- **Customer Identifiers**: Multiple identifier types per customer for cross-platform unification
+- **Change History**: Event-sourcing audit trail for entity field changes with metadata
 
 ### Multi-Tenant Architecture
 The system supports multi-tenant operation with role-based access:

@@ -26,6 +26,7 @@ import Settings from "@/pages/settings";
 import AuthPage from "@/pages/auth";
 import PluginSettings from "@/pages/plugin-settings";
 import Products from "@/pages/products";
+import SkuMappings from "@/pages/sku-mappings";
 import AutomationRules from "@/pages/automation-rules";
 import EmailTemplates from "@/pages/email-templates";
 import Analytics from "@/pages/analytics";
@@ -47,6 +48,7 @@ function Router() {
       <Route path="/logs" component={SyncLogs} />
       <Route path="/admin" component={Admin} />
       <Route path="/products" component={Products} />
+      <Route path="/sku-mappings" component={SkuMappings} />
       <Route path="/plugin-settings" component={PluginSettings} />
       <Route path="/automation-rules" component={AutomationRules} />
       <Route path="/email-templates" component={EmailTemplates} />

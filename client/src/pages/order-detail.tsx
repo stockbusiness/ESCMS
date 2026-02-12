@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Input } from "@/components/ui/input";
 import {
   ArrowLeft,
   Package,
@@ -21,10 +22,13 @@ import {
   Truck,
   CheckCircle,
   ExternalLink,
+  Calculator,
+  History,
+  Pencil,
 } from "lucide-react";
 import { PlatformBadge, StatusBadge } from "@/components/status-badge";
 import { ShipmentDialog } from "@/components/shipment-dialog";
-import { formatCurrency, formatJapaneseDate, getCarrierLabel, getTrackingUrl } from "@/lib/format";
+import { formatCurrency, formatJapaneseDate, getCarrierLabel, getTrackingUrl, getStatusLabel } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useState } from "react";
@@ -33,6 +37,13 @@ import type { OrderWithItems, OrderStatus, PlatformType } from "@shared/schema";
 export default function OrderDetail() {
   const { id } = useParams<{ id: string }>();
   const [shipmentDialogOpen, setShipmentDialogOpen] = useState(false);
+  const [profitEditMode, setProfitEditMode] = useState(false);
+  const [profitForm, setProfitForm] = useState({
+    platformFee: "",
+    shippingCost: "",
+    costTotal: "",
+    profit: "",
+  });
   const { toast } = useToast();
 
   const { data: order, isLoading } = useQuery<OrderWithItems>({
@@ -67,8 +78,104 @@ export default function OrderDetail() {
     },
   });
 
+  const profitMutation = useMutation({
+    mutationFn: async (data: { platformFee: string; shippingCost: string; costTotal: string; profit: string }) => {
+      return apiRequest("PATCH", `/api/orders/${id}/profit`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/orders", id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/change-history/order", id] });
+      setProfitEditMode(false);
+      toast({
+        title: "利益情報更新",
+        description: "利益情報が更新されました",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "エラー",
+        description: "利益情報の更新に失敗しました",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const { data: changeHistoryData } = useQuery<Array<{
+    id: string;
+    entityType: string;
+    entityId: string;
+    field: string;
+    oldValue: string | null;
+    newValue: string | null;
+    changedBy: string | null;
+    changedAt: string;
+    metadata: unknown;
+  }>>({
+    queryKey: ["/api/change-history/order", id],
+    queryFn: async () => {
+      const res = await fetch(`/api/change-history/order/${id}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch change history");
+      return res.json();
+    },
+  });
+
   const handleShipmentSubmit = (orderId: string, data: { carrier: string; trackingNumber: string }) => {
     createShipmentMutation.mutate({ orderId, data });
+  };
+
+  const handleProfitEdit = () => {
+    setProfitForm({
+      platformFee: order?.platformFee ?? "",
+      shippingCost: order?.shippingCost ?? "",
+      costTotal: order?.costTotal ?? "",
+      profit: order?.profit ?? "",
+    });
+    setProfitEditMode(true);
+  };
+
+  const handleProfitFieldChange = (field: string, value: string) => {
+    setProfitForm((prev) => {
+      const next = { ...prev, [field]: value };
+      if (field !== "profit" && order) {
+        const total = parseFloat(order.totalAmount) || 0;
+        const fee = parseFloat(next.platformFee) || 0;
+        const shipping = parseFloat(next.shippingCost) || 0;
+        const cost = parseFloat(next.costTotal) || 0;
+        next.profit = (total - fee - shipping - cost).toFixed(2);
+      }
+      return next;
+    });
+  };
+
+  const handleProfitSave = () => {
+    const cleanedData = {
+      platformFee: profitForm.platformFee || null,
+      shippingCost: profitForm.shippingCost || null,
+      costTotal: profitForm.costTotal || null,
+      profit: profitForm.profit || null,
+    };
+    profitMutation.mutate(cleanedData as any);
+  };
+
+  const getFieldLabel = (field: string): string => {
+    const labels: Record<string, string> = {
+      status: "ステータス",
+      platformFee: "プラットフォーム手数料",
+      shippingCost: "送料原価",
+      costTotal: "原価合計",
+      profit: "利益",
+      customerName: "顧客名",
+      customerEmail: "メールアドレス",
+      shippingAddress: "配送先住所",
+      totalAmount: "合計金額",
+    };
+    return labels[field] || field;
+  };
+
+  const formatChangeValue = (field: string, value: string | null): string => {
+    if (value === null || value === undefined) return "-";
+    if (field === "status") return getStatusLabel(value);
+    return value;
   };
 
   if (isLoading) {
@@ -288,6 +395,143 @@ export default function OrderDetail() {
               <p className="font-medium">{formatJapaneseDate(order.orderDate)}</p>
             </div>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Calculator className="h-4 w-4" />
+            利益計算
+          </CardTitle>
+          {!profitEditMode ? (
+            <Button variant="ghost" size="sm" onClick={handleProfitEdit} data-testid="button-edit-profit">
+              <Pencil className="mr-1 h-3 w-3" />
+              編集
+            </Button>
+          ) : (
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setProfitEditMode(false)} data-testid="button-cancel-profit">
+                キャンセル
+              </Button>
+              <Button size="sm" onClick={handleProfitSave} disabled={profitMutation.isPending} data-testid="button-save-profit">
+                保存
+              </Button>
+            </div>
+          )}
+        </CardHeader>
+        <CardContent>
+          {profitEditMode ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">プラットフォーム手数料</p>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={profitForm.platformFee}
+                  onChange={(e) => handleProfitFieldChange("platformFee", e.target.value)}
+                  data-testid="input-platform-fee"
+                />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">送料原価</p>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={profitForm.shippingCost}
+                  onChange={(e) => handleProfitFieldChange("shippingCost", e.target.value)}
+                  data-testid="input-shipping-cost"
+                />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">原価合計</p>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={profitForm.costTotal}
+                  onChange={(e) => handleProfitFieldChange("costTotal", e.target.value)}
+                  data-testid="input-cost-total"
+                />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">利益（自動計算）</p>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={profitForm.profit}
+                  readOnly
+                  className="bg-muted"
+                  data-testid="input-profit"
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <p className="text-xs text-muted-foreground">プラットフォーム手数料</p>
+                <p className="font-mono font-medium" data-testid="text-platform-fee">
+                  {order.platformFee ? formatCurrency(order.platformFee, order.currency) : "-"}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">送料原価</p>
+                <p className="font-mono font-medium" data-testid="text-shipping-cost">
+                  {order.shippingCost ? formatCurrency(order.shippingCost, order.currency) : "-"}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">原価合計</p>
+                <p className="font-mono font-medium" data-testid="text-cost-total">
+                  {order.costTotal ? formatCurrency(order.costTotal, order.currency) : "-"}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">利益</p>
+                <p className="font-mono font-medium" data-testid="text-profit">
+                  {order.profit ? formatCurrency(order.profit, order.currency) : "-"}
+                </p>
+                {order.profit && order.totalAmount && (
+                  <p className="text-xs text-muted-foreground mt-1" data-testid="text-profit-margin">
+                    利益率: {((parseFloat(order.profit) / parseFloat(order.totalAmount)) * 100).toFixed(1)}%
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <History className="h-4 w-4" />
+            変更履歴
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {!changeHistoryData || changeHistoryData.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4" data-testid="text-no-change-history">
+              変更履歴なし
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {changeHistoryData.map((entry) => (
+                <div key={entry.id} className="flex items-start gap-3 text-sm border-b pb-3 last:border-b-0 last:pb-0" data-testid={`change-history-entry-${entry.id}`}>
+                  <div className="mt-1 h-2 w-2 rounded-full bg-muted-foreground/50 shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium">{getFieldLabel(entry.field)}</p>
+                    <p className="text-muted-foreground">
+                      {formatChangeValue(entry.field, entry.oldValue)} → {formatChangeValue(entry.field, entry.newValue)}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-muted-foreground">
+                      <span>{formatJapaneseDate(entry.changedAt)}</span>
+                      {entry.changedBy && <span>by {entry.changedBy}</span>}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
 
