@@ -67,7 +67,14 @@ The system uses a modular plugin architecture for feature monetization:
 - **Core Plugins**: Dashboard and Orders are always available (isCore=true, free)
 - **Paid Plugins**: EC integrations (¥1,500/月), Customer Management (¥2,000/月), Shipment Management (¥1,000/月), Inventory Management (¥1,500/月), Automation Rules (¥2,000/月), Email Automation (¥1,500/月), Advanced Analytics (¥2,000/月)
 - **Dynamic Sidebar**: Menu items show/hide based on active plugins via `/api/user/plugins`
-- **Plugin Settings Page**: `/plugin-settings` allows org admins to toggle plugins on/off
+- **Plugin Settings Page**: `/plugin-settings` allows org admins to toggle plugins on/off, with Stripe Checkout redirect for paid plugins
+- **Stripe Payment Integration**: Paid plugins require Stripe Checkout subscription before activation
+  - **stripe-service.ts**: Manages Stripe client (API keys from DB), checkout sessions, webhook processing
+  - **system_settings table**: Stores encrypted Stripe API keys (publishable, secret, webhook secret)
+  - **subscriptions table**: Tracks subscription status (pending → active → cancelled/past_due) per org/plugin
+  - **Webhook flow**: `checkout.session.completed` → auto-enables plugin; `customer.subscription.deleted` → disables plugin
+  - **Admin Settings Tab**: System admins configure Stripe keys via `/admin` → システム設定 tab
+  - **Admin Plugin Management Tab**: System admins edit plugin names, descriptions, prices via `/admin` → プラグイン管理 tab
 - **requirePlugin Middleware**: Available for gating API routes by plugin (not yet applied to routes)
 - **Org Membership Check**: Plugin management routes verify user belongs to the target organization
 
@@ -88,6 +95,8 @@ The system models:
 - **Inventory**: Stock quantities per product per store with low-stock thresholds
 - **Automation Rules**: Conditional rule engine with triggers, conditions (JSONB), and actions (JSONB)
 - **Email Templates**: Notification templates with type, language, subject, body HTML, variable support
+- **System Settings**: Key-value settings for system configuration (Stripe API keys, etc.)
+- **Subscriptions**: Stripe subscription tracking per organization/plugin with status management
 - **Stores**: E-commerce platform connections (Amazon JP/US, Shopify, WIX), scoped to organizations
 - **Connections**: OAuth tokens and API credentials per store
 - **Orders**: Unified order records with customer and shipping information
