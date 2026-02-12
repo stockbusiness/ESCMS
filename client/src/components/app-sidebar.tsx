@@ -14,6 +14,8 @@ import {
   Zap,
   Mail,
   BarChart3,
+  Key,
+  BookOpen,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -46,6 +48,8 @@ const settingsMenuItems = [
   { title: "EC接続設定", url: "/connections", icon: Link2, pluginId: null },
   { title: "同期ログ", url: "/logs", icon: History, pluginId: "sync_logs" },
   { title: "プラグイン設定", url: "/plugin-settings", icon: Puzzle, pluginId: null },
+  { title: "APIキー管理", url: "/api-keys", icon: Key, pluginId: null },
+  { title: "APIドキュメント", url: "/api-docs", icon: BookOpen, pluginId: null },
   { title: "アカウント設定", url: "/settings", icon: Settings, pluginId: null },
 ];
 

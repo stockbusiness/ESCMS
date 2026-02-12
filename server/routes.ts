@@ -11,6 +11,7 @@ import { syncStoreOrders } from "./services/sync-service";
 import { confirmShipmentToExternalPlatform } from "./services/shipment-service";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./auth";
 import { onOrderCreated, onOrderStatusChanged } from "./services/automation-engine";
+import { createApiV1Router, generateApiKey, hashApiKey } from "./api-v1";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -2256,6 +2257,119 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Failed to get product profit ranking:", error);
       res.status(500).json({ error: "商品利益順位の取得に失敗しました" });
+    }
+  });
+
+  // Public API v1 Router
+  app.use("/api/v1", createApiV1Router());
+
+  // API Key Management (authenticated via session)
+  app.get("/api/api-keys", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as { id: string };
+      const memberships = await storage.getMembershipsByUser(user.id);
+      const orgId = memberships[0]?.organizationId;
+      if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+      const keys = await storage.getApiKeys(orgId);
+      const safeKeys = keys.map((k) => ({
+        ...k,
+        keyHash: undefined,
+      }));
+      res.json(safeKeys);
+    } catch (error) {
+      res.status(500).json({ error: "APIキーの取得に失敗しました" });
+    }
+  });
+
+  app.post("/api/api-keys", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as { id: string };
+      const memberships = await storage.getMembershipsByUser(user.id);
+      const orgId = memberships[0]?.organizationId;
+      if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+      const { name, permissions, rateLimitPerMinute, rateLimitPerDay, expiresAt } = req.body;
+      if (!name) return res.status(400).json({ error: "名前は必須です" });
+
+      const { key, prefix, hash } = generateApiKey();
+      const apiKey = await storage.createApiKey({
+        organizationId: orgId,
+        name,
+        keyPrefix: prefix,
+        keyHash: hash,
+        permissions: permissions || ["read:orders", "read:customers", "read:products", "read:analytics"],
+        rateLimitPerMinute: rateLimitPerMinute || 60,
+        rateLimitPerDay: rateLimitPerDay || 10000,
+        isActive: true,
+        expiresAt: expiresAt ? new Date(expiresAt) : null,
+      });
+
+      res.json({
+        ...apiKey,
+        keyHash: undefined,
+        secretKey: key,
+      });
+    } catch (error) {
+      res.status(500).json({ error: "APIキーの作成に失敗しました" });
+    }
+  });
+
+  app.patch("/api/api-keys/:id", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as { id: string };
+      const memberships = await storage.getMembershipsByUser(user.id);
+      const orgId = memberships[0]?.organizationId;
+      if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+      const existing = await storage.getApiKeyById(req.params.id);
+      if (!existing || existing.organizationId !== orgId) {
+        return res.status(404).json({ error: "APIキーが見つかりません" });
+      }
+
+      const updated = await storage.updateApiKey(req.params.id, req.body);
+      res.json({ ...updated, keyHash: undefined });
+    } catch (error) {
+      res.status(500).json({ error: "APIキーの更新に失敗しました" });
+    }
+  });
+
+  app.delete("/api/api-keys/:id", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as { id: string };
+      const memberships = await storage.getMembershipsByUser(user.id);
+      const orgId = memberships[0]?.organizationId;
+      if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+      const existing = await storage.getApiKeyById(req.params.id);
+      if (!existing || existing.organizationId !== orgId) {
+        return res.status(404).json({ error: "APIキーが見つかりません" });
+      }
+
+      await storage.deleteApiKey(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "APIキーの削除に失敗しました" });
+    }
+  });
+
+  app.get("/api/api-keys/:id/usage", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as { id: string };
+      const memberships = await storage.getMembershipsByUser(user.id);
+      const orgId = memberships[0]?.organizationId;
+      if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+      const existing = await storage.getApiKeyById(req.params.id);
+      if (!existing || existing.organizationId !== orgId) {
+        return res.status(404).json({ error: "APIキーが見つかりません" });
+      }
+
+      const days = Number(req.query.days) || 30;
+      const stats = await storage.getApiKeyUsageStats(req.params.id, days);
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ error: "使用統計の取得に失敗しました" });
     }
   });
 

@@ -30,6 +30,8 @@ import SkuMappings from "@/pages/sku-mappings";
 import AutomationRules from "@/pages/automation-rules";
 import EmailTemplates from "@/pages/email-templates";
 import Analytics from "@/pages/analytics";
+import ApiKeys from "@/pages/api-keys";
+import ApiDocs from "@/pages/api-docs";
 import Manual from "@/pages/manual";
 import Contact from "@/pages/contact";
 import Brochure from "@/pages/brochure";
@@ -53,6 +55,8 @@ function Router() {
       <Route path="/automation-rules" component={AutomationRules} />
       <Route path="/email-templates" component={EmailTemplates} />
       <Route path="/analytics" component={Analytics} />
+      <Route path="/api-keys" component={ApiKeys} />
+      <Route path="/api-docs" component={ApiDocs} />
       <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>

@@ -36,6 +36,8 @@ import {
   type Inquiry, type InsertInquiry,
   type DailySummary, type InsertDailySummary,
   type ProductPerformance, type InsertProductPerformance,
+  apiKeys, apiKeyUsage,
+  type ApiKey, type InsertApiKey,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, sql, gte, lte, count, sum, avg, inArray, isNull, or, ilike } from "drizzle-orm";
@@ -212,6 +214,17 @@ export interface IStorage {
   getCustomerLtvRanking(organizationId: string, limit?: number): Promise<Customer[]>;
   getProfitAnalysis(organizationId: string, dateFrom?: string, dateTo?: string): Promise<any>;
   getProductProfitRanking(organizationId: string, dateFrom?: string, dateTo?: string, limit?: number): Promise<any[]>;
+
+  // API Key Management
+  getApiKeys(organizationId: string): Promise<ApiKey[]>;
+  getApiKeyById(id: string): Promise<ApiKey | undefined>;
+  getApiKeyByHash(keyHash: string): Promise<ApiKey | undefined>;
+  createApiKey(apiKey: InsertApiKey): Promise<ApiKey>;
+  updateApiKey(id: string, data: Partial<{ name: string; permissions: string[]; rateLimitPerMinute: number; rateLimitPerDay: number; isActive: boolean; expiresAt: Date | null }>): Promise<ApiKey | undefined>;
+  deleteApiKey(id: string): Promise<boolean>;
+  recordApiKeyUsage(apiKeyId: string, endpoint: string, method: string, statusCode: number, responseTimeMs: number): Promise<void>;
+  getApiKeyUsageStats(apiKeyId: string, days?: number): Promise<{ date: string; count: number; avgResponseTime: number }[]>;
+  checkRateLimit(apiKeyId: string, rateLimitPerMinute: number, rateLimitPerDay: number): Promise<{ allowed: boolean; minuteCount: number; dayCount: number }>;
 
   // SKU Mappings
   getSkuMappings(productId: string): Promise<SkuMapping[]>;
@@ -1998,6 +2011,81 @@ export class DatabaseStorage implements IStorage {
       .groupBy(orderItems.productName, orderItems.sku)
       .orderBy(sql`SUM(CAST(${orderItems.totalPrice} AS NUMERIC)) DESC`)
       .limit(limit || 20);
+  }
+  // API Key Management
+  async getApiKeys(organizationId: string): Promise<ApiKey[]> {
+    return db.select().from(apiKeys).where(eq(apiKeys.organizationId, organizationId)).orderBy(desc(apiKeys.createdAt));
+  }
+
+  async getApiKeyById(id: string): Promise<ApiKey | undefined> {
+    const result = await db.select().from(apiKeys).where(eq(apiKeys.id, id));
+    return result[0] || undefined;
+  }
+
+  async getApiKeyByHash(keyHash: string): Promise<ApiKey | undefined> {
+    const result = await db
+      .select()
+      .from(apiKeys)
+      .where(
+        and(
+          eq(apiKeys.keyHash, keyHash),
+          eq(apiKeys.isActive, true),
+          or(isNull(apiKeys.expiresAt), gte(apiKeys.expiresAt, new Date()))
+        )
+      );
+    return result[0] || undefined;
+  }
+
+  async createApiKey(apiKey: InsertApiKey): Promise<ApiKey> {
+    const [newApiKey] = await db.insert(apiKeys).values(apiKey).returning();
+    return newApiKey;
+  }
+
+  async updateApiKey(id: string, data: Partial<{ name: string; permissions: string[]; rateLimitPerMinute: number; rateLimitPerDay: number; isActive: boolean; expiresAt: Date | null }>): Promise<ApiKey | undefined> {
+    const [updated] = await db.update(apiKeys).set(data).where(eq(apiKeys.id, id)).returning();
+    return updated || undefined;
+  }
+
+  async deleteApiKey(id: string): Promise<boolean> {
+    const result = await db.delete(apiKeys).where(eq(apiKeys.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async recordApiKeyUsage(apiKeyId: string, endpoint: string, method: string, statusCode: number, responseTimeMs: number): Promise<void> {
+    await db.insert(apiKeyUsage).values({ apiKeyId, endpoint, method, statusCode, responseTimeMs });
+    await db.update(apiKeys).set({ totalRequests: sql`${apiKeys.totalRequests} + 1`, lastUsedAt: new Date() }).where(eq(apiKeys.id, apiKeyId));
+  }
+
+  async getApiKeyUsageStats(apiKeyId: string, days: number = 30): Promise<{ date: string; count: number; avgResponseTime: number }[]> {
+    const result = await db.execute(sql`
+      SELECT DATE(${apiKeyUsage.timestamp}) as date, COUNT(*)::integer as count, COALESCE(AVG(${apiKeyUsage.responseTimeMs}), 0)::float as "avgResponseTime"
+      FROM api_key_usage
+      WHERE ${apiKeyUsage.apiKeyId} = ${apiKeyId} AND ${apiKeyUsage.timestamp} >= NOW() - interval '1 day' * ${days}
+      GROUP BY DATE(${apiKeyUsage.timestamp})
+      ORDER BY date DESC
+    `);
+    return result.rows as { date: string; count: number; avgResponseTime: number }[];
+  }
+
+  async checkRateLimit(apiKeyId: string, rateLimitPerMinute: number, rateLimitPerDay: number): Promise<{ allowed: boolean; minuteCount: number; dayCount: number }> {
+    const [minuteResult] = await db.execute(sql`
+      SELECT COUNT(*)::integer as count FROM api_key_usage
+      WHERE ${apiKeyUsage.apiKeyId} = ${apiKeyId} AND ${apiKeyUsage.timestamp} >= NOW() - interval '1 minute'
+    `).then(r => r.rows as { count: number }[]);
+
+    const [dayResult] = await db.execute(sql`
+      SELECT COUNT(*)::integer as count FROM api_key_usage
+      WHERE ${apiKeyUsage.apiKeyId} = ${apiKeyId} AND ${apiKeyUsage.timestamp} >= NOW() - interval '1 day'
+    `).then(r => r.rows as { count: number }[]);
+
+    const minuteCount = minuteResult?.count ?? 0;
+    const dayCount = dayResult?.count ?? 0;
+
+    return {
+      allowed: minuteCount < rateLimitPerMinute && dayCount < rateLimitPerDay,
+      minuteCount,
+      dayCount,
+    };
   }
 }
 

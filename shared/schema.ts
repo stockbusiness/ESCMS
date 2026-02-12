@@ -602,6 +602,46 @@ export type PluginWithStatus = Plugin & {
   stripeSubscriptionId?: string | null;
 };
 
+// APIキーテーブル
+export const apiKeys = pgTable("api_keys", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  keyPrefix: varchar("key_prefix", { length: 8 }).notNull(),
+  keyHash: text("key_hash").notNull(),
+  permissions: jsonb("permissions").notNull().$type<string[]>().default(["read:orders", "read:customers", "read:products", "read:analytics"]),
+  rateLimitPerMinute: integer("rate_limit_per_minute").notNull().default(60),
+  rateLimitPerDay: integer("rate_limit_per_day").notNull().default(10000),
+  isActive: boolean("is_active").notNull().default(true),
+  expiresAt: timestamp("expires_at"),
+  lastUsedAt: timestamp("last_used_at"),
+  totalRequests: integer("total_requests").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertApiKeySchema = createInsertSchema(apiKeys).omit({
+  id: true,
+  createdAt: true,
+  lastUsedAt: true,
+  totalRequests: true,
+});
+
+export type ApiKey = typeof apiKeys.$inferSelect;
+export type InsertApiKey = z.infer<typeof insertApiKeySchema>;
+
+// APIキー使用ログテーブル
+export const apiKeyUsage = pgTable("api_key_usage", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  apiKeyId: varchar("api_key_id").notNull().references(() => apiKeys.id, { onDelete: "cascade" }),
+  endpoint: text("endpoint").notNull(),
+  method: varchar("method", { length: 10 }).notNull(),
+  statusCode: integer("status_code").notNull(),
+  responseTimeMs: integer("response_time_ms"),
+  timestamp: timestamp("timestamp").notNull().defaultNow(),
+});
+
+export type ApiKeyUsage = typeof apiKeyUsage.$inferSelect;
+
 // Extended types for frontend
 export type OrderWithItems = Order & {
   items: OrderItem[];
