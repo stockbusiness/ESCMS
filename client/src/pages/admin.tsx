@@ -12,11 +12,11 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check } from "lucide-react";
+import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check, MessageSquare } from "lucide-react";
 import { useState } from "react";
 import { format } from "date-fns";
 import { ja } from "date-fns/locale";
-import type { Organization, User as UserType, OrganizationMember, Plugin } from "@shared/schema";
+import type { Organization, User as UserType, OrganizationMember, Plugin, Inquiry } from "@shared/schema";
 
 type MemberWithUser = OrganizationMember & { user?: UserType };
 
@@ -325,6 +325,24 @@ function AdminPage() {
     },
   });
 
+  const { data: inquiriesList = [], isLoading: inquiriesLoading } = useQuery<Inquiry[]>({
+    queryKey: ["/api/admin/inquiries"],
+  });
+
+  const updateInquiryStatusMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: string }) => {
+      const res = await apiRequest("PATCH", `/api/admin/inquiries/${id}/status`, { status });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/inquiries"] });
+      toast({ title: "ステータスを更新しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "ステータスの更新に失敗しました", variant: "destructive" });
+    },
+  });
+
   // Helper functions
   const openEditOrgDialog = (org: Organization) => {
     setEditingOrg(org);
@@ -436,6 +454,13 @@ function AdminPage() {
           <TabsTrigger value="settings" className="gap-2" data-testid="tab-settings">
             <Settings className="w-4 h-4" />
             システム設定
+          </TabsTrigger>
+          <TabsTrigger value="inquiries" className="gap-2" data-testid="tab-inquiries">
+            <MessageSquare className="w-4 h-4" />
+            問い合わせ
+            {inquiriesList.filter(i => i.status === "unread").length > 0 && (
+              <Badge variant="destructive" className="ml-1">{inquiriesList.filter(i => i.status === "unread").length}</Badge>
+            )}
           </TabsTrigger>
         </TabsList>
 
@@ -1067,6 +1092,96 @@ function AdminPage() {
                   {saveStripeSettingsMutation.isPending ? "保存中..." : "設定を保存"}
                 </Button>
               </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="inquiries" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">問い合わせ一覧</CardTitle>
+              <CardDescription>{inquiriesList.length}件の問い合わせ</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {inquiriesLoading ? (
+                <div className="flex justify-center p-8">
+                  <Loader2 className="h-6 w-6 animate-spin" />
+                </div>
+              ) : inquiriesList.length === 0 ? (
+                <p className="text-muted-foreground text-sm text-center py-8">問い合わせはありません</p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>種別</TableHead>
+                      <TableHead>会社名</TableHead>
+                      <TableHead>担当者</TableHead>
+                      <TableHead>メール</TableHead>
+                      <TableHead>電話</TableHead>
+                      <TableHead>日時</TableHead>
+                      <TableHead>ステータス</TableHead>
+                      <TableHead>操作</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {inquiriesList.map((inquiry) => (
+                      <TableRow key={inquiry.id} data-testid={`row-inquiry-${inquiry.id}`}>
+                        <TableCell>
+                          <Badge variant="secondary">
+                            {inquiry.type === "document_request" ? "資料請求" : "問い合わせ"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="font-medium">{inquiry.companyName}</TableCell>
+                        <TableCell>{inquiry.contactName}</TableCell>
+                        <TableCell className="text-sm">{inquiry.email}</TableCell>
+                        <TableCell className="text-sm">{inquiry.phone || "-"}</TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {format(new Date(inquiry.createdAt), "yyyy/MM/dd HH:mm", { locale: ja })}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={inquiry.status === "unread" ? "destructive" : inquiry.status === "replied" ? "default" : "secondary"}>
+                            {inquiry.status === "unread" ? "未読" : inquiry.status === "read" ? "既読" : inquiry.status === "replied" ? "返信済" : "完了"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <Select
+                            value={inquiry.status}
+                            onValueChange={(value) => updateInquiryStatusMutation.mutate({ id: inquiry.id, status: value })}
+                          >
+                            <SelectTrigger className="w-[120px]" data-testid={`select-inquiry-status-${inquiry.id}`}>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="unread">未読</SelectItem>
+                              <SelectItem value="read">既読</SelectItem>
+                              <SelectItem value="replied">返信済</SelectItem>
+                              <SelectItem value="closed">完了</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+              {inquiriesList.some(i => i.message) && (
+                <div className="mt-6 space-y-3">
+                  <h4 className="text-sm font-semibold text-muted-foreground">メッセージ詳細</h4>
+                  {inquiriesList.filter(i => i.message).map((inquiry) => (
+                    <Card key={inquiry.id}>
+                      <CardContent className="p-4">
+                        <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                          <span className="text-sm font-medium">{inquiry.companyName} - {inquiry.contactName}</span>
+                          <span className="text-xs text-muted-foreground">
+                            {format(new Date(inquiry.createdAt), "yyyy/MM/dd HH:mm", { locale: ja })}
+                          </span>
+                        </div>
+                        <p className="text-sm text-muted-foreground whitespace-pre-wrap">{inquiry.message}</p>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>

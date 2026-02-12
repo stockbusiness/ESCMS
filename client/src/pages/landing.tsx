@@ -210,9 +210,9 @@ export default function Landing() {
                   自動同期 / 一括出荷登録 / CSVエクスポート / 売上分析 / 在庫管理 / 自動化ルール / マルチテナント対応
                 </p>
                 <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
-                  <Link href="/auth">
+                  <Link href="/contact">
                     <Button size="lg" className="gap-2" data-testid="button-get-started">
-                      無料で始める
+                      お問い合わせ・資料請求
                       <ArrowRight className="h-4 w-4" />
                     </Button>
                   </Link>
@@ -397,9 +397,9 @@ export default function Landing() {
               ESCMSで複数ECサイトの受注管理を効率化しませんか？
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link href="/auth">
+              <Link href="/contact">
                 <Button size="lg" className="gap-2" data-testid="button-signup">
-                  アカウントを作成
+                  お問い合わせ・資料請求
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>

@@ -27,6 +27,8 @@ import {
   type AutomationRule, type InsertAutomationRule,
   emailTemplates,
   type EmailTemplate, type InsertEmailTemplate,
+  inquiries,
+  type Inquiry, type InsertInquiry,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, sql, gte, lte, count, inArray, isNull, or, ilike } from "drizzle-orm";
@@ -187,6 +189,12 @@ export interface IStorage {
   getRevenueTrend(dateFrom?: string, dateTo?: string, period?: string): Promise<any[]>;
   getAnalyticsSummary(dateFrom?: string, dateTo?: string): Promise<any>;
   getTopProducts(dateFrom?: string, dateTo?: string, limit?: number): Promise<any[]>;
+
+  // Inquiries
+  getInquiries(filters?: { status?: string }): Promise<Inquiry[]>;
+  getInquiry(id: string): Promise<Inquiry | undefined>;
+  createInquiry(inquiry: InsertInquiry): Promise<Inquiry>;
+  updateInquiryStatus(id: string, status: string): Promise<Inquiry | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1542,6 +1550,32 @@ export class DatabaseStorage implements IStorage {
     }
     
     return orderIds.length;
+  }
+
+  async getInquiries(filters?: { status?: string }): Promise<Inquiry[]> {
+    const conditions = [];
+    if (filters?.status) {
+      conditions.push(eq(inquiries.status, filters.status));
+    }
+    if (conditions.length > 0) {
+      return db.select().from(inquiries).where(and(...conditions)).orderBy(desc(inquiries.createdAt));
+    }
+    return db.select().from(inquiries).orderBy(desc(inquiries.createdAt));
+  }
+
+  async getInquiry(id: string): Promise<Inquiry | undefined> {
+    const [inquiry] = await db.select().from(inquiries).where(eq(inquiries.id, id));
+    return inquiry;
+  }
+
+  async createInquiry(data: InsertInquiry): Promise<Inquiry> {
+    const [inquiry] = await db.insert(inquiries).values(data).returning();
+    return inquiry;
+  }
+
+  async updateInquiryStatus(id: string, status: string): Promise<Inquiry | undefined> {
+    const [inquiry] = await db.update(inquiries).set({ status }).where(eq(inquiries.id, id)).returning();
+    return inquiry;
   }
 }
 

@@ -1,7 +1,7 @@
 import express, { type Express, type Request, type Response, type NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertStoreSchema, insertShipmentSchema, insertOrganizationSchema, insertPluginSchema, insertProductSchema, insertAutomationRuleSchema, insertEmailTemplateSchema } from "@shared/schema";
+import { insertStoreSchema, insertShipmentSchema, insertOrganizationSchema, insertPluginSchema, insertProductSchema, insertAutomationRuleSchema, insertEmailTemplateSchema, insertInquirySchema } from "@shared/schema";
 import { z } from "zod";
 import { encryptToken, decryptToken } from "./encryption";
 import { createAmazonClient, AmazonSpApiError } from "./services/amazon-sp-api";
@@ -1825,6 +1825,50 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Failed to delete mock orders:", error);
       res.status(500).json({ error: "モックデータの削除に失敗しました" });
+    }
+  });
+
+  // Public inquiry submission (no auth required)
+  app.post("/api/inquiries", async (req, res) => {
+    try {
+      const data = insertInquirySchema.parse(req.body);
+      const inquiry = await storage.createInquiry(data);
+      res.status(201).json(inquiry);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "入力内容に不備があります", details: error.errors });
+      }
+      console.error("Failed to create inquiry:", error);
+      res.status(500).json({ error: "問い合わせの送信に失敗しました" });
+    }
+  });
+
+  // Admin inquiry management
+  app.get("/api/admin/inquiries", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const status = req.query.status as string | undefined;
+      const list = await storage.getInquiries(status ? { status } : undefined);
+      res.json(list);
+    } catch (error) {
+      console.error("Failed to fetch inquiries:", error);
+      res.status(500).json({ error: "問い合わせの取得に失敗しました" });
+    }
+  });
+
+  app.patch("/api/admin/inquiries/:id/status", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const { status } = req.body;
+      if (!status || !["unread", "read", "replied", "closed"].includes(status)) {
+        return res.status(400).json({ error: "無効なステータスです" });
+      }
+      const inquiry = await storage.updateInquiryStatus(req.params.id, status);
+      if (!inquiry) {
+        return res.status(404).json({ error: "問い合わせが見つかりません" });
+      }
+      res.json(inquiry);
+    } catch (error) {
+      console.error("Failed to update inquiry status:", error);
+      res.status(500).json({ error: "ステータスの更新に失敗しました" });
     }
   });
 
