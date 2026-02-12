@@ -12,6 +12,10 @@ export async function generateInventorySnapshots(organizationId: string): Promis
   const storeIdsResult = await db.execute(sql`SELECT id FROM stores WHERE "organizationId" = ${organizationId}`);
   const orgStoreIds = (storeIdsResult.rows as any[]).map(r => r.id);
 
+  if (orgStoreIds.length === 0) {
+    return 0;
+  }
+
   for (const product of productList) {
     const salesData = await db.execute(sql`
       SELECT COALESCE(SUM(oi.quantity), 0)::integer as total_sold

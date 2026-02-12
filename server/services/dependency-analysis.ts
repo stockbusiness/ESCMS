@@ -11,6 +11,21 @@ export async function calculateDependencyMetrics(organizationId: string, periodD
   const storeIds = await db.execute(sql`SELECT id FROM stores WHERE "organizationId" = ${organizationId}`);
   const orgStoreIds = (storeIds.rows as any[]).map(r => r.id);
 
+  if (orgStoreIds.length === 0) {
+    const emptyMetrics: InsertDependencyMetric = {
+      organizationId,
+      periodStart,
+      periodEnd,
+      mallDependencyRatio: '0',
+      topMallPlatform: '',
+      skuConcentrationRatio: '0',
+      customerDependencyRatio: '0',
+      profitConcentrationIndex: '0',
+      hhi: '0',
+    };
+    return storage.createDependencyMetric(emptyMetrics);
+  }
+
   const platformRevenue = await db.execute(sql`
     SELECT platform, 
       COALESCE(SUM(CAST("totalAmount" AS numeric)), 0) as revenue,
