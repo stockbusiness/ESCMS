@@ -152,7 +152,7 @@ API認証情報はAES-256-GCM暗号化で保護。OAuth認証・AWS SigV4署名�
 | GET /api/v1/customers | 顧客一覧（LTV情報付き） |
 | GET /api/v1/products | 商品一覧 |
 | GET /api/v1/analytics/profit | 利益分析サマリー |
-| GET /api/v1/analytics/daily | 日次売上サマリー |
+| GET /api/v1/analytics/daily-summaries | 日次売上サマリー |
 | GET /api/v1/analytics/customer-ltv | 顧客LTVランキング |
 | GET /api/v1/analytics/product-ranking | 商品別利益ランキング |
 
