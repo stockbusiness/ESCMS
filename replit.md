@@ -5,6 +5,7 @@ ESCMS (EC Sales Channel Management System) is a unified order management system 
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
+Communication language: Japanese preferred.
 
 ## System Architecture
 
@@ -21,6 +22,7 @@ Preferred communication style: Simple, everyday language.
 - **Language**: TypeScript (ESM)
 - **API Pattern**: RESTful JSON API (`/api/*`)
 - **Development**: Vite dev server proxied through Express
+- **Authentication**: Email/password with bcrypt hashing, session-based auth
 
 ### Data Storage
 - **Database**: PostgreSQL
@@ -38,20 +40,22 @@ Preferred communication style: Simple, everyday language.
 - **Plugin System**: Modular feature activation (core, EC integration, operations, analytics, automation) with Stripe for paid plugins.
 - **EC Data OS Features**: SKU mappings, customer identifiers, change history, order profit calculation, daily/product/customer LTV analytics.
 - **Public API Infrastructure**: Versioned REST API (`/api/v1/*`) with API key authentication, permission scoping, and rate limiting.
+- **Dual Decision Engine**: v1 (rule-based alerts) coexists with v2.2 (statistical anomaly detection INSIGHTs).
 
 ### Core Feature Specifications
 - **Inventory Management**: Product CRUD, stock tracking per store, low-stock alerts.
 - **Automation Rules**: No-code rule builder for order processing based on conditions and actions.
 - **Email Templates**: Customizable, bilingual templates with variable substitution.
 - **Advanced Analytics**: Platform comparison, revenue trends, top products, date filtering, CSV export.
-- **Decision Engine**: Rule-based alert system detecting profit margin decline, revenue sudden decline, dependency risk. Priority scoring with severity levels (info/warning/critical).
+- **Decision Engine v1**: Rule-based alert system detecting profit margin decline, revenue sudden decline, dependency risk. Priority scoring with severity levels (info/warning/critical).
+- **Decision Engine v2.2 (INSIGHT)**: Statistical anomaly detection engine using MAD (Median Absolute Deviation) and robust_z scoring. Features: baseline_instock_ratio calculation with multi-stage fallback (window extension → category average → tenant median), DOW (day-of-week) variable sampling (4/8 samples), confidence scoring with penalty system, suppression logic with cooldown. Detects demand anomalies and stockout risk.
 - **Inventory History Layer**: Daily snapshots with turnover rate & sell-through rate calculation. Stockout detection and duration tracking.
 - **Dependency Analysis**: Mall dependency ratio, SKU concentration (top 5), customer dependency (top 10), profit concentration, HHI calculation.
 - **Webhook Infrastructure**: HMAC-signed event delivery with subscription management, retry logic, and delivery logging.
 
 ### Database Schema Highlights
 - **Organizations**: Multi-tenant data isolation.
-- **Users**: Replit Auth integration with roles.
+- **Users**: Email/password auth with bcrypt, roles.
 - **Plugins**: Feature modules and activation status per organization.
 - **Stores & Connections**: E-commerce platform OAuth/API credentials.
 - **Orders**: Unified records with profit fields.
@@ -65,25 +69,66 @@ Preferred communication style: Simple, everyday language.
 - **Webhook Subscriptions**: Org-scoped webhook endpoints with event filtering and HMAC secrets.
 - **Webhook Deliveries**: Delivery attempt logs with status, response codes, retry tracking.
 - **Dependency Metrics**: Periodic mall/SKU/customer/profit concentration metrics with HHI.
-- **Alerts**: Decision engine alerts with severity, status lifecycle (active→acknowledged→resolved), and priority scoring.
+- **Alerts**: Decision engine v1 alerts with severity, status lifecycle (active→acknowledged→resolved), and priority scoring.
+- **Daily Inventory Data** (v2.2): Daily sales quantity and in-stock status per product/store for statistical analysis.
+- **MAD Cache** (v2.2): Pre-computed MAD (Median Absolute Deviation) values per product/store with population window and eps flag.
+- **Engine Config** (v2.2): Tenant-customizable engine parameters (17 params) with key-value storage.
+- **Insights** (v2.2): INSIGHT results with ruleType (demand_anomaly/stockout_risk), severity, confidence score, robust_z, baseline values, evidence JSON, suppression timestamps.
 
 ### OS Strategy Services (server/services/)
 - **inventory-history.ts**: Snapshot generation, turnover/sell-through calculation, stockout detection/resolution.
 - **dependency-analysis.ts**: Platform revenue/profit aggregation, SKU/customer concentration, HHI calculation.
-- **decision-engine.ts**: Profit margin decline, revenue sudden decline, dependency risk detection. Priority scoring. Auto-resolution.
+- **decision-engine.ts**: v1 engine - Profit margin decline, revenue sudden decline, dependency risk detection. Priority scoring. Auto-resolution.
+- **decision-engine-v2.ts**: v2.2 engine - Statistical anomaly detection with MAD/robust_z, baseline calculation with quality fallback, DOW sampling, confidence scoring with penalties (quality_low -30, short_data -20, eps_applied -10, category_fallback -15, tenant_fallback -25, small_sample -15), suppression cooldown logic. Generates INSIGHT records.
+- **engine-config.ts**: v2.2 engine parameter management - 17 parameters (10 configurable, 7 fixed) with defaults, validation (min/max ranges), tenant customization, metadata for UI display.
 - **webhook-service.ts**: HMAC-signed dispatch, delivery logging, failure tracking, auto-disable after 10 failures.
 
-### New API Endpoints
-- Internal: `/api/alerts`, `/api/alerts/stats`, `/api/alerts/:id/status`, `/api/alerts/run-detection`
-- Internal: `/api/webhooks`, `/api/webhooks/:id`, `/api/webhooks/:id/deliveries`
-- Internal: `/api/inventory/snapshots`, `/api/inventory/snapshots/generate`, `/api/inventory/trend/:productId`, `/api/inventory/stockouts`
-- Internal: `/api/dependency-analysis`, `/api/dependency-analysis/history`, `/api/dependency-analysis/calculate`
-- Public v1: `/api/v1/alerts`, `/api/v1/alerts/stats`, `/api/v1/inventory/snapshots`, `/api/v1/inventory/stockouts`, `/api/v1/dependency-analysis`
+### v2.2 Engine Parameters (17 total)
+- Configurable (10): baselineWindow (7), baselineWindowMax (90), baselineInStockThreshold (0.5), madPopulationWindow (90), robustZThresholdWarning (2.5), robustZThresholdCritical (3.5), dowSampleMinShort (4), dowSampleMinLong (8), suppressionCooldownHours (24), outOfStockRatioThreshold (0.3)
+- Fixed (7): madK (1.4826), epsValue (1.0), dowMaxSamples (12), dowLongDataThreshold (56), confidenceBase (100), confidencePenaltyQualityLow (30), confidencePenaltyShortData (20)
 
-### New UI Pages
+### API Endpoints
+- **Alerts (v1)**: `/api/alerts`, `/api/alerts/stats`, `/api/alerts/:id/status`, `/api/alerts/run-detection`
+- **Webhooks**: `/api/webhooks`, `/api/webhooks/:id`, `/api/webhooks/:id/deliveries`
+- **Inventory**: `/api/inventory/snapshots`, `/api/inventory/snapshots/generate`, `/api/inventory/trend/:productId`, `/api/inventory/stockouts`
+- **Dependency Analysis**: `/api/dependency-analysis`, `/api/dependency-analysis/history`, `/api/dependency-analysis/calculate`
+- **INSIGHT (v2.2)**: `/api/insights` (GET list, POST create), `/api/insights/stats`, `/api/insights/:id/status` (PATCH), `/api/insights/:id/suppress` (POST), `/api/insights/run-detection` (POST), `/api/insights/collect-data` (POST)
+- **Engine Config (v2.2)**: `/api/engine-config` (GET all params+meta), `/api/engine-config/:key` (PUT update param)
+- **Public v1**: `/api/v1/alerts`, `/api/v1/alerts/stats`, `/api/v1/inventory/snapshots`, `/api/v1/inventory/stockouts`, `/api/v1/dependency-analysis`
+
+### UI Pages
+- `/` - Dashboard with stats cards, sales/order charts, recent orders, connected stores
+- `/orders` - Order list with search, filters, bulk actions, CSV export
+- `/orders/:id` - Order detail with customer info, items, shipping
+- `/customers` - Customer management with search (plugin)
+- `/customers/:id` - Customer detail with purchase history, LTV
+- `/connections` - EC platform connection wizard (16 platforms)
+- `/shipments` - Shipment management
+- `/logs` - Sync log history (plugin)
+- `/admin` - System admin: org/user/plugin/Stripe management
+- `/products` - Product & inventory management (plugin)
+- `/sku-mappings` - Cross-platform SKU mapping
+- `/plugin-settings` - Plugin activation/subscription management
+- `/automation-rules` - No-code automation rule builder (plugin)
+- `/email-templates` - Bilingual email template management (plugin)
+- `/analytics` - Advanced analytics with charts, CSV export (plugin)
+- `/api-keys` - API key CRUD with permissions and rate limits
+- `/api-docs` - API documentation viewer
+- `/settings` - User account settings
 - `/alerts` - Alert management with filtering, acknowledge/resolve, run detection
 - `/dependency-analysis` - Dependency metrics visualization with charts
 - `/webhooks` - Webhook subscription CRUD and delivery history
+- `/insights` - INSIGHT dashboard: stats cards, severity/status/ruleType filters, confidence bars, robust_z display, data collection, detection execution
+- `/engine-config` - Engine parameter config: 17 params table, inline editing, min/max validation, custom/default badges, reset to default
+- `/manual` - User manual (public page, 22 sections covering all features)
+- `/auth` - Login/register page
+- `/contact`, `/company`, `/privacy`, `/terms`, `/brochure` - Public information pages
+
+### Initial Admin Account
+- **Email**: `admin@test.com`
+- **Password**: `admin123`
+- **Role**: system_admin in "システム管理" organization
+- Seeded automatically on first startup via `server/seed.ts`
 
 ## External Dependencies
 
@@ -109,8 +154,9 @@ Preferred communication style: Simple, everyday language.
 - futureshop (futureshop API)
 
 ### Environment Variables
-- `DATABASE_URL`
-- `ENCRYPTION_KEY`
+- `DATABASE_URL` - PostgreSQL connection string
+- `ENCRYPTION_KEY` - AES-256-GCM encryption key for API tokens
+- `SESSION_SECRET` - Express session secret
 
 ### Key NPM Packages
 - `drizzle-orm` / `drizzle-kit`
@@ -119,3 +165,4 @@ Preferred communication style: Simple, everyday language.
 - `react-hook-form` + `zod`
 - `date-fns`
 - `recharts`
+- `bcrypt` - Password hashing
