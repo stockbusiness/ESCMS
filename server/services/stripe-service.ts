@@ -100,13 +100,11 @@ export async function handleWebhookEvent(payload: string | Buffer, signature: st
   if (!stripe) throw new Error("Stripe is not configured");
 
   const webhookSecret = await getStripeWebhookSecret();
-  
-  let event: Stripe.Event;
-  if (webhookSecret) {
-    event = stripe.webhooks.constructEvent(payload, signature, webhookSecret);
-  } else {
-    event = JSON.parse(typeof payload === 'string' ? payload : payload.toString()) as Stripe.Event;
+  if (!webhookSecret) {
+    throw new Error("Webhook secret is not configured. Set it in admin settings.");
   }
+  
+  const event = stripe.webhooks.constructEvent(payload, signature, webhookSecret);
 
   switch (event.type) {
     case "checkout.session.completed": {

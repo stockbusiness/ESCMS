@@ -26,7 +26,7 @@ export async function registerRoutes(
     try {
       const { handleWebhookEvent } = await import("./services/stripe-service");
       const signature = req.headers["stripe-signature"] as string;
-      await handleWebhookEvent(req.rawBody as Buffer, signature);
+      await handleWebhookEvent(req.body as Buffer, signature);
       res.json({ received: true });
     } catch (error) {
       console.error("Stripe webhook error:", error);
