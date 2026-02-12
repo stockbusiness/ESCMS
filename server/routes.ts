@@ -1,8 +1,10 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertStoreSchema, insertShipmentSchema, insertOrganizationSchema, insertPluginSchema } from "@shared/schema";
+import { db } from "./db";
+import { insertStoreSchema, insertShipmentSchema, insertOrganizationSchema, insertPluginSchema, insertProductSchema, insertAutomationRuleSchema, insertEmailTemplateSchema, orders, orderItems } from "@shared/schema";
 import { z } from "zod";
+import { gte, lte, count, and, eq, sql } from "drizzle-orm";
 import { encryptToken, decryptToken } from "./encryption";
 import { createAmazonClient, AmazonSpApiError } from "./services/amazon-sp-api";
 import { createShopifyClient, ShopifyApiError } from "./services/shopify-api";
@@ -1280,6 +1282,95 @@ export async function registerRoutes(
     }
   });
 
+  // Products & Inventory
+  app.get("/api/products", requireAuth, async (req, res) => {
+    try {
+      const { search, category, lowStock, organizationId } = req.query;
+      const products = await storage.getProducts({
+        search: search as string,
+        category: category as string,
+        lowStock: lowStock === "true",
+        organizationId: organizationId as string,
+      });
+      res.json(products);
+    } catch (error) {
+      console.error("Failed to get products:", error);
+      res.status(500).json({ error: "商品情報の取得に失敗しました" });
+    }
+  });
+
+  app.get("/api/products/stats", requireAuth, async (req, res) => {
+    try {
+      const { organizationId } = req.query;
+      const stats = await storage.getInventoryStats(organizationId as string);
+      res.json(stats);
+    } catch (error) {
+      console.error("Failed to get inventory stats:", error);
+      res.status(500).json({ error: "在庫統計の取得に失敗しました" });
+    }
+  });
+
+  app.get("/api/products/:id", requireAuth, async (req, res) => {
+    try {
+      const product = await storage.getProduct(req.params.id);
+      if (!product) {
+        return res.status(404).json({ error: "商品が見つかりません" });
+      }
+      res.json(product);
+    } catch (error) {
+      console.error("Failed to get product:", error);
+      res.status(500).json({ error: "商品情報の取得に失敗しました" });
+    }
+  });
+
+  app.post("/api/products", requireAuth, async (req, res) => {
+    try {
+      const validated = insertProductSchema.parse(req.body);
+      const product = await storage.createProduct(validated);
+      res.status(201).json(product);
+    } catch (error) {
+      console.error("Failed to create product:", error);
+      res.status(400).json({ error: "商品の作成に失敗しました" });
+    }
+  });
+
+  app.patch("/api/products/:id", requireAuth, async (req, res) => {
+    try {
+      const updated = await storage.updateProduct(req.params.id, req.body);
+      if (!updated) {
+        return res.status(404).json({ error: "商品が見つかりません" });
+      }
+      res.json(updated);
+    } catch (error) {
+      console.error("Failed to update product:", error);
+      res.status(400).json({ error: "商品の更新に失敗しました" });
+    }
+  });
+
+  app.delete("/api/products/:id", requireAuth, async (req, res) => {
+    try {
+      const deleted = await storage.deleteProduct(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "商品が見つかりません" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Failed to delete product:", error);
+      res.status(500).json({ error: "商品の削除に失敗しました" });
+    }
+  });
+
+  app.put("/api/products/:productId/inventory", requireAuth, async (req, res) => {
+    try {
+      const { storeId, quantity } = req.body;
+      const inv = await storage.updateInventory(req.params.productId, storeId || null, quantity);
+      res.json(inv);
+    } catch (error) {
+      console.error("Failed to update inventory:", error);
+      res.status(400).json({ error: "在庫の更新に失敗しました" });
+    }
+  });
+
   // Organization plugin management (with org membership check)
   const requireOrgMembership = async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -1344,6 +1435,280 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Failed to get user plugins:", error);
       res.status(500).json({ error: "プラグイン情報の取得に失敗しました" });
+    }
+  });
+
+  // Automation Rules
+  app.get("/api/automation-rules", requireAuth, async (req, res) => {
+    try {
+      const { organizationId } = req.query;
+      const rules = await storage.getAutomationRules(organizationId as string);
+      res.json(rules);
+    } catch (error) {
+      console.error("Failed to get automation rules:", error);
+      res.status(500).json({ error: "ルール情報の取得に失敗しました" });
+    }
+  });
+
+  app.get("/api/automation-rules/:id", requireAuth, async (req, res) => {
+    try {
+      const rule = await storage.getAutomationRule(req.params.id);
+      if (!rule) return res.status(404).json({ error: "ルールが見つかりません" });
+      res.json(rule);
+    } catch (error) {
+      res.status(500).json({ error: "ルール情報の取得に失敗しました" });
+    }
+  });
+
+  app.post("/api/automation-rules", requireAuth, async (req, res) => {
+    try {
+      const validated = insertAutomationRuleSchema.parse(req.body);
+      const rule = await storage.createAutomationRule(validated);
+      res.status(201).json(rule);
+    } catch (error) {
+      console.error("Failed to create automation rule:", error);
+      res.status(400).json({ error: "ルールの作成に失敗しました" });
+    }
+  });
+
+  app.patch("/api/automation-rules/:id", requireAuth, async (req, res) => {
+    try {
+      const updated = await storage.updateAutomationRule(req.params.id, req.body);
+      if (!updated) return res.status(404).json({ error: "ルールが見つかりません" });
+      res.json(updated);
+    } catch (error) {
+      res.status(400).json({ error: "ルールの更新に失敗しました" });
+    }
+  });
+
+  app.delete("/api/automation-rules/:id", requireAuth, async (req, res) => {
+    try {
+      const deleted = await storage.deleteAutomationRule(req.params.id);
+      if (!deleted) return res.status(404).json({ error: "ルールが見つかりません" });
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "ルールの削除に失敗しました" });
+    }
+  });
+
+  app.post("/api/automation-rules/:id/toggle", requireAuth, async (req, res) => {
+    try {
+      const { isActive } = req.body;
+      const updated = await storage.toggleAutomationRule(req.params.id, isActive);
+      if (!updated) return res.status(404).json({ error: "ルールが見つかりません" });
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "ルールの切替に失敗しました" });
+    }
+  });
+
+  // Email Templates
+  app.get("/api/email-templates", requireAuth, async (req, res) => {
+    try {
+      const { organizationId } = req.query;
+      const templates = await storage.getEmailTemplates(organizationId as string);
+      res.json(templates);
+    } catch (error) {
+      console.error("Failed to get email templates:", error);
+      res.status(500).json({ error: "テンプレート情報の取得に失敗しました" });
+    }
+  });
+
+  app.get("/api/email-templates/:id", requireAuth, async (req, res) => {
+    try {
+      const template = await storage.getEmailTemplate(req.params.id);
+      if (!template) return res.status(404).json({ error: "テンプレートが見つかりません" });
+      res.json(template);
+    } catch (error) {
+      res.status(500).json({ error: "テンプレート情報の取得に失敗しました" });
+    }
+  });
+
+  app.post("/api/email-templates", requireAuth, async (req, res) => {
+    try {
+      const validated = insertEmailTemplateSchema.parse(req.body);
+      const template = await storage.createEmailTemplate(validated);
+      res.status(201).json(template);
+    } catch (error) {
+      console.error("Failed to create email template:", error);
+      res.status(400).json({ error: "テンプレートの作成に失敗しました" });
+    }
+  });
+
+  app.patch("/api/email-templates/:id", requireAuth, async (req, res) => {
+    try {
+      const updated = await storage.updateEmailTemplate(req.params.id, req.body);
+      if (!updated) return res.status(404).json({ error: "テンプレートが見つかりません" });
+      res.json(updated);
+    } catch (error) {
+      res.status(400).json({ error: "テンプレートの更新に失敗しました" });
+    }
+  });
+
+  app.delete("/api/email-templates/:id", requireAuth, async (req, res) => {
+    try {
+      const deleted = await storage.deleteEmailTemplate(req.params.id);
+      if (!deleted) return res.status(404).json({ error: "テンプレートが見つかりません" });
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "テンプレートの削除に失敗しました" });
+    }
+  });
+
+  // Advanced Analytics
+  app.get("/api/analytics/platform-comparison", requireAuth, async (req, res) => {
+    try {
+      const { dateFrom, dateTo } = req.query;
+      const conditions: any[] = [];
+      if (dateFrom) conditions.push(gte(orders.orderDate, new Date(dateFrom as string)));
+      if (dateTo) conditions.push(lte(orders.orderDate, new Date(dateTo as string)));
+
+      const result = await db
+        .select({
+          platform: orders.platform,
+          totalOrders: count(orders.id),
+          totalRevenue: sql<string>`COALESCE(SUM(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
+          avgOrderValue: sql<string>`COALESCE(AVG(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
+        })
+        .from(orders)
+        .where(conditions.length > 0 ? and(...conditions) : undefined)
+        .groupBy(orders.platform);
+
+      res.json(result);
+    } catch (error) {
+      console.error("Failed to get platform comparison:", error);
+      res.status(500).json({ error: "プラットフォーム比較データの取得に失敗しました" });
+    }
+  });
+
+  app.get("/api/analytics/revenue-trend", requireAuth, async (req, res) => {
+    try {
+      const { dateFrom, dateTo, period } = req.query;
+      const conditions: any[] = [];
+      if (dateFrom) conditions.push(gte(orders.orderDate, new Date(dateFrom as string)));
+      if (dateTo) conditions.push(lte(orders.orderDate, new Date(dateTo as string)));
+
+      let dateFormat = "YYYY-MM-DD";
+      if (period === "monthly") dateFormat = "YYYY-MM";
+      if (period === "yearly") dateFormat = "YYYY";
+
+      const result = await db
+        .select({
+          date: sql<string>`TO_CHAR(${orders.orderDate}, ${dateFormat})`,
+          totalOrders: count(orders.id),
+          totalRevenue: sql<string>`COALESCE(SUM(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
+        })
+        .from(orders)
+        .where(conditions.length > 0 ? and(...conditions) : undefined)
+        .groupBy(sql`TO_CHAR(${orders.orderDate}, ${dateFormat})`)
+        .orderBy(sql`TO_CHAR(${orders.orderDate}, ${dateFormat})`);
+
+      res.json(result);
+    } catch (error) {
+      console.error("Failed to get revenue trend:", error);
+      res.status(500).json({ error: "売上推移データの取得に失敗しました" });
+    }
+  });
+
+  app.get("/api/analytics/summary", requireAuth, async (req, res) => {
+    try {
+      const { dateFrom, dateTo } = req.query;
+      const conditions: any[] = [];
+      if (dateFrom) conditions.push(gte(orders.orderDate, new Date(dateFrom as string)));
+      if (dateTo) conditions.push(lte(orders.orderDate, new Date(dateTo as string)));
+
+      const [summary] = await db
+        .select({
+          totalOrders: count(orders.id),
+          totalRevenue: sql<string>`COALESCE(SUM(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
+          avgOrderValue: sql<string>`COALESCE(AVG(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
+          maxOrderValue: sql<string>`COALESCE(MAX(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
+        })
+        .from(orders)
+        .where(conditions.length > 0 ? and(...conditions) : undefined);
+
+      res.json(summary);
+    } catch (error) {
+      console.error("Failed to get analytics summary:", error);
+      res.status(500).json({ error: "集計データの取得に失敗しました" });
+    }
+  });
+
+  app.get("/api/analytics/top-products", requireAuth, async (req, res) => {
+    try {
+      const { dateFrom, dateTo, limit: queryLimit } = req.query;
+      const conditions: any[] = [];
+      if (dateFrom) conditions.push(gte(orders.orderDate, new Date(dateFrom as string)));
+      if (dateTo) conditions.push(lte(orders.orderDate, new Date(dateTo as string)));
+
+      const result = await db
+        .select({
+          productName: orderItems.productName,
+          totalQuantity: sql<number>`CAST(SUM(${orderItems.quantity}) AS INTEGER)`,
+          totalRevenue: sql<string>`COALESCE(SUM(CAST(${orderItems.totalPrice} AS NUMERIC)), 0)::text`,
+          orderCount: count(sql`DISTINCT ${orderItems.orderId}`),
+        })
+        .from(orderItems)
+        .innerJoin(orders, eq(orderItems.orderId, orders.id))
+        .where(conditions.length > 0 ? and(...conditions) : undefined)
+        .groupBy(orderItems.productName)
+        .orderBy(sql`SUM(CAST(${orderItems.totalPrice} AS NUMERIC)) DESC`)
+        .limit(parseInt(queryLimit as string) || 10);
+
+      res.json(result);
+    } catch (error) {
+      console.error("Failed to get top products:", error);
+      res.status(500).json({ error: "商品ランキングの取得に失敗しました" });
+    }
+  });
+
+  app.get("/api/analytics/export-csv", requireAuth, async (req, res) => {
+    try {
+      const { dateFrom, dateTo, type } = req.query;
+      const conditions: any[] = [];
+      if (dateFrom) conditions.push(gte(orders.orderDate, new Date(dateFrom as string)));
+      if (dateTo) conditions.push(lte(orders.orderDate, new Date(dateTo as string)));
+
+      if (type === "platform") {
+        const result = await db
+          .select({
+            platform: orders.platform,
+            totalOrders: count(orders.id),
+            totalRevenue: sql<string>`COALESCE(SUM(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
+            avgOrderValue: sql<string>`COALESCE(AVG(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
+          })
+          .from(orders)
+          .where(conditions.length > 0 ? and(...conditions) : undefined)
+          .groupBy(orders.platform);
+
+        const csv = ["プラットフォーム,注文件数,売上合計,平均注文額"];
+        result.forEach(r => csv.push(`${r.platform},${r.totalOrders},${r.totalRevenue},${parseFloat(r.avgOrderValue).toFixed(0)}`));
+
+        res.setHeader("Content-Type", "text/csv; charset=utf-8");
+        res.setHeader("Content-Disposition", "attachment; filename=platform_report.csv");
+        res.send("\uFEFF" + csv.join("\n"));
+      } else {
+        const result = await db
+          .select({
+            date: sql<string>`TO_CHAR(${orders.orderDate}, 'YYYY-MM-DD')`,
+            totalOrders: count(orders.id),
+            totalRevenue: sql<string>`COALESCE(SUM(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
+          })
+          .from(orders)
+          .where(conditions.length > 0 ? and(...conditions) : undefined)
+          .groupBy(sql`TO_CHAR(${orders.orderDate}, 'YYYY-MM-DD')`)
+          .orderBy(sql`TO_CHAR(${orders.orderDate}, 'YYYY-MM-DD')`);
+
+        const csv = ["日付,注文件数,売上合計"];
+        result.forEach(r => csv.push(`${r.date},${r.totalOrders},${r.totalRevenue}`));
+
+        res.setHeader("Content-Type", "text/csv; charset=utf-8");
+        res.setHeader("Content-Disposition", "attachment; filename=revenue_report.csv");
+        res.send("\uFEFF" + csv.join("\n"));
+      }
+    } catch (error) {
+      console.error("Failed to export analytics CSV:", error);
+      res.status(500).json({ error: "CSVエクスポートに失敗しました" });
     }
   });
 

@@ -163,6 +163,65 @@ export const organizationPlugins = pgTable("organization_plugins", {
   deactivatedAt: timestamp("deactivated_at"),
 });
 
+// 商品マスタテーブル
+export const products = pgTable("products", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").references(() => organizations.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  sku: text("sku"),
+  janCode: text("jan_code"),
+  description: text("description"),
+  category: text("category"),
+  unitPrice: decimal("unit_price", { precision: 12, scale: 2 }),
+  costPrice: decimal("cost_price", { precision: 12, scale: 2 }),
+  imageUrl: text("image_url"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// 在庫テーブル
+export const inventory = pgTable("inventory", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  productId: varchar("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  storeId: varchar("store_id").references(() => stores.id, { onDelete: "set null" }),
+  quantity: integer("quantity").notNull().default(0),
+  reservedQuantity: integer("reserved_quantity").notNull().default(0),
+  lowStockThreshold: integer("low_stock_threshold").default(5),
+  lastUpdatedAt: timestamp("last_updated_at").notNull().defaultNow(),
+});
+
+// 自動処理ルールテーブル
+export const automationRules = pgTable("automation_rules", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").references(() => organizations.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  description: text("description"),
+  isActive: boolean("is_active").notNull().default(true),
+  triggerType: text("trigger_type").notNull(),
+  conditions: jsonb("conditions").notNull(),
+  actions: jsonb("actions").notNull(),
+  executionCount: integer("execution_count").notNull().default(0),
+  lastExecutedAt: timestamp("last_executed_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// メールテンプレートテーブル
+export const emailTemplates = pgTable("email_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").references(() => organizations.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  templateType: text("template_type").notNull(),
+  language: text("language").notNull().default("ja"),
+  subject: text("subject").notNull(),
+  bodyHtml: text("body_html").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  variables: jsonb("variables"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 // リレーション定義
 export const organizationsRelations = relations(organizations, ({ many }) => ({
   members: many(organizationMembers),
@@ -253,6 +312,39 @@ export const organizationPluginsRelations = relations(organizationPlugins, ({ on
   }),
 }));
 
+export const productsRelations = relations(products, ({ one, many }) => ({
+  organization: one(organizations, {
+    fields: [products.organizationId],
+    references: [organizations.id],
+  }),
+  inventory: many(inventory),
+}));
+
+export const inventoryRelations = relations(inventory, ({ one }) => ({
+  product: one(products, {
+    fields: [inventory.productId],
+    references: [products.id],
+  }),
+  store: one(stores, {
+    fields: [inventory.storeId],
+    references: [stores.id],
+  }),
+}));
+
+export const automationRulesRelations = relations(automationRules, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [automationRules.organizationId],
+    references: [organizations.id],
+  }),
+}));
+
+export const emailTemplatesRelations = relations(emailTemplates, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [emailTemplates.organizationId],
+    references: [organizations.id],
+  }),
+}));
+
 // Insert Schemas
 export const insertCustomerSchema = createInsertSchema(customers).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertOrganizationSchema = createInsertSchema(organizations).omit({ id: true, createdAt: true, updatedAt: true });
@@ -265,6 +357,10 @@ export const insertShipmentSchema = createInsertSchema(shipments).omit({ id: tru
 export const insertSyncLogSchema = createInsertSchema(syncLogs).omit({ id: true, createdAt: true });
 export const insertPluginSchema = createInsertSchema(plugins).omit({ createdAt: true });
 export const insertOrganizationPluginSchema = createInsertSchema(organizationPlugins).omit({ id: true });
+export const insertProductSchema = createInsertSchema(products).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertInventorySchema = createInsertSchema(inventory).omit({ id: true });
+export const insertAutomationRuleSchema = createInsertSchema(automationRules).omit({ id: true, createdAt: true, updatedAt: true, executionCount: true, lastExecutedAt: true });
+export const insertEmailTemplateSchema = createInsertSchema(emailTemplates).omit({ id: true, createdAt: true, updatedAt: true });
 
 // Types
 export type Customer = typeof customers.$inferSelect;
@@ -298,6 +394,24 @@ export type Plugin = typeof plugins.$inferSelect;
 export type InsertPlugin = z.infer<typeof insertPluginSchema>;
 export type OrganizationPlugin = typeof organizationPlugins.$inferSelect;
 export type InsertOrganizationPlugin = z.infer<typeof insertOrganizationPluginSchema>;
+
+export type Product = typeof products.$inferSelect;
+export type InsertProduct = z.infer<typeof insertProductSchema>;
+export type Inventory = typeof inventory.$inferSelect;
+export type InsertInventory = z.infer<typeof insertInventorySchema>;
+
+export type AutomationRule = typeof automationRules.$inferSelect;
+export type InsertAutomationRule = z.infer<typeof insertAutomationRuleSchema>;
+
+export type EmailTemplate = typeof emailTemplates.$inferSelect;
+export type InsertEmailTemplate = z.infer<typeof insertEmailTemplateSchema>;
+
+export type ProductWithInventory = Product & {
+  inventory: (Inventory & { store?: Store | null })[];
+  totalStock: number;
+  totalReserved: number;
+  availableStock: number;
+};
 
 export type PluginWithStatus = Plugin & {
   isEnabled?: boolean;

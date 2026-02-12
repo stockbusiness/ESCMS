@@ -10,6 +10,10 @@ import {
   Shield,
   LogOut,
   Puzzle,
+  Package,
+  Zap,
+  Mail,
+  BarChart3,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -31,6 +35,10 @@ const mainMenuItems = [
   { title: "受注一覧", url: "/orders", icon: ShoppingCart, pluginId: null },
   { title: "出荷管理", url: "/shipments", icon: Truck, pluginId: "shipment_management" },
   { title: "顧客管理", url: "/customers", icon: Users, pluginId: "customer_management" },
+  { title: "在庫・商品管理", url: "/products", icon: Package, pluginId: "inventory_management" },
+  { title: "自動処理ルール", url: "/automation-rules", icon: Zap, pluginId: "automation_rules" },
+  { title: "メール通知", url: "/email-templates", icon: Mail, pluginId: "email_automation" },
+  { title: "売上分析", url: "/analytics", icon: BarChart3, pluginId: "advanced_analytics" },
 ];
 
 const settingsMenuItems = [

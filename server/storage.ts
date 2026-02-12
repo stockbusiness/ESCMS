@@ -2,6 +2,7 @@ import {
   stores, connections, orders, orderItems, shipments, syncLogs,
   organizations, organizationMembers, users, customers,
   plugins, organizationPlugins,
+  products, inventory,
   type Store, type InsertStore,
   type Connection, type InsertConnection,
   type Order, type InsertOrder, type OrderWithItems,
@@ -16,6 +17,13 @@ import {
   type Plugin, type InsertPlugin,
   type OrganizationPlugin, type InsertOrganizationPlugin,
   type PluginWithStatus,
+  type Product, type InsertProduct,
+  type Inventory, type InsertInventory,
+  type ProductWithInventory,
+  automationRules,
+  type AutomationRule, type InsertAutomationRule,
+  emailTemplates,
+  type EmailTemplate, type InsertEmailTemplate,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, sql, gte, lte, count, inArray, isNull, or, ilike } from "drizzle-orm";
@@ -129,6 +137,34 @@ export interface IStorage {
   disablePlugin(organizationId: string, pluginId: string): Promise<boolean>;
   isPluginEnabled(organizationId: string, pluginId: string): Promise<boolean>;
   seedDefaultPlugins(): Promise<void>;
+
+  // Products & Inventory
+  getProducts(filters?: { search?: string; category?: string; lowStock?: boolean; organizationId?: string }): Promise<ProductWithInventory[]>;
+  getProduct(id: string): Promise<ProductWithInventory | undefined>;
+  createProduct(product: InsertProduct): Promise<Product>;
+  updateProduct(id: string, data: Partial<InsertProduct>): Promise<Product | undefined>;
+  deleteProduct(id: string): Promise<boolean>;
+  getInventory(productId: string): Promise<(Inventory & { store?: Store | null })[]>;
+  updateInventory(productId: string, storeId: string | null, quantity: number): Promise<Inventory>;
+  getInventoryStats(organizationId?: string): Promise<{ totalProducts: number; totalStock: number; lowStockCount: number; outOfStockCount: number }>;
+
+  // Automation Rules
+  getAutomationRules(organizationId?: string): Promise<AutomationRule[]>;
+  getAutomationRule(id: string): Promise<AutomationRule | undefined>;
+  createAutomationRule(rule: InsertAutomationRule): Promise<AutomationRule>;
+  updateAutomationRule(id: string, data: Partial<InsertAutomationRule>): Promise<AutomationRule | undefined>;
+  deleteAutomationRule(id: string): Promise<boolean>;
+  toggleAutomationRule(id: string, isActive: boolean): Promise<AutomationRule | undefined>;
+  incrementRuleExecution(id: string): Promise<void>;
+  getActiveRulesForTrigger(triggerType: string, organizationId?: string): Promise<AutomationRule[]>;
+
+  // Email Templates
+  getEmailTemplates(organizationId?: string): Promise<EmailTemplate[]>;
+  getEmailTemplate(id: string): Promise<EmailTemplate | undefined>;
+  createEmailTemplate(template: InsertEmailTemplate): Promise<EmailTemplate>;
+  updateEmailTemplate(id: string, data: Partial<InsertEmailTemplate>): Promise<EmailTemplate | undefined>;
+  deleteEmailTemplate(id: string): Promise<boolean>;
+  getTemplatesByType(templateType: string, organizationId?: string): Promise<EmailTemplate[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1037,11 +1073,257 @@ export class DatabaseStorage implements IStorage {
       { id: "customer_management", name: "顧客管理（名寄せ）", description: "顧客の自動マッチング・統合・分析", category: "operations", monthlyPrice: 2000, isCore: false, sortOrder: 20 },
       { id: "shipment_management", name: "出荷管理", description: "出荷登録・追跡・外部プラットフォーム連携", category: "operations", monthlyPrice: 1000, isCore: false, sortOrder: 21 },
       { id: "sync_logs", name: "同期ログ", description: "同期履歴の確認・エラー監視", category: "operations", monthlyPrice: 0, isCore: false, sortOrder: 22 },
+      { id: "inventory_management", name: "在庫・商品管理", description: "商品マスタ管理・在庫数管理・低在庫アラート", category: "operations", monthlyPrice: 1500, isCore: false, sortOrder: 23 },
+      { id: "automation_rules", name: "自動処理ルール", description: "条件に基づく受注ステータス自動変更・通知ルール設定", category: "automation", monthlyPrice: 2000, isCore: false, sortOrder: 30 },
+      { id: "email_automation", name: "メール自動通知", description: "注文確認・出荷通知・フォローアップメールの自動送信", category: "automation", monthlyPrice: 1500, isCore: false, sortOrder: 31 },
+      { id: "advanced_analytics", name: "売上・利益分析", description: "プラットフォーム別比較・期間指定レポート・CSVエクスポート", category: "analytics", monthlyPrice: 2000, isCore: false, sortOrder: 40 },
     ];
 
     for (const plugin of defaultPlugins) {
       await db.insert(plugins).values(plugin).onConflictDoNothing({ target: plugins.id });
     }
+  }
+
+  // Products & Inventory
+  async getProducts(filters?: { search?: string; category?: string; lowStock?: boolean; organizationId?: string }): Promise<ProductWithInventory[]> {
+    const conditions: any[] = [];
+    if (filters?.search) {
+      conditions.push(or(
+        ilike(products.name, `%${filters.search}%`),
+        ilike(products.sku, `%${filters.search}%`),
+        ilike(products.janCode, `%${filters.search}%`),
+      ));
+    }
+    if (filters?.category) {
+      conditions.push(eq(products.category, filters.category));
+    }
+    if (filters?.organizationId) {
+      conditions.push(eq(products.organizationId, filters.organizationId));
+    }
+
+    const result = await db.query.products.findMany({
+      where: conditions.length > 0 ? and(...conditions) : undefined,
+      with: {
+        inventory: {
+          with: {
+            store: true,
+          },
+        },
+      },
+      orderBy: [desc(products.updatedAt)],
+    });
+
+    const mapped = result.map(p => {
+      const totalStock = p.inventory.reduce((sum, inv) => sum + inv.quantity, 0);
+      const totalReserved = p.inventory.reduce((sum, inv) => sum + inv.reservedQuantity, 0);
+      return {
+        ...p,
+        totalStock,
+        totalReserved,
+        availableStock: totalStock - totalReserved,
+      };
+    });
+
+    if (filters?.lowStock) {
+      return mapped.filter(p => {
+        const threshold = p.inventory[0]?.lowStockThreshold ?? 5;
+        return p.availableStock <= threshold && p.availableStock > 0;
+      });
+    }
+
+    return mapped;
+  }
+
+  async getProduct(id: string): Promise<ProductWithInventory | undefined> {
+    const result = await db.query.products.findFirst({
+      where: eq(products.id, id),
+      with: {
+        inventory: {
+          with: {
+            store: true,
+          },
+        },
+      },
+    });
+    if (!result) return undefined;
+    const totalStock = result.inventory.reduce((sum, inv) => sum + inv.quantity, 0);
+    const totalReserved = result.inventory.reduce((sum, inv) => sum + inv.reservedQuantity, 0);
+    return {
+      ...result,
+      totalStock,
+      totalReserved,
+      availableStock: totalStock - totalReserved,
+    };
+  }
+
+  async createProduct(product: InsertProduct): Promise<Product> {
+    const [newProduct] = await db.insert(products).values(product).returning();
+    return newProduct;
+  }
+
+  async updateProduct(id: string, data: Partial<InsertProduct>): Promise<Product | undefined> {
+    const [updated] = await db.update(products).set({ ...data, updatedAt: new Date() }).where(eq(products.id, id)).returning();
+    return updated || undefined;
+  }
+
+  async deleteProduct(id: string): Promise<boolean> {
+    const result = await db.delete(products).where(eq(products.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async getInventory(productId: string): Promise<(Inventory & { store?: Store | null })[]> {
+    const result = await db.query.inventory.findMany({
+      where: eq(inventory.productId, productId),
+      with: {
+        store: true,
+      },
+    });
+    return result;
+  }
+
+  async updateInventory(productId: string, storeId: string | null, quantity: number): Promise<Inventory> {
+    const conditions = [eq(inventory.productId, productId)];
+    if (storeId) {
+      conditions.push(eq(inventory.storeId, storeId));
+    } else {
+      conditions.push(isNull(inventory.storeId));
+    }
+    
+    const existing = await db.query.inventory.findFirst({
+      where: and(...conditions),
+    });
+
+    if (existing) {
+      const [updated] = await db
+        .update(inventory)
+        .set({ quantity, lastUpdatedAt: new Date() })
+        .where(eq(inventory.id, existing.id))
+        .returning();
+      return updated;
+    }
+
+    const [newInv] = await db
+      .insert(inventory)
+      .values({ productId, storeId, quantity, lastUpdatedAt: new Date() })
+      .returning();
+    return newInv;
+  }
+
+  async getInventoryStats(organizationId?: string): Promise<{ totalProducts: number; totalStock: number; lowStockCount: number; outOfStockCount: number }> {
+    const prods = await this.getProducts({ organizationId });
+    const totalProducts = prods.length;
+    const totalStock = prods.reduce((sum, p) => sum + p.totalStock, 0);
+    const lowStockCount = prods.filter(p => {
+      const threshold = p.inventory[0]?.lowStockThreshold ?? 5;
+      return p.availableStock > 0 && p.availableStock <= threshold;
+    }).length;
+    const outOfStockCount = prods.filter(p => p.availableStock <= 0).length;
+    return { totalProducts, totalStock, lowStockCount, outOfStockCount };
+  }
+
+  // Automation Rules
+  async getAutomationRules(organizationId?: string): Promise<AutomationRule[]> {
+    if (organizationId) {
+      return db.query.automationRules.findMany({
+        where: eq(automationRules.organizationId, organizationId),
+        orderBy: [desc(automationRules.updatedAt)],
+      });
+    }
+    return db.query.automationRules.findMany({
+      orderBy: [desc(automationRules.updatedAt)],
+    });
+  }
+
+  async getAutomationRule(id: string): Promise<AutomationRule | undefined> {
+    const result = await db.query.automationRules.findFirst({
+      where: eq(automationRules.id, id),
+    });
+    return result || undefined;
+  }
+
+  async createAutomationRule(rule: InsertAutomationRule): Promise<AutomationRule> {
+    const [newRule] = await db.insert(automationRules).values(rule).returning();
+    return newRule;
+  }
+
+  async updateAutomationRule(id: string, data: Partial<InsertAutomationRule>): Promise<AutomationRule | undefined> {
+    const [updated] = await db.update(automationRules).set({ ...data, updatedAt: new Date() }).where(eq(automationRules.id, id)).returning();
+    return updated || undefined;
+  }
+
+  async deleteAutomationRule(id: string): Promise<boolean> {
+    const result = await db.delete(automationRules).where(eq(automationRules.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async toggleAutomationRule(id: string, isActive: boolean): Promise<AutomationRule | undefined> {
+    const [updated] = await db.update(automationRules).set({ isActive, updatedAt: new Date() }).where(eq(automationRules.id, id)).returning();
+    return updated || undefined;
+  }
+
+  async incrementRuleExecution(id: string): Promise<void> {
+    await db.update(automationRules).set({
+      executionCount: sql`${automationRules.executionCount} + 1`,
+      lastExecutedAt: new Date(),
+    }).where(eq(automationRules.id, id));
+  }
+
+  async getActiveRulesForTrigger(triggerType: string, organizationId?: string): Promise<AutomationRule[]> {
+    const conditions = [
+      eq(automationRules.isActive, true),
+      eq(automationRules.triggerType, triggerType),
+    ];
+    if (organizationId) {
+      conditions.push(eq(automationRules.organizationId, organizationId));
+    }
+    return db.query.automationRules.findMany({
+      where: and(...conditions),
+    });
+  }
+
+  // Email Templates
+  async getEmailTemplates(organizationId?: string): Promise<EmailTemplate[]> {
+    if (organizationId) {
+      return db.query.emailTemplates.findMany({
+        where: eq(emailTemplates.organizationId, organizationId),
+        orderBy: [asc(emailTemplates.templateType), asc(emailTemplates.language)],
+      });
+    }
+    return db.query.emailTemplates.findMany({
+      orderBy: [asc(emailTemplates.templateType), asc(emailTemplates.language)],
+    });
+  }
+
+  async getEmailTemplate(id: string): Promise<EmailTemplate | undefined> {
+    const result = await db.query.emailTemplates.findFirst({
+      where: eq(emailTemplates.id, id),
+    });
+    return result || undefined;
+  }
+
+  async createEmailTemplate(template: InsertEmailTemplate): Promise<EmailTemplate> {
+    const [newTemplate] = await db.insert(emailTemplates).values(template).returning();
+    return newTemplate;
+  }
+
+  async updateEmailTemplate(id: string, data: Partial<InsertEmailTemplate>): Promise<EmailTemplate | undefined> {
+    const [updated] = await db.update(emailTemplates).set({ ...data, updatedAt: new Date() }).where(eq(emailTemplates.id, id)).returning();
+    return updated || undefined;
+  }
+
+  async deleteEmailTemplate(id: string): Promise<boolean> {
+    const result = await db.delete(emailTemplates).where(eq(emailTemplates.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async getTemplatesByType(templateType: string, organizationId?: string): Promise<EmailTemplate[]> {
+    const conditions = [eq(emailTemplates.templateType, templateType), eq(emailTemplates.isActive, true)];
+    if (organizationId) {
+      conditions.push(eq(emailTemplates.organizationId, organizationId));
+    }
+    return db.query.emailTemplates.findMany({
+      where: and(...conditions),
+    });
   }
 
   async deleteMockOrders(): Promise<number> {

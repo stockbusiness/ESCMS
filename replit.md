@@ -64,11 +64,17 @@ The system uses a modular plugin architecture for feature monetization:
 - **Organization Plugins Table**: Tracks which plugins are enabled per organization
 - **Plugin Categories**: core (always enabled), ec_integration, operations, analytics, automation
 - **Core Plugins**: Dashboard and Orders are always available (isCore=true, free)
-- **Paid Plugins**: EC integrations (¥1,500/月), Customer Management (¥2,000/月), Shipment Management (¥1,000/月)
+- **Paid Plugins**: EC integrations (¥1,500/月), Customer Management (¥2,000/月), Shipment Management (¥1,000/月), Inventory Management (¥1,500/月), Automation Rules (¥2,000/月), Email Automation (¥1,500/月), Advanced Analytics (¥2,000/月)
 - **Dynamic Sidebar**: Menu items show/hide based on active plugins via `/api/user/plugins`
 - **Plugin Settings Page**: `/plugin-settings` allows org admins to toggle plugins on/off
 - **requirePlugin Middleware**: Available for gating API routes by plugin (not yet applied to routes)
 - **Org Membership Check**: Plugin management routes verify user belongs to the target organization
+
+### New Feature Modules (2026-02)
+- **Inventory Management** (`/products`): Product master CRUD, stock tracking per store, low-stock alerts, inventory stats dashboard
+- **Automation Rules** (`/automation-rules`): No-code rule builder for auto-processing orders based on conditions (platform, amount, status, country) with actions (status change, note addition)
+- **Email Templates** (`/email-templates`): Template management for order confirmation, shipment notification, follow-up emails with Japanese/English bilingual support and variable substitution
+- **Advanced Analytics** (`/analytics`): Platform comparison charts, revenue trend analysis, top product ranking, date range filtering, CSV export
 
 ### Database Schema
 The system models:
@@ -77,6 +83,10 @@ The system models:
 - **Users**: Authenticated users via Replit Auth (OIDC)
 - **Plugins**: Available feature modules with pricing and categories
 - **Organization Plugins**: Plugin activation status per organization
+- **Products**: Product master with SKU, JAN code, pricing, categories
+- **Inventory**: Stock quantities per product per store with low-stock thresholds
+- **Automation Rules**: Conditional rule engine with triggers, conditions (JSONB), and actions (JSONB)
+- **Email Templates**: Notification templates with type, language, subject, body HTML, variable support
 - **Stores**: E-commerce platform connections (Amazon JP/US, Shopify, WIX), scoped to organizations
 - **Connections**: OAuth tokens and API credentials per store
 - **Orders**: Unified order records with customer and shipping information

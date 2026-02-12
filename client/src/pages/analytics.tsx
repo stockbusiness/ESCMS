@@ -1,0 +1,455 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
+import { TrendingUp, ShoppingCart, DollarSign, Package, Download, BarChart3 } from "lucide-react";
+
+interface PlatformData {
+  platform: string;
+  totalOrders: number;
+  totalRevenue: string;
+  avgOrderValue: string;
+}
+
+interface TrendData {
+  date: string;
+  totalOrders: number;
+  totalRevenue: string;
+}
+
+interface SummaryData {
+  totalOrders: number;
+  totalRevenue: string;
+  avgOrderValue: string;
+  maxOrderValue: string;
+}
+
+interface TopProduct {
+  productName: string;
+  totalQuantity: number;
+  totalRevenue: string;
+  orderCount: number;
+}
+
+const platformColors: Record<string, string> = {
+  amazon_jp: "hsl(var(--chart-1))",
+  amazon_us: "hsl(var(--chart-2))",
+  shopify: "hsl(var(--chart-3))",
+  wix: "hsl(var(--chart-4))",
+};
+
+const platformLabels: Record<string, string> = {
+  amazon_jp: "Amazon JP",
+  amazon_us: "Amazon US",
+  shopify: "Shopify",
+  wix: "WIX",
+};
+
+const formatCurrency = (value: string | number) => {
+  const num = typeof value === "string" ? parseFloat(value) : value;
+  return new Intl.NumberFormat("ja-JP", { style: "currency", currency: "JPY", maximumFractionDigits: 0 }).format(num);
+};
+
+const formatYen = (value: number) => {
+  if (value >= 1000000) {
+    return `¥${(value / 1000000).toFixed(1)}M`;
+  } else if (value >= 1000) {
+    return `¥${(value / 1000).toFixed(0)}K`;
+  }
+  return `¥${value}`;
+};
+
+export default function Analytics() {
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [period, setPeriod] = useState("daily");
+
+  const queryParams = new URLSearchParams();
+  if (dateFrom) queryParams.set("dateFrom", dateFrom);
+  if (dateTo) queryParams.set("dateTo", dateTo);
+
+  const trendParams = new URLSearchParams(queryParams);
+  trendParams.set("period", period);
+
+  const { data: summaryData, isLoading: isSummaryLoading } = useQuery<SummaryData>({
+    queryKey: ["/api/analytics/summary", dateFrom, dateTo],
+    queryFn: async () => {
+      const res = await fetch(`/api/analytics/summary?${queryParams}`);
+      return res.json();
+    },
+  });
+
+  const { data: platformData, isLoading: isPlatformLoading } = useQuery<PlatformData[]>({
+    queryKey: ["/api/analytics/platform-comparison", dateFrom, dateTo],
+    queryFn: async () => {
+      const res = await fetch(`/api/analytics/platform-comparison?${queryParams}`);
+      return res.json();
+    },
+  });
+
+  const { data: trendData, isLoading: isTrendLoading } = useQuery<TrendData[]>({
+    queryKey: ["/api/analytics/revenue-trend", dateFrom, dateTo, period],
+    queryFn: async () => {
+      const res = await fetch(`/api/analytics/revenue-trend?${trendParams}`);
+      return res.json();
+    },
+  });
+
+  const { data: topProducts, isLoading: isProductsLoading } = useQuery<TopProduct[]>({
+    queryKey: ["/api/analytics/top-products", dateFrom, dateTo],
+    queryFn: async () => {
+      const res = await fetch(`/api/analytics/top-products?${queryParams}`);
+      return res.json();
+    },
+  });
+
+  const handleExportCSV = (type: string) => {
+    const params = new URLSearchParams();
+    if (dateFrom) params.set("dateFrom", dateFrom);
+    if (dateTo) params.set("dateTo", dateTo);
+    params.set("type", type);
+    window.open(`/api/analytics/export-csv?${params}`, "_blank");
+  };
+
+  const chartPlatformData = platformData?.map(d => ({
+    ...d,
+    name: platformLabels[d.platform] || d.platform,
+    revenue: parseFloat(d.totalRevenue),
+    fill: platformColors[d.platform] || "hsl(var(--chart-1))",
+  })) || [];
+
+  const chartTrendData = trendData?.map(d => ({
+    ...d,
+    revenue: parseFloat(d.totalRevenue),
+  })) || [];
+
+  return (
+    <div className="p-6 space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between flex-wrap">
+        <div>
+          <h1 className="text-2xl font-semibold" data-testid="text-analytics-title">売上・利益分析</h1>
+          <p className="text-muted-foreground">プラットフォーム別比較・期間指定レポート</p>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            variant="outline"
+            onClick={() => handleExportCSV("revenue")}
+            data-testid="button-export-revenue-csv"
+          >
+            <Download className="h-4 w-4 mr-2" />
+            売上CSV
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => handleExportCSV("platform")}
+            data-testid="button-export-platform-csv"
+          >
+            <Download className="h-4 w-4 mr-2" />
+            PF別CSV
+          </Button>
+        </div>
+      </div>
+
+      <Card>
+        <CardContent className="pt-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end flex-wrap">
+            <div className="flex flex-col gap-1">
+              <label className="text-sm text-muted-foreground">開始日</label>
+              <Input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                data-testid="input-date-from"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-sm text-muted-foreground">終了日</label>
+              <Input
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                data-testid="input-date-to"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-sm text-muted-foreground">集計期間</label>
+              <Select value={period} onValueChange={setPeriod}>
+                <SelectTrigger data-testid="select-period" className="w-[140px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="daily">日別</SelectItem>
+                  <SelectItem value="monthly">月別</SelectItem>
+                  <SelectItem value="yearly">年別</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <Button
+              variant="outline"
+              onClick={() => { setDateFrom(""); setDateTo(""); }}
+              data-testid="button-reset-filters"
+            >
+              リセット
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {isSummaryLoading ? (
+          [...Array(4)].map((_, i) => (
+            <Card key={i}>
+              <CardHeader className="pb-2">
+                <Skeleton className="h-4 w-20" />
+              </CardHeader>
+              <CardContent>
+                <Skeleton className="h-8 w-24" />
+              </CardContent>
+            </Card>
+          ))
+        ) : (
+          <>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">総売上</CardTitle>
+                <DollarSign className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold" data-testid="text-summary-revenue">
+                  {formatCurrency(summaryData?.totalRevenue || "0")}
+                </div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">注文件数</CardTitle>
+                <ShoppingCart className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold" data-testid="text-summary-orders">
+                  {summaryData?.totalOrders ?? 0}
+                </div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">平均注文額</CardTitle>
+                <TrendingUp className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold" data-testid="text-summary-avg">
+                  {formatCurrency(summaryData?.avgOrderValue || "0")}
+                </div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">最大注文額</CardTitle>
+                <Package className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold" data-testid="text-summary-max">
+                  {formatCurrency(summaryData?.maxOrderValue || "0")}
+                </div>
+              </CardContent>
+            </Card>
+          </>
+        )}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <BarChart3 className="h-4 w-4" />
+              プラットフォーム別売上
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {isPlatformLoading ? (
+              <Skeleton className="h-[300px] w-full" />
+            ) : chartPlatformData.length > 0 ? (
+              <div className="h-[300px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={chartPlatformData}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                    <XAxis
+                      dataKey="name"
+                      tick={{ fontSize: 12 }}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      tickFormatter={formatYen}
+                      tick={{ fontSize: 11 }}
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <Tooltip
+                      formatter={(value: number) => [formatCurrency(value), "売上"]}
+                      contentStyle={{
+                        backgroundColor: "hsl(var(--card))",
+                        border: "1px solid hsl(var(--border))",
+                        borderRadius: "8px",
+                      }}
+                    />
+                    <Bar dataKey="revenue" radius={[4, 4, 0, 0]}>
+                      {chartPlatformData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.fill} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center py-12 text-center">
+                <BarChart3 className="h-12 w-12 text-muted-foreground/50 mb-3" />
+                <p className="text-sm text-muted-foreground">データがありません</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <TrendingUp className="h-4 w-4" />
+              売上推移
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {isTrendLoading ? (
+              <Skeleton className="h-[300px] w-full" />
+            ) : chartTrendData.length > 0 ? (
+              <div className="h-[300px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={chartTrendData}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                    <XAxis
+                      dataKey="date"
+                      tick={{ fontSize: 11 }}
+                      tickLine={false}
+                      interval="preserveStartEnd"
+                    />
+                    <YAxis
+                      tickFormatter={formatYen}
+                      tick={{ fontSize: 11 }}
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <Tooltip
+                      formatter={(value: number) => [formatCurrency(value), "売上"]}
+                      contentStyle={{
+                        backgroundColor: "hsl(var(--card))",
+                        border: "1px solid hsl(var(--border))",
+                        borderRadius: "8px",
+                      }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="revenue"
+                      stroke="hsl(var(--primary))"
+                      strokeWidth={2}
+                      dot={false}
+                      activeDot={{ r: 4, fill: "hsl(var(--primary))" }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center py-12 text-center">
+                <TrendingUp className="h-12 w-12 text-muted-foreground/50 mb-3" />
+                <p className="text-sm text-muted-foreground">データがありません</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>プラットフォーム別比較</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {isPlatformLoading ? (
+            <Skeleton className="h-[200px] w-full" />
+          ) : platformData && platformData.length > 0 ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>プラットフォーム</TableHead>
+                  <TableHead className="text-right">注文件数</TableHead>
+                  <TableHead className="text-right">売上合計</TableHead>
+                  <TableHead className="text-right">平均注文額</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {platformData.map((row) => (
+                  <TableRow key={row.platform} data-testid={`row-platform-${row.platform}`}>
+                    <TableCell className="font-medium">
+                      {platformLabels[row.platform] || row.platform}
+                    </TableCell>
+                    <TableCell className="text-right">{row.totalOrders}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(row.totalRevenue)}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(row.avgOrderValue)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-8 text-center">
+              <BarChart3 className="h-12 w-12 text-muted-foreground/50 mb-3" />
+              <p className="text-sm text-muted-foreground">データがありません</p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Package className="h-4 w-4" />
+            商品ランキング（売上順）
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {isProductsLoading ? (
+            <Skeleton className="h-[300px] w-full" />
+          ) : topProducts && topProducts.length > 0 ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-10">順位</TableHead>
+                  <TableHead>商品名</TableHead>
+                  <TableHead className="text-right">販売数</TableHead>
+                  <TableHead className="text-right">注文件数</TableHead>
+                  <TableHead className="text-right">売上合計</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {topProducts.map((product, index) => (
+                  <TableRow key={product.productName} data-testid={`row-product-${index}`}>
+                    <TableCell className="font-medium text-muted-foreground">{index + 1}</TableCell>
+                    <TableCell className="font-medium">{product.productName}</TableCell>
+                    <TableCell className="text-right">{product.totalQuantity}</TableCell>
+                    <TableCell className="text-right">{product.orderCount}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(product.totalRevenue)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-8 text-center">
+              <Package className="h-12 w-12 text-muted-foreground/50 mb-3" />
+              <p className="text-sm text-muted-foreground">データがありません</p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
