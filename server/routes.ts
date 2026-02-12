@@ -387,7 +387,7 @@ export async function registerRoutes(
 
       const startTime = Date.now();
       
-      // Use sync service (real API when credentials exist, mock otherwise)
+      // Use sync service (real API with credentials)
       const result = await syncStoreOrders(store);
       
       const duration = Date.now() - startTime;
@@ -1853,17 +1853,6 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Failed to export analytics CSV:", error);
       res.status(500).json({ error: "CSVエクスポートに失敗しました" });
-    }
-  });
-
-  // Admin endpoint to delete mock orders (ORD-* pattern)
-  app.delete("/api/admin/cleanup-mock-data", requireAuth, requireSystemAdmin, async (req, res) => {
-    try {
-      const deletedCount = await storage.deleteMockOrders();
-      res.json({ success: true, deletedCount });
-    } catch (error) {
-      console.error("Failed to delete mock orders:", error);
-      res.status(500).json({ error: "モックデータの削除に失敗しました" });
     }
   });
 
