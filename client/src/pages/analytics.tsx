@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
-import { TrendingUp, ShoppingCart, DollarSign, Package, Download, BarChart3 } from "lucide-react";
+import { TrendingUp, ShoppingCart, DollarSign, Package, Download, BarChart3, Wallet, Trophy, Users } from "lucide-react";
 
 interface PlatformData {
   platform: string;
@@ -34,6 +34,55 @@ interface TopProduct {
   totalQuantity: number;
   totalRevenue: string;
   orderCount: number;
+}
+
+interface ProfitAnalysisSummary {
+  totalRevenue: string;
+  totalProfit: string;
+  totalCost: string;
+  totalPlatformFees: string;
+  totalShippingCost: string;
+  profitMargin: number;
+  orderCount: number;
+}
+
+interface ProfitAnalysisPlatform {
+  platform: string;
+  totalRevenue: string;
+  totalProfit: string;
+  totalCost: string;
+  totalPlatformFees: string;
+  profitMargin: number;
+  orderCount: number;
+}
+
+interface ProfitAnalysisData {
+  summary: ProfitAnalysisSummary;
+  platforms: ProfitAnalysisPlatform[];
+}
+
+interface ProductProfitRanking {
+  productName: string;
+  sku: string;
+  totalQuantity: number;
+  totalRevenue: string;
+  estimatedProfit: string;
+  orderCount: number;
+  profitMargin: number;
+}
+
+interface CustomerLTV {
+  id: number;
+  canonicalName: string;
+  email: string;
+  totalOrders: number;
+  totalSpent: string;
+  totalProfit: string;
+  avgOrderValue: string;
+  ltv: string;
+  lifetimeDays: number;
+  firstOrderDate: string;
+  lastOrderDate: string;
 }
 
 const platformColors: Record<string, string> = {
@@ -128,6 +177,32 @@ export default function Analytics() {
     queryKey: ["/api/analytics/top-products", dateFrom, dateTo],
     queryFn: async () => {
       const res = await fetch(`/api/analytics/top-products?${queryParams}`);
+      return res.json();
+    },
+  });
+
+  const { data: profitData, isLoading: isProfitLoading } = useQuery<ProfitAnalysisData>({
+    queryKey: ["/api/analytics/profit-analysis", dateFrom, dateTo],
+    queryFn: async () => {
+      const res = await fetch(`/api/analytics/profit-analysis?${queryParams}`);
+      return res.json();
+    },
+  });
+
+  const { data: productProfitRanking, isLoading: isProductProfitLoading } = useQuery<ProductProfitRanking[]>({
+    queryKey: ["/api/analytics/product-profit-ranking", dateFrom, dateTo],
+    queryFn: async () => {
+      const params = new URLSearchParams(queryParams);
+      params.set("limit", "10");
+      const res = await fetch(`/api/analytics/product-profit-ranking?${params}`);
+      return res.json();
+    },
+  });
+
+  const { data: customerLtv, isLoading: isCustomerLtvLoading } = useQuery<CustomerLTV[]>({
+    queryKey: ["/api/analytics/customer-ltv"],
+    queryFn: async () => {
+      const res = await fetch(`/api/analytics/customer-ltv?limit=20`);
       return res.json();
     },
   });
@@ -469,6 +544,202 @@ export default function Analytics() {
           ) : (
             <div className="flex flex-col items-center justify-center py-8 text-center">
               <Package className="h-12 w-12 text-muted-foreground/50 mb-3" />
+              <p className="text-sm text-muted-foreground">データがありません</p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Wallet className="h-4 w-4" />
+            利益分析
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {isProfitLoading ? (
+            <Skeleton className="h-[300px] w-full" />
+          ) : profitData ? (
+            <>
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">総利益</CardTitle>
+                    <Wallet className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold" data-testid="text-profit-total">
+                      {formatCurrency(profitData.summary.totalProfit)}
+                    </div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">原価合計</CardTitle>
+                    <DollarSign className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold" data-testid="text-profit-cost">
+                      {formatCurrency(profitData.summary.totalCost)}
+                    </div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">手数料合計</CardTitle>
+                    <DollarSign className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold" data-testid="text-profit-fees">
+                      {formatCurrency(profitData.summary.totalPlatformFees)}
+                    </div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">利益率</CardTitle>
+                    <TrendingUp className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold" data-testid="text-profit-margin">
+                      {profitData.summary.profitMargin.toFixed(1)}%
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {profitData.platforms.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>プラットフォーム</TableHead>
+                      <TableHead className="text-right">売上</TableHead>
+                      <TableHead className="text-right">利益</TableHead>
+                      <TableHead className="text-right">原価</TableHead>
+                      <TableHead className="text-right">手数料</TableHead>
+                      <TableHead className="text-right">利益率</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {profitData.platforms.map((row) => (
+                      <TableRow key={row.platform} data-testid={`row-profit-platform-${row.platform}`}>
+                        <TableCell className="font-medium">
+                          {platformLabels[row.platform] || row.platform}
+                        </TableCell>
+                        <TableCell className="text-right">{formatCurrency(row.totalRevenue)}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(row.totalProfit)}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(row.totalCost)}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(row.totalPlatformFees)}</TableCell>
+                        <TableCell className="text-right">{row.profitMargin.toFixed(1)}%</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <div className="flex flex-col items-center justify-center py-8 text-center">
+                  <Wallet className="h-12 w-12 text-muted-foreground/50 mb-3" />
+                  <p className="text-sm text-muted-foreground">データがありません</p>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-8 text-center">
+              <Wallet className="h-12 w-12 text-muted-foreground/50 mb-3" />
+              <p className="text-sm text-muted-foreground">データがありません</p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Trophy className="h-4 w-4" />
+            商品別利益ランキング
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {isProductProfitLoading ? (
+            <Skeleton className="h-[300px] w-full" />
+          ) : productProfitRanking && productProfitRanking.length > 0 ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-10">順位</TableHead>
+                  <TableHead>商品名</TableHead>
+                  <TableHead>SKU</TableHead>
+                  <TableHead className="text-right">販売数</TableHead>
+                  <TableHead className="text-right">売上</TableHead>
+                  <TableHead className="text-right">推定利益</TableHead>
+                  <TableHead className="text-right">利益率</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {productProfitRanking.map((product, index) => (
+                  <TableRow key={`${product.sku}-${index}`} data-testid={`row-product-profit-${index}`}>
+                    <TableCell className="font-medium text-muted-foreground">{index + 1}</TableCell>
+                    <TableCell className="font-medium">{product.productName}</TableCell>
+                    <TableCell className="text-muted-foreground">{product.sku}</TableCell>
+                    <TableCell className="text-right">{product.totalQuantity}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(product.totalRevenue)}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(product.estimatedProfit)}</TableCell>
+                    <TableCell className="text-right">{product.profitMargin.toFixed(1)}%</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-8 text-center">
+              <Trophy className="h-12 w-12 text-muted-foreground/50 mb-3" />
+              <p className="text-sm text-muted-foreground">データがありません</p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Users className="h-4 w-4" />
+            顧客LTVランキング
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {isCustomerLtvLoading ? (
+            <Skeleton className="h-[300px] w-full" />
+          ) : customerLtv && customerLtv.length > 0 ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-10">順位</TableHead>
+                  <TableHead>顧客名</TableHead>
+                  <TableHead>メール</TableHead>
+                  <TableHead className="text-right">注文回数</TableHead>
+                  <TableHead className="text-right">累計購入額</TableHead>
+                  <TableHead className="text-right">LTV</TableHead>
+                  <TableHead className="text-right">平均注文額</TableHead>
+                  <TableHead className="text-right">顧客期間(日)</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {customerLtv.map((customer, index) => (
+                  <TableRow key={customer.id} data-testid={`row-customer-ltv-${index}`}>
+                    <TableCell className="font-medium text-muted-foreground">{index + 1}</TableCell>
+                    <TableCell className="font-medium">{customer.canonicalName}</TableCell>
+                    <TableCell className="text-muted-foreground">{customer.email}</TableCell>
+                    <TableCell className="text-right">{customer.totalOrders}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(customer.totalSpent)}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(customer.ltv)}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(customer.avgOrderValue)}</TableCell>
+                    <TableCell className="text-right">{customer.lifetimeDays}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-8 text-center">
+              <Users className="h-12 w-12 text-muted-foreground/50 mb-3" />
               <p className="text-sm text-muted-foreground">データがありません</p>
             </div>
           )}

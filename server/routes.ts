@@ -2074,5 +2074,190 @@ export async function registerRoutes(
     }
   });
 
+  // ============================================
+  // Phase 2 Analytics API Endpoints
+  // ============================================
+
+  // GET /api/analytics/daily-summaries
+  app.get("/api/analytics/daily-summaries", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as { id: string };
+      const memberships = await storage.getMembershipsByUser(user.id);
+      const orgId = memberships[0]?.organizationId;
+      
+      if (!orgId) {
+        return res.status(400).json({ error: "組織が見つかりません" });
+      }
+
+      const { dateFrom, dateTo } = req.query;
+      const summaries = await storage.getDailySummaries(
+        orgId,
+        dateFrom as string | undefined,
+        dateTo as string | undefined
+      );
+      res.json(summaries);
+    } catch (error) {
+      console.error("Failed to get daily summaries:", error);
+      res.status(500).json({ error: "日次集計の取得に失敗しました" });
+    }
+  });
+
+  // POST /api/analytics/aggregate-daily
+  app.post("/api/analytics/aggregate-daily", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as { id: string };
+      const memberships = await storage.getMembershipsByUser(user.id);
+      const orgId = memberships[0]?.organizationId;
+      
+      if (!orgId) {
+        return res.status(400).json({ error: "組織が見つかりません" });
+      }
+
+      const { date } = req.body;
+      const targetDate = date ? new Date(date) : new Date(new Date().setDate(new Date().getDate() - 1));
+      
+      const aggregated = await storage.aggregateDailySummary(orgId, targetDate);
+      res.json({ success: true, data: aggregated });
+    } catch (error) {
+      console.error("Failed to aggregate daily summary:", error);
+      res.status(500).json({ error: "日次集計の作成に失敗しました" });
+    }
+  });
+
+  // GET /api/analytics/product-performance
+  app.get("/api/analytics/product-performance", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as { id: string };
+      const memberships = await storage.getMembershipsByUser(user.id);
+      const orgId = memberships[0]?.organizationId;
+      
+      if (!orgId) {
+        return res.status(400).json({ error: "組織が見つかりません" });
+      }
+
+      const { dateFrom, dateTo, limit } = req.query;
+      const performance = await storage.getProductPerformance(
+        orgId,
+        dateFrom as string | undefined,
+        dateTo as string | undefined,
+        limit ? Number(limit) : undefined
+      );
+      res.json(performance);
+    } catch (error) {
+      console.error("Failed to get product performance:", error);
+      res.status(500).json({ error: "商品パフォーマンスの取得に失敗しました" });
+    }
+  });
+
+  // POST /api/analytics/aggregate-products
+  app.post("/api/analytics/aggregate-products", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as { id: string };
+      const memberships = await storage.getMembershipsByUser(user.id);
+      const orgId = memberships[0]?.organizationId;
+      
+      if (!orgId) {
+        return res.status(400).json({ error: "組織が見つかりません" });
+      }
+
+      const { date } = req.body;
+      const targetDate = date ? new Date(date) : new Date(new Date().setDate(new Date().getDate() - 1));
+      
+      const aggregated = await storage.aggregateProductPerformance(orgId, targetDate);
+      res.json({ success: true, data: aggregated });
+    } catch (error) {
+      console.error("Failed to aggregate product performance:", error);
+      res.status(500).json({ error: "商品パフォーマンス集計の作成に失敗しました" });
+    }
+  });
+
+  // GET /api/analytics/customer-ltv
+  app.get("/api/analytics/customer-ltv", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as { id: string };
+      const memberships = await storage.getMembershipsByUser(user.id);
+      const orgId = memberships[0]?.organizationId;
+      
+      if (!orgId) {
+        return res.status(400).json({ error: "組織が見つかりません" });
+      }
+
+      const { limit } = req.query;
+      const ranking = await storage.getCustomerLtvRanking(orgId, limit ? Number(limit) : 20);
+      res.json(ranking);
+    } catch (error) {
+      console.error("Failed to get customer LTV ranking:", error);
+      res.status(500).json({ error: "顧客LTV順位の取得に失敗しました" });
+    }
+  });
+
+  // POST /api/analytics/recalculate-ltv/:customerId
+  app.post("/api/analytics/recalculate-ltv/:customerId", requireAuth, async (req, res) => {
+    try {
+      const { customerId } = req.params;
+      
+      await storage.recalculateCustomerLtv(customerId);
+      
+      const updated = await storage.getCustomer(customerId);
+      if (!updated) {
+        return res.status(404).json({ error: "顧客が見つかりません" });
+      }
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Failed to recalculate customer LTV:", error);
+      res.status(500).json({ error: "顧客LTVの再計算に失敗しました" });
+    }
+  });
+
+  // GET /api/analytics/profit-analysis
+  app.get("/api/analytics/profit-analysis", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as { id: string };
+      const memberships = await storage.getMembershipsByUser(user.id);
+      const orgId = memberships[0]?.organizationId;
+      
+      if (!orgId) {
+        return res.status(400).json({ error: "組織が見つかりません" });
+      }
+
+      const { dateFrom, dateTo } = req.query;
+      const analysis = await storage.getProfitAnalysis(
+        orgId,
+        dateFrom as string | undefined,
+        dateTo as string | undefined
+      );
+      res.json(analysis);
+    } catch (error) {
+      console.error("Failed to get profit analysis:", error);
+      res.status(500).json({ error: "利益分析の取得に失敗しました" });
+    }
+  });
+
+  // GET /api/analytics/product-profit-ranking
+  app.get("/api/analytics/product-profit-ranking", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as { id: string };
+      const memberships = await storage.getMembershipsByUser(user.id);
+      const orgId = memberships[0]?.organizationId;
+      
+      if (!orgId) {
+        return res.status(400).json({ error: "組織が見つかりません" });
+      }
+
+      const { dateFrom, dateTo, limit } = req.query;
+      const ranking = await storage.getProductProfitRanking(
+        orgId,
+        dateFrom as string | undefined,
+        dateTo as string | undefined,
+        limit ? Number(limit) : 10
+      );
+      res.json(ranking);
+    } catch (error) {
+      console.error("Failed to get product profit ranking:", error);
+      res.status(500).json({ error: "商品利益順位の取得に失敗しました" });
+    }
+  });
+
   return httpServer;
 }

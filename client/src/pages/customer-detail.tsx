@@ -24,6 +24,7 @@ import {
   Phone,
   MapPin,
   Merge,
+  TrendingUp,
 } from "lucide-react";
 import { PlatformBadge, StatusBadge } from "@/components/status-badge";
 import { formatCurrency, formatShortDate } from "@/lib/format";
@@ -88,6 +89,27 @@ export default function CustomerDetail() {
       toast({
         title: "エラー",
         description: "顧客情報の更新に失敗しました",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const recalculateLtvMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("POST", `/api/analytics/recalculate-ltv/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/customers", id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/customers"] });
+      toast({
+        title: "再計算完了",
+        description: "LTVを再計算しました",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "エラー",
+        description: "LTV再計算に失敗しました",
         variant: "destructive",
       });
     },
@@ -299,6 +321,77 @@ export default function CustomerDetail() {
               </div>
             </div>
           )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0">
+          <CardTitle className="text-base flex items-center gap-2">
+            <TrendingUp className="h-4 w-4" />
+            顧客LTV分析
+          </CardTitle>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => recalculateLtvMutation.mutate()}
+            disabled={recalculateLtvMutation.isPending}
+            data-testid="button-recalculate-ltv"
+          >
+            <TrendingUp className="mr-2 h-4 w-4" />
+            LTV再計算
+          </Button>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground">LTV</p>
+              <p className="text-xl font-semibold font-mono" data-testid="text-customer-ltv">
+                {customer.ltv ? formatCurrency(customer.ltv) : "0"}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground">累計購入額</p>
+              <p className="text-xl font-semibold font-mono">
+                {formatCurrency(customer.totalSpent)}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground">累計利益</p>
+              <p className="text-xl font-semibold font-mono" data-testid="text-customer-total-profit">
+                {customer.totalProfit ? formatCurrency(customer.totalProfit) : "0"}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground">平均注文額</p>
+              <p className="text-xl font-semibold font-mono" data-testid="text-customer-avg-order">
+                {customer.avgOrderValue ? formatCurrency(customer.avgOrderValue) : "0"}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground">注文回数</p>
+              <p className="text-xl font-semibold">
+                {customer.totalOrders ?? 0}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground">顧客期間</p>
+              <p className="text-xl font-semibold">
+                {customer.lifetimeDays != null ? `${customer.lifetimeDays}日` : "-"}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground">初回注文日</p>
+              <p className="text-xl font-semibold">
+                {customer.firstOrderDate ? formatShortDate(customer.firstOrderDate) : "-"}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground">最終注文日</p>
+              <p className="text-xl font-semibold">
+                {customer.lastOrderDate ? formatShortDate(customer.lastOrderDate) : "-"}
+              </p>
+            </div>
+          </div>
         </CardContent>
       </Card>
 

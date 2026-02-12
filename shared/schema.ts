@@ -79,7 +79,12 @@ export const customers = pgTable("customers", {
   mergedIntoId: varchar("merged_into_id"),
   totalOrders: integer("total_orders").notNull().default(0),
   totalSpent: decimal("total_spent", { precision: 14, scale: 2 }).notNull().default("0"),
+  totalProfit: decimal("total_profit", { precision: 14, scale: 2 }).default("0"),
+  avgOrderValue: decimal("avg_order_value", { precision: 14, scale: 2 }).default("0"),
+  firstOrderDate: timestamp("first_order_date"),
   lastOrderDate: timestamp("last_order_date"),
+  ltv: decimal("ltv", { precision: 14, scale: 2 }).default("0"),
+  lifetimeDays: integer("lifetime_days").default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -283,6 +288,45 @@ export const changeHistory = pgTable("change_history", {
   metadata: jsonb("metadata"),
 });
 
+// 日次サマリーテーブル（分析基盤）
+export const dailySummaries = pgTable("daily_summaries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  date: timestamp("date").notNull(),
+  platform: text("platform").$type<PlatformType>(),
+  totalOrders: integer("total_orders").notNull().default(0),
+  totalRevenue: decimal("total_revenue", { precision: 14, scale: 2 }).notNull().default("0"),
+  totalProfit: decimal("total_profit", { precision: 14, scale: 2 }).default("0"),
+  totalCost: decimal("total_cost", { precision: 14, scale: 2 }).default("0"),
+  totalPlatformFees: decimal("total_platform_fees", { precision: 14, scale: 2 }).default("0"),
+  totalShippingCost: decimal("total_shipping_cost", { precision: 14, scale: 2 }).default("0"),
+  avgOrderValue: decimal("avg_order_value", { precision: 14, scale: 2 }).default("0"),
+  newCustomers: integer("new_customers").default(0),
+  returningCustomers: integer("returning_customers").default(0),
+  cancelledOrders: integer("cancelled_orders").default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// 商品別実績テーブル
+export const productPerformance = pgTable("product_performance", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  productId: varchar("product_id").references(() => products.id, { onDelete: "set null" }),
+  productName: text("product_name").notNull(),
+  sku: text("sku"),
+  period: text("period").notNull().default("daily"),
+  date: timestamp("date").notNull(),
+  totalQuantity: integer("total_quantity").notNull().default(0),
+  totalRevenue: decimal("total_revenue", { precision: 14, scale: 2 }).notNull().default("0"),
+  totalProfit: decimal("total_profit", { precision: 14, scale: 2 }).default("0"),
+  totalCost: decimal("total_cost", { precision: 14, scale: 2 }).default("0"),
+  orderCount: integer("order_count").notNull().default(0),
+  returnCount: integer("return_count").default(0),
+  avgSellingPrice: decimal("avg_selling_price", { precision: 14, scale: 2 }).default("0"),
+  profitMargin: decimal("profit_margin", { precision: 5, scale: 2 }).default("0"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 // 問い合わせ・資料請求テーブル
 export const inquiries = pgTable("inquiries", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -470,6 +514,8 @@ export const insertEmailTemplateSchema = createInsertSchema(emailTemplates).omit
 export const insertSystemSettingSchema = createInsertSchema(systemSettings);
 export const insertSubscriptionSchema = createInsertSchema(subscriptions).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertInquirySchema = createInsertSchema(inquiries).omit({ id: true, createdAt: true, status: true });
+export const insertDailySummarySchema = createInsertSchema(dailySummaries).omit({ id: true, createdAt: true });
+export const insertProductPerformanceSchema = createInsertSchema(productPerformance).omit({ id: true, createdAt: true });
 export const insertSkuMappingSchema = createInsertSchema(skuMappings).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertCustomerIdentifierSchema = createInsertSchema(customerIdentifiers).omit({ id: true, createdAt: true });
 export const insertChangeHistorySchema = createInsertSchema(changeHistory).omit({ id: true, changedAt: true });
@@ -542,6 +588,12 @@ export type InsertCustomerIdentifier = z.infer<typeof insertCustomerIdentifierSc
 
 export type ChangeHistory = typeof changeHistory.$inferSelect;
 export type InsertChangeHistory = z.infer<typeof insertChangeHistorySchema>;
+
+export type DailySummary = typeof dailySummaries.$inferSelect;
+export type InsertDailySummary = z.infer<typeof insertDailySummarySchema>;
+
+export type ProductPerformance = typeof productPerformance.$inferSelect;
+export type InsertProductPerformance = z.infer<typeof insertProductPerformanceSchema>;
 
 export type PluginWithStatus = Plugin & {
   isEnabled?: boolean;

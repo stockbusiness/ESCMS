@@ -85,6 +85,11 @@ The system is evolving from a feature SaaS to an "EC Data OS" — a data infrast
 - **Customer Identifiers** (`customer_identifiers` table): Links multiple identifiers (email, phone, external_id, address, name) to a single customer record for cross-platform customer unification. API: CRUD at `/api/customers/:id/identifiers`
 - **Change History** (`change_history` table): Event-sourcing style audit trail recording field-level changes to entities (orders, etc.). Auto-recorded on order status changes. API: GET at `/api/change-history/:entityType/:entityId`
 - **Order Profit Calculation**: Orders have `platformFee`, `shippingCost`, `costTotal`, `profit` fields. Editable from order detail page with auto-calculation. API: PATCH at `/api/orders/:id/profit`
+- **Daily Summaries** (`daily_summaries` table): Pre-computed daily aggregation per org/platform — orders, revenue, profit, costs, new/returning customers. API: GET/POST at `/api/analytics/daily-summaries`, `/api/analytics/aggregate-daily`
+- **Product Performance** (`product_performance` table): Product-level daily metrics — quantity, revenue, profit, margin. API: GET/POST at `/api/analytics/product-performance`, `/api/analytics/aggregate-products`
+- **Customer LTV**: Customers have `ltv`, `totalProfit`, `avgOrderValue`, `firstOrderDate`, `lifetimeDays` fields. Displayed on customer detail page with recalculation button. API: GET at `/api/analytics/customer-ltv`, POST at `/api/analytics/recalculate-ltv/:id`
+- **Profit Analysis**: Cross-platform profit breakdown and product profit ranking. API: GET at `/api/analytics/profit-analysis`, `/api/analytics/product-profit-ranking`
+- **Enhanced Analytics Page** (`/analytics`): Added profit analysis cards, per-platform profit table, product profit ranking, and customer LTV ranking sections
 
 ### New Feature Modules (2026-02)
 - **Inventory Management** (`/products`): Product master CRUD, stock tracking per store, low-stock alerts, inventory stats dashboard

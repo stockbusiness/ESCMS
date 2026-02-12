@@ -5,6 +5,7 @@ import {
   products, inventory,
   systemSettings, subscriptions,
   skuMappings, customerIdentifiers, changeHistory,
+  dailySummaries, productPerformance,
   type Store, type InsertStore,
   type Connection, type InsertConnection,
   type Order, type InsertOrder, type OrderWithItems,
@@ -33,9 +34,11 @@ import {
   type EmailTemplate, type InsertEmailTemplate,
   inquiries,
   type Inquiry, type InsertInquiry,
+  type DailySummary, type InsertDailySummary,
+  type ProductPerformance, type InsertProductPerformance,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, asc, and, sql, gte, lte, count, inArray, isNull, or, ilike } from "drizzle-orm";
+import { eq, desc, asc, and, sql, gte, lte, count, sum, avg, inArray, isNull, or, ilike } from "drizzle-orm";
 
 export interface IStorage {
   // Stores
@@ -199,6 +202,16 @@ export interface IStorage {
   getInquiry(id: string): Promise<Inquiry | undefined>;
   createInquiry(inquiry: InsertInquiry): Promise<Inquiry>;
   updateInquiryStatus(id: string, status: string): Promise<Inquiry | undefined>;
+
+  // Phase 2 Analytics & Aggregation
+  aggregateDailySummary(organizationId: string, date: Date): Promise<DailySummary[]>;
+  getDailySummaries(organizationId: string, dateFrom?: string, dateTo?: string): Promise<DailySummary[]>;
+  aggregateProductPerformance(organizationId: string, date: Date): Promise<ProductPerformance[]>;
+  getProductPerformance(organizationId: string, dateFrom?: string, dateTo?: string, limit?: number): Promise<ProductPerformance[]>;
+  recalculateCustomerLtv(customerId: string): Promise<void>;
+  getCustomerLtvRanking(organizationId: string, limit?: number): Promise<Customer[]>;
+  getProfitAnalysis(organizationId: string, dateFrom?: string, dateTo?: string): Promise<any>;
+  getProductProfitRanking(organizationId: string, dateFrom?: string, dateTo?: string, limit?: number): Promise<any[]>;
 
   // SKU Mappings
   getSkuMappings(productId: string): Promise<SkuMapping[]>;
@@ -1687,6 +1700,304 @@ export class DatabaseStorage implements IStorage {
       updatedAt: new Date(),
     }).where(eq(orders.id, id)).returning();
     return result;
+  }
+
+  // Phase 2 Analytics & Aggregation
+
+  async aggregateDailySummary(organizationId: string, date: Date): Promise<DailySummary[]> {
+    const dayStart = new Date(date);
+    dayStart.setHours(0, 0, 0, 0);
+    const dayEnd = new Date(date);
+    dayEnd.setHours(23, 59, 59, 999);
+
+    const orgStores = await db.select({ id: stores.id }).from(stores).where(eq(stores.organizationId, organizationId));
+    if (orgStores.length === 0) return [];
+    const storeIds = orgStores.map(s => s.id);
+
+    const grouped = await db
+      .select({
+        platform: orders.platform,
+        totalOrders: count(orders.id),
+        totalRevenue: sql<string>`COALESCE(SUM(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
+        totalProfit: sql<string>`COALESCE(SUM(CAST(${orders.profit} AS NUMERIC)), 0)::text`,
+        totalCost: sql<string>`COALESCE(SUM(CAST(${orders.costTotal} AS NUMERIC)), 0)::text`,
+        totalPlatformFees: sql<string>`COALESCE(SUM(CAST(${orders.platformFee} AS NUMERIC)), 0)::text`,
+        totalShippingCost: sql<string>`COALESCE(SUM(CAST(${orders.shippingCost} AS NUMERIC)), 0)::text`,
+        avgOrderValue: sql<string>`COALESCE(AVG(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
+        cancelledOrders: sql<number>`CAST(SUM(CASE WHEN ${orders.status} = 'cancelled' THEN 1 ELSE 0 END) AS INTEGER)`,
+      })
+      .from(orders)
+      .where(and(
+        inArray(orders.storeId, storeIds),
+        gte(orders.orderDate, dayStart),
+        lte(orders.orderDate, dayEnd),
+      ))
+      .groupBy(orders.platform);
+
+    await db.delete(dailySummaries).where(
+      and(
+        eq(dailySummaries.organizationId, organizationId),
+        gte(dailySummaries.date, dayStart),
+        lte(dailySummaries.date, dayEnd),
+      )
+    );
+
+    const summaries: DailySummary[] = [];
+    for (const row of grouped) {
+      const [inserted] = await db.insert(dailySummaries).values({
+        organizationId,
+        date: dayStart,
+        platform: row.platform as any,
+        totalOrders: Number(row.totalOrders),
+        totalRevenue: row.totalRevenue,
+        totalProfit: row.totalProfit,
+        totalCost: row.totalCost,
+        totalPlatformFees: row.totalPlatformFees,
+        totalShippingCost: row.totalShippingCost,
+        avgOrderValue: row.avgOrderValue,
+        cancelledOrders: row.cancelledOrders,
+      }).returning();
+      summaries.push(inserted);
+    }
+
+    return summaries;
+  }
+
+  async getDailySummaries(organizationId: string, dateFrom?: string, dateTo?: string): Promise<DailySummary[]> {
+    const conditions: any[] = [eq(dailySummaries.organizationId, organizationId)];
+    if (dateFrom) conditions.push(gte(dailySummaries.date, new Date(dateFrom)));
+    if (dateTo) {
+      const endDate = new Date(dateTo);
+      endDate.setHours(23, 59, 59, 999);
+      conditions.push(lte(dailySummaries.date, endDate));
+    }
+    return db.select().from(dailySummaries).where(and(...conditions)).orderBy(desc(dailySummaries.date));
+  }
+
+  async aggregateProductPerformance(organizationId: string, date: Date): Promise<ProductPerformance[]> {
+    const dayStart = new Date(date);
+    dayStart.setHours(0, 0, 0, 0);
+    const dayEnd = new Date(date);
+    dayEnd.setHours(23, 59, 59, 999);
+
+    const orgStores = await db.select({ id: stores.id }).from(stores).where(eq(stores.organizationId, organizationId));
+    if (orgStores.length === 0) return [];
+    const storeIds = orgStores.map(s => s.id);
+
+    const grouped = await db
+      .select({
+        productName: orderItems.productName,
+        sku: orderItems.sku,
+        totalQuantity: sql<number>`CAST(SUM(${orderItems.quantity}) AS INTEGER)`,
+        totalRevenue: sql<string>`COALESCE(SUM(CAST(${orderItems.totalPrice} AS NUMERIC)), 0)::text`,
+        orderCount: count(sql`DISTINCT ${orderItems.orderId}`),
+        avgSellingPrice: sql<string>`COALESCE(AVG(CAST(${orderItems.unitPrice} AS NUMERIC)), 0)::text`,
+      })
+      .from(orderItems)
+      .innerJoin(orders, eq(orderItems.orderId, orders.id))
+      .where(and(
+        inArray(orders.storeId, storeIds),
+        gte(orders.orderDate, dayStart),
+        lte(orders.orderDate, dayEnd),
+      ))
+      .groupBy(orderItems.productName, orderItems.sku);
+
+    await db.delete(productPerformance).where(
+      and(
+        eq(productPerformance.organizationId, organizationId),
+        gte(productPerformance.date, dayStart),
+        lte(productPerformance.date, dayEnd),
+      )
+    );
+
+    const results: ProductPerformance[] = [];
+    for (const row of grouped) {
+      const revenue = parseFloat(row.totalRevenue);
+      const margin = revenue > 0 ? 0 : 0;
+
+      const [inserted] = await db.insert(productPerformance).values({
+        organizationId,
+        productName: row.productName,
+        sku: row.sku,
+        period: "daily",
+        date: dayStart,
+        totalQuantity: row.totalQuantity,
+        totalRevenue: row.totalRevenue,
+        totalProfit: "0",
+        totalCost: "0",
+        orderCount: Number(row.orderCount),
+        avgSellingPrice: row.avgSellingPrice,
+        profitMargin: String(margin),
+      }).returning();
+      results.push(inserted);
+    }
+
+    return results;
+  }
+
+  async getProductPerformance(organizationId: string, dateFrom?: string, dateTo?: string, limit?: number): Promise<ProductPerformance[]> {
+    const conditions: any[] = [eq(productPerformance.organizationId, organizationId)];
+    if (dateFrom) conditions.push(gte(productPerformance.date, new Date(dateFrom)));
+    if (dateTo) {
+      const endDate = new Date(dateTo);
+      endDate.setHours(23, 59, 59, 999);
+      conditions.push(lte(productPerformance.date, endDate));
+    }
+    const query = db.select().from(productPerformance).where(and(...conditions)).orderBy(desc(productPerformance.totalRevenue));
+    if (limit) {
+      return query.limit(limit);
+    }
+    return query;
+  }
+
+  async recalculateCustomerLtv(customerId: string): Promise<void> {
+    const customerOrders = await db.select().from(orders).where(eq(orders.customerId, customerId)).orderBy(asc(orders.orderDate));
+
+    if (customerOrders.length === 0) {
+      await db.update(customers).set({
+        totalOrders: 0,
+        totalSpent: "0",
+        totalProfit: "0",
+        avgOrderValue: "0",
+        firstOrderDate: null,
+        lastOrderDate: null,
+        lifetimeDays: 0,
+        ltv: "0",
+        updatedAt: new Date(),
+      }).where(eq(customers.id, customerId));
+      return;
+    }
+
+    const totalOrders = customerOrders.length;
+    const totalSpent = customerOrders.reduce((sum, o) => sum + parseFloat(o.totalAmount), 0);
+    const totalProfit = customerOrders.reduce((sum, o) => sum + parseFloat(o.profit || "0"), 0);
+    const avgOrderValue = totalSpent / totalOrders;
+    const firstOrderDate = customerOrders[0].orderDate;
+    const lastOrderDate = customerOrders[customerOrders.length - 1].orderDate;
+    const lifetimeDays = Math.floor((lastOrderDate.getTime() - firstOrderDate.getTime()) / (1000 * 60 * 60 * 24));
+
+    await db.update(customers).set({
+      totalOrders,
+      totalSpent: totalSpent.toFixed(2),
+      totalProfit: totalProfit.toFixed(2),
+      avgOrderValue: avgOrderValue.toFixed(2),
+      firstOrderDate,
+      lastOrderDate,
+      lifetimeDays,
+      ltv: totalSpent.toFixed(2),
+      updatedAt: new Date(),
+    }).where(eq(customers.id, customerId));
+  }
+
+  async getCustomerLtvRanking(organizationId: string, limit?: number): Promise<Customer[]> {
+    const orgStores = await db.select({ id: stores.id }).from(stores).where(eq(stores.organizationId, organizationId));
+    if (orgStores.length === 0) return [];
+    const storeIds = orgStores.map(s => s.id);
+
+    const customerIds = await db
+      .selectDistinct({ customerId: orders.customerId })
+      .from(orders)
+      .where(and(
+        inArray(orders.storeId, storeIds),
+        sql`${orders.customerId} IS NOT NULL`,
+      ));
+
+    const ids = customerIds.map(c => c.customerId).filter((id): id is string => id !== null);
+    if (ids.length === 0) return [];
+
+    return db
+      .select()
+      .from(customers)
+      .where(inArray(customers.id, ids))
+      .orderBy(sql`CAST(${customers.ltv} AS NUMERIC) DESC`)
+      .limit(limit || 50);
+  }
+
+  async getProfitAnalysis(organizationId: string, dateFrom?: string, dateTo?: string): Promise<any> {
+    const orgStores = await db.select({ id: stores.id }).from(stores).where(eq(stores.organizationId, organizationId));
+    if (orgStores.length === 0) {
+      return {
+        totalRevenue: "0", totalProfit: "0", totalCost: "0",
+        totalPlatformFees: "0", totalShippingCost: "0",
+        profitMargin: "0", orderCount: 0, platformBreakdown: [],
+      };
+    }
+    const storeIds = orgStores.map(s => s.id);
+
+    const conditions: any[] = [inArray(orders.storeId, storeIds)];
+    if (dateFrom) conditions.push(gte(orders.orderDate, new Date(dateFrom)));
+    if (dateTo) {
+      const endDate = new Date(dateTo);
+      endDate.setHours(23, 59, 59, 999);
+      conditions.push(lte(orders.orderDate, endDate));
+    }
+
+    const [summary] = await db
+      .select({
+        totalRevenue: sql<string>`COALESCE(SUM(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
+        totalProfit: sql<string>`COALESCE(SUM(CAST(${orders.profit} AS NUMERIC)), 0)::text`,
+        totalCost: sql<string>`COALESCE(SUM(CAST(${orders.costTotal} AS NUMERIC)), 0)::text`,
+        totalPlatformFees: sql<string>`COALESCE(SUM(CAST(${orders.platformFee} AS NUMERIC)), 0)::text`,
+        totalShippingCost: sql<string>`COALESCE(SUM(CAST(${orders.shippingCost} AS NUMERIC)), 0)::text`,
+        orderCount: count(orders.id),
+      })
+      .from(orders)
+      .where(and(...conditions));
+
+    const revenue = parseFloat(summary.totalRevenue);
+    const profit = parseFloat(summary.totalProfit);
+    const profitMargin = revenue > 0 ? ((profit / revenue) * 100).toFixed(2) : "0";
+
+    const platformBreakdown = await db
+      .select({
+        platform: orders.platform,
+        totalRevenue: sql<string>`COALESCE(SUM(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
+        totalProfit: sql<string>`COALESCE(SUM(CAST(${orders.profit} AS NUMERIC)), 0)::text`,
+        totalCost: sql<string>`COALESCE(SUM(CAST(${orders.costTotal} AS NUMERIC)), 0)::text`,
+        totalPlatformFees: sql<string>`COALESCE(SUM(CAST(${orders.platformFee} AS NUMERIC)), 0)::text`,
+        totalShippingCost: sql<string>`COALESCE(SUM(CAST(${orders.shippingCost} AS NUMERIC)), 0)::text`,
+        orderCount: count(orders.id),
+      })
+      .from(orders)
+      .where(and(...conditions))
+      .groupBy(orders.platform);
+
+    return {
+      ...summary,
+      profitMargin,
+      platformBreakdown,
+    };
+  }
+
+  async getProductProfitRanking(organizationId: string, dateFrom?: string, dateTo?: string, limit?: number): Promise<any[]> {
+    const orgStores = await db.select({ id: stores.id }).from(stores).where(eq(stores.organizationId, organizationId));
+    if (orgStores.length === 0) return [];
+    const storeIds = orgStores.map(s => s.id);
+
+    const conditions: any[] = [inArray(orders.storeId, storeIds)];
+    if (dateFrom) conditions.push(gte(orders.orderDate, new Date(dateFrom)));
+    if (dateTo) {
+      const endDate = new Date(dateTo);
+      endDate.setHours(23, 59, 59, 999);
+      conditions.push(lte(orders.orderDate, endDate));
+    }
+
+    return db
+      .select({
+        productName: orderItems.productName,
+        sku: orderItems.sku,
+        totalQuantity: sql<number>`CAST(SUM(${orderItems.quantity}) AS INTEGER)`,
+        totalRevenue: sql<string>`COALESCE(SUM(CAST(${orderItems.totalPrice} AS NUMERIC)), 0)::text`,
+        estimatedProfit: sql<string>`COALESCE(SUM(CAST(${orderItems.totalPrice} AS NUMERIC) * 0.3), 0)::text`,
+        orderCount: count(sql`DISTINCT ${orderItems.orderId}`),
+        avgSellingPrice: sql<string>`COALESCE(AVG(CAST(${orderItems.unitPrice} AS NUMERIC)), 0)::text`,
+      })
+      .from(orderItems)
+      .innerJoin(orders, eq(orderItems.orderId, orders.id))
+      .where(and(...conditions))
+      .groupBy(orderItems.productName, orderItems.sku)
+      .orderBy(sql`SUM(CAST(${orderItems.totalPrice} AS NUMERIC)) DESC`)
+      .limit(limit || 20);
   }
 }
 
