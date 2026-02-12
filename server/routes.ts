@@ -223,7 +223,7 @@ export async function registerRoutes(
 
       // Decrypt sensitive fields
       const decryptedCreds: Record<string, string> = {};
-      const sensitiveFields = ["clientSecret", "refreshToken", "awsSecretAccessKey", "accessToken"];
+      const sensitiveFields = ["clientSecret", "refreshToken", "awsSecretAccessKey", "accessToken", "authToken", "apiKey", "serviceSecret", "licenseKey"];
       
       for (const [key, value] of Object.entries(credentials)) {
         if (sensitiveFields.includes(key) && typeof value === "string") {
@@ -263,6 +263,54 @@ export async function registerRoutes(
 
         // Test by fetching recent orders
         await client.getOrders({ limit: 1 });
+      } else if (store.platform === "rakuten") {
+        const { createRakutenClient } = await import("./services/rakuten-api");
+        const client = createRakutenClient({ serviceSecret: decryptedCreds.serviceSecret, licenseKey: decryptedCreds.licenseKey });
+        await client.testConnection();
+      } else if (store.platform === "yahoo_shopping") {
+        const { createYahooShoppingClient } = await import("./services/yahoo-shopping-api");
+        const client = createYahooShoppingClient({ accessToken: decryptedCreds.accessToken, sellerId: decryptedCreds.sellerId });
+        await client.testConnection();
+      } else if (store.platform === "base") {
+        const { createBaseClient } = await import("./services/base-api");
+        const client = createBaseClient({ clientId: decryptedCreds.clientId, clientSecret: decryptedCreds.clientSecret, accessToken: decryptedCreds.accessToken, refreshToken: decryptedCreds.refreshToken || "" });
+        await client.testConnection();
+      } else if (store.platform === "color_me") {
+        const { createColorMeClient } = await import("./services/colorme-api");
+        const client = createColorMeClient({ accessToken: decryptedCreds.accessToken, clientId: decryptedCreds.clientId || "", clientSecret: decryptedCreds.clientSecret || "" });
+        await client.testConnection();
+      } else if (store.platform === "qoo10") {
+        const { createQoo10Client } = await import("./services/qoo10-api");
+        const client = createQoo10Client({ apiKey: decryptedCreds.apiKey, userInfo: decryptedCreds.userInfo || "" });
+        await client.testConnection();
+      } else if (store.platform === "ebay") {
+        const { createEbayClient } = await import("./services/ebay-api");
+        const client = createEbayClient({ clientId: decryptedCreds.clientId, clientSecret: decryptedCreds.clientSecret, refreshToken: decryptedCreds.refreshToken });
+        await client.testConnection();
+      } else if (store.platform === "etsy") {
+        const { createEtsyClient } = await import("./services/etsy-api");
+        const client = createEtsyClient({ apiKey: decryptedCreds.apiKey, accessToken: decryptedCreds.accessToken, shopId: decryptedCreds.shopId });
+        await client.testConnection();
+      } else if (store.platform === "makeshop") {
+        const { createMakeShopClient } = await import("./services/makeshop-api");
+        const client = createMakeShopClient({ shopId: decryptedCreds.shopId, authToken: decryptedCreds.authToken });
+        await client.testConnection();
+      } else if (store.platform === "au_pay") {
+        const { createAuPayClient } = await import("./services/aupay-api");
+        const client = createAuPayClient({ shopId: decryptedCreds.shopId, accessToken: decryptedCreds.accessToken, apiKey: decryptedCreds.apiKey || "" });
+        await client.testConnection();
+      } else if (store.platform === "mercari_shops") {
+        const { createMercariClient } = await import("./services/mercari-api");
+        const client = createMercariClient({ shopId: decryptedCreds.shopId, accessToken: decryptedCreds.accessToken });
+        await client.testConnection();
+      } else if (store.platform === "stores_jp") {
+        const { createStoresClient } = await import("./services/stores-api");
+        const client = createStoresClient({ accessToken: decryptedCreds.accessToken, storeId: decryptedCreds.storeId });
+        await client.testConnection();
+      } else if (store.platform === "futureshop") {
+        const { createFutureshopClient } = await import("./services/futureshop-api");
+        const client = createFutureshopClient({ shopId: decryptedCreds.shopId, apiKey: decryptedCreds.apiKey });
+        await client.testConnection();
       }
 
       await storage.createSyncLog({

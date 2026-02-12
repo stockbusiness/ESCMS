@@ -5,6 +5,18 @@ import { createShopifyClient, ShopifyApiClient } from "./shopify-api";
 import { createWixClient, mapWixOrderToInternal } from "./wix-api";
 import { onOrderCreated } from "./automation-engine";
 import type { StoreWithConnection, InsertOrder, InsertOrderItem, PlatformType } from "@shared/schema";
+import { createRakutenClient, mapRakutenOrderToInternal } from "./rakuten-api";
+import { createYahooShoppingClient, mapYahooShoppingOrderToInternal } from "./yahoo-shopping-api";
+import { createBaseClient, mapBaseOrderToInternal } from "./base-api";
+import { createColorMeClient, mapColorMeOrderToInternal } from "./colorme-api";
+import { createQoo10Client, mapQoo10OrderToInternal } from "./qoo10-api";
+import { createEbayClient, mapEbayOrderToInternal } from "./ebay-api";
+import { createEtsyClient, mapEtsyOrderToInternal } from "./etsy-api";
+import { createMakeShopClient, mapMakeShopOrderToInternal } from "./makeshop-api";
+import { createAuPayClient, mapAuPayOrderToInternal } from "./aupay-api";
+import { createMercariClient, mapMercariOrderToInternal } from "./mercari-api";
+import { createStoresClient, mapStoresOrderToInternal } from "./stores-api";
+import { createFutureshopClient, mapFutureshopOrderToInternal } from "./futureshop-api";
 
 async function linkOrderToCustomer(
   orderId: string,
@@ -40,32 +52,7 @@ interface SyncResult {
   errors: string[];
 }
 
-export const comingSoonPlatformNames: Record<string, string> = {
-  rakuten: "楽天市場",
-  yahoo_shopping: "Yahoo!ショッピング",
-  au_pay: "au PAY マーケット",
-  mercari_shops: "メルカリShops",
-  base: "BASE",
-  stores_jp: "STORES",
-  color_me: "カラーミーショップ",
-  makeshop: "MakeShop",
-  futureshop: "futureshop",
-  qoo10: "Qoo10",
-  ebay: "eBay",
-  etsy: "Etsy",
-};
-
 export async function syncStoreOrders(store: StoreWithConnection): Promise<SyncResult> {
-  const comingSoonName = comingSoonPlatformNames[store.platform];
-  if (comingSoonName) {
-    return {
-      success: false,
-      ordersCount: 0,
-      newOrdersCount: 0,
-      errors: [`${comingSoonName}のAPI連携は現在準備中です。今後のアップデートで対応予定です。`],
-    };
-  }
-
   const credentials = store.connection?.additionalData as Record<string, string> | null;
   
   if (!credentials || Object.keys(credentials).length === 0) {
@@ -95,6 +82,30 @@ export async function syncStoreOrders(store: StoreWithConnection): Promise<SyncR
       return await syncShopifyOrders(store, decryptedCreds);
     } else if (store.platform === "wix") {
       return await syncWixOrders(store, decryptedCreds);
+    } else if (store.platform === "rakuten") {
+      return await syncGenericOrders(store, decryptedCreds, "rakuten");
+    } else if (store.platform === "yahoo_shopping") {
+      return await syncGenericOrders(store, decryptedCreds, "yahoo_shopping");
+    } else if (store.platform === "base") {
+      return await syncGenericOrders(store, decryptedCreds, "base");
+    } else if (store.platform === "color_me") {
+      return await syncGenericOrders(store, decryptedCreds, "color_me");
+    } else if (store.platform === "qoo10") {
+      return await syncGenericOrders(store, decryptedCreds, "qoo10");
+    } else if (store.platform === "ebay") {
+      return await syncGenericOrders(store, decryptedCreds, "ebay");
+    } else if (store.platform === "etsy") {
+      return await syncGenericOrders(store, decryptedCreds, "etsy");
+    } else if (store.platform === "makeshop") {
+      return await syncGenericOrders(store, decryptedCreds, "makeshop");
+    } else if (store.platform === "au_pay") {
+      return await syncGenericOrders(store, decryptedCreds, "au_pay");
+    } else if (store.platform === "mercari_shops") {
+      return await syncGenericOrders(store, decryptedCreds, "mercari_shops");
+    } else if (store.platform === "stores_jp") {
+      return await syncGenericOrders(store, decryptedCreds, "stores_jp");
+    } else if (store.platform === "futureshop") {
+      return await syncGenericOrders(store, decryptedCreds, "futureshop");
     }
     
     return { success: false, ordersCount: 0, newOrdersCount: 0, errors: ["Unknown platform"] };
@@ -123,12 +134,36 @@ function hasValidCredentials(platform: PlatformType, credentials: Record<string,
     return !!(credentials.shopDomain && credentials.clientId && credentials.clientSecret);
   } else if (platform === "wix") {
     return !!(credentials.siteId && credentials.accessToken);
+  } else if (platform === "rakuten") {
+    return !!(credentials.serviceSecret && credentials.licenseKey);
+  } else if (platform === "yahoo_shopping") {
+    return !!(credentials.accessToken && credentials.sellerId);
+  } else if (platform === "base") {
+    return !!(credentials.clientId && credentials.clientSecret && credentials.accessToken);
+  } else if (platform === "color_me") {
+    return !!(credentials.accessToken);
+  } else if (platform === "qoo10") {
+    return !!(credentials.apiKey);
+  } else if (platform === "ebay") {
+    return !!(credentials.clientId && credentials.clientSecret && credentials.refreshToken);
+  } else if (platform === "etsy") {
+    return !!(credentials.apiKey && credentials.accessToken && credentials.shopId);
+  } else if (platform === "makeshop") {
+    return !!(credentials.shopId && credentials.authToken);
+  } else if (platform === "au_pay") {
+    return !!(credentials.accessToken && credentials.shopId);
+  } else if (platform === "mercari_shops") {
+    return !!(credentials.accessToken && credentials.shopId);
+  } else if (platform === "stores_jp") {
+    return !!(credentials.accessToken && credentials.storeId);
+  } else if (platform === "futureshop") {
+    return !!(credentials.shopId && credentials.apiKey);
   }
   return false;
 }
 
 function decryptCredentials(credentials: Record<string, string>): Record<string, string> {
-  const sensitiveFields = ["clientSecret", "refreshToken", "awsSecretAccessKey", "accessToken"];
+  const sensitiveFields = ["clientSecret", "refreshToken", "awsSecretAccessKey", "accessToken", "authToken", "apiKey", "serviceSecret", "licenseKey"];
   const decrypted: Record<string, string> = {};
   
   for (const [key, value] of Object.entries(credentials)) {
@@ -155,7 +190,6 @@ async function syncAmazonOrders(
     sellerId: credentials.sellerId,
   });
 
-  // Get orders from the last 7 days
   const sevenDaysAgo = new Date();
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
@@ -179,16 +213,13 @@ async function syncAmazonOrders(
 
   for (const amazonOrder of allOrders) {
     try {
-      // Check if order already exists
       const existingOrders = await storage.getOrders({ search: amazonOrder.AmazonOrderId });
       if (existingOrders.some(o => o.externalOrderId === amazonOrder.AmazonOrderId)) {
         continue;
       }
 
-      // Get order items
       const orderItems = await client.getOrderItems(amazonOrder.AmazonOrderId);
 
-      // Map Amazon order status to our status
       const statusMap: Record<string, "pending" | "processing" | "shipped" | "cancelled"> = {
         Unshipped: "pending",
         PartiallyShipped: "processing",
@@ -213,7 +244,6 @@ async function syncAmazonOrders(
         orderDate: new Date(amazonOrder.PurchaseDate),
       });
 
-      // Create order items
       const items: InsertOrderItem[] = orderItems.map(item => ({
         orderId: order.id,
         productName: item.Title,
@@ -264,7 +294,6 @@ async function syncShopifyOrders(
     clientSecret: credentials.clientSecret,
   });
 
-  // Get orders from the last 7 days
   const sevenDaysAgo = new Date();
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
@@ -279,13 +308,11 @@ async function syncShopifyOrders(
 
   for (const shopifyOrder of shopifyOrders) {
     try {
-      // Check if order already exists
       const existingOrders = await storage.getOrders({ search: shopifyOrder.name });
       if (existingOrders.some(o => o.externalOrderId === shopifyOrder.name)) {
         continue;
       }
 
-      // Map Shopify fulfillment status to our status
       let status: "pending" | "processing" | "shipped" | "cancelled" = "pending";
       if (shopifyOrder.fulfillment_status === "fulfilled") {
         status = "shipped";
@@ -316,7 +343,6 @@ async function syncShopifyOrders(
         orderDate: new Date(shopifyOrder.created_at),
       });
 
-      // Create order items
       const items: InsertOrderItem[] = shopifyOrder.line_items.map(item => ({
         orderId: order.id,
         productName: item.title,
@@ -366,7 +392,6 @@ async function syncWixOrders(
     accessToken: credentials.accessToken,
   });
 
-  // Get orders from the last 7 days
   const sevenDaysAgo = new Date();
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
@@ -380,7 +405,6 @@ async function syncWixOrders(
 
   for (const wixOrder of wixOrders) {
     try {
-      // Log raw WIX order data for debugging
       console.log(`WIX Order ${wixOrder.id} raw data:`, JSON.stringify({
         buyerInfo: wixOrder.buyerInfo,
         recipientInfo: (wixOrder as any).recipientInfo,
@@ -388,10 +412,8 @@ async function syncWixOrders(
         billingInfo: (wixOrder as any).billingInfo,
       }, null, 2));
 
-      // Map WIX order to internal format
       const mapped = mapWixOrderToInternal(wixOrder, store.id);
 
-      // Check if order already exists
       const existingOrders = await storage.getOrders({ search: wixOrder.id });
       const existingOrder = existingOrders.find(o => o.externalOrderId === wixOrder.id);
       
@@ -423,7 +445,6 @@ async function syncWixOrders(
 
       const order = await storage.createOrder(mapped.order);
 
-      // Create order items
       const items: InsertOrderItem[] = mapped.items.map(item => ({
         orderId: order.id,
         ...item,
@@ -460,3 +481,134 @@ async function syncWixOrders(
   };
 }
 
+async function syncGenericOrders(
+  store: StoreWithConnection,
+  credentials: Record<string, string>,
+  platform: string
+): Promise<SyncResult> {
+  const sevenDaysAgo = new Date();
+  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+
+  let mappedOrders: { order: any; items: any[] }[] = [];
+
+  if (platform === "rakuten") {
+    const client = createRakutenClient({ serviceSecret: credentials.serviceSecret, licenseKey: credentials.licenseKey });
+    const orders = await client.getOrders({ startDate: sevenDaysAgo, limit: 30 });
+    mappedOrders = orders.map(o => mapRakutenOrderToInternal(o, store.id));
+  } else if (platform === "yahoo_shopping") {
+    const client = createYahooShoppingClient({ accessToken: credentials.accessToken, sellerId: credentials.sellerId });
+    const orders = await client.getOrders({ startDate: sevenDaysAgo, limit: 30 });
+    mappedOrders = orders.map(o => mapYahooShoppingOrderToInternal(o, store.id));
+  } else if (platform === "base") {
+    const client = createBaseClient({ clientId: credentials.clientId, clientSecret: credentials.clientSecret, accessToken: credentials.accessToken, refreshToken: credentials.refreshToken || "" });
+    const orders = await client.getOrders({ startDate: sevenDaysAgo, limit: 20 });
+    mappedOrders = orders.map(o => mapBaseOrderToInternal(o, store.id));
+  } else if (platform === "color_me") {
+    const client = createColorMeClient({ accessToken: credentials.accessToken, clientId: credentials.clientId || "", clientSecret: credentials.clientSecret || "" });
+    const orders = await client.getOrders({ createdAfter: sevenDaysAgo, limit: 50 });
+    mappedOrders = orders.map(o => mapColorMeOrderToInternal(o, store.id));
+  } else if (platform === "qoo10") {
+    const client = createQoo10Client({ apiKey: credentials.apiKey, userInfo: credentials.userInfo || "" });
+    const orders = await client.getOrders({ startDate: sevenDaysAgo });
+    mappedOrders = orders.map(o => mapQoo10OrderToInternal(o, store.id));
+  } else if (platform === "ebay") {
+    const client = createEbayClient({ clientId: credentials.clientId, clientSecret: credentials.clientSecret, refreshToken: credentials.refreshToken });
+    const orders = await client.getOrders({ createdAfter: sevenDaysAgo, limit: 50 });
+    mappedOrders = orders.map(o => mapEbayOrderToInternal(o, store.id));
+  } else if (platform === "etsy") {
+    const client = createEtsyClient({ apiKey: credentials.apiKey, accessToken: credentials.accessToken, shopId: credentials.shopId });
+    const orders = await client.getOrders({ createdAfter: sevenDaysAgo, limit: 25 });
+    mappedOrders = orders.map(o => mapEtsyOrderToInternal(o, store.id));
+  } else if (platform === "makeshop") {
+    const client = createMakeShopClient({ shopId: credentials.shopId, authToken: credentials.authToken });
+    const orders = await client.getOrders({ startDate: sevenDaysAgo, limit: 50 });
+    mappedOrders = orders.map(o => mapMakeShopOrderToInternal(o, store.id));
+  } else if (platform === "au_pay") {
+    const client = createAuPayClient({ shopId: credentials.shopId, accessToken: credentials.accessToken, apiKey: credentials.apiKey || "" });
+    const orders = await client.getOrders({ startDate: sevenDaysAgo, limit: 50 });
+    mappedOrders = orders.map(o => mapAuPayOrderToInternal(o, store.id));
+  } else if (platform === "mercari_shops") {
+    const client = createMercariClient({ shopId: credentials.shopId, accessToken: credentials.accessToken });
+    const orders = await client.getOrders({ startDate: sevenDaysAgo, limit: 50 });
+    mappedOrders = orders.map(o => mapMercariOrderToInternal(o, store.id));
+  } else if (platform === "stores_jp") {
+    const client = createStoresClient({ accessToken: credentials.accessToken, storeId: credentials.storeId });
+    const orders = await client.getOrders({ startDate: sevenDaysAgo, limit: 50 });
+    mappedOrders = orders.map(o => mapStoresOrderToInternal(o, store.id));
+  } else if (platform === "futureshop") {
+    const client = createFutureshopClient({ shopId: credentials.shopId, apiKey: credentials.apiKey });
+    const orders = await client.getOrders({ startDate: sevenDaysAgo, limit: 50 });
+    mappedOrders = orders.map(o => mapFutureshopOrderToInternal(o, store.id));
+  }
+
+  let newOrdersCount = 0;
+  const errors: string[] = [];
+
+  for (const mapped of mappedOrders) {
+    try {
+      const existingOrders = await storage.getOrders({ search: mapped.order.externalOrderId });
+      const existingOrder = existingOrders.find(o => o.externalOrderId === mapped.order.externalOrderId);
+
+      if (existingOrder) {
+        await storage.updateOrder(existingOrder.id, {
+          customerName: mapped.order.customerName,
+          customerEmail: mapped.order.customerEmail,
+          customerPhone: mapped.order.customerPhone,
+          shippingAddress: mapped.order.shippingAddress,
+          shippingPostalCode: mapped.order.shippingPostalCode,
+          shippingCity: mapped.order.shippingCity,
+          shippingCountry: mapped.order.shippingCountry,
+          status: mapped.order.status,
+        });
+        if (!existingOrder.customerId) {
+          await linkOrderToCustomer(
+            existingOrder.id,
+            mapped.order.customerName,
+            mapped.order.customerEmail || null,
+            mapped.order.customerPhone || null,
+            mapped.order.shippingAddress || null,
+            mapped.order.shippingPostalCode || null,
+            mapped.order.shippingCity || null,
+            mapped.order.shippingCountry || null,
+          );
+        }
+        continue;
+      }
+
+      const order = await storage.createOrder(mapped.order);
+
+      const items: InsertOrderItem[] = mapped.items.map(item => ({
+        orderId: order.id,
+        ...item,
+      }));
+
+      if (items.length > 0) {
+        await storage.createOrderItems(items);
+      }
+
+      await linkOrderToCustomer(
+        order.id,
+        mapped.order.customerName,
+        mapped.order.customerEmail || null,
+        mapped.order.customerPhone || null,
+        mapped.order.shippingAddress || null,
+        mapped.order.shippingPostalCode || null,
+        mapped.order.shippingCity || null,
+        mapped.order.shippingCountry || null,
+      );
+
+      onOrderCreated(order).catch(err => console.error(`[Automation] Error for order ${order.id}:`, err));
+
+      newOrdersCount++;
+    } catch (error) {
+      errors.push(`Order ${mapped.order.externalOrderId}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  return {
+    success: errors.length === 0,
+    ordersCount: mappedOrders.length,
+    newOrdersCount,
+    errors,
+  };
+}
