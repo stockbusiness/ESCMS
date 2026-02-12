@@ -29,7 +29,7 @@ import {
   BookOpen
 } from "lucide-react";
 import { SiAmazon, SiShopify, SiWix } from "react-icons/si";
-import heroImage from "@assets/images/hero-ecommerce.png";
+import heroImage from "../assets/images/hero-ecommerce.png";
 
 export default function Landing() {
   const platforms = [
