@@ -6,10 +6,8 @@ import { eq } from "drizzle-orm";
 const SALT_ROUNDS = 10;
 
 export async function seedInitialAdmin() {
-  // WARNING: This creates a default admin account for initial setup only.
-  // In production, change the password immediately after first login.
-  const adminEmail = "admin@test.com";
-  const adminPassword = "admin123";
+  const adminEmail = process.env.ADMIN_EMAIL || "admin@test.com";
+  const adminPassword = process.env.ADMIN_PASSWORD || "admin123";
 
   try {
     // Check if admin user already exists
@@ -56,8 +54,8 @@ export async function seedInitialAdmin() {
     });
 
     console.log("Initial admin account created successfully");
-    console.log("  Email: admin@test.com");
-    console.log("  Password: admin123");
+    console.log("  Email:", adminEmail);
+    console.log("  Password: [set via ADMIN_PASSWORD env or default]");
   } catch (error) {
     console.error("Failed to seed initial admin:", error);
   }
