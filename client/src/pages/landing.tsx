@@ -26,7 +26,10 @@ import {
   TrendingUp,
   CreditCard,
   Puzzle,
-  BookOpen
+  BookOpen,
+  Key,
+  Globe,
+  Wallet
 } from "lucide-react";
 import { SiAmazon, SiShopify, SiWix } from "react-icons/si";
 import heroImage from "../assets/images/hero-ecommerce.png";
@@ -140,6 +143,18 @@ export default function Landing() {
       badge: "プラグイン"
     },
     {
+      icon: Wallet,
+      title: "利益分析・LTV",
+      description: "クロスプラットフォームの利益分析、商品別利益ランキング、顧客LTV（生涯価値）分析を提供。原価・手数料・送料を考慮した利益率の自動計算に対応。",
+      badge: "プラグイン"
+    },
+    {
+      icon: Globe,
+      title: "公開API（REST API v1）",
+      description: "外部システムとの連携に対応したREST API。APIキー認証、レート制限、権限スコープ管理を搭載。受注・顧客・商品・分析データにプログラムからアクセス可能。",
+      badge: "標準搭載"
+    },
+    {
       icon: Users,
       title: "顧客管理",
       description: "顧客の名寄せ（同一顧客の統合）、購入履歴追跡、顧客別の注文一覧など、リピーター分析と顧客関係管理を支援。",
@@ -165,7 +180,10 @@ export default function Landing() {
     "ガイド付きウィザードで店舗接続を簡単にセットアップ",
     "同期ログで全処理の履歴を追跡・監査",
     "必要な機能だけ選べるプラグイン課金で無駄のない運用",
-    "ノーコード自動化ルールで受注処理を省力化"
+    "ノーコード自動化ルールで受注処理を省力化",
+    "利益分析と顧客LTV分析でデータドリブンな経営判断",
+    "公開REST APIで外部システムとの連携を実現",
+    "APIキー認証・レート制限で安全なデータアクセス"
   ];
 
   return (
@@ -181,6 +199,7 @@ export default function Landing() {
             <a href="#advanced" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-advanced">拡張機能</a>
             <a href="#platforms" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-platforms">対応プラットフォーム</a>
             <a href="#benefits" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-benefits">選ばれる理由</a>
+            <a href="#api" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-api">公開API</a>
             <Link href="/manual" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-manual">マニュアル</Link>
           </nav>
           <div className="flex items-center gap-4">
@@ -207,7 +226,7 @@ export default function Landing() {
                   一つのダッシュボードで効率的に管理できます
                 </p>
                 <p className="text-sm text-muted-foreground mb-8">
-                  自動同期 / 一括出荷登録 / CSVエクスポート / 売上分析 / 在庫管理 / 自動化ルール / マルチテナント対応
+                  自動同期 / 一括出荷登録 / 売上・利益分析 / 顧客LTV / 在庫管理 / 自動化ルール / 公開API / マルチテナント対応
                 </p>
                 <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
                   <Link href="/contact">
@@ -326,7 +345,7 @@ export default function Landing() {
             <div className="text-center mb-16">
               <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-advanced">拡張機能</h2>
               <p className="text-muted-foreground max-w-2xl mx-auto">
-                プラグインシステムで必要な機能だけを追加。在庫管理、自動化、高度な分析など、ビジネスの成長に合わせて拡張できます。
+                プラグインシステムで必要な機能だけを追加。在庫管理、自動化、高度な分析、利益分析、顧客LTV、公開APIなど、ビジネスの成長に合わせて拡張できます。
               </p>
             </div>
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -385,6 +404,49 @@ export default function Landing() {
                     <p className="text-sm">{item}</p>
                   </div>
                 ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="api" className="py-20">
+          <div className="container mx-auto px-4">
+            <div className="max-w-4xl mx-auto">
+              <div className="text-center mb-12">
+                <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-api">公開API</h2>
+                <p className="text-muted-foreground">
+                  REST API v1で外部システムとの連携を実現。APIキー認証とレート制限で安全にデータにアクセスできます。
+                </p>
+              </div>
+              <div className="grid md:grid-cols-2 gap-6">
+                <Card data-testid="card-api-auth">
+                  <CardContent className="p-6">
+                    <Key className="h-8 w-8 text-primary mb-3" />
+                    <h4 className="font-semibold mb-2">APIキー認証</h4>
+                    <p className="text-sm text-muted-foreground">組織ごとのAPIキー発行、権限スコープ管理、有効期限設定。SHA-256ハッシュ化によるセキュアな認証。</p>
+                  </CardContent>
+                </Card>
+                <Card data-testid="card-api-ratelimit">
+                  <CardContent className="p-6">
+                    <Shield className="h-8 w-8 text-primary mb-3" />
+                    <h4 className="font-semibold mb-2">レート制限</h4>
+                    <p className="text-sm text-muted-foreground">分単位・日単位のレート制限、使用量モニタリング、APIキーごとの個別設定が可能。</p>
+                  </CardContent>
+                </Card>
+                <Card data-testid="card-api-endpoints">
+                  <CardContent className="p-6">
+                    <Globe className="h-8 w-8 text-primary mb-3" />
+                    <h4 className="font-semibold mb-2">豊富なエンドポイント</h4>
+                    <p className="text-sm text-muted-foreground">受注一覧・詳細、顧客一覧、商品一覧、利益分析、日次サマリー、顧客LTV、商品ランキングのAPIを提供。</p>
+                  </CardContent>
+                </Card>
+                <Card data-testid="card-api-docs">
+                  <CardContent className="p-6">
+                    <BookOpen className="h-8 w-8 text-primary mb-3" />
+                    <h4 className="font-semibold mb-2">ドキュメント完備</h4>
+                    <p className="text-sm text-muted-foreground">全エンドポイントの仕様、リクエスト・レスポンス例、認証方法を記載したAPIドキュメントページを用意。</p>
+                  </CardContent>
+                </Card>
               </div>
             </div>
           </div>
