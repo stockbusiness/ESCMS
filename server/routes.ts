@@ -426,7 +426,7 @@ export async function registerRoutes(
   });
 
   // Debug: fetch raw WIX order data
-  app.post("/api/stores/:id/debug-raw-orders", async (req, res) => {
+  app.post("/api/stores/:id/debug-raw-orders", requireOrgAdmin, async (req, res) => {
     try {
       const orgId = await getUserOrgId(req);
       const store = await storage.getStore(req.params.id);
@@ -470,7 +470,7 @@ export async function registerRoutes(
   });
 
   // Test store connection
-  app.post("/api/stores/:id/test-connection", async (req, res) => {
+  app.post("/api/stores/:id/test-connection", requireOrgAdmin, async (req, res) => {
     try {
       const orgId = await getUserOrgId(req);
       const store = await storage.getStore(req.params.id);
@@ -1095,7 +1095,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/customers/:id", async (req, res) => {
+  app.patch("/api/customers/:id", requireOrgAdmin, async (req, res) => {
     try {
       const orgId = await getUserOrgId(req);
       const existing = await storage.getCustomer(req.params.id);
@@ -1126,7 +1126,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/customers/merge", async (req, res) => {
+  app.post("/api/customers/merge", requireOrgAdmin, async (req, res) => {
     try {
       const orgId = await getUserOrgId(req);
       const mergeSchema = z.object({
@@ -1165,7 +1165,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/customers/backfill", async (req, res) => {
+  app.post("/api/customers/backfill", requireOrgAdmin, async (req, res) => {
     try {
       const orgId = await getUserOrgId(req);
       const allOrdersResult = await storage.getOrders({ limit: 10000, organizationId: orgId });
@@ -2564,7 +2564,7 @@ export async function registerRoutes(
   });
 
   // Customer Identifiers - Create
-  app.post("/api/customers/:customerId/identifiers", requireAuth, async (req, res) => {
+  app.post("/api/customers/:customerId/identifiers", requireAuth, requireOrgAdmin, async (req, res) => {
     try {
       const parsed = insertCustomerIdentifierSchema.safeParse({
         ...req.body,
@@ -2582,7 +2582,7 @@ export async function registerRoutes(
   });
 
   // Customer Identifiers - Delete
-  app.delete("/api/customer-identifiers/:id", requireAuth, async (req, res) => {
+  app.delete("/api/customer-identifiers/:id", requireAuth, requireOrgAdmin, async (req, res) => {
     try {
       const deleted = await storage.deleteCustomerIdentifier(req.params.id);
       if (!deleted) {
@@ -2607,7 +2607,7 @@ export async function registerRoutes(
   });
 
   // Order Profit - Update profit fields
-  app.patch("/api/orders/:id/profit", requireAuth, async (req, res) => {
+  app.patch("/api/orders/:id/profit", requireAuth, requireOrgAdmin, async (req, res) => {
     try {
       const profitSchema = z.object({
         platformFee: z.string().nullable().optional(),

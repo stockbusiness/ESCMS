@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useUserRole } from "@/hooks/use-user-role";
 import {
   Select,
   SelectContent,
@@ -99,6 +100,7 @@ export default function CustomerMerge() {
   const [addIdentifierOpen, setAddIdentifierOpen] = useState(false);
   const [newIdentifier, setNewIdentifier] = useState({ identifierType: "email" as string, identifierValue: "", platform: "" });
   const { toast } = useToast();
+  const { isOrgAdmin } = useUserRole();
 
   const { data: duplicates, isLoading: duplicatesLoading, refetch: refetchDuplicates } = useQuery<DuplicateGroup[]>({
     queryKey: ["/api/customers/duplicates/candidates"],
@@ -402,23 +404,25 @@ export default function CustomerMerge() {
                             <TableCell className="text-right">{dup.totalOrders}</TableCell>
                             <TableCell className="text-right font-mono">{formatCurrency(dup.totalSpent)}</TableCell>
                             <TableCell>
-                              <div className="flex items-center gap-1">
-                                <Button
-                                  size="sm"
-                                  onClick={() =>
-                                    setConfirmMerge({
-                                      targetId: group.customer.id,
-                                      sourceId: dup.id,
-                                      targetName: group.customer.canonicalName,
-                                      sourceName: dup.canonicalName,
-                                    })
-                                  }
-                                  data-testid={`button-merge-${dup.id}`}
-                                >
-                                  <Merge className="mr-1 h-4 w-4" />
-                                  統合
-                                </Button>
-                              </div>
+                              {isOrgAdmin && (
+                                <div className="flex items-center gap-1">
+                                  <Button
+                                    size="sm"
+                                    onClick={() =>
+                                      setConfirmMerge({
+                                        targetId: group.customer.id,
+                                        sourceId: dup.id,
+                                        targetName: group.customer.canonicalName,
+                                        sourceName: dup.canonicalName,
+                                      })
+                                    }
+                                    data-testid={`button-merge-${dup.id}`}
+                                  >
+                                    <Merge className="mr-1 h-4 w-4" />
+                                    統合
+                                  </Button>
+                                </div>
+                              )}
                             </TableCell>
                           </TableRow>
                         ))}
@@ -589,14 +593,16 @@ export default function CustomerMerge() {
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2 flex-wrap" data-testid="section-identifiers">
               <p className="text-sm text-muted-foreground">登録済み識別子</p>
-              <Button
-                size="sm"
-                onClick={() => setAddIdentifierOpen(true)}
-                data-testid="button-add-identifier"
-              >
-                <Plus className="mr-1 h-4 w-4" />
-                追加
-              </Button>
+              {isOrgAdmin && (
+                <Button
+                  size="sm"
+                  onClick={() => setAddIdentifierOpen(true)}
+                  data-testid="button-add-identifier"
+                >
+                  <Plus className="mr-1 h-4 w-4" />
+                  追加
+                </Button>
+              )}
             </div>
             {identifiersLoading ? (
               <div className="space-y-2">
@@ -616,7 +622,7 @@ export default function CustomerMerge() {
                     <TableHead>値</TableHead>
                     <TableHead>プラットフォーム</TableHead>
                     <TableHead>信頼度</TableHead>
-                    <TableHead>操作</TableHead>
+                    {isOrgAdmin && <TableHead>操作</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -638,17 +644,19 @@ export default function CustomerMerge() {
                           {(Number(id.confidence) * 100).toFixed(0)}%
                         </Badge>
                       </TableCell>
-                      <TableCell>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => deleteIdentifierMutation.mutate(id.id)}
-                          disabled={deleteIdentifierMutation.isPending}
-                          data-testid={`button-delete-identifier-${id.id}`}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
+                      {isOrgAdmin && (
+                        <TableCell>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => deleteIdentifierMutation.mutate(id.id)}
+                            disabled={deleteIdentifierMutation.isPending}
+                            data-testid={`button-delete-identifier-${id.id}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                 </TableBody>

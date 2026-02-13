@@ -42,6 +42,7 @@ import {
 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 import { ManualHelpButton } from "@/components/manual-help-button";
+import { useUserRole } from "@/hooks/use-user-role";
 import type { ProductWithInventory, Store } from "@shared/schema";
 
 interface InventoryStats {
@@ -125,6 +126,7 @@ export default function Products() {
   const [inventoryStoreId, setInventoryStoreId] = useState("");
   const [inventoryQuantity, setInventoryQuantity] = useState("");
   const { toast } = useToast();
+  const { isOrgAdmin } = useUserRole();
 
   const { data: products, isLoading } = useQuery<ProductWithInventory[]>({
     queryKey: ["/api/products", search, categoryFilter],
@@ -288,16 +290,18 @@ export default function Products() {
           </h1>
         </div>
         <div className="flex gap-2">
-          <Button
-            onClick={() => {
-              setFormData(emptyFormData);
-              setAddDialogOpen(true);
-            }}
-            data-testid="button-add-product"
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            商品追加
-          </Button>
+          {isOrgAdmin && (
+            <Button
+              onClick={() => {
+                setFormData(emptyFormData);
+                setAddDialogOpen(true);
+              }}
+              data-testid="button-add-product"
+            >
+              <Plus className="mr-2 h-4 w-4" />
+              商品追加
+            </Button>
+          )}
           <ManualHelpButton sectionId="products" />
         </div>
       </div>
@@ -427,33 +431,35 @@ export default function Products() {
                         {getStockBadge(product)}
                       </TableCell>
                       <TableCell>
-                        <div className="flex items-center gap-1">
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            onClick={() => handleInventoryClick(product)}
-                            data-testid={`button-inventory-${product.id}`}
-                          >
-                            <PackagePlus className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            onClick={() => handleEditClick(product)}
-                            data-testid={`button-edit-${product.id}`}
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            onClick={() => deleteMutation.mutate(product.id)}
-                            disabled={deleteMutation.isPending}
-                            data-testid={`button-delete-${product.id}`}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
+                        {isOrgAdmin && (
+                          <div className="flex items-center gap-1">
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => handleInventoryClick(product)}
+                              data-testid={`button-inventory-${product.id}`}
+                            >
+                              <PackagePlus className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => handleEditClick(product)}
+                              data-testid={`button-edit-${product.id}`}
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => deleteMutation.mutate(product.id)}
+                              disabled={deleteMutation.isPending}
+                              data-testid={`button-delete-${product.id}`}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))}

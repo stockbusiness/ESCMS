@@ -32,6 +32,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link2, Plus, Edit, Trash2, Search, Package } from "lucide-react";
 import { ManualHelpButton } from "@/components/manual-help-button";
+import { useUserRole } from "@/hooks/use-user-role";
 import type { Store, Product, PlatformType } from "@shared/schema";
 
 interface SkuMappingWithRelations {
@@ -115,6 +116,7 @@ export default function SkuMappings() {
   const [formData, setFormData] = useState<MappingFormData>(emptyFormData);
   const [deleteTarget, setDeleteTarget] = useState<SkuMappingWithRelations | null>(null);
   const { toast } = useToast();
+  const { isOrgAdmin } = useUserRole();
 
   const { data: mappings, isLoading } = useQuery<SkuMappingWithRelations[]>({
     queryKey: ["/api/sku-mappings/org"],
@@ -243,10 +245,12 @@ export default function SkuMappings() {
           </div>
         </div>
         <div className="flex gap-2">
-          <Button onClick={handleAddClick} data-testid="button-add-mapping">
-            <Plus className="mr-2 h-4 w-4" />
-            マッピング追加
-          </Button>
+          {isOrgAdmin && (
+            <Button onClick={handleAddClick} data-testid="button-add-mapping">
+              <Plus className="mr-2 h-4 w-4" />
+              マッピング追加
+            </Button>
+          )}
           <ManualHelpButton sectionId="sku-mappings" />
         </div>
       </div>
@@ -316,25 +320,27 @@ export default function SkuMappings() {
                         {mapping.store?.name || "-"}
                       </TableCell>
                       <TableCell>
-                        <div className="flex items-center gap-1">
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            onClick={() => handleEditClick(mapping)}
-                            data-testid={`button-edit-${mapping.id}`}
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            onClick={() => handleDeleteClick(mapping)}
-                            disabled={deleteMutation.isPending}
-                            data-testid={`button-delete-${mapping.id}`}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
+                        {isOrgAdmin && (
+                          <div className="flex items-center gap-1">
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => handleEditClick(mapping)}
+                              data-testid={`button-edit-${mapping.id}`}
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => handleDeleteClick(mapping)}
+                              disabled={deleteMutation.isPending}
+                              data-testid={`button-delete-${mapping.id}`}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))}

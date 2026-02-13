@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Users, Search, RefreshCw, Copy, TrendingUp, Repeat, GitMerge, AlertTriangle, CheckCircle, ChevronLeft, ChevronRight, Upload, Download } from "lucide-react";
 import { ManualHelpButton } from "@/components/manual-help-button";
+import { useUserRole } from "@/hooks/use-user-role";
 import { formatCurrency, formatShortDate } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -72,6 +73,7 @@ export default function Customers() {
   const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [trendPeriod, setTrendPeriod] = useState<"monthly" | "yearly">("monthly");
   const { toast } = useToast();
+  const { isOrgAdmin } = useUserRole();
 
   const sortBy = sortValue.split("-")[0];
   const sortOrder = sortValue.split("-")[1];
@@ -181,14 +183,16 @@ export default function Customers() {
           </h1>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <Button
-            variant="outline"
-            onClick={() => setCsvImportOpen(true)}
-            data-testid="button-csv-import"
-          >
-            <Upload className="mr-2 h-4 w-4" />
-            CSVインポート
-          </Button>
+          {isOrgAdmin && (
+            <Button
+              variant="outline"
+              onClick={() => setCsvImportOpen(true)}
+              data-testid="button-csv-import"
+            >
+              <Upload className="mr-2 h-4 w-4" />
+              CSVインポート
+            </Button>
+          )}
           <Button
             variant="outline"
             onClick={() => {
@@ -199,15 +203,17 @@ export default function Customers() {
             <Download className="mr-2 h-4 w-4" />
             CSV出力
           </Button>
-          <Button
-            variant="outline"
-            onClick={() => backfillMutation.mutate()}
-            disabled={backfillMutation.isPending}
-            data-testid="button-backfill"
-          >
-            <RefreshCw className={`mr-2 h-4 w-4 ${backfillMutation.isPending ? "animate-spin" : ""}`} />
-            一括紐付け
-          </Button>
+          {isOrgAdmin && (
+            <Button
+              variant="outline"
+              onClick={() => backfillMutation.mutate()}
+              disabled={backfillMutation.isPending}
+              data-testid="button-backfill"
+            >
+              <RefreshCw className={`mr-2 h-4 w-4 ${backfillMutation.isPending ? "animate-spin" : ""}`} />
+              一括紐付け
+            </Button>
+          )}
           <Link href="/customers/merge">
             <Button variant="outline" data-testid="button-goto-merge">
               <GitMerge className="mr-2 h-4 w-4" />
