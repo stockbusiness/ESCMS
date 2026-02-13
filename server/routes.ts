@@ -54,12 +54,12 @@ export async function registerRoutes(
     return memberships[0]?.organizationId || undefined;
   }
 
-  async function getUserOrgRole(req: Request): Promise<{ orgId: string; role: string } | undefined> {
+  async function getUserOrgRole(req: Request): Promise<{ orgId: string; role: string; allowedPages: string[] | null } | undefined> {
     const user = req.user as { id: string } | undefined;
     if (!user) return undefined;
     const memberships = await storage.getMembershipsByUser(user.id);
     if (memberships.length === 0) return undefined;
-    return { orgId: memberships[0].organizationId, role: memberships[0].role };
+    return { orgId: memberships[0].organizationId, role: memberships[0].role, allowedPages: (memberships[0] as any).allowedPages || null };
   }
 
   const requireOrgAdmin = async (req: Request, res: Response, next: NextFunction) => {
@@ -70,7 +70,7 @@ export async function registerRoutes(
     const isSystemAdmin = await storage.isSystemAdmin(user.id);
     if (isSystemAdmin) return next();
     const info = await getUserOrgRole(req);
-    if (!info || info.role === "member") {
+    if (!info || info.role === "member" || info.role === "staff") {
       return res.status(403).json({ error: "組織管理者権限が必要です" });
     }
     next();
@@ -1719,9 +1719,11 @@ export async function registerRoutes(
       const user = req.user as { id: string };
       const info = await getUserOrgRole(req);
       const isSystemAdmin = await storage.isSystemAdmin(user.id);
+      const role = isSystemAdmin ? "system_admin" : (info?.role || "member");
       res.json({
-        role: isSystemAdmin ? "system_admin" : (info?.role || "member"),
+        role,
         organizationId: info?.orgId || null,
+        allowedPages: role === "staff" ? (info?.allowedPages || []) : null,
       });
     } catch (error) {
       console.error("Failed to get user role:", error);
@@ -1782,7 +1784,7 @@ export async function registerRoutes(
       if (!orgId) {
         return res.status(400).json({ error: "組織に所属していません" });
       }
-      const { role } = req.body;
+      const { role, allowedPages } = req.body;
       if (!role) {
         return res.status(400).json({ error: "ロールは必須です" });
       }
@@ -1801,11 +1803,37 @@ export async function registerRoutes(
       if (targetMember.role === "system_admin") {
         return res.status(403).json({ error: "システム管理者のロールは変更できません" });
       }
-      const updated = await storage.updateMemberRole(req.params.id, role);
+      const updated = await storage.updateMemberRole(req.params.id, role, role === "staff" ? (allowedPages || []) : null);
       res.json(updated);
     } catch (error) {
       console.error("Failed to update member role:", error);
       res.status(500).json({ error: "ロールの更新に失敗しました" });
+    }
+  });
+
+  app.patch("/api/org/members/:id/allowed-pages", requireAuth, requireOrgAdmin, async (req, res) => {
+    try {
+      const orgId = await getUserOrgId(req);
+      if (!orgId) {
+        return res.status(400).json({ error: "組織に所属していません" });
+      }
+      const { allowedPages } = req.body;
+      if (!Array.isArray(allowedPages)) {
+        return res.status(400).json({ error: "allowedPagesは配列である必要があります" });
+      }
+      const members = await storage.getOrganizationMembers(orgId);
+      const targetMember = members.find(m => m.id === req.params.id);
+      if (!targetMember) {
+        return res.status(404).json({ error: "メンバーが見つかりません" });
+      }
+      if (targetMember.role !== "staff") {
+        return res.status(400).json({ error: "スタッフ権限のメンバーのみページ権限を設定できます" });
+      }
+      const updated = await storage.updateMemberAllowedPages(req.params.id, allowedPages);
+      res.json(updated);
+    } catch (error) {
+      console.error("Failed to update allowed pages:", error);
+      res.status(500).json({ error: "ページ権限の更新に失敗しました" });
     }
   });
 

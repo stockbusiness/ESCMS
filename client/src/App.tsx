@@ -8,7 +8,10 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { useAuth } from "@/hooks/use-auth";
+import { useUserRole } from "@/hooks/use-user-role";
 import { Loader2 } from "lucide-react";
+import type { StaffPageKey } from "@shared/schema";
+
 import Landing from "@/pages/landing";
 import Company from "@/pages/company";
 import Privacy from "@/pages/privacy";
@@ -49,38 +52,77 @@ import Members from "@/pages/members";
 import ResetPassword from "@/pages/reset-password";
 import NotFound from "@/pages/not-found";
 
+function AccessDenied() {
+  return (
+    <div className="flex flex-col items-center justify-center h-64 gap-4" data-testid="access-denied">
+      <p className="text-lg font-medium text-muted-foreground">このページへのアクセス権限がありません</p>
+      <p className="text-sm text-muted-foreground">管理者にお問い合わせください</p>
+    </div>
+  );
+}
+
+function StaffGuard({ pageKey, children }: { pageKey: StaffPageKey; children: React.ReactNode }) {
+  const { isStaff, hasPageAccess, isLoading } = useUserRole();
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+  if (isStaff && !hasPageAccess(pageKey)) {
+    return <AccessDenied />;
+  }
+  return <>{children}</>;
+}
+
+function AdminOnlyGuard({ children }: { children: React.ReactNode }) {
+  const { isOrgAdmin, isLoading } = useUserRole();
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+  if (!isOrgAdmin) {
+    return <AccessDenied />;
+  }
+  return <>{children}</>;
+}
+
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Dashboard} />
-      <Route path="/orders" component={Orders} />
-      <Route path="/orders/:id" component={OrderDetail} />
-      <Route path="/customers" component={Customers} />
-      <Route path="/customers/merge" component={CustomerMerge} />
-      <Route path="/customers/:id" component={CustomerDetail} />
-      <Route path="/connections" component={Connections} />
-      <Route path="/shipments" component={Shipments} />
-      <Route path="/logs" component={SyncLogs} />
-      <Route path="/admin" component={Admin} />
-      <Route path="/products" component={Products} />
-      <Route path="/sku-mappings" component={SkuMappings} />
-      <Route path="/plugin-settings" component={PluginSettings} />
-      <Route path="/automation-rules" component={AutomationRules} />
-      <Route path="/email-templates" component={EmailTemplates} />
-      <Route path="/analytics" component={Analytics} />
-      <Route path="/api-keys" component={ApiKeys} />
-      <Route path="/api-docs" component={ApiDocs} />
-      <Route path="/settings" component={Settings} />
-      <Route path="/alerts" component={Alerts} />
-      <Route path="/dependency-analysis" component={DependencyAnalysis} />
-      <Route path="/webhooks" component={Webhooks} />
-      <Route path="/insights" component={Insights} />
-      <Route path="/engine-config" component={EngineConfig} />
-      <Route path="/members" component={Members} />
-      <Route path="/support" component={Support} />
-      <Route path="/support/tickets/:id" component={SupportTicketDetail} />
-      <Route path="/admin/tickets" component={AdminTickets} />
-      <Route path="/admin/support-menus" component={AdminSupportMenus} />
+      <Route path="/">{() => <StaffGuard pageKey="dashboard"><Dashboard /></StaffGuard>}</Route>
+      <Route path="/orders">{() => <StaffGuard pageKey="orders"><Orders /></StaffGuard>}</Route>
+      <Route path="/orders/:id">{() => <StaffGuard pageKey="orders"><OrderDetail /></StaffGuard>}</Route>
+      <Route path="/customers">{() => <StaffGuard pageKey="customers"><Customers /></StaffGuard>}</Route>
+      <Route path="/customers/merge">{() => <StaffGuard pageKey="customer_merge"><CustomerMerge /></StaffGuard>}</Route>
+      <Route path="/customers/:id">{() => <StaffGuard pageKey="customers"><CustomerDetail /></StaffGuard>}</Route>
+      <Route path="/connections">{() => <AdminOnlyGuard><Connections /></AdminOnlyGuard>}</Route>
+      <Route path="/shipments">{() => <StaffGuard pageKey="shipments"><Shipments /></StaffGuard>}</Route>
+      <Route path="/logs">{() => <StaffGuard pageKey="sync_logs"><SyncLogs /></StaffGuard>}</Route>
+      <Route path="/admin">{() => <AdminOnlyGuard><Admin /></AdminOnlyGuard>}</Route>
+      <Route path="/products">{() => <StaffGuard pageKey="products"><Products /></StaffGuard>}</Route>
+      <Route path="/sku-mappings">{() => <StaffGuard pageKey="sku_mappings"><SkuMappings /></StaffGuard>}</Route>
+      <Route path="/plugin-settings">{() => <AdminOnlyGuard><PluginSettings /></AdminOnlyGuard>}</Route>
+      <Route path="/automation-rules">{() => <AdminOnlyGuard><AutomationRules /></AdminOnlyGuard>}</Route>
+      <Route path="/email-templates">{() => <AdminOnlyGuard><EmailTemplates /></AdminOnlyGuard>}</Route>
+      <Route path="/analytics">{() => <StaffGuard pageKey="analytics"><Analytics /></StaffGuard>}</Route>
+      <Route path="/api-keys">{() => <AdminOnlyGuard><ApiKeys /></AdminOnlyGuard>}</Route>
+      <Route path="/api-docs">{() => <StaffGuard pageKey="api_docs"><ApiDocs /></StaffGuard>}</Route>
+      <Route path="/settings">{() => <StaffGuard pageKey="settings"><Settings /></StaffGuard>}</Route>
+      <Route path="/alerts">{() => <StaffGuard pageKey="alerts"><Alerts /></StaffGuard>}</Route>
+      <Route path="/dependency-analysis">{() => <StaffGuard pageKey="dependency_analysis"><DependencyAnalysis /></StaffGuard>}</Route>
+      <Route path="/webhooks">{() => <AdminOnlyGuard><Webhooks /></AdminOnlyGuard>}</Route>
+      <Route path="/insights">{() => <StaffGuard pageKey="insights"><Insights /></StaffGuard>}</Route>
+      <Route path="/engine-config">{() => <AdminOnlyGuard><EngineConfig /></AdminOnlyGuard>}</Route>
+      <Route path="/members">{() => <AdminOnlyGuard><Members /></AdminOnlyGuard>}</Route>
+      <Route path="/support">{() => <StaffGuard pageKey="support"><Support /></StaffGuard>}</Route>
+      <Route path="/support/tickets/:id">{() => <StaffGuard pageKey="support"><SupportTicketDetail /></StaffGuard>}</Route>
+      <Route path="/admin/tickets">{() => <AdminOnlyGuard><AdminTickets /></AdminOnlyGuard>}</Route>
+      <Route path="/admin/support-menus">{() => <AdminOnlyGuard><AdminSupportMenus /></AdminOnlyGuard>}</Route>
       <Route component={NotFound} />
     </Switch>
   );

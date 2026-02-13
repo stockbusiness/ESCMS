@@ -44,33 +44,35 @@ import {
   SidebarFooter,
 } from "@/components/ui/sidebar";
 
-const mainMenuItems = [
-  { title: "ダッシュボード", url: "/", icon: LayoutDashboard, pluginId: null, adminOnly: false },
-  { title: "受注一覧", url: "/orders", icon: ShoppingCart, pluginId: null, adminOnly: false },
-  { title: "出荷管理", url: "/shipments", icon: Truck, pluginId: "shipment_management", adminOnly: false },
-  { title: "顧客管理", url: "/customers", icon: Users, pluginId: null, adminOnly: false },
-  { title: "名寄せ管理", url: "/customers/merge", icon: Merge, pluginId: null, adminOnly: false },
-  { title: "在庫・商品管理", url: "/products", icon: Package, pluginId: "inventory_management", adminOnly: false },
-  { title: "SKUマッピング", url: "/sku-mappings", icon: Link2, pluginId: "inventory_management", adminOnly: false },
-  { title: "自動処理ルール", url: "/automation-rules", icon: Zap, pluginId: "automation_rules", adminOnly: true },
-  { title: "メール通知", url: "/email-templates", icon: Mail, pluginId: "email_automation", adminOnly: true },
-  { title: "売上分析", url: "/analytics", icon: BarChart3, pluginId: "advanced_analytics", adminOnly: false },
-  { title: "アラート", url: "/alerts", icon: Bell, pluginId: null, adminOnly: false },
-  { title: "依存度分析", url: "/dependency-analysis", icon: GitBranch, pluginId: "advanced_analytics", adminOnly: false },
-  { title: "Webhook管理", url: "/webhooks", icon: Webhook, pluginId: null, adminOnly: true },
-  { title: "INSIGHT", url: "/insights", icon: Brain, pluginId: null, adminOnly: false },
-  { title: "サポート", url: "/support", icon: HeadphonesIcon, pluginId: null, adminOnly: false },
+import type { StaffPageKey } from "@shared/schema";
+
+const mainMenuItems: { title: string; url: string; icon: any; pluginId: string | null; adminOnly: boolean; staffPageKey: StaffPageKey | null }[] = [
+  { title: "ダッシュボード", url: "/", icon: LayoutDashboard, pluginId: null, adminOnly: false, staffPageKey: "dashboard" },
+  { title: "受注一覧", url: "/orders", icon: ShoppingCart, pluginId: null, adminOnly: false, staffPageKey: "orders" },
+  { title: "出荷管理", url: "/shipments", icon: Truck, pluginId: "shipment_management", adminOnly: false, staffPageKey: "shipments" },
+  { title: "顧客管理", url: "/customers", icon: Users, pluginId: null, adminOnly: false, staffPageKey: "customers" },
+  { title: "名寄せ管理", url: "/customers/merge", icon: Merge, pluginId: null, adminOnly: false, staffPageKey: "customer_merge" },
+  { title: "在庫・商品管理", url: "/products", icon: Package, pluginId: "inventory_management", adminOnly: false, staffPageKey: "products" },
+  { title: "SKUマッピング", url: "/sku-mappings", icon: Link2, pluginId: "inventory_management", adminOnly: false, staffPageKey: "sku_mappings" },
+  { title: "自動処理ルール", url: "/automation-rules", icon: Zap, pluginId: "automation_rules", adminOnly: true, staffPageKey: null },
+  { title: "メール通知", url: "/email-templates", icon: Mail, pluginId: "email_automation", adminOnly: true, staffPageKey: null },
+  { title: "売上分析", url: "/analytics", icon: BarChart3, pluginId: "advanced_analytics", adminOnly: false, staffPageKey: "analytics" },
+  { title: "アラート", url: "/alerts", icon: Bell, pluginId: null, adminOnly: false, staffPageKey: "alerts" },
+  { title: "依存度分析", url: "/dependency-analysis", icon: GitBranch, pluginId: "advanced_analytics", adminOnly: false, staffPageKey: "dependency_analysis" },
+  { title: "Webhook管理", url: "/webhooks", icon: Webhook, pluginId: null, adminOnly: true, staffPageKey: null },
+  { title: "INSIGHT", url: "/insights", icon: Brain, pluginId: null, adminOnly: false, staffPageKey: "insights" },
+  { title: "サポート", url: "/support", icon: HeadphonesIcon, pluginId: null, adminOnly: false, staffPageKey: "support" },
 ];
 
-const settingsMenuItems = [
-  { title: "EC接続設定", url: "/connections", icon: Link2, pluginId: null, adminOnly: true },
-  { title: "同期ログ", url: "/logs", icon: History, pluginId: "sync_logs", adminOnly: false },
-  { title: "メンバー管理", url: "/members", icon: UserCog, pluginId: null, adminOnly: true },
-  { title: "プラグイン設定", url: "/plugin-settings", icon: Puzzle, pluginId: null, adminOnly: true },
-  { title: "APIキー管理", url: "/api-keys", icon: Key, pluginId: null, adminOnly: true },
-  { title: "APIドキュメント", url: "/api-docs", icon: BookOpen, pluginId: null, adminOnly: false },
-  { title: "判断エンジン設定", url: "/engine-config", icon: Settings2, pluginId: null, adminOnly: true },
-  { title: "アカウント設定", url: "/settings", icon: Settings, pluginId: null, adminOnly: false },
+const settingsMenuItems: { title: string; url: string; icon: any; pluginId: string | null; adminOnly: boolean; staffPageKey: StaffPageKey | null }[] = [
+  { title: "EC接続設定", url: "/connections", icon: Link2, pluginId: null, adminOnly: true, staffPageKey: null },
+  { title: "同期ログ", url: "/logs", icon: History, pluginId: "sync_logs", adminOnly: false, staffPageKey: "sync_logs" },
+  { title: "メンバー管理", url: "/members", icon: UserCog, pluginId: null, adminOnly: true, staffPageKey: null },
+  { title: "プラグイン設定", url: "/plugin-settings", icon: Puzzle, pluginId: null, adminOnly: true, staffPageKey: null },
+  { title: "APIキー管理", url: "/api-keys", icon: Key, pluginId: null, adminOnly: true, staffPageKey: null },
+  { title: "APIドキュメント", url: "/api-docs", icon: BookOpen, pluginId: null, adminOnly: false, staffPageKey: "api_docs" },
+  { title: "判断エンジン設定", url: "/engine-config", icon: Settings2, pluginId: null, adminOnly: true, staffPageKey: null },
+  { title: "アカウント設定", url: "/settings", icon: Settings, pluginId: null, adminOnly: false, staffPageKey: "settings" },
 ];
 
 function getRoleBadge(role: string) {
@@ -79,6 +81,8 @@ function getRoleBadge(role: string) {
       return <Badge variant="destructive" className="text-[10px] px-1.5 py-0">SysAdmin</Badge>;
     case "org_admin":
       return <Badge variant="default" className="text-[10px] px-1.5 py-0">管理者</Badge>;
+    case "staff":
+      return <Badge variant="outline" className="text-[10px] px-1.5 py-0">スタッフ</Badge>;
     default:
       return <Badge variant="secondary" className="text-[10px] px-1.5 py-0">メンバー</Badge>;
   }
@@ -87,7 +91,7 @@ function getRoleBadge(role: string) {
 export function AppSidebar() {
   const [location] = useLocation();
   const { user, logout, isLoggingOut } = useAuth();
-  const { role, isOrgAdmin, isSystemAdmin } = useUserRole();
+  const { role, isOrgAdmin, isSystemAdmin, isStaff, hasPageAccess } = useUserRole();
 
   const { data: pluginsData } = useQuery<{ plugins: string[] }>({
     queryKey: ["/api/user/plugins"],
@@ -97,17 +101,19 @@ export function AppSidebar() {
 
   const activePlugins = pluginsData?.plugins || [];
 
-  const visibleMainItems = mainMenuItems.filter(
-    item =>
-      (item.pluginId === null || activePlugins.includes(item.pluginId)) &&
-      (!item.adminOnly || isOrgAdmin)
-  );
+  const visibleMainItems = mainMenuItems.filter(item => {
+    if (item.pluginId !== null && !activePlugins.includes(item.pluginId)) return false;
+    if (item.adminOnly && !isOrgAdmin) return false;
+    if (isStaff && item.staffPageKey && !hasPageAccess(item.staffPageKey)) return false;
+    return true;
+  });
 
-  const visibleSettingsItems = settingsMenuItems.filter(
-    item =>
-      (item.pluginId === null || activePlugins.includes(item.pluginId)) &&
-      (!item.adminOnly || isOrgAdmin)
-  );
+  const visibleSettingsItems = settingsMenuItems.filter(item => {
+    if (item.pluginId !== null && !activePlugins.includes(item.pluginId)) return false;
+    if (item.adminOnly && !isOrgAdmin) return false;
+    if (isStaff && item.staffPageKey && !hasPageAccess(item.staffPageKey)) return false;
+    return true;
+  });
 
   return (
     <Sidebar>

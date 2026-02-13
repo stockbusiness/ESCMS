@@ -19,8 +19,64 @@ export const syncStatuses = ["success", "error", "pending", "partial"] as const;
 export type SyncStatus = typeof syncStatuses[number];
 
 // ユーザーロール
-export const userRoles = ["system_admin", "org_admin", "member"] as const;
+export const userRoles = ["system_admin", "org_admin", "staff", "member"] as const;
 export type UserRole = typeof userRoles[number];
+
+// スタッフがアクセス可能なページキー
+export const staffPageKeys = [
+  "dashboard",
+  "orders",
+  "shipments",
+  "customers",
+  "customer_merge",
+  "products",
+  "sku_mappings",
+  "analytics",
+  "alerts",
+  "dependency_analysis",
+  "insights",
+  "sync_logs",
+  "support",
+  "api_docs",
+  "settings",
+] as const;
+export type StaffPageKey = typeof staffPageKeys[number];
+
+export const staffPageLabels: Record<StaffPageKey, string> = {
+  dashboard: "ダッシュボード",
+  orders: "受注一覧",
+  shipments: "出荷管理",
+  customers: "顧客管理",
+  customer_merge: "名寄せ管理",
+  products: "在庫・商品管理",
+  sku_mappings: "SKUマッピング",
+  analytics: "売上分析",
+  alerts: "アラート",
+  dependency_analysis: "依存度分析",
+  insights: "INSIGHT",
+  sync_logs: "同期ログ",
+  support: "サポート",
+  api_docs: "APIドキュメント",
+  settings: "アカウント設定",
+};
+
+export const staffPageToUrl: Record<StaffPageKey, string> = {
+  dashboard: "/",
+  orders: "/orders",
+  shipments: "/shipments",
+  customers: "/customers",
+  customer_merge: "/customers/merge",
+  products: "/products",
+  sku_mappings: "/sku-mappings",
+  analytics: "/analytics",
+  alerts: "/alerts",
+  dependency_analysis: "/dependency-analysis",
+  insights: "/insights",
+  sync_logs: "/logs",
+  support: "/support",
+  api_docs: "/api-docs",
+  settings: "/settings",
+};
 
 // 組織（クライアント）テーブル
 export const organizations = pgTable("organizations", {
@@ -38,6 +94,7 @@ export const organizationMembers = pgTable("organization_members", {
   userId: varchar("user_id").notNull(),
   organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   role: text("role").notNull().$type<UserRole>().default("member"),
+  allowedPages: jsonb("allowed_pages").$type<StaffPageKey[]>(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

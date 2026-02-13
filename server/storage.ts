@@ -142,7 +142,8 @@ export interface IStorage {
   getUserRole(userId: string, organizationId: string): Promise<UserRole | null>;
   isSystemAdmin(userId: string): Promise<boolean>;
   addMember(member: InsertOrganizationMember): Promise<OrganizationMember>;
-  updateMemberRole(id: string, role: UserRole): Promise<OrganizationMember | undefined>;
+  updateMemberRole(id: string, role: UserRole, allowedPages?: string[] | null): Promise<OrganizationMember | undefined>;
+  updateMemberAllowedPages(id: string, allowedPages: string[]): Promise<OrganizationMember | undefined>;
   removeMember(id: string): Promise<boolean>;
 
   // Customers
@@ -849,10 +850,25 @@ export class DatabaseStorage implements IStorage {
     return newMember;
   }
 
-  async updateMemberRole(id: string, role: UserRole): Promise<OrganizationMember | undefined> {
+  async updateMemberRole(id: string, role: UserRole, allowedPages?: string[] | null): Promise<OrganizationMember | undefined> {
+    const setData: any = { role };
+    if (role === "staff") {
+      setData.allowedPages = allowedPages || [];
+    } else {
+      setData.allowedPages = null;
+    }
     const [updated] = await db
       .update(organizationMembers)
-      .set({ role })
+      .set(setData)
+      .where(eq(organizationMembers.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async updateMemberAllowedPages(id: string, allowedPages: string[]): Promise<OrganizationMember | undefined> {
+    const [updated] = await db
+      .update(organizationMembers)
+      .set({ allowedPages })
       .where(eq(organizationMembers.id, id))
       .returning();
     return updated || undefined;
