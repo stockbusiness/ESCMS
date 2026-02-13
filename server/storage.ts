@@ -57,6 +57,9 @@ import {
   type TicketReply, type InsertTicketReply,
   type TicketCredit, type InsertTicketCredit,
   type TicketStatus, type SupportTicketWithReplies,
+  supportMenus, supportPurchases,
+  type SupportMenu, type InsertSupportMenu,
+  type SupportPurchase, type InsertSupportPurchase,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, sql, gte, lte, count, sum, avg, inArray, isNull, or, ilike } from "drizzle-orm";
@@ -349,6 +352,19 @@ export interface IStorage {
 
   // Admin: all tickets
   getAllSupportTickets(filters?: { status?: string; category?: string; priority?: string }): Promise<(SupportTicket & { userName?: string; organizationName?: string })[]>;
+
+  // Support Menus
+  getSupportMenus(activeOnly?: boolean): Promise<SupportMenu[]>;
+  getSupportMenu(id: string): Promise<SupportMenu | undefined>;
+  createSupportMenu(menu: InsertSupportMenu): Promise<SupportMenu>;
+  updateSupportMenu(id: string, data: Partial<InsertSupportMenu & { isActive: boolean }>): Promise<SupportMenu | undefined>;
+  deleteSupportMenu(id: string): Promise<boolean>;
+
+  // Support Purchases
+  getSupportPurchases(organizationId: string): Promise<SupportPurchase[]>;
+  createSupportPurchase(purchase: InsertSupportPurchase & { stripeCheckoutSessionId?: string }): Promise<SupportPurchase>;
+  getSupportPurchaseByCheckoutSession(sessionId: string): Promise<SupportPurchase | undefined>;
+  updateSupportPurchaseStatus(id: string, status: "pending" | "completed" | "failed" | "refunded", paymentIntentId?: string): Promise<SupportPurchase | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2650,6 +2666,66 @@ export class DatabaseStorage implements IStorage {
       };
     }));
     return enriched;
+  }
+
+  // Support Menus
+  async getSupportMenus(activeOnly?: boolean): Promise<SupportMenu[]> {
+    const conditions = activeOnly ? eq(supportMenus.isActive, true) : undefined;
+    return await db.select().from(supportMenus)
+      .where(conditions)
+      .orderBy(asc(supportMenus.sortOrder), desc(supportMenus.createdAt));
+  }
+
+  async getSupportMenu(id: string): Promise<SupportMenu | undefined> {
+    const [menu] = await db.select().from(supportMenus).where(eq(supportMenus.id, id)).limit(1);
+    return menu;
+  }
+
+  async createSupportMenu(menu: InsertSupportMenu): Promise<SupportMenu> {
+    const [created] = await db.insert(supportMenus).values(menu).returning();
+    return created;
+  }
+
+  async updateSupportMenu(id: string, data: Partial<InsertSupportMenu & { isActive: boolean }>): Promise<SupportMenu | undefined> {
+    const [updated] = await db.update(supportMenus)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(supportMenus.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteSupportMenu(id: string): Promise<boolean> {
+    const result = await db.delete(supportMenus).where(eq(supportMenus.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Support Purchases
+  async getSupportPurchases(organizationId: string): Promise<SupportPurchase[]> {
+    return await db.select().from(supportPurchases)
+      .where(eq(supportPurchases.organizationId, organizationId))
+      .orderBy(desc(supportPurchases.createdAt));
+  }
+
+  async createSupportPurchase(purchase: InsertSupportPurchase & { stripeCheckoutSessionId?: string }): Promise<SupportPurchase> {
+    const [created] = await db.insert(supportPurchases).values(purchase).returning();
+    return created;
+  }
+
+  async getSupportPurchaseByCheckoutSession(sessionId: string): Promise<SupportPurchase | undefined> {
+    const [purchase] = await db.select().from(supportPurchases)
+      .where(eq(supportPurchases.stripeCheckoutSessionId, sessionId))
+      .limit(1);
+    return purchase;
+  }
+
+  async updateSupportPurchaseStatus(id: string, status: "pending" | "completed" | "failed" | "refunded", paymentIntentId?: string): Promise<SupportPurchase | undefined> {
+    const updateData: any = { status };
+    if (paymentIntentId) updateData.stripePaymentIntentId = paymentIntentId;
+    const [updated] = await db.update(supportPurchases)
+      .set(updateData)
+      .where(eq(supportPurchases.id, id))
+      .returning();
+    return updated;
   }
 }
 

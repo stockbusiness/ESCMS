@@ -2909,5 +2909,134 @@ export async function registerRoutes(
     }
   });
 
+  // ==========================================
+  // Support Menus (Admin CRUD)
+  // ==========================================
+  app.get("/api/admin/support-menus", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const menus = await storage.getSupportMenus(false);
+      res.json(menus);
+    } catch (error) {
+      res.status(500).json({ error: "サポートメニューの取得に失敗しました" });
+    }
+  });
+
+  app.post("/api/admin/support-menus", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const schema = z.object({
+        name: z.string().min(1, "名前は必須です"),
+        description: z.string().min(1, "説明は必須です"),
+        creditAmount: z.coerce.number().int().min(1, "クレジット数は1以上"),
+        price: z.coerce.number().int().min(1, "価格は1以上"),
+        currency: z.string().default("jpy"),
+        isActive: z.boolean().default(true),
+        sortOrder: z.coerce.number().int().default(0),
+      });
+      const parsed = schema.parse(req.body);
+      const menu = await storage.createSupportMenu(parsed);
+      res.json(menu);
+    } catch (error: any) {
+      if (error.name === "ZodError") {
+        return res.status(400).json({ error: error.errors?.[0]?.message || "入力値が不正です" });
+      }
+      res.status(500).json({ error: "サポートメニューの作成に失敗しました" });
+    }
+  });
+
+  app.put("/api/admin/support-menus/:id", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const schema = z.object({
+        name: z.string().min(1).optional(),
+        description: z.string().min(1).optional(),
+        creditAmount: z.coerce.number().int().min(1).optional(),
+        price: z.coerce.number().int().min(1).optional(),
+        currency: z.string().optional(),
+        isActive: z.boolean().optional(),
+        sortOrder: z.coerce.number().int().optional(),
+      });
+      const parsed = schema.parse(req.body);
+      const updated = await storage.updateSupportMenu(req.params.id, parsed);
+      if (!updated) return res.status(404).json({ error: "メニューが見つかりません" });
+      res.json(updated);
+    } catch (error: any) {
+      if (error.name === "ZodError") {
+        return res.status(400).json({ error: error.errors?.[0]?.message || "入力値が不正です" });
+      }
+      res.status(500).json({ error: "サポートメニューの更新に失敗しました" });
+    }
+  });
+
+  app.delete("/api/admin/support-menus/:id", requireAuth, requireSystemAdmin, async (req, res) => {
+    try {
+      const deleted = await storage.deleteSupportMenu(req.params.id);
+      if (!deleted) return res.status(404).json({ error: "メニューが見つかりません" });
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "サポートメニューの削除に失敗しました" });
+    }
+  });
+
+  // ==========================================
+  // Support Menus (Public - active only)
+  // ==========================================
+  app.get("/api/support/menus", isAuthenticated, async (req, res) => {
+    try {
+      const menus = await storage.getSupportMenus(true);
+      res.json(menus);
+    } catch (error) {
+      res.status(500).json({ error: "サポートメニューの取得に失敗しました" });
+    }
+  });
+
+  // ==========================================
+  // Support Purchase (Stripe Checkout)
+  // ==========================================
+  app.post("/api/support/purchase", isAuthenticated, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const memberships = await storage.getMembershipsByUser(user.id);
+      if (!memberships || memberships.length === 0) return res.status(400).json({ error: "組織に所属していません" });
+      const membership = memberships[0];
+
+      const { menuId } = req.body;
+      if (!menuId) return res.status(400).json({ error: "メニューIDが必要です" });
+
+      const menu = await storage.getSupportMenu(menuId);
+      if (!menu || !menu.isActive) return res.status(404).json({ error: "メニューが見つからないか、無効です" });
+
+      const { createSupportCheckoutSession } = await import("./services/stripe-service");
+      const result = await createSupportCheckoutSession(
+        membership.organizationId,
+        user.id,
+        menu,
+        `${req.protocol}://${req.get("host")}/support?purchase=success`,
+        `${req.protocol}://${req.get("host")}/support?purchase=cancelled`,
+      );
+
+      if (!result) {
+        return res.status(400).json({ error: "Stripe決済が設定されていません。管理者にお問い合わせください。" });
+      }
+
+      res.json(result);
+    } catch (error) {
+      console.error("Support purchase error:", error);
+      res.status(500).json({ error: "購入処理に失敗しました" });
+    }
+  });
+
+  // Purchase history
+  app.get("/api/support/purchases", isAuthenticated, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const memberships = await storage.getMembershipsByUser(user.id);
+      if (!memberships || memberships.length === 0) return res.json([]);
+      const membership = memberships[0];
+      const purchases = await storage.getSupportPurchases(membership.organizationId);
+      res.json(purchases);
+    } catch (error) {
+      res.status(500).json({ error: "購入履歴の取得に失敗しました" });
+    }
+  });
+
   return httpServer;
 }

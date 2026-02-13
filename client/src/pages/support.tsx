@@ -129,6 +129,54 @@ export default function Support() {
     queryKey: ["/api/support/tickets"],
   });
 
+  interface SupportMenu {
+    id: string;
+    name: string;
+    description: string;
+    creditAmount: number;
+    price: number;
+    currency: string;
+    isActive: boolean;
+    sortOrder: number;
+  }
+
+  interface SupportPurchase {
+    id: string;
+    menuId: string;
+    creditAmount: number;
+    price: number;
+    currency: string;
+    status: string;
+    createdAt: string;
+  }
+
+  const { data: menus, isLoading: isMenusLoading } = useQuery<SupportMenu[]>({
+    queryKey: ["/api/support/menus"],
+  });
+
+  const { data: purchases } = useQuery<SupportPurchase[]>({
+    queryKey: ["/api/support/purchases"],
+  });
+
+  const purchaseMenu = useMutation({
+    mutationFn: async (menuId: string) => {
+      const res = await apiRequest("POST", "/api/support/purchase", { menuId });
+      return await res.json();
+    },
+    onSuccess: (data: { url: string }) => {
+      if (data.url) {
+        window.location.href = data.url;
+      }
+    },
+    onError: (error: any) => {
+      toast({
+        title: "購入エラー",
+        description: error.message || "購入処理に失敗しました",
+        variant: "destructive",
+      });
+    },
+  });
+
   const form = useForm<TicketFormValues>({
     resolver: zodResolver(ticketFormSchema),
     defaultValues: {
@@ -146,6 +194,7 @@ export default function Support() {
     const alertId = params.get("alertId");
     const insightId = params.get("insightId");
     const title = params.get("title");
+    const purchase = params.get("purchase");
     if (alertId || insightId) {
       form.setValue("relatedAlertId", alertId || "");
       form.setValue("relatedInsightId", insightId || "");
@@ -154,6 +203,15 @@ export default function Support() {
       }
       form.setValue("category", "analytics");
       setDialogOpen(true);
+      window.history.replaceState({}, "", "/support");
+    }
+    if (purchase === "success") {
+      toast({ title: "購入が完了しました", description: "チケットクレジットが追加されました" });
+      queryClient.invalidateQueries({ queryKey: ["/api/support/credits"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/support/purchases"] });
+      window.history.replaceState({}, "", "/support");
+    } else if (purchase === "cancelled") {
+      toast({ title: "購入がキャンセルされました", variant: "destructive" });
       window.history.replaceState({}, "", "/support");
     }
   }, []);
@@ -285,12 +343,82 @@ export default function Support() {
               {creditsExhausted && (
                 <div className="flex items-center gap-2 text-sm text-destructive" data-testid="text-credits-exhausted">
                   <AlertCircle className="h-4 w-4" />
-                  チケットクレジットが不足しています。プランのアップグレードをご検討ください。
+                  チケットクレジットが不足しています。下のサポートメニューから追加クレジットを購入できます。
                 </div>
               )}
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">クレジット情報を取得できませんでした</p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+          <CardTitle className="text-base font-medium flex items-center gap-2">
+            <CreditCard className="h-5 w-5" />
+            サポートメニュー
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground mb-4">
+            追加のチケットクレジットを購入できます。
+          </p>
+          {isMenusLoading ? (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {[1, 2, 3].map((i) => <Skeleton key={i} className="h-24 w-full" />)}
+            </div>
+          ) : !menus || menus.length === 0 ? (
+            <p className="text-sm text-muted-foreground" data-testid="text-no-menus">現在利用可能なサポートメニューはありません。</p>
+          ) : (
+            <>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {menus.map((menu) => (
+                <div key={menu.id} className="border rounded-md p-4 space-y-3" data-testid={`card-menu-${menu.id}`}>
+                  <div>
+                    <h4 className="font-medium" data-testid={`text-menu-name-${menu.id}`}>{menu.name}</h4>
+                    <p className="text-sm text-muted-foreground mt-1">{menu.description}</p>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div>
+                      <span className="text-lg font-bold" data-testid={`text-menu-price-${menu.id}`}>
+                        ¥{menu.price.toLocaleString()}
+                      </span>
+                      <Badge variant="secondary" className="ml-2" data-testid={`badge-menu-credits-${menu.id}`}>
+                        {menu.creditAmount}クレジット
+                      </Badge>
+                    </div>
+                    <Button
+                      size="sm"
+                      onClick={() => purchaseMenu.mutate(menu.id)}
+                      disabled={purchaseMenu.isPending}
+                      data-testid={`button-purchase-${menu.id}`}
+                    >
+                      {purchaseMenu.isPending ? "処理中..." : "購入"}
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            {purchases && purchases.length > 0 && (
+              <div className="mt-4 border-t pt-4">
+                <h4 className="text-sm font-medium mb-2">購入履歴</h4>
+                <div className="space-y-1">
+                  {purchases.slice(0, 5).map((p) => (
+                    <div key={p.id} className="flex items-center justify-between text-sm text-muted-foreground" data-testid={`row-purchase-${p.id}`}>
+                      <span>¥{p.price.toLocaleString()} ({p.creditAmount}クレジット)</span>
+                      <div className="flex items-center gap-2">
+                        <Badge variant={p.status === "completed" ? "default" : "secondary"} data-testid={`badge-purchase-status-${p.id}`}>
+                          {p.status === "completed" ? "完了" : p.status === "pending" ? "処理中" : p.status === "failed" ? "失敗" : p.status}
+                        </Badge>
+                        <span>{new Date(p.createdAt).toLocaleDateString("ja-JP")}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            </>
           )}
         </CardContent>
       </Card>

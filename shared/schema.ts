@@ -920,6 +920,45 @@ export type InsertEngineConfig = z.infer<typeof insertEngineConfigSchema>;
 export type Insight = typeof insights.$inferSelect;
 export type InsertInsight = z.infer<typeof insertInsightSchema>;
 
+// Support Menus (admin-managed support products)
+export const supportMenus = pgTable("support_menus", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  creditAmount: integer("credit_amount").notNull(),
+  price: integer("price").notNull(),
+  currency: text("currency").notNull().default("jpy"),
+  isActive: boolean("is_active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Support Purchases (purchase history)
+export const supportPurchases = pgTable("support_purchases", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull(),
+  menuId: varchar("menu_id").notNull().references(() => supportMenus.id),
+  creditAmount: integer("credit_amount").notNull(),
+  price: integer("price").notNull(),
+  currency: text("currency").notNull().default("jpy"),
+  status: text("status").notNull().$type<"pending" | "completed" | "failed" | "refunded">().default("pending"),
+  stripeCheckoutSessionId: text("stripe_checkout_session_id"),
+  stripePaymentIntentId: text("stripe_payment_intent_id"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// Insert Schemas for support menus
+export const insertSupportMenuSchema = createInsertSchema(supportMenus).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertSupportPurchaseSchema = createInsertSchema(supportPurchases).omit({ id: true, createdAt: true, status: true, stripeCheckoutSessionId: true, stripePaymentIntentId: true });
+
+// Support Menu Types
+export type SupportMenu = typeof supportMenus.$inferSelect;
+export type InsertSupportMenu = z.infer<typeof insertSupportMenuSchema>;
+export type SupportPurchase = typeof supportPurchases.$inferSelect;
+export type InsertSupportPurchase = z.infer<typeof insertSupportPurchaseSchema>;
+
 // Extended types for frontend
 export type OrderWithItems = Order & {
   items: OrderItem[];

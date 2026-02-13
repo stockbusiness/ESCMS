@@ -23,6 +23,7 @@ import {
   Settings2,
   HeadphonesIcon,
   Ticket,
+  CreditCard,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -181,6 +182,18 @@ export function AppSidebar() {
                       <Link href="/admin/tickets">
                         <Ticket className="h-4 w-4" />
                         <span>チケット管理</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={location === "/admin/support-menus"}
+                      data-testid="nav-admin-support-menus"
+                    >
+                      <Link href="/admin/support-menus">
+                        <CreditCard className="h-4 w-4" />
+                        <span>サポートメニュー</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

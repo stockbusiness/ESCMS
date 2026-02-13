@@ -43,6 +43,7 @@ import EngineConfig from "@/pages/engine-config";
 import Support from "@/pages/support";
 import SupportTicketDetail from "@/pages/support-ticket-detail";
 import AdminTickets from "@/pages/admin-tickets";
+import AdminSupportMenus from "@/pages/admin-support-menus";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -74,6 +75,7 @@ function Router() {
       <Route path="/support" component={Support} />
       <Route path="/support/tickets/:id" component={SupportTicketDetail} />
       <Route path="/admin/tickets" component={AdminTickets} />
+      <Route path="/admin/support-menus" component={AdminSupportMenus} />
       <Route component={NotFound} />
     </Switch>
   );

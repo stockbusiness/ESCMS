@@ -95,6 +95,54 @@ export async function createCheckoutSession(
   return { sessionId: session.id, url: session.url! };
 }
 
+export async function createSupportCheckoutSession(
+  organizationId: string,
+  userId: string,
+  menu: { id: string; name: string; description: string; creditAmount: number; price: number; currency: string },
+  successUrl: string,
+  cancelUrl: string,
+): Promise<{ sessionId: string; url: string } | null> {
+  const stripe = await getStripeClient();
+  if (!stripe) return null;
+
+  const session = await stripe.checkout.sessions.create({
+    payment_method_types: ["card"],
+    mode: "payment",
+    line_items: [{
+      price_data: {
+        currency: menu.currency || "jpy",
+        product_data: {
+          name: menu.name,
+          description: `${menu.description} (${menu.creditAmount}クレジット)`,
+        },
+        unit_amount: menu.price,
+      },
+      quantity: 1,
+    }],
+    success_url: successUrl,
+    cancel_url: cancelUrl,
+    metadata: {
+      type: "support_purchase",
+      organizationId,
+      userId,
+      menuId: menu.id,
+      creditAmount: String(menu.creditAmount),
+    },
+  });
+
+  await storage.createSupportPurchase({
+    organizationId,
+    userId,
+    menuId: menu.id,
+    creditAmount: menu.creditAmount,
+    price: menu.price,
+    currency: menu.currency || "jpy",
+    stripeCheckoutSessionId: session.id,
+  });
+
+  return { sessionId: session.id, url: session.url! };
+}
+
 export async function handleWebhookEvent(payload: string | Buffer, signature: string): Promise<void> {
   const stripe = await getStripeClient();
   if (!stripe) throw new Error("Stripe is not configured");
@@ -109,13 +157,29 @@ export async function handleWebhookEvent(payload: string | Buffer, signature: st
   switch (event.type) {
     case "checkout.session.completed": {
       const session = event.data.object as Stripe.Checkout.Session;
-      const sub = await storage.getSubscriptionByCheckoutSession(session.id);
-      if (sub) {
-        await storage.updateSubscription(sub.id, {
-          status: "active",
-          stripeSubscriptionId: session.subscription as string,
-        });
-        await storage.enablePlugin(sub.organizationId, sub.pluginId);
+
+      if (session.metadata?.type === "support_purchase") {
+        const purchase = await storage.getSupportPurchaseByCheckoutSession(session.id);
+        if (purchase) {
+          await storage.updateSupportPurchaseStatus(
+            purchase.id,
+            "completed",
+            session.payment_intent as string,
+          );
+          await storage.addTicketCredits(
+            purchase.organizationId,
+            purchase.creditAmount,
+          );
+        }
+      } else {
+        const sub = await storage.getSubscriptionByCheckoutSession(session.id);
+        if (sub) {
+          await storage.updateSubscription(sub.id, {
+            status: "active",
+            stripeSubscriptionId: session.subscription as string,
+          });
+          await storage.enablePlugin(sub.organizationId, sub.pluginId);
+        }
       }
       break;
     }
@@ -125,6 +189,16 @@ export async function handleWebhookEvent(payload: string | Buffer, signature: st
       if (sub) {
         await storage.updateSubscription(sub.id, { status: "cancelled" });
         await storage.disablePlugin(sub.organizationId, sub.pluginId);
+      }
+      break;
+    }
+    case "checkout.session.expired": {
+      const session = event.data.object as Stripe.Checkout.Session;
+      if (session.metadata?.type === "support_purchase") {
+        const purchase = await storage.getSupportPurchaseByCheckoutSession(session.id);
+        if (purchase && purchase.status === "pending") {
+          await storage.updateSupportPurchaseStatus(purchase.id, "failed");
+        }
       }
       break;
     }
