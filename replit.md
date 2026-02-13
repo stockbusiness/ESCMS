@@ -23,6 +23,16 @@ Communication language: Japanese preferred.
 - **API Pattern**: RESTful JSON API (`/api/*`)
 - **Development**: Vite dev server proxied through Express
 - **Authentication**: Email/password with bcrypt hashing, session-based auth
+- **Security**: Helmet headers, global API auth middleware, rate limiting (120 req/min), graceful shutdown
+
+### Security Architecture
+- **Global Auth Middleware**: All `/api/*` routes require session authentication except: auth routes, Stripe webhook, contact form (`/api/inquiries`), and public API v1 (has API key auth).
+- **Security Headers**: Helmet (X-Frame-Options, X-Content-Type-Options, HSTS, etc.) with CSP disabled for Vite compatibility.
+- **Rate Limiting**: 120 requests/min per IP for `/api/*` routes. Stripe webhooks and v1 API exempted.
+- **Login Rate Limiting**: In-memory, 5 attempts max, 15-minute lockout per email.
+- **Password Reset**: Token-based with 24hr expiry, one-time use, transactional DB update.
+- **Graceful Shutdown**: SIGTERM/SIGINT handlers, uncaught exception logging.
+- **Known Limitation**: Multi-tenant data isolation (org-level filtering) not yet implemented in storage layer. Currently all authenticated users can access all data.
 
 ### Data Storage
 - **Database**: PostgreSQL

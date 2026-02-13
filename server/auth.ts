@@ -71,7 +71,7 @@ function clearAttempts(key: string): void {
 
 setInterval(() => {
   const now = Date.now();
-  for (const [key, record] of loginAttempts.entries()) {
+  for (const [key, record] of Array.from(loginAttempts.entries())) {
     if (now - record.lastAttempt > ATTEMPT_WINDOW && (!record.lockedUntil || now > record.lockedUntil)) {
       loginAttempts.delete(key);
     }
@@ -294,7 +294,7 @@ export function registerAuthRoutes(app: Express) {
           expiresAt,
         });
 
-        console.log(`Password reset token generated for ${email}: ${token}`);
+        // Token generated - in production, send via email
       }
     } catch (error) {
       console.error("Password reset request error:", error);

@@ -5,6 +5,8 @@ import { createServer } from "http";
 import { startScheduler } from "./services/scheduler";
 import { seedInitialAdmin } from "./seed";
 import { storage } from "./storage";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
 
 const app = express();
 const httpServer = createServer(app);
@@ -14,6 +16,25 @@ declare module "http" {
     rawBody: unknown;
   }
 }
+
+app.use(helmet({
+  contentSecurityPolicy: false,
+}));
+
+const apiLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "リクエスト数が上限に達しました。しばらくお待ちください。" },
+  skip: (req) => {
+    if (!req.path.startsWith("/api")) return true;
+    if (req.path.startsWith("/api/stripe/webhook")) return true;
+    if (req.path.startsWith("/api/v1")) return true;
+    return false;
+  },
+});
+app.use(apiLimiter);
 
 app.use(
   express.json({
@@ -108,3 +129,26 @@ app.use((req, res, next) => {
     },
   );
 })();
+
+process.on("uncaughtException", (err) => {
+  console.error("Uncaught Exception:", err);
+});
+
+process.on("unhandledRejection", (reason) => {
+  console.error("Unhandled Rejection:", reason);
+});
+
+function gracefulShutdown(signal: string) {
+  console.log(`${signal} received. Shutting down gracefully...`);
+  httpServer.close(() => {
+    console.log("Server closed");
+    process.exit(0);
+  });
+  setTimeout(() => {
+    console.error("Forced shutdown after timeout");
+    process.exit(1);
+  }, 10000);
+}
+
+process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+process.on("SIGINT", () => gracefulShutdown("SIGINT"));

@@ -22,6 +22,31 @@ export async function registerRoutes(
   setupAuth(app);
   registerAuthRoutes(app);
 
+  const publicSubPaths = new Set([
+    "/auth/login",
+    "/auth/register",
+    "/auth/logout",
+    "/auth/user",
+    "/auth/request-reset",
+    "/auth/reset-password",
+    "/stripe/webhook",
+    "/inquiries",
+  ]);
+
+  app.use("/api", (req: Request, res: Response, next: NextFunction) => {
+    const cleanPath = req.path.replace(/\/+$/, "") || "/";
+    if (publicSubPaths.has(cleanPath)) {
+      return next();
+    }
+    if (cleanPath.startsWith("/v1/") || cleanPath === "/v1") {
+      return next();
+    }
+    if (cleanPath.startsWith("/auth/")) {
+      return next();
+    }
+    return isAuthenticated(req, res, next);
+  });
+
   // Stripe webhook (needs raw body - must be before json parsing takes effect on this route)
   app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), async (req, res) => {
     try {
