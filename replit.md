@@ -102,6 +102,7 @@ Communication language: Japanese preferred.
 - `/orders/:id` - Order detail with customer info, items, shipping
 - `/customers` - Customer management with search (plugin)
 - `/customers/:id` - Customer detail with purchase history, LTV
+- `/customers/merge` - 名寄せ管理: duplicate detection, customer merge, identifier management
 - `/connections` - EC platform connection wizard (16 platforms)
 - `/shipments` - Shipment management
 - `/logs` - Sync log history (plugin)

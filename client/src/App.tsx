@@ -44,6 +44,7 @@ import Support from "@/pages/support";
 import SupportTicketDetail from "@/pages/support-ticket-detail";
 import AdminTickets from "@/pages/admin-tickets";
 import AdminSupportMenus from "@/pages/admin-support-menus";
+import CustomerMerge from "@/pages/customer-merge";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -53,6 +54,7 @@ function Router() {
       <Route path="/orders" component={Orders} />
       <Route path="/orders/:id" component={OrderDetail} />
       <Route path="/customers" component={Customers} />
+      <Route path="/customers/merge" component={CustomerMerge} />
       <Route path="/customers/:id" component={CustomerDetail} />
       <Route path="/connections" component={Connections} />
       <Route path="/shipments" component={Shipments} />
