@@ -830,6 +830,72 @@ export const insights = pgTable("insights", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+// ===== サポートチケットシステム =====
+
+export const ticketStatuses = ["open", "in_progress", "waiting_customer", "resolved", "closed"] as const;
+export type TicketStatus = typeof ticketStatuses[number];
+
+export const ticketPriorities = ["low", "normal", "high", "urgent"] as const;
+export type TicketPriority = typeof ticketPriorities[number];
+
+export const ticketCategories = ["general", "ec_integration", "analytics", "billing", "bug_report", "feature_request"] as const;
+export type TicketCategory = typeof ticketCategories[number];
+
+export const supportTickets = pgTable("support_tickets", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  status: text("status").notNull().$type<TicketStatus>().default("open"),
+  priority: text("priority").notNull().$type<TicketPriority>().default("normal"),
+  category: text("category").notNull().$type<TicketCategory>().default("general"),
+  relatedAlertId: varchar("related_alert_id"),
+  relatedInsightId: varchar("related_insight_id"),
+  assignedTo: varchar("assigned_to"),
+  resolvedAt: timestamp("resolved_at"),
+  closedAt: timestamp("closed_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const ticketReplies = pgTable("ticket_replies", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  ticketId: varchar("ticket_id").notNull().references(() => supportTickets.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull(),
+  message: text("message").notNull(),
+  isStaffReply: boolean("is_staff_reply").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const ticketCredits = pgTable("ticket_credits", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  totalCredits: integer("total_credits").notNull().default(0),
+  usedCredits: integer("used_credits").notNull().default(0),
+  freeMonthlyCredits: integer("free_monthly_credits").notNull().default(3),
+  lastResetAt: timestamp("last_reset_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Insert Schemas for support tickets
+export const insertSupportTicketSchema = createInsertSchema(supportTickets).omit({ id: true, createdAt: true, updatedAt: true, status: true, resolvedAt: true, closedAt: true, assignedTo: true });
+export const insertTicketReplySchema = createInsertSchema(ticketReplies).omit({ id: true, createdAt: true });
+export const insertTicketCreditSchema = createInsertSchema(ticketCredits).omit({ id: true, lastResetAt: true, updatedAt: true });
+
+// Support Ticket Types
+export type SupportTicket = typeof supportTickets.$inferSelect;
+export type InsertSupportTicket = z.infer<typeof insertSupportTicketSchema>;
+export type TicketReply = typeof ticketReplies.$inferSelect;
+export type InsertTicketReply = z.infer<typeof insertTicketReplySchema>;
+export type TicketCredit = typeof ticketCredits.$inferSelect;
+export type InsertTicketCredit = z.infer<typeof insertTicketCreditSchema>;
+
+export type SupportTicketWithReplies = SupportTicket & {
+  replies: TicketReply[];
+  replyCount: number;
+};
+
 // Insert Schemas for new OS tables
 export const insertInventorySnapshotSchema = createInsertSchema(inventorySnapshots).omit({ id: true, createdAt: true });
 export const insertInventoryStockoutSchema = createInsertSchema(inventoryStockouts).omit({ id: true });

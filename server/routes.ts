@@ -2781,5 +2781,133 @@ export async function registerRoutes(
     }
   });
 
+  // ===== Support Ticket System =====
+
+  app.get("/api/support/credits", isAuthenticated, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const memberships = await storage.getMembershipsByUser(user.id);
+      const orgId = memberships[0]?.organizationId;
+      if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+      let credits = await storage.getTicketCredits(orgId);
+      if (!credits) credits = await storage.initializeTicketCredits(orgId);
+      res.json(credits);
+    } catch (error) {
+      res.status(500).json({ error: "クレジット情報の取得に失敗しました" });
+    }
+  });
+
+  app.get("/api/support/tickets", isAuthenticated, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const memberships = await storage.getMembershipsByUser(user.id);
+      const orgId = memberships[0]?.organizationId;
+      if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+      const { status, category } = req.query;
+      const tickets = await storage.getSupportTickets(orgId, {
+        status: status as string | undefined,
+        category: category as string | undefined,
+      });
+      res.json(tickets);
+    } catch (error) {
+      res.status(500).json({ error: "チケット一覧の取得に失敗しました" });
+    }
+  });
+
+  app.get("/api/support/tickets/:id", isAuthenticated, async (req, res) => {
+    try {
+      const ticket = await storage.getSupportTicket(req.params.id);
+      if (!ticket) return res.status(404).json({ error: "チケットが見つかりません" });
+      res.json(ticket);
+    } catch (error) {
+      res.status(500).json({ error: "チケット詳細の取得に失敗しました" });
+    }
+  });
+
+  app.post("/api/support/tickets", isAuthenticated, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const memberships = await storage.getMembershipsByUser(user.id);
+      const orgId = memberships[0]?.organizationId;
+      if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+      const credit = await storage.useTicketCredit(orgId);
+      if (!credit) {
+        return res.status(402).json({ error: "チケットクレジットが不足しています。追加のクレジットを購入してください。" });
+      }
+
+      const ticket = await storage.createSupportTicket({
+        ...req.body,
+        organizationId: orgId,
+        userId: user.id,
+      });
+      res.status(201).json(ticket);
+    } catch (error) {
+      console.error("Failed to create ticket:", error);
+      res.status(500).json({ error: "チケットの作成に失敗しました" });
+    }
+  });
+
+  app.post("/api/support/tickets/:id/replies", isAuthenticated, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const ticket = await storage.getSupportTicket(req.params.id);
+      if (!ticket) return res.status(404).json({ error: "チケットが見つかりません" });
+
+      const isAdmin = await storage.isSystemAdmin(user.id);
+      const reply = await storage.createTicketReply({
+        ticketId: req.params.id,
+        userId: user.id,
+        message: req.body.message,
+        isStaffReply: isAdmin,
+      });
+      res.status(201).json(reply);
+    } catch (error) {
+      res.status(500).json({ error: "返信の送信に失敗しました" });
+    }
+  });
+
+  app.patch("/api/support/tickets/:id/status", isAuthenticated, async (req, res) => {
+    try {
+      const { status } = req.body;
+      const updated = await storage.updateSupportTicketStatus(req.params.id, status);
+      if (!updated) return res.status(404).json({ error: "チケットが見つかりません" });
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "ステータスの更新に失敗しました" });
+    }
+  });
+
+  // Admin: all tickets
+  app.get("/api/admin/support/tickets", isAuthenticated, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const isAdmin = await storage.isSystemAdmin(user.id);
+      if (!isAdmin) return res.status(403).json({ error: "管理者権限が必要です" });
+      const { status, category, priority } = req.query;
+      const tickets = await storage.getAllSupportTickets({
+        status: status as string | undefined,
+        category: category as string | undefined,
+        priority: priority as string | undefined,
+      });
+      res.json(tickets);
+    } catch (error) {
+      res.status(500).json({ error: "チケット一覧の取得に失敗しました" });
+    }
+  });
+
+  app.patch("/api/admin/support/tickets/:id/assign", isAuthenticated, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const isAdmin = await storage.isSystemAdmin(user.id);
+      if (!isAdmin) return res.status(403).json({ error: "管理者権限が必要です" });
+      const updated = await storage.assignSupportTicket(req.params.id, req.body.assignedTo);
+      if (!updated) return res.status(404).json({ error: "チケットが見つかりません" });
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "担当者の割り当てに失敗しました" });
+    }
+  });
+
   return httpServer;
 }

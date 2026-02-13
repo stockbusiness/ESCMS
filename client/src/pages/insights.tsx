@@ -6,7 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Brain, AlertTriangle, AlertCircle, Info, Play, Database, Check, Eye, BellOff } from "lucide-react";
+import { Brain, AlertTriangle, AlertCircle, Info, Play, Database, Check, Eye, BellOff, HeadphonesIcon } from "lucide-react";
+import { Link } from "wouter";
 import { ManualHelpButton } from "@/components/manual-help-button";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -369,6 +370,17 @@ export default function Insights() {
                             抑制
                           </Button>
                         )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          asChild
+                          data-testid={`button-consult-${insight.id}`}
+                        >
+                          <Link href={`/support?insightId=${insight.id}&title=${encodeURIComponent(insight.title)}`}>
+                            <HeadphonesIcon className="h-3 w-3 mr-1" />
+                            相談
+                          </Link>
+                        </Button>
                       </div>
                     </TableCell>
                   </TableRow>

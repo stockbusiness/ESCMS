@@ -40,6 +40,9 @@ import DependencyAnalysis from "@/pages/dependency-analysis";
 import Webhooks from "@/pages/webhooks";
 import Insights from "@/pages/insights";
 import EngineConfig from "@/pages/engine-config";
+import Support from "@/pages/support";
+import SupportTicketDetail from "@/pages/support-ticket-detail";
+import AdminTickets from "@/pages/admin-tickets";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -68,6 +71,9 @@ function Router() {
       <Route path="/webhooks" component={Webhooks} />
       <Route path="/insights" component={Insights} />
       <Route path="/engine-config" component={EngineConfig} />
+      <Route path="/support" component={Support} />
+      <Route path="/support/tickets/:id" component={SupportTicketDetail} />
+      <Route path="/admin/tickets" component={AdminTickets} />
       <Route component={NotFound} />
     </Switch>
   );

@@ -21,6 +21,8 @@ import {
   Webhook,
   Brain,
   Settings2,
+  HeadphonesIcon,
+  Ticket,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -51,6 +53,7 @@ const mainMenuItems = [
   { title: "依存度分析", url: "/dependency-analysis", icon: GitBranch, pluginId: "advanced_analytics" },
   { title: "Webhook管理", url: "/webhooks", icon: Webhook, pluginId: null },
   { title: "INSIGHT", url: "/insights", icon: Brain, pluginId: null },
+  { title: "サポート", url: "/support", icon: HeadphonesIcon, pluginId: null },
 ];
 
 const settingsMenuItems = [
@@ -156,18 +159,32 @@ export function AppSidebar() {
                 </SidebarMenuItem>
               ))}
               {isAdminData?.isSystemAdmin && (
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={location === "/admin"}
-                    data-testid="nav-admin"
-                  >
-                    <Link href="/admin">
-                      <Shield className="h-4 w-4" />
-                      <span>管理者</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
+                <>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={location === "/admin"}
+                      data-testid="nav-admin"
+                    >
+                      <Link href="/admin">
+                        <Shield className="h-4 w-4" />
+                        <span>管理者</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={location === "/admin/tickets"}
+                      data-testid="nav-admin-tickets"
+                    >
+                      <Link href="/admin/tickets">
+                        <Ticket className="h-4 w-4" />
+                        <span>チケット管理</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                </>
               )}
             </SidebarMenu>
           </SidebarGroupContent>

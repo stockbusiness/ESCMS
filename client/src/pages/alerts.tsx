@@ -6,7 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Bell, AlertTriangle, AlertCircle, Info, Play, Check, Eye } from "lucide-react";
+import { Bell, AlertTriangle, AlertCircle, Info, Play, Check, Eye, HeadphonesIcon } from "lucide-react";
+import { Link } from "wouter";
 import { ManualHelpButton } from "@/components/manual-help-button";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -281,6 +282,17 @@ export default function Alerts() {
                             解決
                           </Button>
                         )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          asChild
+                          data-testid={`button-consult-${alert.id}`}
+                        >
+                          <Link href={`/support?alertId=${alert.id}&title=${encodeURIComponent(alert.title)}`}>
+                            <HeadphonesIcon className="h-3 w-3 mr-1" />
+                            相談
+                          </Link>
+                        </Button>
                       </div>
                     </TableCell>
                   </TableRow>

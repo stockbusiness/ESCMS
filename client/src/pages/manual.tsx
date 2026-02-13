@@ -45,6 +45,7 @@ import {
   Rocket,
   HelpCircle,
   X,
+  HeadphonesIcon,
 } from "lucide-react";
 
 type Section = {
@@ -661,6 +662,26 @@ const sections: Section[] = [
       ]
     }
   },
+  {
+    id: "support",
+    title: "サポート・チケットシステム",
+    icon: HeadphonesIcon,
+    content: {
+      overview: "サポートチケットシステムを使って、専門スタッフに相談できます。毎月3件まで無料でチケットを作成でき、追加チケットはクレジットパックとして購入可能です。3段階のサポートフロー（自動分析確認→マニュアル参照→チケット作成）で効率的に問題を解決します。",
+      steps: [
+        "サポートページでは、まずアラート・インサイトの自動分析結果を確認します",
+        "次にマニュアルやFAQで解決策を探します",
+        "それでも解決しない場合は、サポートチケットを作成して専門スタッフに相談します",
+        "チケットにはカテゴリと優先度を設定でき、関連するアラートやインサイトのIDを紐付けることもできます",
+        "作成したチケットの進捗はサポートページで確認でき、担当者とのやり取りもスレッド形式で行えます"
+      ],
+      tips: [
+        "チケット作成前にマニュアルやFAQを確認すると、すぐに解決できる場合があります",
+        "アラートやインサイトの画面から「相談」ボタンを使うと、関連情報が自動的にチケットに添付されます",
+        "無料クレジットは毎月リセットされるので、計画的にご利用ください"
+      ]
+    }
+  },
 ];
 
 const categories: Category[] = [
@@ -686,7 +707,7 @@ const categories: Category[] = [
     id: "admin-settings",
     label: "管理・設定",
     icon: Settings,
-    sections: sections.filter(s => ["plugin-settings", "org-management", "admin", "api-keys", "public-api", "security"].includes(s.id)),
+    sections: sections.filter(s => ["plugin-settings", "org-management", "admin", "api-keys", "public-api", "security", "support"].includes(s.id)),
   },
 ];
 

@@ -52,6 +52,11 @@ import {
   type EngineConfig, type InsertEngineConfig,
   type Insight, type InsertInsight,
   type InsightSeverity, type InsightStatus,
+  supportTickets, ticketReplies, ticketCredits,
+  type SupportTicket, type InsertSupportTicket,
+  type TicketReply, type InsertTicketReply,
+  type TicketCredit, type InsertTicketCredit,
+  type TicketStatus, type SupportTicketWithReplies,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, sql, gte, lte, count, sum, avg, inArray, isNull, or, ilike } from "drizzle-orm";
@@ -323,6 +328,27 @@ export interface IStorage {
   getInsightStats(organizationId: string): Promise<{ active: number; warning: number; critical: number; suppressed: number; avgConfidence: number }>;
   getCategorySalesMedian(organizationId: string, category: string): Promise<number>;
   getTenantSalesMedian(organizationId: string): Promise<number>;
+
+  // Support Tickets
+  getSupportTickets(organizationId?: string, filters?: { status?: string; category?: string; userId?: string }): Promise<SupportTicket[]>;
+  getSupportTicket(id: string): Promise<SupportTicketWithReplies | undefined>;
+  createSupportTicket(ticket: InsertSupportTicket): Promise<SupportTicket>;
+  updateSupportTicketStatus(id: string, status: TicketStatus): Promise<SupportTicket | undefined>;
+  assignSupportTicket(id: string, assignedTo: string): Promise<SupportTicket | undefined>;
+
+  // Ticket Replies
+  getTicketReplies(ticketId: string): Promise<TicketReply[]>;
+  createTicketReply(reply: InsertTicketReply): Promise<TicketReply>;
+
+  // Ticket Credits
+  getTicketCredits(organizationId: string): Promise<TicketCredit | undefined>;
+  initializeTicketCredits(organizationId: string): Promise<TicketCredit>;
+  useTicketCredit(organizationId: string): Promise<TicketCredit | undefined>;
+  addTicketCredits(organizationId: string, amount: number): Promise<TicketCredit | undefined>;
+  resetMonthlyCredits(organizationId: string): Promise<TicketCredit | undefined>;
+
+  // Admin: all tickets
+  getAllSupportTickets(filters?: { status?: string; category?: string; priority?: string }): Promise<(SupportTicket & { userName?: string; organizationName?: string })[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2484,6 +2510,146 @@ export class DatabaseStorage implements IStorage {
       AND is_in_stock = true
     `);
     return parseFloat((result.rows[0] as any)?.median_sales || '0');
+  }
+
+  // ===== Support Tickets =====
+
+  async getSupportTickets(organizationId?: string, filters?: { status?: string; category?: string; userId?: string }): Promise<SupportTicket[]> {
+    const conditions = [];
+    if (organizationId) conditions.push(eq(supportTickets.organizationId, organizationId));
+    if (filters?.status) conditions.push(eq(supportTickets.status, filters.status as TicketStatus));
+    if (filters?.category) conditions.push(eq(supportTickets.category, filters.category as any));
+    if (filters?.userId) conditions.push(eq(supportTickets.userId, filters.userId));
+
+    return db.select().from(supportTickets)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(supportTickets.createdAt));
+  }
+
+  async getSupportTicket(id: string): Promise<SupportTicketWithReplies | undefined> {
+    const ticket = await db.select().from(supportTickets).where(eq(supportTickets.id, id)).limit(1);
+    if (!ticket[0]) return undefined;
+    const replies = await db.select().from(ticketReplies)
+      .where(eq(ticketReplies.ticketId, id))
+      .orderBy(asc(ticketReplies.createdAt));
+    return { ...ticket[0], replies, replyCount: replies.length };
+  }
+
+  async createSupportTicket(ticket: InsertSupportTicket): Promise<SupportTicket> {
+    const [created] = await db.insert(supportTickets).values(ticket).returning();
+    return created;
+  }
+
+  async updateSupportTicketStatus(id: string, status: TicketStatus): Promise<SupportTicket | undefined> {
+    const updates: any = { status, updatedAt: new Date() };
+    if (status === 'resolved') updates.resolvedAt = new Date();
+    if (status === 'closed') updates.closedAt = new Date();
+    const [updated] = await db.update(supportTickets).set(updates).where(eq(supportTickets.id, id)).returning();
+    return updated;
+  }
+
+  async assignSupportTicket(id: string, assignedTo: string): Promise<SupportTicket | undefined> {
+    const [updated] = await db.update(supportTickets)
+      .set({ assignedTo, status: 'in_progress' as TicketStatus, updatedAt: new Date() })
+      .where(eq(supportTickets.id, id)).returning();
+    return updated;
+  }
+
+  // Ticket Replies
+  async getTicketReplies(ticketId: string): Promise<TicketReply[]> {
+    return db.select().from(ticketReplies)
+      .where(eq(ticketReplies.ticketId, ticketId))
+      .orderBy(asc(ticketReplies.createdAt));
+  }
+
+  async createTicketReply(reply: InsertTicketReply): Promise<TicketReply> {
+    const [created] = await db.insert(ticketReplies).values(reply).returning();
+    if (reply.isStaffReply) {
+      await db.update(supportTickets)
+        .set({ status: 'waiting_customer' as TicketStatus, updatedAt: new Date() })
+        .where(eq(supportTickets.id, reply.ticketId));
+    }
+    return created;
+  }
+
+  // Ticket Credits
+  async getTicketCredits(organizationId: string): Promise<TicketCredit | undefined> {
+    const [credit] = await db.select().from(ticketCredits).where(eq(ticketCredits.organizationId, organizationId)).limit(1);
+    if (credit) {
+      const now = new Date();
+      const lastReset = new Date(credit.lastResetAt);
+      if (now.getMonth() !== lastReset.getMonth() || now.getFullYear() !== lastReset.getFullYear()) {
+        return this.resetMonthlyCredits(organizationId);
+      }
+    }
+    return credit;
+  }
+
+  async initializeTicketCredits(organizationId: string): Promise<TicketCredit> {
+    const existing = await db.select().from(ticketCredits).where(eq(ticketCredits.organizationId, organizationId)).limit(1);
+    if (existing[0]) return existing[0];
+    const [created] = await db.insert(ticketCredits).values({
+      organizationId,
+      totalCredits: 3,
+      usedCredits: 0,
+      freeMonthlyCredits: 3,
+    }).returning();
+    return created;
+  }
+
+  async useTicketCredit(organizationId: string): Promise<TicketCredit | undefined> {
+    let credit = await this.getTicketCredits(organizationId);
+    if (!credit) credit = await this.initializeTicketCredits(organizationId);
+    const remaining = credit.totalCredits - credit.usedCredits;
+    if (remaining <= 0) return undefined;
+    const [updated] = await db.update(ticketCredits)
+      .set({ usedCredits: credit.usedCredits + 1, updatedAt: new Date() })
+      .where(eq(ticketCredits.organizationId, organizationId)).returning();
+    return updated;
+  }
+
+  async addTicketCredits(organizationId: string, amount: number): Promise<TicketCredit | undefined> {
+    let credit = await this.getTicketCredits(organizationId);
+    if (!credit) credit = await this.initializeTicketCredits(organizationId);
+    const [updated] = await db.update(ticketCredits)
+      .set({ totalCredits: credit.totalCredits + amount, updatedAt: new Date() })
+      .where(eq(ticketCredits.organizationId, organizationId)).returning();
+    return updated;
+  }
+
+  async resetMonthlyCredits(organizationId: string): Promise<TicketCredit | undefined> {
+    const [credit] = await db.select().from(ticketCredits).where(eq(ticketCredits.organizationId, organizationId)).limit(1);
+    if (!credit) return undefined;
+    const [updated] = await db.update(ticketCredits).set({
+      totalCredits: credit.freeMonthlyCredits,
+      usedCredits: 0,
+      lastResetAt: new Date(),
+      updatedAt: new Date(),
+    }).where(eq(ticketCredits.organizationId, organizationId)).returning();
+    return updated;
+  }
+
+  // Admin: all tickets with user/org info
+  async getAllSupportTickets(filters?: { status?: string; category?: string; priority?: string }): Promise<(SupportTicket & { userName?: string; organizationName?: string })[]> {
+    const conditions = [];
+    if (filters?.status) conditions.push(eq(supportTickets.status, filters.status as TicketStatus));
+    if (filters?.category) conditions.push(eq(supportTickets.category, filters.category as any));
+    if (filters?.priority) conditions.push(eq(supportTickets.priority, filters.priority as any));
+
+    const tickets = await db.select().from(supportTickets)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(supportTickets.createdAt));
+
+    const enriched = await Promise.all(tickets.map(async (ticket) => {
+      const [user] = await db.select().from(users).where(eq(users.id, ticket.userId)).limit(1);
+      const [org] = await db.select().from(organizations).where(eq(organizations.id, ticket.organizationId)).limit(1);
+      return {
+        ...ticket,
+        userName: user ? `${user.lastName || ''} ${user.firstName || ''}`.trim() : undefined,
+        organizationName: org?.name,
+      };
+    }));
+    return enriched;
   }
 }
 
