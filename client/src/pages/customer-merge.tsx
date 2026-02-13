@@ -44,6 +44,9 @@ import {
   ArrowRight,
   AlertTriangle,
   CheckCircle,
+  History,
+  ShoppingCart,
+  Eye,
 } from "lucide-react";
 import { ManualHelpButton } from "@/components/manual-help-button";
 import { formatCurrency, formatShortDate } from "@/lib/format";
@@ -54,6 +57,11 @@ import type { Customer, CustomerIdentifier, PlatformType } from "@shared/schema"
 interface DuplicateGroup {
   customer: Customer;
   duplicates: Customer[];
+}
+
+interface MergedGroup {
+  target: Customer;
+  sources: Customer[];
 }
 
 const identifierTypeLabels: Record<string, string> = {
@@ -96,6 +104,10 @@ export default function CustomerMerge() {
     queryKey: ["/api/customers/duplicates/candidates"],
   });
 
+  const { data: mergedHistory, isLoading: mergedLoading } = useQuery<MergedGroup[]>({
+    queryKey: ["/api/customers/merged-history"],
+  });
+
   const { data: identifiers, isLoading: identifiersLoading } = useQuery<CustomerIdentifier[]>({
     queryKey: [`/api/customers/${identifierCustomerId}/identifiers`],
     enabled: !!identifierCustomerId,
@@ -108,6 +120,7 @@ export default function CustomerMerge() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/customers"] });
       queryClient.invalidateQueries({ queryKey: ["/api/customers/duplicates/candidates"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/customers/merged-history"] });
       setConfirmMerge(null);
       setSelectedGroup(null);
       toast({ title: "統合完了", description: "顧客情報を統合しました" });
@@ -166,6 +179,8 @@ export default function CustomerMerge() {
 
   const totalDuplicateGroups = duplicates?.length ?? 0;
   const totalDuplicateRecords = duplicates?.reduce((sum, g) => sum + g.duplicates.length, 0) ?? 0;
+  const totalMergedGroups = mergedHistory?.length ?? 0;
+  const totalMergedSources = mergedHistory?.reduce((sum, g) => sum + g.sources.length, 0) ?? 0;
 
   return (
     <div className="p-6 space-y-6">
@@ -198,7 +213,7 @@ export default function CustomerMerge() {
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-4">
         <Card data-testid="stat-duplicate-groups">
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">重複グループ数</CardTitle>
@@ -217,6 +232,16 @@ export default function CustomerMerge() {
           <CardContent>
             <div className="text-2xl font-bold">{totalDuplicateRecords}</div>
             <p className="text-xs text-muted-foreground mt-1">統合候補の顧客数</p>
+          </CardContent>
+        </Card>
+        <Card data-testid="stat-merged-count">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">名寄せ済み</CardTitle>
+            <History className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{totalMergedSources}</div>
+            <p className="text-xs text-muted-foreground mt-1">{totalMergedGroups}件の顧客に統合</p>
           </CardContent>
         </Card>
         <Card data-testid="stat-merge-status">
@@ -399,6 +424,104 @@ export default function CustomerMerge() {
                         ))}
                       </TableBody>
                     </Table>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card data-testid="card-merged-history">
+        <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0">
+          <CardTitle className="text-base flex items-center gap-2">
+            <History className="h-4 w-4" />
+            名寄せ済み顧客一覧
+          </CardTitle>
+          <Badge variant="outline" data-testid="badge-merged-count">
+            {totalMergedGroups}件
+          </Badge>
+        </CardHeader>
+        <CardContent>
+          {mergedLoading ? (
+            <div className="space-y-4">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <Skeleton key={i} className="h-20 w-full" />
+              ))}
+            </div>
+          ) : !mergedHistory || mergedHistory.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 text-center">
+              <History className="h-12 w-12 text-muted-foreground/30 mb-3" />
+              <h3 className="text-base font-medium" data-testid="text-no-merged">
+                名寄せ済みの顧客はまだありません
+              </h3>
+              <p className="text-sm text-muted-foreground mt-1">
+                上の名寄せ候補から顧客を統合すると、ここに表示されます
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {mergedHistory.map((group, gi) => (
+                <div
+                  key={group.target.id}
+                  className="border rounded-md p-4 space-y-3"
+                  data-testid={`card-merged-group-${group.target.id}`}
+                >
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge variant="default">統合先</Badge>
+                      <Link href={`/customers/${group.target.id}`}>
+                        <span className="font-medium hover:underline cursor-pointer" data-testid={`text-merged-target-name-${group.target.id}`}>
+                          {group.target.canonicalName}
+                        </span>
+                      </Link>
+                      {group.target.email && (
+                        <span className="text-sm text-muted-foreground flex items-center gap-1">
+                          <Mail className="h-3 w-3" />
+                          {group.target.email}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm text-muted-foreground flex items-center gap-1">
+                        <ShoppingCart className="h-3 w-3" />
+                        {group.target.totalOrders}件
+                      </span>
+                      <span className="text-sm font-mono text-muted-foreground">
+                        {formatCurrency(group.target.totalSpent)}
+                      </span>
+                      <Link href={`/customers/${group.target.id}`}>
+                        <Button variant="outline" size="sm" data-testid={`button-view-merged-${group.target.id}`}>
+                          <Eye className="mr-1 h-4 w-4" />
+                          購入履歴
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
+
+                  <div className="pl-4 border-l-2 border-muted space-y-2">
+                    <p className="text-xs text-muted-foreground">統合された顧客（{group.sources.length}件）</p>
+                    {group.sources.map((source) => (
+                      <div
+                        key={source.id}
+                        className="flex items-center gap-3 flex-wrap text-sm"
+                        data-testid={`row-merged-source-${source.id}`}
+                      >
+                        <Badge variant="secondary" className="text-xs">統合元</Badge>
+                        <span className="text-muted-foreground">{source.canonicalName}</span>
+                        {source.email && (
+                          <span className="text-muted-foreground flex items-center gap-1">
+                            <Mail className="h-3 w-3" />
+                            {source.email}
+                          </span>
+                        )}
+                        {source.updatedAt && (
+                          <span className="text-xs text-muted-foreground">
+                            統合日: {formatShortDate(source.updatedAt)}
+                          </span>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 </div>
               ))}

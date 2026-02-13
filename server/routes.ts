@@ -764,6 +764,16 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/customers/merged-history", async (req, res) => {
+    try {
+      const history = await storage.getMergedCustomerHistory();
+      res.json(history);
+    } catch (error) {
+      console.error("Failed to get merged customer history:", error);
+      res.status(500).json({ error: "名寄せ履歴の取得に失敗しました" });
+    }
+  });
+
   app.get("/api/customers/:id", async (req, res) => {
     try {
       const customer = await storage.getCustomer(req.params.id);

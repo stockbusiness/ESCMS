@@ -1029,7 +1029,8 @@ export class DatabaseStorage implements IStorage {
 
     if (mergedSources.length === 0) return [];
 
-    const targetIds = [...new Set(mergedSources.map(s => s.mergedIntoId!))];
+    const targetIdSet = new Set(mergedSources.map(s => s.mergedIntoId!));
+    const targetIds = Array.from(targetIdSet);
     const targets = await db
       .select()
       .from(customers)
