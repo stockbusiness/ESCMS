@@ -47,6 +47,13 @@ export async function registerRoutes(
     return isAuthenticated(req, res, next);
   });
 
+  async function getUserOrgId(req: Request): Promise<string | undefined> {
+    const user = req.user as { id: string } | undefined;
+    if (!user) return undefined;
+    const memberships = await storage.getMembershipsByUser(user.id);
+    return memberships[0]?.organizationId || undefined;
+  }
+
   // Stripe webhook (needs raw body - must be before json parsing takes effect on this route)
   app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), async (req, res) => {
     try {
@@ -63,6 +70,10 @@ export async function registerRoutes(
   // CSV Import - Customers
   app.post("/api/import/customers", async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
+      if (!orgId) {
+        return res.status(403).json({ error: "組織に所属していません" });
+      }
       const { rows } = req.body as {
         rows: Array<{
           name: string;
@@ -94,6 +105,7 @@ export async function registerRoutes(
             row.postalCode || null,
             row.city || null,
             row.country || null,
+            orgId,
           );
           imported++;
         } catch (err) {
@@ -111,6 +123,10 @@ export async function registerRoutes(
   // CSV Import - Orders
   app.post("/api/import/orders", async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
+      if (!orgId) {
+        return res.status(403).json({ error: "組織に所属していません" });
+      }
       const { rows } = req.body as {
         rows: Array<{
           externalOrderId: string;
@@ -129,7 +145,7 @@ export async function registerRoutes(
       let skipped = 0;
       const errors: string[] = [];
 
-      const allStores = await storage.getStores();
+      const allStores = await storage.getStores(orgId);
 
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
@@ -142,6 +158,7 @@ export async function registerRoutes(
           const existingOrders = await storage.getOrders({
             search: row.externalOrderId,
             limit: 1,
+            organizationId: orgId,
           });
           const duplicate = existingOrders.data.find(
             (o) => o.externalOrderId === row.externalOrderId && o.platform === row.platform
@@ -155,6 +172,11 @@ export async function registerRoutes(
             row.customerName,
             row.customerEmail || null,
             null,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            orgId,
           );
 
           let storeId: string;
@@ -166,6 +188,7 @@ export async function registerRoutes(
               name: `${row.platform} (CSVインポート)`,
               platform: row.platform as any,
               isActive: true,
+              organizationId: orgId,
             });
             allStores.push(newStore as any);
             storeId = newStore.id;
@@ -212,7 +235,8 @@ export async function registerRoutes(
   // Dashboard stats
   app.get("/api/dashboard/stats", async (req, res) => {
     try {
-      const stats = await storage.getDashboardStats();
+      const orgId = await getUserOrgId(req);
+      const stats = await storage.getDashboardStats(orgId);
       res.json(stats);
     } catch (error) {
       console.error("Failed to get dashboard stats:", error);
@@ -223,7 +247,8 @@ export async function registerRoutes(
   // Dashboard chart data - sales and order count by day (last 30 days)
   app.get("/api/dashboard/chart", async (req, res) => {
     try {
-      const chartData = await storage.getDashboardChartData();
+      const orgId = await getUserOrgId(req);
+      const chartData = await storage.getDashboardChartData(orgId);
       res.json(chartData);
     } catch (error) {
       console.error("Failed to get dashboard chart data:", error);
@@ -234,7 +259,8 @@ export async function registerRoutes(
   // Stores CRUD
   app.get("/api/stores", async (req, res) => {
     try {
-      const stores = await storage.getStores();
+      const orgId = await getUserOrgId(req);
+      const stores = await storage.getStores(orgId);
       res.json(stores);
     } catch (error) {
       console.error("Failed to get stores:", error);
@@ -244,8 +270,12 @@ export async function registerRoutes(
 
   app.get("/api/stores/:id", async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
       const store = await storage.getStore(req.params.id);
       if (!store) {
+        return res.status(404).json({ error: "店舗が見つかりません" });
+      }
+      if (orgId && store.organizationId !== orgId) {
         return res.status(404).json({ error: "店舗が見つかりません" });
       }
       res.json(store);
@@ -257,10 +287,15 @@ export async function registerRoutes(
 
   app.post("/api/stores", async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
+      if (!orgId) {
+        return res.status(403).json({ error: "組織に所属していません" });
+      }
       const parsed = insertStoreSchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ error: "入力データが不正です", details: parsed.error.errors });
       }
+      parsed.data.organizationId = orgId;
       const store = await storage.createStore(parsed.data);
       
       // Create empty connection record - user needs to configure credentials
@@ -293,6 +328,14 @@ export async function registerRoutes(
 
   app.delete("/api/stores/:id", async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
+      const store = await storage.getStore(req.params.id);
+      if (!store) {
+        return res.status(404).json({ error: "店舗が見つかりません" });
+      }
+      if (orgId && store.organizationId !== orgId) {
+        return res.status(404).json({ error: "店舗が見つかりません" });
+      }
       const deleted = await storage.deleteStore(req.params.id);
       if (!deleted) {
         return res.status(404).json({ error: "店舗が見つかりません" });
@@ -307,8 +350,12 @@ export async function registerRoutes(
   // Update store credentials
   app.put("/api/stores/:id/credentials", async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
       const store = await storage.getStore(req.params.id);
       if (!store) {
+        return res.status(404).json({ error: "店舗が見つかりません" });
+      }
+      if (orgId && store.organizationId !== orgId) {
         return res.status(404).json({ error: "店舗が見つかりません" });
       }
 
@@ -359,9 +406,13 @@ export async function registerRoutes(
   // Debug: fetch raw WIX order data
   app.post("/api/stores/:id/debug-raw-orders", async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
       const store = await storage.getStore(req.params.id);
       if (!store || store.platform !== "wix") {
         return res.status(400).json({ error: "WIX店舗が見つかりません" });
+      }
+      if (orgId && store.organizationId !== orgId) {
+        return res.status(404).json({ error: "店舗が見つかりません" });
       }
 
       const credentials = store.connection?.additionalData as Record<string, string> | null;
@@ -399,8 +450,12 @@ export async function registerRoutes(
   // Test store connection
   app.post("/api/stores/:id/test-connection", async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
       const store = await storage.getStore(req.params.id);
       if (!store) {
+        return res.status(404).json({ error: "店舗が見つかりません" });
+      }
+      if (orgId && store.organizationId !== orgId) {
         return res.status(404).json({ error: "店舗が見つかりません" });
       }
 
@@ -554,8 +609,12 @@ export async function registerRoutes(
   // Store sync
   app.post("/api/stores/:id/sync", async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
       const store = await storage.getStore(req.params.id);
       if (!store) {
+        return res.status(404).json({ error: "店舗が見つかりません" });
+      }
+      if (orgId && store.organizationId !== orgId) {
         return res.status(404).json({ error: "店舗が見つかりません" });
       }
 
@@ -611,6 +670,7 @@ export async function registerRoutes(
   // Orders
   app.get("/api/orders", async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
       const { platform, search, dateFrom, dateTo, minAmount, maxAmount, status, page, limit } = req.query;
       const result = await storage.getOrders({
         platform: platform as string,
@@ -622,6 +682,7 @@ export async function registerRoutes(
         status: status as string,
         page: page ? Number(page) : undefined,
         limit: limit ? Number(limit) : undefined,
+        organizationId: orgId,
       });
       res.json(result);
     } catch (error) {
@@ -632,9 +693,16 @@ export async function registerRoutes(
 
   app.get("/api/orders/:id", async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
       const order = await storage.getOrder(req.params.id);
       if (!order) {
         return res.status(404).json({ error: "注文が見つかりません" });
+      }
+      if (orgId) {
+        const store = await storage.getStore(order.storeId);
+        if (!store || store.organizationId !== orgId) {
+          return res.status(404).json({ error: "注文が見つかりません" });
+        }
       }
       res.json(order);
     } catch (error) {
@@ -646,6 +714,7 @@ export async function registerRoutes(
   // Bulk update order status
   app.post("/api/orders/bulk-status", async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
       const bulkUpdateSchema = z.object({
         orderIds: z.array(z.string()).min(1, "注文を選択してください"),
         status: z.enum(["pending", "processing", "shipped", "cancelled"]),
@@ -657,6 +726,18 @@ export async function registerRoutes(
       }
 
       const { orderIds, status } = parsed.data;
+
+      if (orgId) {
+        for (const oid of orderIds) {
+          const o = await storage.getOrder(oid);
+          if (o) {
+            const s = await storage.getStore(o.storeId);
+            if (!s || s.organizationId !== orgId) {
+              return res.status(404).json({ error: "注文が見つかりません" });
+            }
+          }
+        }
+      }
 
       const ordersBefore = await Promise.all(orderIds.map(id => storage.getOrder(id)));
       const updatedCount = await storage.updateOrderStatusBulk(orderIds, status);
@@ -692,7 +773,8 @@ export async function registerRoutes(
   // Shipments
   app.get("/api/shipments", async (req, res) => {
     try {
-      const shipments = await storage.getShipments();
+      const orgId = await getUserOrgId(req);
+      const shipments = await storage.getShipments(orgId);
       res.json(shipments);
     } catch (error) {
       console.error("Failed to get shipments:", error);
@@ -702,6 +784,7 @@ export async function registerRoutes(
 
   app.post("/api/orders/:id/shipment", async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
       const order = await storage.getOrder(req.params.id);
       if (!order) {
         return res.status(404).json({ error: "注文が見つかりません" });
@@ -710,6 +793,9 @@ export async function registerRoutes(
       const store = await storage.getStore(order.storeId);
       if (!store) {
         return res.status(404).json({ error: "店舗が見つかりません" });
+      }
+      if (orgId && store.organizationId !== orgId) {
+        return res.status(404).json({ error: "注文が見つかりません" });
       }
 
       const shipmentSchema = z.object({
@@ -786,6 +872,7 @@ export async function registerRoutes(
   // Bulk shipment registration
   app.post("/api/orders/bulk-shipment", async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
       const bulkShipmentSchema = z.object({
         orderIds: z.array(z.string()).min(1, "注文を選択してください"),
         carrier: z.string().min(1, "配送業者を選択してください"),
@@ -806,6 +893,14 @@ export async function registerRoutes(
           if (!order) {
             results.push({ orderId, success: false, error: "注文が見つかりません" });
             continue;
+          }
+
+          if (orgId) {
+            const orderStore = await storage.getStore(order.storeId);
+            if (!orderStore || orderStore.organizationId !== orgId) {
+              results.push({ orderId, success: false, error: "注文が見つかりません" });
+              continue;
+            }
           }
 
           if (order.status === "shipped" || order.status === "cancelled") {
@@ -879,9 +974,11 @@ export async function registerRoutes(
   // Sync Logs
   app.get("/api/sync-logs", async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
       const { status } = req.query;
       const logs = await storage.getSyncLogs({
         status: status as string,
+        organizationId: orgId,
       });
       res.json(logs);
     } catch (error) {
@@ -896,6 +993,7 @@ export async function registerRoutes(
 
   app.get("/api/customers", async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
       const { search, sortBy, sortOrder, status, page, limit } = req.query;
       const result = await storage.getCustomers({
         search: search as string,
@@ -904,6 +1002,7 @@ export async function registerRoutes(
         status: status as string,
         page: page ? Number(page) : undefined,
         limit: limit ? Number(limit) : undefined,
+        organizationId: orgId,
       });
       res.json(result);
     } catch (error) {
@@ -914,7 +1013,8 @@ export async function registerRoutes(
 
   app.get("/api/customers/stats", async (req, res) => {
     try {
-      const stats = await storage.getCustomerStats();
+      const orgId = await getUserOrgId(req);
+      const stats = await storage.getCustomerStats(orgId);
       res.json(stats);
     } catch (error) {
       console.error("Failed to get customer stats:", error);
@@ -924,8 +1024,9 @@ export async function registerRoutes(
 
   app.get("/api/customers/trend", async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
       const period = (req.query.period as string) === 'yearly' ? 'yearly' : 'monthly';
-      const trend = await storage.getCustomerTrend(period);
+      const trend = await storage.getCustomerTrend(period, orgId);
       res.json(trend);
     } catch (error) {
       console.error("Failed to get customer trend:", error);
@@ -935,7 +1036,8 @@ export async function registerRoutes(
 
   app.get("/api/customers/duplicates/candidates", async (req, res) => {
     try {
-      const candidates = await storage.getDuplicateCandidates();
+      const orgId = await getUserOrgId(req);
+      const candidates = await storage.getDuplicateCandidates(orgId);
       res.json(candidates);
     } catch (error) {
       console.error("Failed to get duplicate candidates:", error);
@@ -945,7 +1047,8 @@ export async function registerRoutes(
 
   app.get("/api/customers/merged-history", async (req, res) => {
     try {
-      const history = await storage.getMergedCustomerHistory();
+      const orgId = await getUserOrgId(req);
+      const history = await storage.getMergedCustomerHistory(orgId);
       res.json(history);
     } catch (error) {
       console.error("Failed to get merged customer history:", error);
@@ -955,8 +1058,12 @@ export async function registerRoutes(
 
   app.get("/api/customers/:id", async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
       const customer = await storage.getCustomer(req.params.id);
       if (!customer) {
+        return res.status(404).json({ error: "顧客が見つかりません" });
+      }
+      if (orgId && customer.organizationId !== orgId) {
         return res.status(404).json({ error: "顧客が見つかりません" });
       }
       res.json(customer);
@@ -968,6 +1075,14 @@ export async function registerRoutes(
 
   app.patch("/api/customers/:id", async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
+      const existing = await storage.getCustomer(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ error: "顧客が見つかりません" });
+      }
+      if (orgId && existing.organizationId !== orgId) {
+        return res.status(404).json({ error: "顧客が見つかりません" });
+      }
       const { canonicalName, email, phone, address, postalCode, city, country, note } = req.body;
       const updated = await storage.updateCustomer(req.params.id, {
         ...(canonicalName !== undefined && { canonicalName }),
@@ -991,6 +1106,7 @@ export async function registerRoutes(
 
   app.post("/api/customers/merge", async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
       const mergeSchema = z.object({
         targetId: z.string().min(1),
         sourceId: z.string().min(1),
@@ -1004,6 +1120,15 @@ export async function registerRoutes(
       const { targetId, sourceId } = parsed.data;
       if (targetId === sourceId) {
         return res.status(400).json({ error: "同じ顧客を統合することはできません" });
+      }
+
+      if (orgId) {
+        const targetCustomer = await storage.getCustomer(targetId);
+        const sourceCustomer = await storage.getCustomer(sourceId);
+        if (!targetCustomer || targetCustomer.organizationId !== orgId ||
+            !sourceCustomer || sourceCustomer.organizationId !== orgId) {
+          return res.status(404).json({ error: "顧客が見つかりません" });
+        }
       }
 
       const result = await storage.mergeCustomers(targetId, sourceId);
@@ -1020,7 +1145,8 @@ export async function registerRoutes(
 
   app.post("/api/customers/backfill", async (req, res) => {
     try {
-      const allOrdersResult = await storage.getOrders({ limit: 10000 });
+      const orgId = await getUserOrgId(req);
+      const allOrdersResult = await storage.getOrders({ limit: 10000, organizationId: orgId });
       const allOrders = allOrdersResult.data;
       let linked = 0;
       let skipped = 0;
@@ -1062,6 +1188,7 @@ export async function registerRoutes(
   // Export orders as CSV
   app.get("/api/export/orders", async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
       const { platform, search, dateFrom, dateTo, minAmount, maxAmount, status } = req.query;
       const ordersResult = await storage.getOrders({
         platform: platform as string,
@@ -1072,11 +1199,11 @@ export async function registerRoutes(
         maxAmount: maxAmount ? Number(maxAmount) : undefined,
         status: status as string,
         limit: 10000,
+        organizationId: orgId,
       });
       const ordersData = ordersResult.data;
 
-      // Get shipment info for each order
-      const shipmentsData = await storage.getShipments();
+      const shipmentsData = await storage.getShipments(orgId);
       const shipmentsByOrderId = new Map(shipmentsData.map((s) => [s.orderId, s]));
 
       // Create CSV content
@@ -1148,7 +1275,8 @@ export async function registerRoutes(
 
   app.get("/api/export/customers", async (req, res) => {
     try {
-      const customersResult = await storage.getCustomers({ limit: 10000 });
+      const orgId = await getUserOrgId(req);
+      const customersResult = await storage.getCustomers({ limit: 10000, organizationId: orgId });
       const customersData = customersResult.data;
 
       const headers = [
@@ -1207,7 +1335,8 @@ export async function registerRoutes(
   // Export shipments as CSV
   app.get("/api/export/shipments", async (req, res) => {
     try {
-      const shipments = await storage.getShipments();
+      const orgId = await getUserOrgId(req);
+      const shipments = await storage.getShipments(orgId);
 
       const headers = [
         "出荷ID",
@@ -1700,12 +1829,13 @@ export async function registerRoutes(
   // Products & Inventory
   app.get("/api/products", requireAuth, async (req, res) => {
     try {
-      const { search, category, lowStock, organizationId } = req.query;
+      const orgId = await getUserOrgId(req);
+      const { search, category, lowStock } = req.query;
       const products = await storage.getProducts({
         search: search as string,
         category: category as string,
         lowStock: lowStock === "true",
-        organizationId: organizationId as string,
+        organizationId: orgId,
       });
       res.json(products);
     } catch (error) {
@@ -1716,8 +1846,8 @@ export async function registerRoutes(
 
   app.get("/api/products/stats", requireAuth, async (req, res) => {
     try {
-      const { organizationId } = req.query;
-      const stats = await storage.getInventoryStats(organizationId as string);
+      const orgId = await getUserOrgId(req);
+      const stats = await storage.getInventoryStats(orgId);
       res.json(stats);
     } catch (error) {
       console.error("Failed to get inventory stats:", error);
@@ -1727,8 +1857,12 @@ export async function registerRoutes(
 
   app.get("/api/products/:id", requireAuth, async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
       const product = await storage.getProduct(req.params.id);
       if (!product) {
+        return res.status(404).json({ error: "商品が見つかりません" });
+      }
+      if (orgId && product.organizationId !== orgId) {
         return res.status(404).json({ error: "商品が見つかりません" });
       }
       res.json(product);
@@ -1740,7 +1874,12 @@ export async function registerRoutes(
 
   app.post("/api/products", requireAuth, async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
+      if (!orgId) {
+        return res.status(403).json({ error: "組織に所属していません" });
+      }
       const validated = insertProductSchema.parse(req.body);
+      (validated as any).organizationId = orgId;
       const product = await storage.createProduct(validated);
       res.status(201).json(product);
     } catch (error) {
@@ -1751,6 +1890,14 @@ export async function registerRoutes(
 
   app.patch("/api/products/:id", requireAuth, async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
+      const existing = await storage.getProduct(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ error: "商品が見つかりません" });
+      }
+      if (orgId && existing.organizationId !== orgId) {
+        return res.status(404).json({ error: "商品が見つかりません" });
+      }
       const updated = await storage.updateProduct(req.params.id, req.body);
       if (!updated) {
         return res.status(404).json({ error: "商品が見つかりません" });
@@ -1764,6 +1911,14 @@ export async function registerRoutes(
 
   app.delete("/api/products/:id", requireAuth, async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
+      const existing = await storage.getProduct(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ error: "商品が見つかりません" });
+      }
+      if (orgId && existing.organizationId !== orgId) {
+        return res.status(404).json({ error: "商品が見つかりません" });
+      }
       const deleted = await storage.deleteProduct(req.params.id);
       if (!deleted) {
         return res.status(404).json({ error: "商品が見つかりません" });
@@ -1777,6 +1932,14 @@ export async function registerRoutes(
 
   app.put("/api/products/:productId/inventory", requireAuth, async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
+      const product = await storage.getProduct(req.params.productId);
+      if (!product) {
+        return res.status(404).json({ error: "商品が見つかりません" });
+      }
+      if (orgId && product.organizationId !== orgId) {
+        return res.status(404).json({ error: "商品が見つかりません" });
+      }
       const { storeId, quantity } = req.body;
       const inv = await storage.updateInventory(req.params.productId, storeId || null, quantity);
       res.json(inv);
@@ -1918,8 +2081,8 @@ export async function registerRoutes(
   // Automation Rules
   app.get("/api/automation-rules", requireAuth, async (req, res) => {
     try {
-      const { organizationId } = req.query;
-      const rules = await storage.getAutomationRules(organizationId as string);
+      const orgId = await getUserOrgId(req);
+      const rules = await storage.getAutomationRules(orgId);
       res.json(rules);
     } catch (error) {
       console.error("Failed to get automation rules:", error);
@@ -1929,8 +2092,12 @@ export async function registerRoutes(
 
   app.get("/api/automation-rules/:id", requireAuth, async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
       const rule = await storage.getAutomationRule(req.params.id);
       if (!rule) return res.status(404).json({ error: "ルールが見つかりません" });
+      if (orgId && rule.organizationId !== orgId) {
+        return res.status(404).json({ error: "ルールが見つかりません" });
+      }
       res.json(rule);
     } catch (error) {
       res.status(500).json({ error: "ルール情報の取得に失敗しました" });
@@ -1939,7 +2106,12 @@ export async function registerRoutes(
 
   app.post("/api/automation-rules", requireAuth, async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
+      if (!orgId) {
+        return res.status(403).json({ error: "組織に所属していません" });
+      }
       const validated = insertAutomationRuleSchema.parse(req.body);
+      (validated as any).organizationId = orgId;
       const rule = await storage.createAutomationRule(validated);
       res.status(201).json(rule);
     } catch (error) {
@@ -1982,8 +2154,8 @@ export async function registerRoutes(
   // Email Templates
   app.get("/api/email-templates", requireAuth, async (req, res) => {
     try {
-      const { organizationId } = req.query;
-      const templates = await storage.getEmailTemplates(organizationId as string);
+      const orgId = await getUserOrgId(req);
+      const templates = await storage.getEmailTemplates(orgId);
       res.json(templates);
     } catch (error) {
       console.error("Failed to get email templates:", error);
@@ -2035,8 +2207,9 @@ export async function registerRoutes(
   // Advanced Analytics
   app.get("/api/analytics/platform-comparison", requireAuth, async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
       const { dateFrom, dateTo } = req.query;
-      const result = await storage.getPlatformComparison(dateFrom as string, dateTo as string);
+      const result = await storage.getPlatformComparison(dateFrom as string, dateTo as string, orgId);
       res.json(result);
     } catch (error) {
       console.error("Failed to get platform comparison:", error);
@@ -2046,8 +2219,9 @@ export async function registerRoutes(
 
   app.get("/api/analytics/revenue-trend", requireAuth, async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
       const { dateFrom, dateTo, period } = req.query;
-      const result = await storage.getRevenueTrend(dateFrom as string, dateTo as string, period as string);
+      const result = await storage.getRevenueTrend(dateFrom as string, dateTo as string, period as string, orgId);
       res.json(result);
     } catch (error) {
       console.error("Failed to get revenue trend:", error);
@@ -2057,8 +2231,9 @@ export async function registerRoutes(
 
   app.get("/api/analytics/summary", requireAuth, async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
       const { dateFrom, dateTo } = req.query;
-      const result = await storage.getAnalyticsSummary(dateFrom as string, dateTo as string);
+      const result = await storage.getAnalyticsSummary(dateFrom as string, dateTo as string, orgId);
       res.json(result);
     } catch (error) {
       console.error("Failed to get analytics summary:", error);
@@ -2068,8 +2243,9 @@ export async function registerRoutes(
 
   app.get("/api/analytics/top-products", requireAuth, async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
       const { dateFrom, dateTo, limit: queryLimit } = req.query;
-      const result = await storage.getTopProducts(dateFrom as string, dateTo as string, parseInt(queryLimit as string) || 10);
+      const result = await storage.getTopProducts(dateFrom as string, dateTo as string, parseInt(queryLimit as string) || 10, orgId);
       res.json(result);
     } catch (error) {
       console.error("Failed to get top products:", error);
@@ -2079,10 +2255,11 @@ export async function registerRoutes(
 
   app.get("/api/analytics/export-csv", requireAuth, async (req, res) => {
     try {
+      const orgId = await getUserOrgId(req);
       const { dateFrom, dateTo, type } = req.query;
 
       if (type === "platform") {
-        const result = await storage.getPlatformComparison(dateFrom as string, dateTo as string);
+        const result = await storage.getPlatformComparison(dateFrom as string, dateTo as string, orgId);
 
         const csv = ["プラットフォーム,注文件数,売上合計,平均注文額"];
         result.forEach((r: any) => csv.push(`${r.platform},${r.totalOrders},${r.totalRevenue},${parseFloat(r.avgOrderValue).toFixed(0)}`));
@@ -2091,7 +2268,7 @@ export async function registerRoutes(
         res.setHeader("Content-Disposition", "attachment; filename=platform_report.csv");
         res.send("\uFEFF" + csv.join("\n"));
       } else {
-        const result = await storage.getRevenueTrend(dateFrom as string, dateTo as string, "daily");
+        const result = await storage.getRevenueTrend(dateFrom as string, dateTo as string, "daily", orgId);
 
         const csv = ["日付,注文件数,売上合計"];
         result.forEach((r: any) => csv.push(`${r.date},${r.totalOrders},${r.totalRevenue}`));

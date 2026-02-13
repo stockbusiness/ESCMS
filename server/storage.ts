@@ -66,7 +66,7 @@ import { eq, desc, asc, and, sql, gte, lte, count, sum, avg, inArray, isNull, or
 
 export interface IStorage {
   // Stores
-  getStores(): Promise<StoreWithConnection[]>;
+  getStores(organizationId?: string): Promise<StoreWithConnection[]>;
   getStore(id: string): Promise<StoreWithConnection | undefined>;
   createStore(store: InsertStore): Promise<Store>;
   updateStore(id: string, store: Partial<InsertStore>): Promise<Store | undefined>;
@@ -79,6 +79,7 @@ export interface IStorage {
 
   // Orders
   getOrders(filters?: { 
+    organizationId?: string;
     platform?: string; 
     search?: string;
     dateFrom?: string;
@@ -102,16 +103,16 @@ export interface IStorage {
   getOrderItems(orderId: string): Promise<OrderItem[]>;
 
   // Shipments
-  getShipments(): Promise<(Shipment & { order: Order })[]>;
+  getShipments(organizationId?: string): Promise<(Shipment & { order: Order })[]>;
   createShipment(shipment: InsertShipment): Promise<Shipment>;
   updateShipmentSyncStatus(id: string, synced: boolean, externalFulfillmentId?: string): Promise<Shipment | undefined>;
 
   // Sync Logs
-  getSyncLogs(filters?: { status?: string }): Promise<(SyncLog & { store?: Store })[]>;
+  getSyncLogs(filters?: { status?: string; organizationId?: string }): Promise<(SyncLog & { store?: Store })[]>;
   createSyncLog(log: InsertSyncLog): Promise<SyncLog>;
 
   // Dashboard
-  getDashboardStats(): Promise<{
+  getDashboardStats(organizationId?: string): Promise<{
     totalOrders: number;
     pendingOrders: number;
     shippedOrders: number;
@@ -122,7 +123,7 @@ export interface IStorage {
     recentLogs: SyncLog[];
   }>;
 
-  getDashboardChartData(): Promise<{
+  getDashboardChartData(organizationId?: string): Promise<{
     date: string;
     orders: number;
     revenue: number;
@@ -145,17 +146,17 @@ export interface IStorage {
   removeMember(id: string): Promise<boolean>;
 
   // Customers
-  getCustomers(filters?: { search?: string; sortBy?: string; sortOrder?: string; status?: string; page?: number; limit?: number }): Promise<{ data: (Customer & { mergeStatus: string; mergedSourceCount: number })[]; total: number; page: number; limit: number }>;
+  getCustomers(filters?: { organizationId?: string; search?: string; sortBy?: string; sortOrder?: string; status?: string; page?: number; limit?: number }): Promise<{ data: (Customer & { mergeStatus: string; mergedSourceCount: number })[]; total: number; page: number; limit: number }>;
   getCustomer(id: string): Promise<CustomerWithOrders | undefined>;
   createCustomer(customer: InsertCustomer): Promise<Customer>;
   updateCustomer(id: string, data: Partial<InsertCustomer>): Promise<Customer | undefined>;
-  findOrCreateCustomer(name: string, email: string | null, phone: string | null, address?: string | null, postalCode?: string | null, city?: string | null, country?: string | null): Promise<Customer>;
+  findOrCreateCustomer(name: string, email: string | null, phone: string | null, address?: string | null, postalCode?: string | null, city?: string | null, country?: string | null, organizationId?: string): Promise<Customer>;
   mergeCustomers(targetId: string, sourceId: string): Promise<Customer | undefined>;
-  getDuplicateCandidates(): Promise<{ customer: Customer; duplicates: Customer[] }[]>;
-  getMergedCustomerHistory(): Promise<{ target: Customer; sources: Customer[] }[]>;
+  getDuplicateCandidates(organizationId?: string): Promise<{ customer: Customer; duplicates: Customer[] }[]>;
+  getMergedCustomerHistory(organizationId?: string): Promise<{ target: Customer; sources: Customer[] }[]>;
   recalcCustomerStats(customerId: string): Promise<void>;
-  getCustomerStats(): Promise<{ totalCustomers: number; averageSpend: number; repeatRate: number }>;
-  getCustomerTrend(period: 'monthly' | 'yearly'): Promise<{ label: string; count: number }[]>;
+  getCustomerStats(organizationId?: string): Promise<{ totalCustomers: number; averageSpend: number; repeatRate: number }>;
+  getCustomerTrend(period: 'monthly' | 'yearly', organizationId?: string): Promise<{ label: string; count: number }[]>;
 
   // Users
   getAllUsers(): Promise<User[]>;
@@ -219,10 +220,10 @@ export interface IStorage {
   getTemplatesByType(templateType: string, organizationId?: string): Promise<EmailTemplate[]>;
 
   // Analytics
-  getPlatformComparison(dateFrom?: string, dateTo?: string): Promise<any[]>;
-  getRevenueTrend(dateFrom?: string, dateTo?: string, period?: string): Promise<any[]>;
-  getAnalyticsSummary(dateFrom?: string, dateTo?: string): Promise<any>;
-  getTopProducts(dateFrom?: string, dateTo?: string, limit?: number): Promise<any[]>;
+  getPlatformComparison(dateFrom?: string, dateTo?: string, organizationId?: string): Promise<any[]>;
+  getRevenueTrend(dateFrom?: string, dateTo?: string, period?: string, organizationId?: string): Promise<any[]>;
+  getAnalyticsSummary(dateFrom?: string, dateTo?: string, organizationId?: string): Promise<any>;
+  getTopProducts(dateFrom?: string, dateTo?: string, limit?: number, organizationId?: string): Promise<any[]>;
 
   // Inquiries
   getInquiries(filters?: { status?: string }): Promise<Inquiry[]>;
@@ -371,12 +372,18 @@ export interface IStorage {
 }
 
 export class DatabaseStorage implements IStorage {
+  private async getOrgStoreIds(organizationId: string): Promise<string[]> {
+    const orgStores = await db.select({ id: stores.id }).from(stores).where(eq(stores.organizationId, organizationId));
+    return orgStores.map(s => s.id);
+  }
+
   // Stores
-  async getStores(): Promise<StoreWithConnection[]> {
+  async getStores(organizationId?: string): Promise<StoreWithConnection[]> {
     const result = await db.query.stores.findMany({
       with: {
         connection: true,
       },
+      where: organizationId ? eq(stores.organizationId, organizationId) : undefined,
       orderBy: [desc(stores.createdAt)],
     });
     return result;
@@ -440,6 +447,7 @@ export class DatabaseStorage implements IStorage {
 
   // Orders
   async getOrders(filters?: { 
+    organizationId?: string;
     platform?: string; 
     search?: string;
     dateFrom?: string;
@@ -453,6 +461,12 @@ export class DatabaseStorage implements IStorage {
     const page = filters?.page || 1;
     const limit = filters?.limit || 50;
     const conditions: any[] = [];
+
+    if (filters?.organizationId) {
+      const storeIds = await this.getOrgStoreIds(filters.organizationId);
+      if (storeIds.length === 0) return { data: [], total: 0, page, limit };
+      conditions.push(inArray(orders.storeId, storeIds));
+    }
     
     if (filters?.platform && filters.platform !== "all") {
       conditions.push(eq(orders.platform, filters.platform));
@@ -564,7 +578,20 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Shipments
-  async getShipments(): Promise<(Shipment & { order: Order })[]> {
+  async getShipments(organizationId?: string): Promise<(Shipment & { order: Order })[]> {
+    if (organizationId) {
+      const storeIds = await this.getOrgStoreIds(organizationId);
+      if (storeIds.length === 0) return [];
+      const orgOrderIds = await db.select({ id: orders.id }).from(orders).where(inArray(orders.storeId, storeIds));
+      const orderIdList = orgOrderIds.map(o => o.id);
+      if (orderIdList.length === 0) return [];
+      const result = await db.query.shipments.findMany({
+        with: { order: true },
+        where: inArray(shipments.orderId, orderIdList),
+        orderBy: [desc(shipments.shippedAt)],
+      });
+      return result as (Shipment & { order: Order })[];
+    }
     const result = await db.query.shipments.findMany({
       with: {
         order: true,
@@ -592,11 +619,21 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Sync Logs
-  async getSyncLogs(filters?: { status?: string }): Promise<(SyncLog & { store?: Store })[]> {
+  async getSyncLogs(filters?: { status?: string; organizationId?: string }): Promise<(SyncLog & { store?: Store })[]> {
+    const conditions: any[] = [];
+    if (filters?.organizationId) {
+      const storeIds = await this.getOrgStoreIds(filters.organizationId);
+      if (storeIds.length === 0) return [];
+      conditions.push(inArray(syncLogs.storeId, storeIds));
+    }
+    if (filters?.status) {
+      conditions.push(eq(syncLogs.status, filters.status));
+    }
     const result = await db.query.syncLogs.findMany({
       with: {
         store: true,
       },
+      where: conditions.length > 0 ? and(...conditions) : undefined,
       orderBy: [desc(syncLogs.createdAt)],
       limit: 100,
     });
@@ -609,18 +646,40 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Dashboard
-  async getDashboardStats() {
+  async getDashboardStats(organizationId?: string) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
+    let storeIds: string[] | undefined;
+    if (organizationId) {
+      storeIds = await this.getOrgStoreIds(organizationId);
+      if (storeIds.length === 0) {
+        return {
+          totalOrders: 0,
+          pendingOrders: 0,
+          shippedOrders: 0,
+          todayOrders: 0,
+          totalRevenue: "0",
+          recentOrders: [],
+          stores: [],
+          recentLogs: [],
+        };
+      }
+    }
+
+    const orderFilter = storeIds ? inArray(orders.storeId, storeIds) : undefined;
+    const storeFilter = organizationId ? eq(stores.organizationId, organizationId) : undefined;
+    const syncLogFilter = storeIds ? inArray(syncLogs.storeId, storeIds) : undefined;
+
     const [allOrders, pendingCount, shippedCount, todayCount, storesList, recentLogsList] = await Promise.all([
-      db.select().from(orders),
-      db.select({ count: sql<number>`count(*)` }).from(orders).where(eq(orders.status, "pending")),
-      db.select({ count: sql<number>`count(*)` }).from(orders).where(eq(orders.status, "shipped")),
-      db.select({ count: sql<number>`count(*)` }).from(orders).where(gte(orders.orderDate, today)),
-      db.select().from(stores).orderBy(desc(stores.createdAt)),
+      db.select().from(orders).where(orderFilter),
+      db.select({ count: sql<number>`count(*)` }).from(orders).where(orderFilter ? and(eq(orders.status, "pending"), orderFilter) : eq(orders.status, "pending")),
+      db.select({ count: sql<number>`count(*)` }).from(orders).where(orderFilter ? and(eq(orders.status, "shipped"), orderFilter) : eq(orders.status, "shipped")),
+      db.select({ count: sql<number>`count(*)` }).from(orders).where(orderFilter ? and(gte(orders.orderDate, today), orderFilter) : gte(orders.orderDate, today)),
+      db.select().from(stores).where(storeFilter).orderBy(desc(stores.createdAt)),
       db.query.syncLogs.findMany({
         with: { store: true },
+        where: syncLogFilter,
         orderBy: [desc(syncLogs.createdAt)],
         limit: 5,
       }),
@@ -631,6 +690,7 @@ export class DatabaseStorage implements IStorage {
     }, 0);
 
     const recentOrders = await db.query.orders.findMany({
+      where: orderFilter,
       orderBy: [desc(orders.orderDate)],
       limit: 5,
     });
@@ -647,15 +707,30 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getDashboardChartData(): Promise<{ date: string; orders: number; revenue: number }[]> {
+  async getDashboardChartData(organizationId?: string): Promise<{ date: string; orders: number; revenue: number }[]> {
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
     thirtyDaysAgo.setHours(0, 0, 0, 0);
 
+    const conditions: any[] = [gte(orders.orderDate, thirtyDaysAgo)];
+    if (organizationId) {
+      const storeIds = await this.getOrgStoreIds(organizationId);
+      if (storeIds.length === 0) {
+        const emptyData: Record<string, { orders: number; revenue: number }> = {};
+        for (let i = 0; i < 30; i++) {
+          const date = new Date();
+          date.setDate(date.getDate() - (29 - i));
+          emptyData[date.toISOString().split("T")[0]] = { orders: 0, revenue: 0 };
+        }
+        return Object.entries(emptyData).map(([date, data]) => ({ date, orders: data.orders, revenue: data.revenue }));
+      }
+      conditions.push(inArray(orders.storeId, storeIds));
+    }
+
     const ordersData = await db
       .select()
       .from(orders)
-      .where(gte(orders.orderDate, thirtyDaysAgo))
+      .where(and(...conditions))
       .orderBy(orders.orderDate);
 
     const dailyData: Record<string, { orders: number; revenue: number }> = {};
@@ -789,10 +864,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Customers
-  async getCustomers(filters?: { search?: string; sortBy?: string; sortOrder?: string; status?: string; page?: number; limit?: number }): Promise<{ data: (Customer & { mergeStatus: string; mergedSourceCount: number })[]; total: number; page: number; limit: number }> {
+  async getCustomers(filters?: { organizationId?: string; search?: string; sortBy?: string; sortOrder?: string; status?: string; page?: number; limit?: number }): Promise<{ data: (Customer & { mergeStatus: string; mergedSourceCount: number })[]; total: number; page: number; limit: number }> {
     const page = filters?.page || 1;
     const limit = filters?.limit || 50;
     const conditions: any[] = [isNull(customers.mergedIntoId)];
+
+    if (filters?.organizationId) {
+      conditions.push(eq(customers.organizationId, filters.organizationId));
+    }
 
     if (filters?.search && filters.search.trim() !== "") {
       const searchTerm = `%${filters.search.toLowerCase()}%`;
@@ -954,6 +1033,7 @@ export class DatabaseStorage implements IStorage {
     postalCode?: string | null,
     city?: string | null,
     country?: string | null,
+    organizationId?: string,
   ): Promise<Customer> {
     const matchConditions: any[] = [];
 
@@ -1012,6 +1092,7 @@ export class DatabaseStorage implements IStorage {
       totalOrders: 0,
       totalSpent: "0",
       lastOrderDate: null,
+      organizationId: organizationId || null,
     });
   }
 
@@ -1052,7 +1133,8 @@ export class DatabaseStorage implements IStorage {
     });
   }
 
-  async getDuplicateCandidates(): Promise<{ customer: Customer; duplicates: Customer[] }[]> {
+  async getDuplicateCandidates(organizationId?: string): Promise<{ customer: Customer; duplicates: Customer[] }[]> {
+    const orgFilter = organizationId ? sql` AND a.organization_id = ${organizationId} AND b.organization_id = ${organizationId}` : sql``;
     const duplicatePairs = await db.execute(sql`
       SELECT DISTINCT
         LEAST(a.id, b.id) AS id_a,
@@ -1065,7 +1147,7 @@ export class DatabaseStorage implements IStorage {
         (a.email IS NOT NULL AND b.email IS NOT NULL AND LOWER(a.email) = LOWER(b.email))
         OR (a.phone IS NOT NULL AND b.phone IS NOT NULL AND REGEXP_REPLACE(a.phone, '[-\\s\\(\\)]', '', 'g') = REGEXP_REPLACE(b.phone, '[-\\s\\(\\)]', '', 'g'))
         OR (LENGTH(REGEXP_REPLACE(LOWER(a.canonical_name), '[\\s\u3000]', '', 'g')) > 1 AND REGEXP_REPLACE(LOWER(a.canonical_name), '[\\s\u3000]', '', 'g') = REGEXP_REPLACE(LOWER(b.canonical_name), '[\\s\u3000]', '', 'g'))
-      )
+      )${orgFilter}
     `);
 
     const pairs = duplicatePairs.rows as { id_a: string; id_b: string }[];
@@ -1119,11 +1201,15 @@ export class DatabaseStorage implements IStorage {
     return groups;
   }
 
-  async getMergedCustomerHistory(): Promise<{ target: Customer; sources: Customer[] }[]> {
+  async getMergedCustomerHistory(organizationId?: string): Promise<{ target: Customer; sources: Customer[] }[]> {
+    const conditions: any[] = [sql`${customers.mergedIntoId} IS NOT NULL`];
+    if (organizationId) {
+      conditions.push(eq(customers.organizationId, organizationId));
+    }
     const mergedSources = await db
       .select()
       .from(customers)
-      .where(sql`${customers.mergedIntoId} IS NOT NULL`)
+      .where(and(...conditions))
       .orderBy(desc(customers.updatedAt));
 
     if (mergedSources.length === 0) return [];
@@ -1176,29 +1262,34 @@ export class DatabaseStorage implements IStorage {
       .where(eq(customers.id, customerId));
   }
 
-  async getCustomerStats(): Promise<{ totalCustomers: number; averageSpend: number; repeatRate: number }> {
+  async getCustomerStats(organizationId?: string): Promise<{ totalCustomers: number; averageSpend: number; repeatRate: number }> {
+    const baseConditions: any[] = [isNull(customers.mergedIntoId)];
+    if (organizationId) {
+      baseConditions.push(eq(customers.organizationId, organizationId));
+    }
+
     const totalResult = await db
       .select({ count: sql<number>`count(*)` })
       .from(customers)
-      .where(isNull(customers.mergedIntoId));
+      .where(and(...baseConditions));
     const totalCustomers = Number(totalResult[0]?.count || 0);
 
     const avgResult = await db
       .select({ avg: sql<number>`COALESCE(AVG(${customers.totalSpent}::numeric), 0)` })
       .from(customers)
-      .where(and(isNull(customers.mergedIntoId), sql`${customers.totalOrders} > 0`));
+      .where(and(...baseConditions, sql`${customers.totalOrders} > 0`));
     const averageSpend = Number(avgResult[0]?.avg || 0);
 
     const withOrdersResult = await db
       .select({ count: sql<number>`count(*)` })
       .from(customers)
-      .where(and(isNull(customers.mergedIntoId), gte(customers.totalOrders, 1)));
+      .where(and(...baseConditions, gte(customers.totalOrders, 1)));
     const withOrders = Number(withOrdersResult[0]?.count || 0);
 
     const repeatResult = await db
       .select({ count: sql<number>`count(*)` })
       .from(customers)
-      .where(and(isNull(customers.mergedIntoId), gte(customers.totalOrders, 2)));
+      .where(and(...baseConditions, gte(customers.totalOrders, 2)));
     const repeatCount = Number(repeatResult[0]?.count || 0);
 
     const repeatRate = withOrders > 0 ? (repeatCount / withOrders) * 100 : 0;
@@ -1206,7 +1297,12 @@ export class DatabaseStorage implements IStorage {
     return { totalCustomers, averageSpend, repeatRate };
   }
 
-  async getCustomerTrend(period: 'monthly' | 'yearly'): Promise<{ label: string; count: number }[]> {
+  async getCustomerTrend(period: 'monthly' | 'yearly', organizationId?: string): Promise<{ label: string; count: number }[]> {
+    const baseConditions: any[] = [isNull(customers.mergedIntoId)];
+    if (organizationId) {
+      baseConditions.push(eq(customers.organizationId, organizationId));
+    }
+
     if (period === 'monthly') {
       const twelveMonthsAgo = new Date();
       twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - 12);
@@ -1218,7 +1314,7 @@ export class DatabaseStorage implements IStorage {
         })
         .from(customers)
         .where(and(
-          isNull(customers.mergedIntoId),
+          ...baseConditions,
           gte(customers.createdAt, twelveMonthsAgo),
         ))
         .groupBy(sql`TO_CHAR(${customers.createdAt}, 'YYYY/MM')`)
@@ -1232,7 +1328,7 @@ export class DatabaseStorage implements IStorage {
           count: sql<number>`count(*)`,
         })
         .from(customers)
-        .where(isNull(customers.mergedIntoId))
+        .where(and(...baseConditions))
         .groupBy(sql`TO_CHAR(${customers.createdAt}, 'YYYY')`)
         .orderBy(sql`TO_CHAR(${customers.createdAt}, 'YYYY')`);
 
@@ -1744,10 +1840,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Analytics
-  async getPlatformComparison(dateFrom?: string, dateTo?: string): Promise<any[]> {
+  async getPlatformComparison(dateFrom?: string, dateTo?: string, organizationId?: string): Promise<any[]> {
     const conditions: any[] = [];
     if (dateFrom) conditions.push(gte(orders.orderDate, new Date(dateFrom)));
     if (dateTo) conditions.push(lte(orders.orderDate, new Date(dateTo)));
+    if (organizationId) {
+      const storeIds = await this.getOrgStoreIds(organizationId);
+      if (storeIds.length === 0) return [];
+      conditions.push(inArray(orders.storeId, storeIds));
+    }
 
     const result = await db
       .select({
@@ -1763,10 +1864,15 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
-  async getRevenueTrend(dateFrom?: string, dateTo?: string, period?: string): Promise<any[]> {
+  async getRevenueTrend(dateFrom?: string, dateTo?: string, period?: string, organizationId?: string): Promise<any[]> {
     const conditions: any[] = [];
     if (dateFrom) conditions.push(gte(orders.orderDate, new Date(dateFrom)));
     if (dateTo) conditions.push(lte(orders.orderDate, new Date(dateTo)));
+    if (organizationId) {
+      const storeIds = await this.getOrgStoreIds(organizationId);
+      if (storeIds.length === 0) return [];
+      conditions.push(inArray(orders.storeId, storeIds));
+    }
 
     let dateFormat = "YYYY-MM-DD";
     if (period === "monthly") dateFormat = "YYYY-MM";
@@ -1786,10 +1892,15 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
-  async getAnalyticsSummary(dateFrom?: string, dateTo?: string): Promise<any> {
+  async getAnalyticsSummary(dateFrom?: string, dateTo?: string, organizationId?: string): Promise<any> {
     const conditions: any[] = [];
     if (dateFrom) conditions.push(gte(orders.orderDate, new Date(dateFrom)));
     if (dateTo) conditions.push(lte(orders.orderDate, new Date(dateTo)));
+    if (organizationId) {
+      const storeIds = await this.getOrgStoreIds(organizationId);
+      if (storeIds.length === 0) return { totalOrders: 0, totalRevenue: "0", avgOrderValue: "0", maxOrderValue: "0" };
+      conditions.push(inArray(orders.storeId, storeIds));
+    }
 
     const [summary] = await db
       .select({
@@ -1804,10 +1915,15 @@ export class DatabaseStorage implements IStorage {
     return summary;
   }
 
-  async getTopProducts(dateFrom?: string, dateTo?: string, limit?: number): Promise<any[]> {
+  async getTopProducts(dateFrom?: string, dateTo?: string, limit?: number, organizationId?: string): Promise<any[]> {
     const conditions: any[] = [];
     if (dateFrom) conditions.push(gte(orders.orderDate, new Date(dateFrom)));
     if (dateTo) conditions.push(lte(orders.orderDate, new Date(dateTo)));
+    if (organizationId) {
+      const storeIds = await this.getOrgStoreIds(organizationId);
+      if (storeIds.length === 0) return [];
+      conditions.push(inArray(orders.storeId, storeIds));
+    }
 
     const result = await db
       .select({

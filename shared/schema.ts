@@ -68,6 +68,7 @@ export const connections = pgTable("connections", {
 // 顧客マスタテーブル（名寄せ用）
 export const customers = pgTable("customers", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").references(() => organizations.id, { onDelete: "cascade" }),
   canonicalName: text("canonical_name").notNull(),
   email: text("email"),
   phone: text("phone"),

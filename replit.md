@@ -32,7 +32,8 @@ Communication language: Japanese preferred.
 - **Login Rate Limiting**: In-memory, 5 attempts max, 15-minute lockout per email.
 - **Password Reset**: Token-based with 24hr expiry, one-time use, transactional DB update.
 - **Graceful Shutdown**: SIGTERM/SIGINT handlers, uncaught exception logging.
-- **Known Limitation**: Multi-tenant data isolation (org-level filtering) not yet implemented in storage layer. Currently all authenticated users can access all data.
+- **Multi-Tenant Data Isolation**: All core storage methods filter by organizationId. Routes extract user's org via `getUserOrgId()` helper. Individual resource access includes ownership verification. Admin routes remain unscoped for system-wide management.
+- **Org Scoping Strategy**: Stores have direct `organizationId`. Orders/shipments/syncLogs scoped via store's org. Customers have direct `organizationId`. Analytics scoped via store chain.
 
 ### Data Storage
 - **Database**: PostgreSQL
