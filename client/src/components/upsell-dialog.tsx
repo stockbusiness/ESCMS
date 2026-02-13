@@ -9,7 +9,7 @@ import { useLocation } from "wouter";
 interface UpsellDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  triggerType: "csv_limit" | "sku_limit" | "mall_limit" | "history_limit" | "feature_lock";
+  triggerType: "csv_limit" | "csv_row_limit" | "sku_limit" | "mall_limit" | "history_limit" | "feature_lock";
   currentPlan?: PlanType;
   currentValue?: number;
   limitValue?: number;
@@ -19,7 +19,11 @@ interface UpsellDialogProps {
 const triggerMessages: Record<string, { title: string; description: string }> = {
   csv_limit: {
     title: "CSV出力の上限に達しました",
-    description: "無料プランでは月1回のCSV出力が可能です。無制限にCSV出力するにはアップグレードしてください。",
+    description: "無料プランでは月1回・最大1,000行のCSV出力が可能です。無制限にCSV出力するにはアップグレードしてください。",
+  },
+  csv_row_limit: {
+    title: "CSV行数が上限を超えています",
+    description: "無料プランではCSV出力は最大1,000行までです。すべてのデータを出力するにはアップグレードしてください。",
   },
   sku_limit: {
     title: "SKU登録数の上限に達しました",
@@ -31,7 +35,7 @@ const triggerMessages: Record<string, { title: string; description: string }> = 
   },
   history_limit: {
     title: "データ履歴の制限",
-    description: "無料プランでは過去90日分のデータのみ閲覧可能です。より長い履歴を確認するにはアップグレードしてください。",
+    description: "無料プランでは過去90日分（月次粒度のみ）のデータが閲覧可能です。日次推移や長期履歴を確認するにはアップグレードしてください。",
   },
   feature_lock: {
     title: "この機能はアップグレードが必要です",
@@ -42,24 +46,26 @@ const triggerMessages: Record<string, { title: string; description: string }> = 
 const planFeatures: Record<PlanType, string[]> = {
   free: [
     "モール横断売上表示",
-    "SKU統一管理（500件まで）",
-    "概算粗利表示",
-    "90日間のデータ履歴",
-    "月1回のCSV出力",
+    "SKU売上表示（利益情報なし）",
+    "概算粗利（固定率ベース）",
+    "90日間・月次粒度のデータ",
+    "月1回・最大1,000行のCSV出力",
   ],
   standard: [
-    "SKU無制限",
-    "モール接続無制限",
-    "詳細利益分解",
     "SKU別利益ランキング",
-    "1年間のデータ履歴",
+    "日次利益推移",
+    "広告費按分・在庫ロス按分",
+    "手数料自動計算",
+    "詳細フィルタリング",
+    "1年間・日次粒度の履歴",
     "CSV出力無制限",
     "自動化ルール",
   ],
   pro: [
     "スタンダードの全機能",
-    "AI予測",
-    "API連携",
+    "AI予測・需要予測",
+    "公開REST API連携",
+    "外部BIツール接続",
     "広告費自動連携",
     "在庫最適化提案",
     "無制限のデータ履歴",

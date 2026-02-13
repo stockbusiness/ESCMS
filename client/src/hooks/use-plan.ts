@@ -86,7 +86,7 @@ export function usePlan() {
     upgradePlan: upgradePlanMutation.mutateAsync,
     csvExportCheck: csvExportCheckMutation.mutateAsync,
     isUpgrading: upgradePlanMutation.isPending,
-    isFeatureAvailable: (feature: "detailedProfitAnalysis" | "apiAccess" | "automationRules" | "aiFeatures") => {
+    isFeatureAvailable: (feature: "detailedProfitAnalysis" | "skuProfitRanking" | "dailyProfitTrend" | "adCostAllocation" | "inventoryLossAllocation" | "autoFeeCalculation" | "apiAccess" | "automationRules" | "aiFeatures" | "autoReports" | "externalBiIntegration" | "adAutoLinking" | "inventoryOptimization") => {
       return limits[feature];
     },
     getUsagePercent: (type: "sku" | "mall" | "csv") => {

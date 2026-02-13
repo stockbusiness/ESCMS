@@ -17,7 +17,7 @@ Communication language: Japanese preferred.
 - **Plugin System**: Enables modular feature activation (e.g., EC integration, analytics) with a freemium model.
 - **EC Data OS Features**: Includes SKU mappings, customer identifiers, change history, order profit calculation, daily/product/customer LTV analytics, and advanced decision engines.
 - **Public API Infrastructure**: Versioned REST API (`/api/v1/*`) with API key authentication, permission scoping, and rate limiting.
-- **Freemium Plan System**: Three tiers (free/standard/pro) with usage tracking, backend limit enforcement, and upsell mechanisms.
+- **Freemium Plan System**: Three tiers (free/standard/pro) with strategy "Free=問題を見つける(可視化), Standard=原因を特定する(利益分析), Pro=自動で最適化する(AI/API)". Free tier restricted to visualization (cross-mall sales, rough gross margin at fixed rate, monthly granularity, 90-day history, CSV 1000 rows/month). Standard unlocks detailed profit analysis (SKU ranking, daily trends, ad cost allocation). Pro adds API access, AI predictions, auto reports, inventory optimization. Backend enforces CSV row limits, API plan restrictions, history granularity limits. Frontend has 5 upsell touchpoints with UpsellDialog component.
 
 ### Frontend
 - **Framework**: React with TypeScript

@@ -1302,7 +1302,15 @@ export async function registerRoutes(
         cancelled: "キャンセル",
       };
 
-      const rows = ordersData.map((order) => [
+      let exportOrders = ordersData;
+      if (orgId) {
+        const orgPlan = await getUserOrgPlan(req);
+        if (orgPlan && orgPlan.limits.csvRowLimit !== -1) {
+          exportOrders = ordersData.slice(0, orgPlan.limits.csvRowLimit);
+        }
+      }
+
+      const rows = exportOrders.map((order) => [
         order.id,
         order.externalOrderId,
         platformLabels[order.platform] || order.platform,
@@ -1361,7 +1369,15 @@ export async function registerRoutes(
         "備考",
       ];
 
-      const rows = customersData.map((c) => [
+      let exportCustomers = customersData;
+      if (orgId) {
+        const orgPlan = await getUserOrgPlan(req);
+        if (orgPlan && orgPlan.limits.csvRowLimit !== -1) {
+          exportCustomers = customersData.slice(0, orgPlan.limits.csvRowLimit);
+        }
+      }
+
+      const rows = exportCustomers.map((c) => [
         c.id,
         c.canonicalName,
         c.email || "",
@@ -2444,7 +2460,14 @@ export async function registerRoutes(
     try {
       const orgId = await getUserOrgId(req);
       const { dateFrom, dateTo, period } = req.query;
-      const result = await storage.getRevenueTrend(dateFrom as string, dateTo as string, period as string, orgId);
+      let effectivePeriod = period as string;
+      if (orgId) {
+        const orgPlan = await getUserOrgPlan(req);
+        if (orgPlan && orgPlan.limits.historyGranularity === "monthly" && effectivePeriod === "daily") {
+          effectivePeriod = "monthly";
+        }
+      }
+      const result = await storage.getRevenueTrend(dateFrom as string, dateTo as string, effectivePeriod, orgId);
       res.json(result);
     } catch (error) {
       console.error("Failed to get revenue trend:", error);

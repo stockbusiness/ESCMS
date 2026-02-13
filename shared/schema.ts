@@ -83,49 +83,94 @@ export const planTypes = ["free", "standard", "pro"] as const;
 export type PlanType = typeof planTypes[number];
 
 // プラン別制限定数
+// 戦略: 無料=可視化（問題提起）、有料=判断（利益分析・最適化）
 export const planLimits: Record<PlanType, {
   skuLimit: number;
   mallLimit: number;
   csvExportMonthly: number;
+  csvRowLimit: number;
   historyDays: number;
+  historyGranularity: "monthly" | "daily";
   savedReportsLimit: number;
   detailedProfitAnalysis: boolean;
+  skuProfitRanking: boolean;
+  dailyProfitTrend: boolean;
+  adCostAllocation: boolean;
+  inventoryLossAllocation: boolean;
+  autoFeeCalculation: boolean;
   apiAccess: boolean;
   automationRules: boolean;
   aiFeatures: boolean;
+  autoReports: boolean;
+  externalBiIntegration: boolean;
+  adAutoLinking: boolean;
+  inventoryOptimization: boolean;
 }> = {
   free: {
     skuLimit: 500,
     mallLimit: 2,
     csvExportMonthly: 1,
+    csvRowLimit: 1000,
     historyDays: 90,
+    historyGranularity: "monthly",
     savedReportsLimit: 3,
     detailedProfitAnalysis: false,
+    skuProfitRanking: false,
+    dailyProfitTrend: false,
+    adCostAllocation: false,
+    inventoryLossAllocation: false,
+    autoFeeCalculation: false,
     apiAccess: false,
     automationRules: false,
     aiFeatures: false,
+    autoReports: false,
+    externalBiIntegration: false,
+    adAutoLinking: false,
+    inventoryOptimization: false,
   },
   standard: {
     skuLimit: -1,
     mallLimit: -1,
     csvExportMonthly: -1,
+    csvRowLimit: -1,
     historyDays: 365,
+    historyGranularity: "daily",
     savedReportsLimit: -1,
     detailedProfitAnalysis: true,
+    skuProfitRanking: true,
+    dailyProfitTrend: true,
+    adCostAllocation: true,
+    inventoryLossAllocation: true,
+    autoFeeCalculation: true,
     apiAccess: false,
     automationRules: true,
     aiFeatures: false,
+    autoReports: false,
+    externalBiIntegration: false,
+    adAutoLinking: false,
+    inventoryOptimization: false,
   },
   pro: {
     skuLimit: -1,
     mallLimit: -1,
     csvExportMonthly: -1,
+    csvRowLimit: -1,
     historyDays: -1,
+    historyGranularity: "daily",
     savedReportsLimit: -1,
     detailedProfitAnalysis: true,
+    skuProfitRanking: true,
+    dailyProfitTrend: true,
+    adCostAllocation: true,
+    inventoryLossAllocation: true,
+    autoFeeCalculation: true,
     apiAccess: true,
     automationRules: true,
     aiFeatures: true,
+    autoReports: true,
+    externalBiIntegration: true,
+    adAutoLinking: true,
+    inventoryOptimization: true,
   },
 };
 
@@ -134,10 +179,11 @@ export const planDisplayInfo: Record<PlanType, {
   name: string;
   price: string;
   description: string;
+  tagline: string;
 }> = {
-  free: { name: "フリー", price: "¥0", description: "基本的なEC運営管理機能" },
-  standard: { name: "スタンダード", price: "¥9,800/月", description: "本格的な利益分析と自動化" },
-  pro: { name: "プロ", price: "¥29,800/月", description: "AI予測・API連携・完全自動化" },
+  free: { name: "フリー", price: "¥0", description: "モール横断の売上可視化・概算粗利表示", tagline: "問題を見つける" },
+  standard: { name: "スタンダード", price: "¥9,800/月", description: "SKU別利益分析・日次推移・広告費按分で意思決定を支援", tagline: "原因を特定する" },
+  pro: { name: "プロ", price: "¥29,800/月", description: "AI予測・API連携・自動レポート・在庫最適化で完全自動化", tagline: "自動で最適化する" },
 };
 
 // 組織（クライアント）テーブル

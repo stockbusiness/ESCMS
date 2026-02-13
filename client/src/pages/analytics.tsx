@@ -7,11 +7,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
-import { TrendingUp, ShoppingCart, DollarSign, Package, Download, BarChart3, Wallet, Trophy, Users } from "lucide-react";
+import { TrendingUp, ShoppingCart, DollarSign, Package, Download, BarChart3, Wallet, Trophy, Users, Lock, Crown } from "lucide-react";
 import { ManualHelpButton } from "@/components/manual-help-button";
 import { usePlan } from "@/hooks/use-plan";
 import { UpsellDialog } from "@/components/upsell-dialog";
-import { Lock } from "lucide-react";
 
 interface PlatformData {
   platform: string;
@@ -146,8 +145,18 @@ export default function Analytics() {
   const [dateTo, setDateTo] = useState("");
   const [period, setPeriod] = useState("daily");
   const [showUpsell, setShowUpsell] = useState(false);
-  const { isFree, isFeatureAvailable, recordUpsell, planType } = usePlan();
+  const [upsellTrigger, setUpsellTrigger] = useState<{ type: string; feature: string }>({ type: "feature_lock", feature: "詳細利益分析" });
+  const { isFree, isFeatureAvailable, recordUpsell, planType, limits } = usePlan();
   const profitLocked = !isFeatureAvailable("detailedProfitAnalysis");
+  const skuRankingLocked = !isFeatureAvailable("skuProfitRanking");
+  const dailyTrendLocked = !isFeatureAvailable("dailyProfitTrend");
+  const granularityMonthlyOnly = limits.historyGranularity === "monthly";
+
+  const openUpsell = (feature: string, detail: string) => {
+    setUpsellTrigger({ type: "feature_lock", feature });
+    setShowUpsell(true);
+    recordUpsell({ triggerType: "feature_lock", triggerDetail: detail });
+  };
 
   const queryParams = new URLSearchParams();
   if (dateFrom) queryParams.set("dateFrom", dateFrom);
@@ -270,7 +279,18 @@ export default function Analytics() {
               <Input
                 type="date"
                 value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (isFree && val) {
+                    const minDate = new Date();
+                    minDate.setDate(minDate.getDate() - limits.historyDays);
+                    if (new Date(val) < minDate) {
+                      openUpsell("90日以前のデータ", "historyLimit");
+                      return;
+                    }
+                  }
+                  setDateFrom(val);
+                }}
                 data-testid="input-date-from"
               />
             </div>
@@ -285,12 +305,26 @@ export default function Analytics() {
             </div>
             <div className="flex flex-col gap-1">
               <label className="text-sm text-muted-foreground">集計期間</label>
-              <Select value={period} onValueChange={setPeriod}>
+              <Select
+                value={granularityMonthlyOnly && period === "daily" ? "monthly" : period}
+                onValueChange={(val) => {
+                  if (granularityMonthlyOnly && val === "daily") {
+                    openUpsell("日次推移", "dailyProfitTrend");
+                    return;
+                  }
+                  setPeriod(val);
+                }}
+              >
                 <SelectTrigger data-testid="select-period" className="w-[140px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="daily">日別</SelectItem>
+                  <SelectItem value="daily" data-testid="select-period-daily">
+                    <span className="flex items-center gap-1">
+                      日別
+                      {granularityMonthlyOnly && <Lock className="h-3 w-3 text-muted-foreground" />}
+                    </span>
+                  </SelectItem>
                   <SelectItem value="monthly">月別</SelectItem>
                   <SelectItem value="yearly">年別</SelectItem>
                 </SelectContent>
@@ -565,25 +599,41 @@ export default function Analytics() {
           <CardContent className="py-4">
             <div className="flex items-center justify-between gap-4 flex-wrap">
               <div className="flex items-center gap-3">
-                <Lock className="h-5 w-5 text-amber-500 shrink-0" />
+                <Crown className="h-5 w-5 text-amber-500 shrink-0" />
                 <div>
-                  <p className="font-medium text-sm">詳細利益分析はアップグレードが必要です</p>
+                  <p className="font-medium text-sm">詳細利益分析で売上改善の「原因」を特定</p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    プラットフォーム別利益分解・SKU別利益ランキング・顧客LTVなどの詳細分析機能をご利用いただけます
+                    SKU別利益ランキング・日次利益推移・広告費按分・在庫ロス按分など、意思決定に必要な分析機能をご利用いただけます
                   </p>
                 </div>
               </div>
               <Button
                 size="sm"
-                onClick={() => {
-                  setShowUpsell(true);
-                  recordUpsell({ triggerType: "feature_lock", triggerDetail: "detailedProfitAnalysis" });
-                }}
+                onClick={() => openUpsell("詳細利益分析", "detailedProfitAnalysis")}
                 data-testid="button-upgrade-analytics"
               >
                 アップグレード
               </Button>
             </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {isFree && !profitLocked && (
+        <Card data-testid="card-rough-margin">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Wallet className="h-4 w-4" />
+              概算粗利（固定率ベース）
+              <span className="text-xs text-muted-foreground font-normal ml-2">
+                ※ 詳細な利益分解はスタンダードプラン以上で利用可能
+              </span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-muted-foreground">
+              概算粗利率は売上の約30%として試算しています。正確な利益分析にはスタンダードプランへのアップグレードが必要です。
+            </p>
           </CardContent>
         </Card>
       )}
@@ -597,10 +647,15 @@ export default function Analytics() {
         </CardHeader>
         <CardContent className="space-y-6 relative">
           {profitLocked && (
-            <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-sm rounded-md" data-testid="overlay-profit-locked">
+            <div
+              className="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-sm rounded-md cursor-pointer"
+              onClick={() => openUpsell("詳細利益分析", "detailedProfitAnalysis")}
+              data-testid="overlay-profit-locked"
+            >
               <div className="text-center">
                 <Lock className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-                <p className="text-sm font-medium">有料プランで利用可能</p>
+                <p className="text-sm font-medium">スタンダードプランで利用可能</p>
+                <p className="text-xs text-muted-foreground mt-1">クリックして詳細を確認</p>
               </div>
             </div>
           )}
@@ -703,14 +758,22 @@ export default function Analytics() {
           <CardTitle className="flex items-center gap-2">
             <Trophy className="h-4 w-4" />
             商品別利益ランキング
+            {skuRankingLocked && (
+              <Lock className="h-3.5 w-3.5 text-muted-foreground" />
+            )}
           </CardTitle>
         </CardHeader>
         <CardContent className="relative">
-          {profitLocked && (
-            <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-sm rounded-md">
+          {skuRankingLocked && (
+            <div
+              className="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-sm rounded-md cursor-pointer"
+              onClick={() => openUpsell("SKU別利益ランキング", "skuProfitRanking")}
+              data-testid="overlay-sku-ranking-locked"
+            >
               <div className="text-center">
                 <Lock className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-                <p className="text-sm font-medium">有料プランで利用可能</p>
+                <p className="text-sm font-medium">スタンダードプランで利用可能</p>
+                <p className="text-xs text-muted-foreground mt-1">クリックして詳細を確認</p>
               </div>
             </div>
           )}
@@ -757,14 +820,22 @@ export default function Analytics() {
           <CardTitle className="flex items-center gap-2">
             <Users className="h-4 w-4" />
             顧客LTVランキング
+            {profitLocked && (
+              <Lock className="h-3.5 w-3.5 text-muted-foreground" />
+            )}
           </CardTitle>
         </CardHeader>
         <CardContent className="relative">
           {profitLocked && (
-            <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-sm rounded-md">
+            <div
+              className="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-sm rounded-md cursor-pointer"
+              onClick={() => openUpsell("顧客LTV分析", "detailedProfitAnalysis")}
+              data-testid="overlay-customer-ltv-locked"
+            >
               <div className="text-center">
                 <Lock className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-                <p className="text-sm font-medium">有料プランで利用可能</p>
+                <p className="text-sm font-medium">スタンダードプランで利用可能</p>
+                <p className="text-xs text-muted-foreground mt-1">クリックして詳細を確認</p>
               </div>
             </div>
           )}
@@ -813,7 +884,7 @@ export default function Analytics() {
         onOpenChange={setShowUpsell}
         triggerType="feature_lock"
         currentPlan={planType}
-        featureName="詳細利益分析"
+        featureName={upsellTrigger.feature}
       />
     </div>
   );

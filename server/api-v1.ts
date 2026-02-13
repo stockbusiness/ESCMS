@@ -2,6 +2,7 @@ import { Router, type Request, type Response, type NextFunction } from "express"
 import crypto from "crypto";
 import { storage } from "./storage";
 import type { ApiKey } from "@shared/schema";
+import { planLimits } from "@shared/schema";
 
 declare global {
   namespace Express {
@@ -63,6 +64,19 @@ async function apiKeyAuth(req: Request, res: Response, next: NextFunction) {
         perDay: { limit: apiKey.rateLimitPerDay, used: rateCheck.dayCount },
       },
     });
+  }
+
+  const org = await storage.getOrganization(apiKey.organizationId);
+  if (org) {
+    const orgPlanType = (org.planType as "free" | "standard" | "pro") || "free";
+    const limits = planLimits[orgPlanType];
+    if (!limits.apiAccess) {
+      return res.status(403).json({
+        error: "plan_restricted",
+        message: "API access requires a Pro plan. Please upgrade your plan to use the public API.",
+        requiredPlan: "pro",
+      });
+    }
   }
 
   req.apiKey = apiKey;

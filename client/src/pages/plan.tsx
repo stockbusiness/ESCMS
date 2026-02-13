@@ -21,13 +21,19 @@ type PlanFeatureItem = {
 const planFeatureList: PlanFeatureItem[] = [
   { key: "skuLimit", label: "SKU管理数", type: "number" },
   { key: "mallLimit", label: "モール接続数", type: "number" },
-  { key: "csvExportMonthly", label: "CSV出力", type: "number" },
+  { key: "csvExportMonthly", label: "CSV出力（月間回数）", type: "number" },
+  { key: "csvRowLimit", label: "CSV行数上限", type: "number" },
   { key: "historyDays", label: "データ履歴", type: "number" },
-  { key: "savedReportsLimit", label: "保存レポート", type: "number" },
   { key: "detailedProfitAnalysis", label: "詳細利益分析", type: "boolean" },
+  { key: "skuProfitRanking", label: "SKU別利益ランキング", type: "boolean" },
+  { key: "dailyProfitTrend", label: "日次利益推移", type: "boolean" },
+  { key: "adCostAllocation", label: "広告費按分", type: "boolean" },
+  { key: "autoFeeCalculation", label: "手数料自動計算", type: "boolean" },
   { key: "automationRules", label: "自動化ルール", type: "boolean" },
-  { key: "apiAccess", label: "API連携", type: "boolean" },
-  { key: "aiFeatures", label: "AI機能", type: "boolean" },
+  { key: "apiAccess", label: "公開API連携", type: "boolean" },
+  { key: "aiFeatures", label: "AI予測", type: "boolean" },
+  { key: "autoReports", label: "自動レポート", type: "boolean" },
+  { key: "inventoryOptimization", label: "在庫最適化", type: "boolean" },
 ];
 
 function formatFeatureValue(feature: PlanFeatureItem, value: number | boolean): string {
@@ -38,6 +44,7 @@ function formatFeatureValue(feature: PlanFeatureItem, value: number | boolean): 
   if (numVal === -1) return "無制限";
   if (feature.key === "mallLimit") return `${numVal}モール`;
   if (feature.key === "csvExportMonthly") return `月${numVal}回`;
+  if (feature.key === "csvRowLimit") return `${numVal}行`;
   if (feature.key === "historyDays") return `${numVal}日`;
   return `${numVal}件`;
 }
@@ -150,6 +157,7 @@ export default function Plan() {
                     )}
                   </CardTitle>
                   <div className="text-2xl font-bold">{info.price}</div>
+                  <p className="text-xs font-medium text-primary mt-1">{info.tagline}</p>
                   <p className="text-sm text-muted-foreground">{info.description}</p>
                 </CardHeader>
                 <CardContent className="space-y-3">
