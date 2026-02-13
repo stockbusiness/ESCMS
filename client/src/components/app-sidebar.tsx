@@ -72,6 +72,7 @@ const settingsMenuItems: { title: string; url: string; icon: any; pluginId: stri
   { title: "APIキー管理", url: "/api-keys", icon: Key, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "APIドキュメント", url: "/api-docs", icon: BookOpen, pluginId: null, adminOnly: false, staffPageKey: "api_docs" },
   { title: "判断エンジン設定", url: "/engine-config", icon: Settings2, pluginId: null, adminOnly: true, staffPageKey: null },
+  { title: "プラン管理", url: "/plan", icon: CreditCard, pluginId: null, adminOnly: false, staffPageKey: "settings" },
   { title: "アカウント設定", url: "/settings", icon: Settings, pluginId: null, adminOnly: false, staffPageKey: "settings" },
 ];
 

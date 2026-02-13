@@ -9,6 +9,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
 import { TrendingUp, ShoppingCart, DollarSign, Package, Download, BarChart3, Wallet, Trophy, Users } from "lucide-react";
 import { ManualHelpButton } from "@/components/manual-help-button";
+import { usePlan } from "@/hooks/use-plan";
+import { UpsellDialog } from "@/components/upsell-dialog";
+import { Lock } from "lucide-react";
 
 interface PlatformData {
   platform: string;
@@ -142,6 +145,9 @@ export default function Analytics() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [period, setPeriod] = useState("daily");
+  const [showUpsell, setShowUpsell] = useState(false);
+  const { isFree, isFeatureAvailable, recordUpsell, planType } = usePlan();
+  const profitLocked = !isFeatureAvailable("detailedProfitAnalysis");
 
   const queryParams = new URLSearchParams();
   if (dateFrom) queryParams.set("dateFrom", dateFrom);
@@ -554,6 +560,34 @@ export default function Analytics() {
         </CardContent>
       </Card>
 
+      {profitLocked && (
+        <Card className="border-amber-500/50 bg-amber-50/50 dark:bg-amber-950/20" data-testid="banner-plan-upgrade">
+          <CardContent className="py-4">
+            <div className="flex items-center justify-between gap-4 flex-wrap">
+              <div className="flex items-center gap-3">
+                <Lock className="h-5 w-5 text-amber-500 shrink-0" />
+                <div>
+                  <p className="font-medium text-sm">詳細利益分析はアップグレードが必要です</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    プラットフォーム別利益分解・SKU別利益ランキング・顧客LTVなどの詳細分析機能をご利用いただけます
+                  </p>
+                </div>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setShowUpsell(true);
+                  recordUpsell({ triggerType: "feature_lock", triggerDetail: "detailedProfitAnalysis" });
+                }}
+                data-testid="button-upgrade-analytics"
+              >
+                アップグレード
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -561,10 +595,18 @@ export default function Analytics() {
             利益分析
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-6">
+        <CardContent className="space-y-6 relative">
+          {profitLocked && (
+            <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-sm rounded-md" data-testid="overlay-profit-locked">
+              <div className="text-center">
+                <Lock className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
+                <p className="text-sm font-medium">有料プランで利用可能</p>
+              </div>
+            </div>
+          )}
           {isProfitLoading ? (
             <Skeleton className="h-[300px] w-full" />
-          ) : profitData ? (
+          ) : profitData?.summary ? (
             <>
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                 <Card>
@@ -663,7 +705,15 @@ export default function Analytics() {
             商品別利益ランキング
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="relative">
+          {profitLocked && (
+            <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-sm rounded-md">
+              <div className="text-center">
+                <Lock className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
+                <p className="text-sm font-medium">有料プランで利用可能</p>
+              </div>
+            </div>
+          )}
           {isProductProfitLoading ? (
             <Skeleton className="h-[300px] w-full" />
           ) : productProfitRanking && productProfitRanking.length > 0 ? (
@@ -709,7 +759,15 @@ export default function Analytics() {
             顧客LTVランキング
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="relative">
+          {profitLocked && (
+            <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-sm rounded-md">
+              <div className="text-center">
+                <Lock className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
+                <p className="text-sm font-medium">有料プランで利用可能</p>
+              </div>
+            </div>
+          )}
           {isCustomerLtvLoading ? (
             <Skeleton className="h-[300px] w-full" />
           ) : customerLtv && customerLtv.length > 0 ? (
@@ -749,6 +807,14 @@ export default function Analytics() {
           )}
         </CardContent>
       </Card>
+
+      <UpsellDialog
+        open={showUpsell}
+        onOpenChange={setShowUpsell}
+        triggerType="feature_lock"
+        currentPlan={planType}
+        featureName="詳細利益分析"
+      />
     </div>
   );
 }

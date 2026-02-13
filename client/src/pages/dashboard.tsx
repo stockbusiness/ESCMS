@@ -8,6 +8,9 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
 import type { Order, Store, SyncLog } from "@shared/schema";
+import { usePlan } from "@/hooks/use-plan";
+import { Badge } from "@/components/ui/badge";
+import { Crown } from "lucide-react";
 
 interface DashboardStats {
   totalOrders: number;
@@ -27,6 +30,7 @@ interface ChartDataPoint {
 }
 
 export default function Dashboard() {
+  const { planType, isFree, displayInfo } = usePlan();
   const { data: stats, isLoading } = useQuery<DashboardStats>({
     queryKey: ["/api/dashboard/stats"],
   });
@@ -55,9 +59,24 @@ export default function Dashboard() {
 
   return (
     <div className="p-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">ダッシュボード</h1>
-        <p className="text-muted-foreground">受注状況の概要を確認できます</p>
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-2xl font-semibold">ダッシュボード</h1>
+          <p className="text-muted-foreground">受注状況の概要を確認できます</p>
+        </div>
+        <div className="flex items-center gap-2" data-testid="badge-plan-indicator">
+          <Badge variant={isFree ? "secondary" : "default"}>
+            <Crown className="h-3 w-3 mr-1" />
+            {displayInfo.name}
+          </Badge>
+          {isFree && (
+            <Link href="/plan">
+              <Button variant="ghost" size="sm" data-testid="link-upgrade-plan">
+                アップグレード
+              </Button>
+            </Link>
+          )}
+        </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

@@ -78,11 +78,75 @@ export const staffPageToUrl: Record<StaffPageKey, string> = {
   settings: "/settings",
 };
 
+// プランタイプ
+export const planTypes = ["free", "standard", "pro"] as const;
+export type PlanType = typeof planTypes[number];
+
+// プラン別制限定数
+export const planLimits: Record<PlanType, {
+  skuLimit: number;
+  mallLimit: number;
+  csvExportMonthly: number;
+  historyDays: number;
+  savedReportsLimit: number;
+  detailedProfitAnalysis: boolean;
+  apiAccess: boolean;
+  automationRules: boolean;
+  aiFeatures: boolean;
+}> = {
+  free: {
+    skuLimit: 500,
+    mallLimit: 2,
+    csvExportMonthly: 1,
+    historyDays: 90,
+    savedReportsLimit: 3,
+    detailedProfitAnalysis: false,
+    apiAccess: false,
+    automationRules: false,
+    aiFeatures: false,
+  },
+  standard: {
+    skuLimit: -1,
+    mallLimit: -1,
+    csvExportMonthly: -1,
+    historyDays: 365,
+    savedReportsLimit: -1,
+    detailedProfitAnalysis: true,
+    apiAccess: false,
+    automationRules: true,
+    aiFeatures: false,
+  },
+  pro: {
+    skuLimit: -1,
+    mallLimit: -1,
+    csvExportMonthly: -1,
+    historyDays: -1,
+    savedReportsLimit: -1,
+    detailedProfitAnalysis: true,
+    apiAccess: true,
+    automationRules: true,
+    aiFeatures: true,
+  },
+};
+
+// プラン表示情報
+export const planDisplayInfo: Record<PlanType, {
+  name: string;
+  price: string;
+  description: string;
+}> = {
+  free: { name: "フリー", price: "¥0", description: "基本的なEC運営管理機能" },
+  standard: { name: "スタンダード", price: "¥9,800/月", description: "本格的な利益分析と自動化" },
+  pro: { name: "プロ", price: "¥29,800/月", description: "AI予測・API連携・完全自動化" },
+};
+
 // 組織（クライアント）テーブル
 export const organizations = pgTable("organizations", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
   description: text("description"),
+  planType: text("plan_type").notNull().$type<PlanType>().default("free"),
+  planStartedAt: timestamp("plan_started_at").defaultNow(),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -552,6 +616,37 @@ export const customerIdentifiersRelations = relations(customerIdentifiers, ({ on
     references: [customers.id],
   }),
 }));
+
+// 利用量カウンターテーブル
+export const usageCounters = pgTable("usage_counters", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  currentSkuCount: integer("current_sku_count").notNull().default(0),
+  currentMallCount: integer("current_mall_count").notNull().default(0),
+  csvExportCount: integer("csv_export_count").notNull().default(0),
+  csvExportResetAt: timestamp("csv_export_reset_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// 課金イベントテーブル（アップセルトリガー記録）
+export const billingEvents = pgTable("billing_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  triggerType: text("trigger_type").notNull().$type<"csv_limit" | "sku_limit" | "mall_limit" | "history_limit" | "feature_lock" | "plan_upgrade" | "plan_downgrade">(),
+  triggerDetail: text("trigger_detail"),
+  convertedFlag: boolean("converted_flag").notNull().default(false),
+  triggeredAt: timestamp("triggered_at").notNull().defaultNow(),
+});
+
+// Insert Schemas for plan management
+export const insertUsageCounterSchema = createInsertSchema(usageCounters).omit({ id: true, updatedAt: true });
+export const insertBillingEventSchema = createInsertSchema(billingEvents).omit({ id: true, triggeredAt: true });
+
+// Types for plan management
+export type UsageCounter = typeof usageCounters.$inferSelect;
+export type InsertUsageCounter = z.infer<typeof insertUsageCounterSchema>;
+export type BillingEvent = typeof billingEvents.$inferSelect;
+export type InsertBillingEvent = z.infer<typeof insertBillingEventSchema>;
 
 // Insert Schemas
 export const insertCustomerSchema = createInsertSchema(customers).omit({ id: true, createdAt: true, updatedAt: true });

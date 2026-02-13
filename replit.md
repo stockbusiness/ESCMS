@@ -53,6 +53,7 @@ Communication language: Japanese preferred.
 - **EC Data OS Features**: SKU mappings, customer identifiers, change history, order profit calculation, daily/product/customer LTV analytics.
 - **Public API Infrastructure**: Versioned REST API (`/api/v1/*`) with API key authentication, permission scoping, and rate limiting.
 - **Dual Decision Engine**: v1 (rule-based alerts) coexists with v2.2 (statistical anomaly detection INSIGHTs).
+- **Freemium Plan System**: Three tiers (free/standard/pro) with usage tracking, backend limit enforcement, and upsell dialogs.
 
 ### Core Feature Specifications
 - **Inventory Management**: Product CRUD, stock tracking per store, low-stock alerts.
@@ -81,6 +82,8 @@ Communication language: Japanese preferred.
 - **Webhook Subscriptions**: Org-scoped webhook endpoints with event filtering and HMAC secrets.
 - **Webhook Deliveries**: Delivery attempt logs with status, response codes, retry tracking.
 - **Dependency Metrics**: Periodic mall/SKU/customer/profit concentration metrics with HHI.
+- **Usage Counters**: Per-org SKU/mall/CSV usage tracking with recalculation support.
+- **Billing Events**: Upsell interaction logging for conversion analytics.
 - **Alerts**: Decision engine v1 alerts with severity, status lifecycle (active→acknowledged→resolved), and priority scoring.
 - **Daily Inventory Data** (v2.2): Daily sales quantity and in-stock status per product/store for statistical analysis.
 - **MAD Cache** (v2.2): Pre-computed MAD (Median Absolute Deviation) values per product/store with population window and eps flag.
@@ -106,6 +109,7 @@ Communication language: Japanese preferred.
 - **Dependency Analysis**: `/api/dependency-analysis`, `/api/dependency-analysis/history`, `/api/dependency-analysis/calculate`
 - **INSIGHT (v2.2)**: `/api/insights` (GET list, POST create), `/api/insights/stats`, `/api/insights/:id/status` (PATCH), `/api/insights/:id/suppress` (POST), `/api/insights/run-detection` (POST), `/api/insights/collect-data` (POST)
 - **Engine Config (v2.2)**: `/api/engine-config` (GET all params+meta), `/api/engine-config/:key` (PUT update param)
+- **Plan Management**: `/api/plan` (GET plan+limits+usage), `/api/plan/upgrade` (POST change plan), `/api/plan/upsell` (POST record upsell event), `/api/plan/usage` (GET usage counters)
 - **Public v1**: `/api/v1/alerts`, `/api/v1/alerts/stats`, `/api/v1/inventory/snapshots`, `/api/v1/inventory/stockouts`, `/api/v1/dependency-analysis`
 
 ### UI Pages
@@ -122,6 +126,7 @@ Communication language: Japanese preferred.
 - `/products` - Product & inventory management (plugin)
 - `/sku-mappings` - Cross-platform SKU mapping
 - `/members` - Org member management (org_admin only): member list, role changes, member removal
+- `/plan` - Plan management: current plan display, usage meters, plan comparison grid, upgrade/downgrade
 - `/plugin-settings` - Plugin activation/subscription management
 - `/automation-rules` - No-code automation rule builder (plugin)
 - `/email-templates` - Bilingual email template management (plugin)

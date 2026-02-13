@@ -1,7 +1,7 @@
 import express, { type Express, type Request, type Response, type NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertStoreSchema, insertShipmentSchema, insertOrganizationSchema, insertPluginSchema, insertProductSchema, insertAutomationRuleSchema, insertEmailTemplateSchema, insertInquirySchema, insertSkuMappingSchema, insertCustomerIdentifierSchema } from "@shared/schema";
+import { insertStoreSchema, insertShipmentSchema, insertOrganizationSchema, insertPluginSchema, insertProductSchema, insertAutomationRuleSchema, insertEmailTemplateSchema, insertInquirySchema, insertSkuMappingSchema, insertCustomerIdentifierSchema, planLimits, planDisplayInfo, type PlanType } from "@shared/schema";
 import { z } from "zod";
 import { encryptToken, decryptToken } from "./encryption";
 import { createAmazonClient, AmazonSpApiError } from "./services/amazon-sp-api";
@@ -60,6 +60,15 @@ export async function registerRoutes(
     const memberships = await storage.getMembershipsByUser(user.id);
     if (memberships.length === 0) return undefined;
     return { orgId: memberships[0].organizationId, role: memberships[0].role, allowedPages: (memberships[0] as any).allowedPages || null };
+  }
+
+  async function getUserOrgPlan(req: Request): Promise<{ planType: PlanType; limits: typeof planLimits['free'] } | null> {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return null;
+    const org = await storage.getOrganization(orgId);
+    if (!org) return null;
+    const pt = (org.planType || "free") as PlanType;
+    return { planType: pt, limits: planLimits[pt] };
   }
 
   const requireOrgAdmin = async (req: Request, res: Response, next: NextFunction) => {
@@ -313,12 +322,20 @@ export async function registerRoutes(
       if (!orgId) {
         return res.status(403).json({ error: "組織に所属していません" });
       }
+      const planInfo = await getUserOrgPlan(req);
+      if (planInfo) {
+        const usage = await storage.recalculateUsageCounts(orgId);
+        if (planInfo.limits.mallLimit !== -1 && usage.currentMallCount >= planInfo.limits.mallLimit) {
+          return res.status(403).json({ error: "モール接続数の上限に達しました。プランをアップグレードしてください。", limitReached: true, limitType: "mall" });
+        }
+      }
       const parsed = insertStoreSchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ error: "入力データが不正です", details: parsed.error.errors });
       }
       parsed.data.organizationId = orgId;
       const store = await storage.createStore(parsed.data);
+      await storage.incrementMallCount(orgId);
       
       // Create empty connection record - user needs to configure credentials
       await storage.upsertConnection({
@@ -1211,6 +1228,30 @@ export async function registerRoutes(
   app.get("/api/export/orders", async (req, res) => {
     try {
       const orgId = await getUserOrgId(req);
+
+      if (orgId) {
+        const orgPlan = await getUserOrgPlan(req);
+        if (orgPlan) {
+          const csvLimit = orgPlan.limits.csvExportMonthly;
+          if (csvLimit !== -1) {
+            let usage = await storage.getUsageCounters(orgId);
+            if (!usage) {
+              usage = await storage.initializeUsageCounters(orgId);
+            }
+            if (usage.csvExportCount >= csvLimit) {
+              return res.status(403).json({
+                error: "CSVエクスポートの月間上限に達しました。プランをアップグレードしてください。",
+                limitReached: true,
+                current: usage.csvExportCount,
+                limit: csvLimit,
+                planType: orgPlan.planType,
+              });
+            }
+            await storage.incrementCsvExportCount(orgId);
+          }
+        }
+      }
+
       const { platform, search, dateFrom, dateTo, minAmount, maxAmount, status } = req.query;
       const ordersResult = await storage.getOrders({
         platform: platform as string,
@@ -2052,9 +2093,17 @@ export async function registerRoutes(
       if (!orgId) {
         return res.status(403).json({ error: "組織に所属していません" });
       }
+      const planInfo = await getUserOrgPlan(req);
+      if (planInfo) {
+        const usage = await storage.recalculateUsageCounts(orgId);
+        if (planInfo.limits.skuLimit !== -1 && usage.currentSkuCount >= planInfo.limits.skuLimit) {
+          return res.status(403).json({ error: "SKU登録数の上限に達しました。プランをアップグレードしてください。", limitReached: true, limitType: "sku" });
+        }
+      }
       const validated = insertProductSchema.parse(req.body);
       (validated as any).organizationId = orgId;
       const product = await storage.createProduct(validated);
+      await storage.incrementSkuCount(orgId);
       res.status(201).json(product);
     } catch (error) {
       console.error("Failed to create product:", error);
@@ -3636,6 +3685,186 @@ export async function registerRoutes(
       res.json(purchases);
     } catch (error) {
       res.status(500).json({ error: "購入履歴の取得に失敗しました" });
+    }
+  });
+
+  // ============================================
+  // Plan & Usage Management
+  // ============================================
+
+  app.get("/api/plan", async (req, res) => {
+    try {
+      const orgId = await getUserOrgId(req);
+      if (!orgId) {
+        return res.status(403).json({ error: "組織に所属していません" });
+      }
+      const orgPlan = await getUserOrgPlan(req);
+      if (!orgPlan) {
+        return res.status(403).json({ error: "組織情報が見つかりません" });
+      }
+      let usage = await storage.getUsageCounters(orgId);
+      if (!usage) {
+        usage = await storage.initializeUsageCounters(orgId);
+      }
+      res.json({
+        planType: orgPlan.planType,
+        limits: orgPlan.limits,
+        usage,
+        displayInfo: planDisplayInfo[orgPlan.planType],
+      });
+    } catch (error) {
+      console.error("Failed to get plan info:", error);
+      res.status(500).json({ error: "プラン情報の取得に失敗しました" });
+    }
+  });
+
+  app.get("/api/plan/usage", async (req, res) => {
+    try {
+      const orgId = await getUserOrgId(req);
+      if (!orgId) {
+        return res.status(403).json({ error: "組織に所属していません" });
+      }
+      let usage = await storage.getUsageCounters(orgId);
+      if (!usage) {
+        usage = await storage.initializeUsageCounters(orgId);
+      }
+      res.json(usage);
+    } catch (error) {
+      console.error("Failed to get usage counters:", error);
+      res.status(500).json({ error: "利用状況の取得に失敗しました" });
+    }
+  });
+
+  app.post("/api/plan/check-limit", async (req, res) => {
+    try {
+      const orgId = await getUserOrgId(req);
+      if (!orgId) {
+        return res.status(403).json({ error: "組織に所属していません" });
+      }
+      const { limitType } = req.body as { limitType: string };
+      if (!limitType || !["sku", "mall", "csv", "history", "feature"].includes(limitType)) {
+        return res.status(400).json({ error: "limitTypeが不正です (sku | mall | csv | history | feature)" });
+      }
+      const orgPlan = await getUserOrgPlan(req);
+      if (!orgPlan) {
+        return res.status(403).json({ error: "組織情報が見つかりません" });
+      }
+      let usage = await storage.getUsageCounters(orgId);
+      if (!usage) {
+        usage = await storage.initializeUsageCounters(orgId);
+      }
+      const { limits, planType } = orgPlan;
+      let allowed = true;
+      let current = 0;
+      let limit = -1;
+      switch (limitType) {
+        case "sku":
+          current = usage.currentSkuCount;
+          limit = limits.skuLimit;
+          allowed = limit === -1 || current < limit;
+          break;
+        case "mall":
+          current = usage.currentMallCount;
+          limit = limits.mallLimit;
+          allowed = limit === -1 || current < limit;
+          break;
+        case "csv":
+          current = usage.csvExportCount;
+          limit = limits.csvExportMonthly;
+          allowed = limit === -1 || current < limit;
+          break;
+        case "history":
+          current = limits.historyDays;
+          limit = limits.historyDays;
+          allowed = true;
+          break;
+        case "feature":
+          current = 0;
+          limit = 0;
+          allowed = limits.detailedProfitAnalysis;
+          break;
+      }
+      res.json({ allowed, current, limit, planType });
+    } catch (error) {
+      console.error("Failed to check limit:", error);
+      res.status(500).json({ error: "制限チェックに失敗しました" });
+    }
+  });
+
+  app.post("/api/plan/record-upsell", async (req, res) => {
+    try {
+      const orgId = await getUserOrgId(req);
+      if (!orgId) {
+        return res.status(403).json({ error: "組織に所属していません" });
+      }
+      const { triggerType, triggerDetail } = req.body as { triggerType: string; triggerDetail?: string };
+      if (!triggerType) {
+        return res.status(400).json({ error: "triggerTypeが必要です" });
+      }
+      const event = await storage.createBillingEvent({
+        organizationId: orgId,
+        triggerType: triggerType as any,
+        triggerDetail: triggerDetail || null,
+        convertedFlag: false,
+      });
+      res.json(event);
+    } catch (error) {
+      console.error("Failed to record upsell:", error);
+      res.status(500).json({ error: "アップセル記録に失敗しました" });
+    }
+  });
+
+  app.patch("/api/plan/upgrade", requireOrgAdmin, async (req, res) => {
+    try {
+      const orgId = await getUserOrgId(req);
+      if (!orgId) {
+        return res.status(403).json({ error: "組織に所属していません" });
+      }
+      const { planType } = req.body as { planType: string };
+      if (!planType || !["free", "standard", "pro"].includes(planType)) {
+        return res.status(400).json({ error: "planTypeが不正です (free | standard | pro)" });
+      }
+      const updated = await storage.updateOrganizationPlan(orgId, planType as PlanType);
+      if (!updated) {
+        return res.status(404).json({ error: "組織が見つかりません" });
+      }
+      await storage.createBillingEvent({
+        organizationId: orgId,
+        triggerType: "plan_upgrade" as any,
+        triggerDetail: planType,
+        convertedFlag: true,
+      });
+      res.json(updated);
+    } catch (error) {
+      console.error("Failed to upgrade plan:", error);
+      res.status(500).json({ error: "プラン変更に失敗しました" });
+    }
+  });
+
+  app.post("/api/plan/csv-export-check", async (req, res) => {
+    try {
+      const orgId = await getUserOrgId(req);
+      if (!orgId) {
+        return res.status(403).json({ error: "組織に所属していません" });
+      }
+      const orgPlan = await getUserOrgPlan(req);
+      if (!orgPlan) {
+        return res.status(403).json({ error: "組織情報が見つかりません" });
+      }
+      let usage = await storage.getUsageCounters(orgId);
+      if (!usage) {
+        usage = await storage.initializeUsageCounters(orgId);
+      }
+      const limit = orgPlan.limits.csvExportMonthly;
+      const current = usage.csvExportCount;
+      const allowed = limit === -1 || current < limit;
+      if (allowed) {
+        await storage.incrementCsvExportCount(orgId);
+      }
+      res.json({ allowed, current: allowed ? current + 1 : current, limit });
+    } catch (error) {
+      console.error("Failed to check CSV export:", error);
+      res.status(500).json({ error: "CSVエクスポートチェックに失敗しました" });
     }
   });
 

@@ -50,6 +50,7 @@ import AdminSupportMenus from "@/pages/admin-support-menus";
 import CustomerMerge from "@/pages/customer-merge";
 import Members from "@/pages/members";
 import ResetPassword from "@/pages/reset-password";
+import Plan from "@/pages/plan";
 import NotFound from "@/pages/not-found";
 
 function AccessDenied() {
@@ -119,6 +120,7 @@ function Router() {
       <Route path="/insights">{() => <StaffGuard pageKey="insights"><Insights /></StaffGuard>}</Route>
       <Route path="/engine-config">{() => <AdminOnlyGuard><EngineConfig /></AdminOnlyGuard>}</Route>
       <Route path="/members">{() => <AdminOnlyGuard><Members /></AdminOnlyGuard>}</Route>
+      <Route path="/plan" component={Plan} />
       <Route path="/support">{() => <StaffGuard pageKey="support"><Support /></StaffGuard>}</Route>
       <Route path="/support/tickets/:id">{() => <StaffGuard pageKey="support"><SupportTicketDetail /></StaffGuard>}</Route>
       <Route path="/admin/tickets">{() => <AdminOnlyGuard><AdminTickets /></AdminOnlyGuard>}</Route>

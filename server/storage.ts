@@ -60,6 +60,10 @@ import {
   supportMenus, supportPurchases,
   type SupportMenu, type InsertSupportMenu,
   type SupportPurchase, type InsertSupportPurchase,
+  usageCounters, billingEvents,
+  type UsageCounter, type InsertUsageCounter,
+  type BillingEvent, type InsertBillingEvent,
+  type PlanType,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, sql, gte, lte, count, sum, avg, inArray, isNull, or, ilike } from "drizzle-orm";
@@ -370,6 +374,20 @@ export interface IStorage {
   createSupportPurchase(purchase: InsertSupportPurchase & { stripeCheckoutSessionId?: string }): Promise<SupportPurchase>;
   getSupportPurchaseByCheckoutSession(sessionId: string): Promise<SupportPurchase | undefined>;
   updateSupportPurchaseStatus(id: string, status: "pending" | "completed" | "failed" | "refunded", paymentIntentId?: string): Promise<SupportPurchase | undefined>;
+
+  // Plan & Usage Management
+  getUsageCounters(organizationId: string): Promise<UsageCounter | undefined>;
+  initializeUsageCounters(organizationId: string): Promise<UsageCounter>;
+  incrementSkuCount(organizationId: string): Promise<UsageCounter | undefined>;
+  decrementSkuCount(organizationId: string): Promise<UsageCounter | undefined>;
+  incrementMallCount(organizationId: string): Promise<UsageCounter | undefined>;
+  decrementMallCount(organizationId: string): Promise<UsageCounter | undefined>;
+  incrementCsvExportCount(organizationId: string): Promise<UsageCounter | undefined>;
+  resetCsvExportCount(organizationId: string): Promise<UsageCounter | undefined>;
+  recalculateUsageCounts(organizationId: string): Promise<UsageCounter>;
+  updateOrganizationPlan(organizationId: string, planType: PlanType): Promise<Organization | undefined>;
+  createBillingEvent(event: InsertBillingEvent): Promise<BillingEvent>;
+  getBillingEvents(organizationId: string): Promise<BillingEvent[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2993,6 +3011,129 @@ export class DatabaseStorage implements IStorage {
       .where(eq(supportPurchases.id, id))
       .returning();
     return updated;
+  }
+
+  // Plan & Usage Management
+  async getUsageCounters(organizationId: string): Promise<UsageCounter | undefined> {
+    const [counter] = await db.select().from(usageCounters)
+      .where(eq(usageCounters.organizationId, organizationId))
+      .limit(1);
+    return counter;
+  }
+
+  async initializeUsageCounters(organizationId: string): Promise<UsageCounter> {
+    const existing = await this.getUsageCounters(organizationId);
+    if (existing) return existing;
+    const skuCount = await db.select({ count: count() }).from(products)
+      .where(eq(products.organizationId, organizationId));
+    const mallCount = await db.select({ count: count() }).from(stores)
+      .where(eq(stores.organizationId, organizationId));
+    const [created] = await db.insert(usageCounters).values({
+      organizationId,
+      currentSkuCount: skuCount[0]?.count || 0,
+      currentMallCount: mallCount[0]?.count || 0,
+      csvExportCount: 0,
+      csvExportResetAt: new Date(),
+    }).returning();
+    return created;
+  }
+
+  async incrementSkuCount(organizationId: string): Promise<UsageCounter | undefined> {
+    await this.initializeUsageCounters(organizationId);
+    const [updated] = await db.update(usageCounters)
+      .set({ currentSkuCount: sql`${usageCounters.currentSkuCount} + 1`, updatedAt: new Date() })
+      .where(eq(usageCounters.organizationId, organizationId))
+      .returning();
+    return updated;
+  }
+
+  async decrementSkuCount(organizationId: string): Promise<UsageCounter | undefined> {
+    await this.initializeUsageCounters(organizationId);
+    const [updated] = await db.update(usageCounters)
+      .set({ currentSkuCount: sql`GREATEST(${usageCounters.currentSkuCount} - 1, 0)`, updatedAt: new Date() })
+      .where(eq(usageCounters.organizationId, organizationId))
+      .returning();
+    return updated;
+  }
+
+  async incrementMallCount(organizationId: string): Promise<UsageCounter | undefined> {
+    await this.initializeUsageCounters(organizationId);
+    const [updated] = await db.update(usageCounters)
+      .set({ currentMallCount: sql`${usageCounters.currentMallCount} + 1`, updatedAt: new Date() })
+      .where(eq(usageCounters.organizationId, organizationId))
+      .returning();
+    return updated;
+  }
+
+  async decrementMallCount(organizationId: string): Promise<UsageCounter | undefined> {
+    await this.initializeUsageCounters(organizationId);
+    const [updated] = await db.update(usageCounters)
+      .set({ currentMallCount: sql`GREATEST(${usageCounters.currentMallCount} - 1, 0)`, updatedAt: new Date() })
+      .where(eq(usageCounters.organizationId, organizationId))
+      .returning();
+    return updated;
+  }
+
+  async incrementCsvExportCount(organizationId: string): Promise<UsageCounter | undefined> {
+    const counter = await this.initializeUsageCounters(organizationId);
+    const now = new Date();
+    const resetAt = new Date(counter.csvExportResetAt);
+    const monthsSinceReset = (now.getFullYear() - resetAt.getFullYear()) * 12 + (now.getMonth() - resetAt.getMonth());
+    if (monthsSinceReset >= 1) {
+      const [updated] = await db.update(usageCounters)
+        .set({ csvExportCount: 1, csvExportResetAt: now, updatedAt: now })
+        .where(eq(usageCounters.organizationId, organizationId))
+        .returning();
+      return updated;
+    }
+    const [updated] = await db.update(usageCounters)
+      .set({ csvExportCount: sql`${usageCounters.csvExportCount} + 1`, updatedAt: now })
+      .where(eq(usageCounters.organizationId, organizationId))
+      .returning();
+    return updated;
+  }
+
+  async resetCsvExportCount(organizationId: string): Promise<UsageCounter | undefined> {
+    const [updated] = await db.update(usageCounters)
+      .set({ csvExportCount: 0, csvExportResetAt: new Date(), updatedAt: new Date() })
+      .where(eq(usageCounters.organizationId, organizationId))
+      .returning();
+    return updated;
+  }
+
+  async recalculateUsageCounts(organizationId: string): Promise<UsageCounter> {
+    const skuCount = await db.select({ count: count() }).from(products)
+      .where(eq(products.organizationId, organizationId));
+    const mallCount = await db.select({ count: count() }).from(stores)
+      .where(eq(stores.organizationId, organizationId));
+    const existing = await this.getUsageCounters(organizationId);
+    if (existing) {
+      const [updated] = await db.update(usageCounters)
+        .set({ currentSkuCount: skuCount[0]?.count || 0, currentMallCount: mallCount[0]?.count || 0, updatedAt: new Date() })
+        .where(eq(usageCounters.organizationId, organizationId))
+        .returning();
+      return updated;
+    }
+    return this.initializeUsageCounters(organizationId);
+  }
+
+  async updateOrganizationPlan(organizationId: string, planType: PlanType): Promise<Organization | undefined> {
+    const [updated] = await db.update(organizations)
+      .set({ planType, planStartedAt: new Date(), updatedAt: new Date() })
+      .where(eq(organizations.id, organizationId))
+      .returning();
+    return updated;
+  }
+
+  async createBillingEvent(event: InsertBillingEvent): Promise<BillingEvent> {
+    const [created] = await db.insert(billingEvents).values(event).returning();
+    return created;
+  }
+
+  async getBillingEvents(organizationId: string): Promise<BillingEvent[]> {
+    return await db.select().from(billingEvents)
+      .where(eq(billingEvents.organizationId, organizationId))
+      .orderBy(desc(billingEvents.triggeredAt));
   }
 }
 
