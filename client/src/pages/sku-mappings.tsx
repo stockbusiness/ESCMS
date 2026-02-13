@@ -30,6 +30,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link2, Plus, Edit, Trash2, Search, Package } from "lucide-react";
+import { ManualHelpButton } from "@/components/manual-help-button";
 import type { Store, Product, PlatformType } from "@shared/schema";
 
 interface SkuMappingWithRelations {
@@ -241,10 +242,13 @@ export default function SkuMappings() {
             </p>
           </div>
         </div>
-        <Button onClick={handleAddClick} data-testid="button-add-mapping">
-          <Plus className="mr-2 h-4 w-4" />
-          マッピング追加
-        </Button>
+        <div className="flex gap-2">
+          <Button onClick={handleAddClick} data-testid="button-add-mapping">
+            <Plus className="mr-2 h-4 w-4" />
+            マッピング追加
+          </Button>
+          <ManualHelpButton sectionId="sku-mappings" />
+        </div>
       </div>
 
       <Card>

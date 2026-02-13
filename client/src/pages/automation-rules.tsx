@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Zap, Plus, Edit, Trash2, Play, X } from "lucide-react";
+import { ManualHelpButton } from "@/components/manual-help-button";
 
 interface AutomationRule {
   id: string;
@@ -239,10 +240,13 @@ export default function AutomationRules() {
             自動処理ルール
           </h1>
         </div>
-        <Button onClick={handleAddClick} data-testid="button-add-rule">
-          <Plus className="mr-2 h-4 w-4" />
-          ルール追加
-        </Button>
+        <div className="flex gap-2">
+          <Button onClick={handleAddClick} data-testid="button-add-rule">
+            <Plus className="mr-2 h-4 w-4" />
+            ルール追加
+          </Button>
+          <ManualHelpButton sectionId="automation" />
+        </div>
       </div>
 
       {!rules || rules.length === 0 ? (

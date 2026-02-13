@@ -28,6 +28,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { Eye, Truck, Search, ShoppingCart, RefreshCw, Download, CheckSquare, Filter, ChevronDown, X } from "lucide-react";
+import { ManualHelpButton } from "@/components/manual-help-button";
 import { PlatformBadge, StatusBadge } from "@/components/status-badge";
 import { StoreSelector } from "@/components/store-selector";
 import { ShipmentDialog } from "@/components/shipment-dialog";
@@ -284,6 +285,7 @@ export default function Orders() {
             <RefreshCw className="mr-2 h-4 w-4" />
             更新
           </Button>
+          <ManualHelpButton sectionId="orders" />
         </div>
       </div>
 

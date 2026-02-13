@@ -41,6 +41,7 @@ import {
   Archive,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
+import { ManualHelpButton } from "@/components/manual-help-button";
 import type { ProductWithInventory, Store } from "@shared/schema";
 
 interface InventoryStats {
@@ -286,16 +287,19 @@ export default function Products() {
             在庫・商品管理
           </h1>
         </div>
-        <Button
-          onClick={() => {
-            setFormData(emptyFormData);
-            setAddDialogOpen(true);
-          }}
-          data-testid="button-add-product"
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          商品追加
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            onClick={() => {
+              setFormData(emptyFormData);
+              setAddDialogOpen(true);
+            }}
+            data-testid="button-add-product"
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            商品追加
+          </Button>
+          <ManualHelpButton sectionId="products" />
+        </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-4">

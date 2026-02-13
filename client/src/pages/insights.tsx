@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Brain, AlertTriangle, AlertCircle, Info, Play, Database, Check, Eye, BellOff } from "lucide-react";
+import { ManualHelpButton } from "@/components/manual-help-button";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
@@ -174,6 +175,7 @@ export default function Insights() {
             <Play className="h-4 w-4 mr-2" />
             {runDetection.isPending ? "検出中..." : "検出実行"}
           </Button>
+          <ManualHelpButton sectionId="insights" />
         </div>
       </div>
 

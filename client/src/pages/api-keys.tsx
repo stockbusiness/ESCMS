@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Label } from "@/components/ui/label";
 import { Key, Plus, Trash2, Copy, Shield, ToggleLeft, ToggleRight } from "lucide-react";
+import { ManualHelpButton } from "@/components/manual-help-button";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { format } from "date-fns";
@@ -181,13 +182,16 @@ export default function ApiKeys() {
           <Key className="h-6 w-6" />
           <h1 className="text-2xl font-semibold" data-testid="text-api-keys-title">APIキー管理</h1>
         </div>
-        <Button
-          onClick={() => setCreateDialogOpen(true)}
-          data-testid="button-create-api-key"
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          新規作成
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            onClick={() => setCreateDialogOpen(true)}
+            data-testid="button-create-api-key"
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            新規作成
+          </Button>
+          <ManualHelpButton sectionId="api-keys" />
+        </div>
       </div>
 
       <Card>

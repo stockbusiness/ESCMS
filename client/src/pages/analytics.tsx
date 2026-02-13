@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
 import { TrendingUp, ShoppingCart, DollarSign, Package, Download, BarChart3, Wallet, Trophy, Users } from "lucide-react";
+import { ManualHelpButton } from "@/components/manual-help-button";
 
 interface PlatformData {
   platform: string;
@@ -251,6 +252,7 @@ export default function Analytics() {
             <Download className="h-4 w-4 mr-2" />
             PF別CSV
           </Button>
+          <ManualHelpButton sectionId="analytics" />
         </div>
       </div>
 

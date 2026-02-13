@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Eye, Truck, Package, CheckCircle, ExternalLink, Download } from "lucide-react";
+import { ManualHelpButton } from "@/components/manual-help-button";
 import { PlatformBadge } from "@/components/status-badge";
 import { formatJapaneseDate, getCarrierLabel, getTrackingUrl } from "@/lib/format";
 import type { Shipment, Order, PlatformType } from "@shared/schema";
@@ -41,10 +42,13 @@ export default function Shipments() {
           <h1 className="text-2xl font-semibold">出荷管理</h1>
           <p className="text-muted-foreground">登録済みの出荷情報を確認</p>
         </div>
-        <Button variant="outline" onClick={handleExportCSV} data-testid="button-export-shipments">
-          <Download className="mr-2 h-4 w-4" />
-          CSV出力
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={handleExportCSV} data-testid="button-export-shipments">
+            <Download className="mr-2 h-4 w-4" />
+            CSV出力
+          </Button>
+          <ManualHelpButton sectionId="shipments" />
+        </div>
       </div>
 
       <Card>

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Settings2, Save, RotateCcw, Lock } from "lucide-react";
+import { ManualHelpButton } from "@/components/manual-help-button";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
@@ -84,14 +85,17 @@ export default function EngineConfig() {
 
   return (
     <div className="p-6 space-y-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold flex items-center gap-2" data-testid="text-engine-config-title">
-          <Settings2 className="h-6 w-6" />
-          判断エンジン設定
-        </h1>
-        <p className="text-muted-foreground" data-testid="text-engine-config-description">
-          ESCMS v2.2 判断エンジンのパラメータを表示・設定します
-        </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between flex-wrap">
+        <div className="flex flex-col gap-2">
+          <h1 className="text-2xl font-semibold flex items-center gap-2" data-testid="text-engine-config-title">
+            <Settings2 className="h-6 w-6" />
+            判断エンジン設定
+          </h1>
+          <p className="text-muted-foreground" data-testid="text-engine-config-description">
+            ESCMS v2.2 判断エンジンのパラメータを表示・設定します
+          </p>
+        </div>
+        <ManualHelpButton sectionId="engine-config" />
       </div>
 
       <Card>

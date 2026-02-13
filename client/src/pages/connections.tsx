@@ -47,6 +47,7 @@ import { z } from "zod";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { formatJapaneseDate } from "@/lib/format";
 import { StoreSettingsDialog } from "@/components/store-settings-dialog";
+import { ManualHelpButton } from "@/components/manual-help-button";
 import { ConnectionWizard } from "@/components/connection-wizard";
 import type { StoreWithConnection, PlatformType } from "@shared/schema";
 
@@ -309,10 +310,13 @@ export default function Connections() {
           <h1 className="text-2xl font-semibold">EC接続設定</h1>
           <p className="text-muted-foreground">ECプラットフォームとの接続を管理</p>
         </div>
-        <Button onClick={() => setAddDialogOpen(true)} data-testid="button-add-store">
-          <Plus className="mr-2 h-4 w-4" />
-          店舗を追加
-        </Button>
+        <div className="flex gap-2">
+          <Button onClick={() => setAddDialogOpen(true)} data-testid="button-add-store">
+            <Plus className="mr-2 h-4 w-4" />
+            店舗を追加
+          </Button>
+          <ManualHelpButton sectionId="connections" />
+        </div>
       </div>
 
       {stores && stores.length > 0 ? (

@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Users, Search, RefreshCw, Copy, TrendingUp, Repeat } from "lucide-react";
+import { ManualHelpButton } from "@/components/manual-help-button";
 import { formatCurrency, formatShortDate } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -176,6 +177,7 @@ export default function Customers() {
             <Copy className="mr-2 h-4 w-4" />
             重複確認
           </Button>
+          <ManualHelpButton sectionId="customers" />
         </div>
       </div>
 

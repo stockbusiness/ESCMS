@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Mail, Plus, Edit, Trash2, Eye, Copy } from "lucide-react";
+import { ManualHelpButton } from "@/components/manual-help-button";
 
 interface EmailTemplate {
   id: string;
@@ -210,10 +211,13 @@ export default function EmailTemplates() {
           <Mail className="h-6 w-6 text-muted-foreground" />
           <h1 className="text-2xl font-semibold" data-testid="text-page-title">メール通知テンプレート</h1>
         </div>
-        <Button onClick={openCreate} data-testid="button-add-template">
-          <Plus className="h-4 w-4 mr-2" />
-          テンプレート追加
-        </Button>
+        <div className="flex gap-2">
+          <Button onClick={openCreate} data-testid="button-add-template">
+            <Plus className="h-4 w-4 mr-2" />
+            テンプレート追加
+          </Button>
+          <ManualHelpButton sectionId="email-templates" />
+        </div>
       </div>
 
       <div className="flex items-center gap-2 flex-wrap">

@@ -24,6 +24,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { History, ChevronDown, RefreshCw, AlertCircle, CheckCircle, Clock } from "lucide-react";
+import { ManualHelpButton } from "@/components/manual-help-button";
 import { SyncStatusBadge } from "@/components/status-badge";
 import { formatJapaneseDate } from "@/lib/format";
 import type { SyncLog, SyncStatus, Store } from "@shared/schema";
@@ -76,10 +77,13 @@ export default function SyncLogs() {
           <h1 className="text-2xl font-semibold">同期ログ</h1>
           <p className="text-muted-foreground">API連携の履歴とエラーを確認</p>
         </div>
-        <Button variant="outline" onClick={() => refetch()} data-testid="button-refresh-logs">
-          <RefreshCw className="mr-2 h-4 w-4" />
-          更新
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => refetch()} data-testid="button-refresh-logs">
+            <RefreshCw className="mr-2 h-4 w-4" />
+            更新
+          </Button>
+          <ManualHelpButton sectionId="sync" />
+        </div>
       </div>
 
       <Card>

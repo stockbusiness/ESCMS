@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Webhook, Plus, Trash2, Pencil } from "lucide-react";
+import { ManualHelpButton } from "@/components/manual-help-button";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
@@ -128,13 +129,14 @@ export default function Webhooks() {
           </h1>
           <p className="text-muted-foreground">Webhook通知の設定と配信履歴</p>
         </div>
-        <Dialog open={createOpen} onOpenChange={(open) => { setCreateOpen(open); if (!open) resetForm(); }}>
-          <DialogTrigger asChild>
-            <Button data-testid="button-create-webhook">
-              <Plus className="h-4 w-4 mr-2" />
-              新規作成
-            </Button>
-          </DialogTrigger>
+        <div className="flex gap-2">
+          <Dialog open={createOpen} onOpenChange={(open) => { setCreateOpen(open); if (!open) resetForm(); }}>
+            <DialogTrigger asChild>
+              <Button data-testid="button-create-webhook">
+                <Plus className="h-4 w-4 mr-2" />
+                新規作成
+              </Button>
+            </DialogTrigger>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Webhook新規作成</DialogTitle>
@@ -191,6 +193,8 @@ export default function Webhooks() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+        <ManualHelpButton sectionId="webhooks" />
+        </div>
       </div>
 
       <Card>

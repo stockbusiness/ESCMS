@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Bell, AlertTriangle, AlertCircle, Info, Play, Check, Eye } from "lucide-react";
+import { ManualHelpButton } from "@/components/manual-help-button";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
@@ -120,14 +121,17 @@ export default function Alerts() {
           </h1>
           <p className="text-muted-foreground">判断エンジンからのアラート一覧</p>
         </div>
-        <Button
-          onClick={() => runDetection.mutate()}
-          disabled={runDetection.isPending}
-          data-testid="button-run-detection"
-        >
-          <Play className="h-4 w-4 mr-2" />
-          {runDetection.isPending ? "検知中..." : "検知実行"}
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            onClick={() => runDetection.mutate()}
+            disabled={runDetection.isPending}
+            data-testid="button-run-detection"
+          >
+            <Play className="h-4 w-4 mr-2" />
+            {runDetection.isPending ? "検知中..." : "検知実行"}
+          </Button>
+          <ManualHelpButton sectionId="alerts" />
+        </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">

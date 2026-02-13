@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { GitBranch, Play, Store, Box, Users, BarChart3 } from "lucide-react";
+import { ManualHelpButton } from "@/components/manual-help-button";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -81,14 +82,17 @@ export default function DependencyAnalysis() {
           </h1>
           <p className="text-muted-foreground">モール・SKU・顧客の依存度を可視化</p>
         </div>
-        <Button
-          onClick={() => calculate.mutate()}
-          disabled={calculate.isPending}
-          data-testid="button-run-analysis"
-        >
-          <Play className="h-4 w-4 mr-2" />
-          {calculate.isPending ? "分析中..." : "分析実行"}
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            onClick={() => calculate.mutate()}
+            disabled={calculate.isPending}
+            data-testid="button-run-analysis"
+          >
+            <Play className="h-4 w-4 mr-2" />
+            {calculate.isPending ? "分析中..." : "分析実行"}
+          </Button>
+          <ManualHelpButton sectionId="dependency-analysis" />
+        </div>
       </div>
 
       {isLoading ? (
