@@ -29,7 +29,9 @@ import {
   BookOpen,
   Key,
   Globe,
-  Wallet
+  Wallet,
+  Crown,
+  Star,
 } from "lucide-react";
 import { SiAmazon, SiShopify, SiWix } from "react-icons/si";
 import heroImage from "../assets/images/hero-ecommerce.png";
@@ -107,8 +109,8 @@ export default function Landing() {
     },
     {
       icon: Users,
-      title: "ユーザー権限管理",
-      description: "システム管理者・組織管理者・メンバーの3段階のロール設定。操作権限を細かく制御し、安心してチームで利用できます。"
+      title: "ユーザー権限管理（4段階ロール）",
+      description: "システム管理者・組織管理者・スタッフ・メンバーの4段階ロール。スタッフにはページ単位でアクセス権限を設定でき、パートやアルバイトにも安全に業務を委任できます。"
     },
     {
       icon: Shield,
@@ -176,7 +178,8 @@ export default function Landing() {
     "CSVエクスポートでデータの二次利用・分析が簡単",
     "売上推移・注文数推移をダッシュボードで可視化",
     "マルチテナント対応で組織ごとにデータを安全に分離",
-    "役割ベースのアクセス制御でセキュリティを確保",
+    "4段階ロールでスタッフごとにアクセス権限を最適化",
+    "フリープランで初期費用ゼロからスタート可能",
     "ガイド付きウィザードで店舗接続を簡単にセットアップ",
     "同期ログで全処理の履歴を追跡・監査",
     "必要な機能だけ選べるプラグイン課金で無駄のない運用",
@@ -198,6 +201,7 @@ export default function Landing() {
             <a href="#features" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-features">機能一覧</a>
             <a href="#advanced" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-advanced">拡張機能</a>
             <a href="#platforms" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-platforms">対応プラットフォーム</a>
+            <a href="#pricing" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-pricing">料金プラン</a>
             <a href="#benefits" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-benefits">選ばれる理由</a>
             <a href="#api" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-api">公開API</a>
             <Link href="/manual" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-manual">マニュアル</Link>
@@ -393,7 +397,84 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="benefits" className="py-20 bg-muted/30">
+        <section id="pricing" className="py-20 bg-muted/30">
+          <div className="container mx-auto px-4">
+            <div className="text-center mb-16">
+              <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-pricing">料金プラン</h2>
+              <p className="text-muted-foreground max-w-2xl mx-auto">
+                フリープランで今すぐ始めて、ビジネスの成長に合わせてアップグレード。
+              </p>
+            </div>
+            <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto">
+              {[
+                {
+                  icon: ShoppingBag,
+                  name: "フリー",
+                  price: "¥0",
+                  period: "/月",
+                  description: "小規模運営やお試しに最適",
+                  features: ["SKU 500件まで", "モール接続 2店舗まで", "CSV出力 月1回", "履歴保存 90日間", "基本的な受注管理", "ダッシュボード"],
+                  highlight: false,
+                  cta: "無料で始める",
+                },
+                {
+                  icon: Star,
+                  name: "スタンダード",
+                  price: "お問い合わせ",
+                  period: "",
+                  description: "本格的なEC運営に",
+                  features: ["SKU 無制限", "モール接続 無制限", "CSV出力 無制限", "履歴保存 365日間", "詳細利益分析", "優先サポート"],
+                  highlight: true,
+                  cta: "お問い合わせ",
+                },
+                {
+                  icon: Crown,
+                  name: "プロ",
+                  price: "お問い合わせ",
+                  period: "",
+                  description: "大規模運営・エンタープライズ向け",
+                  features: ["スタンダードの全機能", "AI需要予測", "公開API アクセス", "履歴保存 無制限", "専任サポート担当", "カスタム連携対応"],
+                  highlight: false,
+                  cta: "お問い合わせ",
+                },
+              ].map((plan) => (
+                <Card key={plan.name} className={plan.highlight ? "border-primary border-2 relative" : ""} data-testid={`card-plan-${plan.name}`}>
+                  {plan.highlight && (
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+                      <Badge className="bg-primary text-primary-foreground">おすすめ</Badge>
+                    </div>
+                  )}
+                  <CardContent className="p-6 pt-8">
+                    <div className="flex items-center gap-2 mb-2">
+                      <plan.icon className="h-5 w-5 text-primary" />
+                      <h3 className="text-lg font-bold">{plan.name}</h3>
+                    </div>
+                    <p className="text-sm text-muted-foreground mb-4">{plan.description}</p>
+                    <div className="mb-6">
+                      <span className="text-3xl font-bold">{plan.price}</span>
+                      <span className="text-sm text-muted-foreground">{plan.period}</span>
+                    </div>
+                    <ul className="space-y-2 mb-6">
+                      {plan.features.map((f) => (
+                        <li key={f} className="flex items-start gap-2 text-sm">
+                          <CheckCircle className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+                          <span>{f}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <Link href={plan.name === "フリー" ? "/auth" : "/contact"}>
+                      <Button variant={plan.highlight ? "default" : "outline"} className="w-full" data-testid={`button-plan-${plan.name}`}>
+                        {plan.cta}
+                      </Button>
+                    </Link>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="benefits" className="py-20">
           <div className="container mx-auto px-4">
             <div className="max-w-3xl mx-auto">
               <h2 className="text-3xl md:text-4xl font-bold text-center mb-12" data-testid="text-heading-benefits">ESCMSが選ばれる理由</h2>

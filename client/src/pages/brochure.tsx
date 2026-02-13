@@ -28,6 +28,8 @@ import {
   Webhook,
   AlertTriangle,
   PieChart,
+  Crown,
+  Star,
 } from "lucide-react";
 import { Link } from "wouter";
 
@@ -137,7 +139,7 @@ export default function Brochure() {
               { icon: Link2, title: "店舗接続ウィザード", desc: "ステップバイステップのガイドで簡単にEC店舗をセットアップ。接続テスト機能も搭載。" },
               { icon: History, title: "同期ログ・監査証跡", desc: "すべての同期処理履歴を記録。成功・失敗・エラー内容を確認でき、問題の原因特定が容易に。" },
               { icon: Building2, title: "マルチテナント・組織管理", desc: "組織ごとにデータを完全分離。複数事業部門やクライアント企業を独立した環境で管理。" },
-              { icon: Users, title: "ユーザー権限管理", desc: "システム管理者・組織管理者・メンバーの3段階ロール。操作権限を細かく制御できます。" },
+              { icon: Users, title: "ユーザー権限管理（4段階ロール）", desc: "システム管理者・組織管理者・スタッフ・メンバーの4段階ロール。スタッフはページ単位でアクセス権限を設定でき、パートやアルバイトにも安全に業務を委任。" },
               { icon: Shield, title: "セキュリティ", desc: "API認証情報はAES-256-GCM暗号化で保護。bcryptハッシュ化によるパスワード管理。" },
             ].map((f, i) => (
               <div key={i} className="flex gap-3">
@@ -208,6 +210,61 @@ export default function Brochure() {
         <section className="mb-10">
           <h2 className="text-xl font-bold mb-1 flex items-center gap-2">
             <span className="w-1.5 h-6 bg-blue-600 rounded-full inline-block" />
+            料金プラン
+          </h2>
+          <p className="text-sm text-gray-500 mb-4 ml-4">ビジネス規模に合わせた3つのプラン</p>
+          <div className="grid grid-cols-3 gap-3">
+            {[
+              {
+                icon: ShoppingBag,
+                name: "フリー",
+                price: "¥0",
+                period: "/月",
+                features: ["SKU 500件まで", "モール接続 2店舗まで", "CSV出力 月1回", "履歴保存 90日間", "基本的な受注管理"],
+                highlight: false,
+              },
+              {
+                icon: Star,
+                name: "スタンダード",
+                price: "お問い合わせ",
+                period: "",
+                features: ["SKU 無制限", "モール接続 無制限", "CSV出力 無制限", "履歴保存 365日間", "詳細利益分析", "優先サポート"],
+                highlight: true,
+              },
+              {
+                icon: Crown,
+                name: "プロ",
+                price: "お問い合わせ",
+                period: "",
+                features: ["スタンダードの全機能", "AI需要予測", "公開API アクセス", "履歴保存 無制限", "専任サポート担当", "カスタム連携"],
+                highlight: false,
+              },
+            ].map((plan) => (
+              <div key={plan.name} className={`rounded-md p-4 ${plan.highlight ? "border-2 border-blue-600 bg-blue-50" : "border border-gray-200"}`}>
+                <div className="flex items-center gap-2 mb-2">
+                  <plan.icon className={`h-4 w-4 ${plan.highlight ? "text-blue-600" : "text-gray-500"}`} />
+                  <h4 className="text-sm font-bold">{plan.name}</h4>
+                </div>
+                <div className="mb-3">
+                  <span className="text-lg font-bold">{plan.price}</span>
+                  <span className="text-xs text-gray-500">{plan.period}</span>
+                </div>
+                <ul className="space-y-1">
+                  {plan.features.map((f) => (
+                    <li key={f} className="flex items-start gap-1.5 text-xs text-gray-600">
+                      <CheckCircle className="h-3 w-3 text-blue-600 mt-0.5 shrink-0" />
+                      <span>{f}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="mb-10">
+          <h2 className="text-xl font-bold mb-1 flex items-center gap-2">
+            <span className="w-1.5 h-6 bg-blue-600 rounded-full inline-block" />
             導入メリット
           </h2>
           <p className="text-sm text-gray-500 mb-4 ml-4">ESCMSが選ばれる理由</p>
@@ -222,6 +279,8 @@ export default function Brochure() {
               "依存度分析でチャネル集中リスクを定量把握",
               "Webhook通知で重要イベントを外部連携",
               "マルチテナント対応で組織ごとにデータを安全に分離",
+              "4段階ロールでスタッフごとにアクセス権限を最適化",
+              "フリープランで初期費用ゼロからスタート可能",
               "公開REST APIで外部システムとデータ連携",
               "必要な機能だけ選べるプラグイン課金で無駄のない運用",
               "ノーコード自動化ルールで受注処理を省力化",
@@ -242,11 +301,11 @@ export default function Brochure() {
           <p className="text-sm text-gray-500 mb-4 ml-4">最短即日でご利用開始いただけます</p>
           <div className="flex items-start gap-2">
             {[
-              { step: "1", title: "お問い合わせ", desc: "フォームまたはメールにてお気軽にご連絡ください。" },
-              { step: "2", title: "ヒアリング", desc: "運用状況やご要望をお伺いし、最適なプランをご提案します。" },
-              { step: "3", title: "アカウント発行", desc: "組織アカウントを作成し、初期設定をサポートします。" },
-              { step: "4", title: "店舗接続", desc: "ウィザードに従ってEC店舗を接続。接続テストで確認。" },
-              { step: "5", title: "運用開始", desc: "自動同期が開始され、受注の一元管理をスタートできます。" },
+              { step: "1", title: "無料登録", desc: "フリープランなら初期費用ゼロで即日利用開始できます。" },
+              { step: "2", title: "店舗接続", desc: "ウィザードに従ってEC店舗を接続。接続テストで確認。" },
+              { step: "3", title: "運用開始", desc: "自動同期が開始され、受注の一元管理をスタートできます。" },
+              { step: "4", title: "プラン検討", desc: "運用に慣れたらスタンダードやプロへのアップグレードをご検討ください。" },
+              { step: "5", title: "スケールアップ", desc: "ビジネスの成長に合わせて機能を拡張。専任サポートも対応。" },
             ].map((item, i) => (
               <div key={i} className="flex-1 text-center">
                 <div className="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center mx-auto mb-2 text-sm font-bold">
@@ -301,7 +360,7 @@ export default function Brochure() {
           <div className="grid grid-cols-2 gap-3">
             {[
               { title: "データ暗号化", desc: "API認証情報をAES-256-GCM方式で暗号化保存。パスワードはbcryptハッシュ化。通信はすべてHTTPS/TLSで保護。" },
-              { title: "認証・認可", desc: "メール/パスワードによるセキュアな認証。ロールベースのアクセス制御で操作権限を厳密に管理。" },
+              { title: "認証・認可", desc: "メール/パスワードによるセキュアな認証。4段階ロール（システム管理者・組織管理者・スタッフ・メンバー）によるアクセス制御で操作権限を厳密に管理。" },
               { title: "データ分離", desc: "マルチテナント設計により組織ごとにデータを完全分離。他組織のデータにはアクセス不可。" },
               { title: "Webhook署名", desc: "HMAC-SHA256による改ざん防止。APIキーはSHA-256ハッシュ化保存。レート制限で不正アクセスを防止。" },
             ].map((item, i) => (
