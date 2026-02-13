@@ -470,7 +470,7 @@ export default function CustomerMerge() {
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2 flex-wrap">
                       <Badge variant="default">統合先</Badge>
-                      <Link href={`/customers/${group.target.id}`}>
+                      <Link href={`/customers/${group.target.id}`} data-testid={`link-merged-target-${group.target.id}`}>
                         <span className="font-medium hover:underline cursor-pointer" data-testid={`text-merged-target-name-${group.target.id}`}>
                           {group.target.canonicalName}
                         </span>
@@ -490,7 +490,7 @@ export default function CustomerMerge() {
                       <span className="text-sm font-mono text-muted-foreground">
                         {formatCurrency(group.target.totalSpent)}
                       </span>
-                      <Link href={`/customers/${group.target.id}`}>
+                      <Link href={`/customers/${group.target.id}`} data-testid={`link-view-history-${group.target.id}`}>
                         <Button variant="outline" size="sm" data-testid={`button-view-merged-${group.target.id}`}>
                           <Eye className="mr-1 h-4 w-4" />
                           購入履歴
