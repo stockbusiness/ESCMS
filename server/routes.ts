@@ -720,11 +720,12 @@ export async function registerRoutes(
 
   app.get("/api/customers", async (req, res) => {
     try {
-      const { search, sortBy, sortOrder } = req.query;
+      const { search, sortBy, sortOrder, status } = req.query;
       const customersList = await storage.getCustomers({
         search: search as string,
         sortBy: sortBy as string,
         sortOrder: sortOrder as string,
+        status: status as string,
       });
       res.json(customersList);
     } catch (error) {

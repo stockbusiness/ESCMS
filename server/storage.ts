@@ -143,7 +143,7 @@ export interface IStorage {
   removeMember(id: string): Promise<boolean>;
 
   // Customers
-  getCustomers(filters?: { search?: string; sortBy?: string; sortOrder?: string }): Promise<Customer[]>;
+  getCustomers(filters?: { search?: string; sortBy?: string; sortOrder?: string; status?: string }): Promise<(Customer & { mergeStatus: string; mergedSourceCount: number })[]>;
   getCustomer(id: string): Promise<CustomerWithOrders | undefined>;
   createCustomer(customer: InsertCustomer): Promise<Customer>;
   updateCustomer(id: string, data: Partial<InsertCustomer>): Promise<Customer | undefined>;
@@ -785,7 +785,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Customers
-  async getCustomers(filters?: { search?: string; sortBy?: string; sortOrder?: string }): Promise<Customer[]> {
+  async getCustomers(filters?: { search?: string; sortBy?: string; sortOrder?: string; status?: string }): Promise<(Customer & { mergeStatus: string; mergedSourceCount: number })[]> {
     const conditions: any[] = [isNull(customers.mergedIntoId)];
 
     if (filters?.search && filters.search.trim() !== "") {
@@ -835,7 +835,55 @@ export class DatabaseStorage implements IStorage {
       .from(customers)
       .where(and(...conditions))
       .orderBy(orderByClause);
-    return result;
+
+    const mergedSourceCounts = await db
+      .select({
+        targetId: customers.mergedIntoId,
+        count: sql<number>`count(*)`,
+      })
+      .from(customers)
+      .where(sql`${customers.mergedIntoId} IS NOT NULL`)
+      .groupBy(customers.mergedIntoId);
+
+    const mergeCountMap = new Map(mergedSourceCounts.map(r => [r.targetId, Number(r.count)]));
+
+    const allActive = result;
+    const duplicateIdSet = new Set<string>();
+    for (let i = 0; i < allActive.length; i++) {
+      for (let j = i + 1; j < allActive.length; j++) {
+        const a = allActive[i];
+        const b = allActive[j];
+        let isMatch = false;
+        if (a.email && b.email && a.email.toLowerCase() === b.email.toLowerCase()) isMatch = true;
+        if (!isMatch && a.phone && b.phone) {
+          const normA = a.phone.replace(/[-\s\(\)]/g, "");
+          const normB = b.phone.replace(/[-\s\(\)]/g, "");
+          if (normA === normB) isMatch = true;
+        }
+        if (!isMatch && a.canonicalName === b.canonicalName && a.canonicalName.trim() !== "") isMatch = true;
+        if (isMatch) {
+          duplicateIdSet.add(a.id);
+          duplicateIdSet.add(b.id);
+        }
+      }
+    }
+
+    const enriched = result.map(c => {
+      const mergedSourceCount = mergeCountMap.get(c.id) || 0;
+      let mergeStatus = "normal";
+      if (mergedSourceCount > 0) {
+        mergeStatus = "merge_target";
+      } else if (duplicateIdSet.has(c.id)) {
+        mergeStatus = "has_duplicates";
+      }
+      return { ...c, mergeStatus, mergedSourceCount };
+    });
+
+    if (filters?.status && filters.status !== "all") {
+      return enriched.filter(c => c.mergeStatus === filters.status);
+    }
+
+    return enriched;
   }
 
   async getCustomer(id: string): Promise<CustomerWithOrders | undefined> {

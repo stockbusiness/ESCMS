@@ -10,10 +10,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
-import { Users, Search, RefreshCw, Copy, TrendingUp, Repeat } from "lucide-react";
+import { Users, Search, RefreshCw, Copy, TrendingUp, Repeat, GitMerge, AlertTriangle, CheckCircle } from "lucide-react";
 import { ManualHelpButton } from "@/components/manual-help-button";
 import { formatCurrency, formatShortDate } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
@@ -59,9 +60,12 @@ interface TrendDataPoint {
   count: number;
 }
 
+type CustomerWithStatus = Customer & { mergeStatus: string; mergedSourceCount: number };
+
 export default function Customers() {
   const [search, setSearch] = useState("");
   const [sortValue, setSortValue] = useState("totalOrders-desc");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [duplicatesDialogOpen, setDuplicatesDialogOpen] = useState(false);
   const [trendPeriod, setTrendPeriod] = useState<"monthly" | "yearly">("monthly");
   const { toast } = useToast();
@@ -74,12 +78,13 @@ export default function Customers() {
     if (search) params.set("search", search);
     if (sortBy) params.set("sortBy", sortBy);
     if (sortOrder) params.set("sortOrder", sortOrder);
+    if (statusFilter && statusFilter !== "all") params.set("status", statusFilter);
     const qs = params.toString();
     return qs ? `/api/customers?${qs}` : "/api/customers";
   };
 
-  const { data: customers, isLoading } = useQuery<Customer[]>({
-    queryKey: ["/api/customers", search, sortBy, sortOrder],
+  const { data: customers, isLoading } = useQuery<CustomerWithStatus[]>({
+    queryKey: ["/api/customers", search, sortBy, sortOrder, statusFilter],
     queryFn: async () => {
       const res = await fetch(buildUrl(), { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch customers");
@@ -146,6 +151,13 @@ export default function Customers() {
     },
   });
 
+  const statusCounts = customers ? {
+    all: customers.length,
+    normal: customers.filter(c => c.mergeStatus === "normal").length,
+    has_duplicates: customers.filter(c => c.mergeStatus === "has_duplicates").length,
+    merge_target: customers.filter(c => c.mergeStatus === "merge_target").length,
+  } : { all: 0, normal: 0, has_duplicates: 0, merge_target: 0 };
+
   if (isLoading) {
     return <CustomersListSkeleton />;
   }
@@ -156,7 +168,7 @@ export default function Customers() {
         <div className="flex items-center gap-3">
           <Users className="h-6 w-6 text-muted-foreground" />
           <h1 className="text-2xl font-semibold" data-testid="text-page-title">
-            顧客一覧
+            顧客管理
           </h1>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -169,19 +181,17 @@ export default function Customers() {
             <RefreshCw className={`mr-2 h-4 w-4 ${backfillMutation.isPending ? "animate-spin" : ""}`} />
             一括紐付け
           </Button>
-          <Button
-            variant="outline"
-            onClick={() => setDuplicatesDialogOpen(true)}
-            data-testid="button-check-duplicates"
-          >
-            <Copy className="mr-2 h-4 w-4" />
-            重複確認
-          </Button>
+          <Link href="/customers/merge">
+            <Button variant="outline" data-testid="button-goto-merge">
+              <GitMerge className="mr-2 h-4 w-4" />
+              名寄せ管理
+            </Button>
+          </Link>
           <ManualHelpButton sectionId="customers" />
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-4">
         <Card data-testid="stat-total-customers">
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">総顧客数</CardTitle>
@@ -212,6 +222,25 @@ export default function Customers() {
           <CardContent>
             <div className="text-2xl font-bold">
               {(stats?.repeatRate ?? 0).toFixed(1)}%
+            </div>
+          </CardContent>
+        </Card>
+        <Card data-testid="stat-merge-summary">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">名寄せ状態</CardTitle>
+            <GitMerge className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center gap-2 flex-wrap text-sm">
+              {statusFilter === "all" && statusCounts.has_duplicates > 0 ? (
+                <span className="text-orange-600 dark:text-orange-400 font-medium" data-testid="text-duplicates-count">
+                  重複候補 {statusCounts.has_duplicates}件
+                </span>
+              ) : (
+                <span className="text-muted-foreground" data-testid="text-duplicates-count">
+                  重複候補 {statusCounts.has_duplicates}件
+                </span>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -280,32 +309,71 @@ export default function Customers() {
       </Card>
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 pb-4">
-          <CardTitle className="text-base">顧客リスト</CardTitle>
-          <div className="flex items-center gap-2 flex-wrap w-full max-w-xl">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="名前・電話・郵便番号・住所・商品名・日付で検索..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-9"
-                data-testid="input-search-customers"
-              />
+        <CardHeader className="flex flex-col gap-4 space-y-0 pb-4">
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <CardTitle className="text-base">顧客リスト</CardTitle>
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="relative min-w-[200px]">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="名前・メール・電話等で検索..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="pl-9"
+                  data-testid="input-search-customers"
+                />
+              </div>
+              <Select value={sortValue} onValueChange={setSortValue}>
+                <SelectTrigger className="w-[180px]" data-testid="select-sort">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="totalOrders-desc">注文数が多い順</SelectItem>
+                  <SelectItem value="totalOrders-asc">注文数が少ない順</SelectItem>
+                  <SelectItem value="totalSpent-desc">購入金額が多い順</SelectItem>
+                  <SelectItem value="totalSpent-asc">購入金額が少ない順</SelectItem>
+                  <SelectItem value="canonicalName-asc">名前順</SelectItem>
+                  <SelectItem value="lastOrderDate-desc">最終注文日が新しい順</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
-            <Select value={sortValue} onValueChange={setSortValue}>
-              <SelectTrigger className="w-[200px]" data-testid="select-sort">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="totalOrders-desc">注文数が多い順</SelectItem>
-                <SelectItem value="totalOrders-asc">注文数が少ない順</SelectItem>
-                <SelectItem value="totalSpent-desc">購入金額が多い順</SelectItem>
-                <SelectItem value="totalSpent-asc">購入金額が少ない順</SelectItem>
-                <SelectItem value="canonicalName-asc">名前順</SelectItem>
-                <SelectItem value="lastOrderDate-desc">最終注文日が新しい順</SelectItem>
-              </SelectContent>
-            </Select>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button
+              variant={statusFilter === "all" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setStatusFilter("all")}
+              data-testid="button-filter-all"
+            >
+              すべて
+            </Button>
+            <Button
+              variant={statusFilter === "normal" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setStatusFilter("normal")}
+              data-testid="button-filter-normal"
+            >
+              <CheckCircle className="mr-1 h-3.5 w-3.5" />
+              通常
+            </Button>
+            <Button
+              variant={statusFilter === "has_duplicates" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setStatusFilter("has_duplicates")}
+              data-testid="button-filter-duplicates"
+            >
+              <AlertTriangle className="mr-1 h-3.5 w-3.5" />
+              重複候補あり
+            </Button>
+            <Button
+              variant={statusFilter === "merge_target" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setStatusFilter("merge_target")}
+              data-testid="button-filter-merged"
+            >
+              <GitMerge className="mr-1 h-3.5 w-3.5" />
+              名寄せ済み
+            </Button>
           </div>
         </CardHeader>
         <CardContent>
@@ -313,10 +381,10 @@ export default function Customers() {
             <div className="flex flex-col items-center justify-center py-16 text-center">
               <Users className="h-16 w-16 text-muted-foreground/30 mb-4" />
               <h3 className="text-lg font-medium" data-testid="text-empty-state">
-                顧客データがありません
+                {statusFilter !== "all" ? "該当する顧客はありません" : "顧客データがありません"}
               </h3>
               <p className="text-sm text-muted-foreground mt-1">
-                注文を同期すると顧客データが自動作成されます
+                {statusFilter !== "all" ? "フィルターを変更してください" : "注文を同期すると顧客データが自動作成されます"}
               </p>
             </div>
           ) : (
@@ -325,6 +393,7 @@ export default function Customers() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>顧客名</TableHead>
+                    <TableHead>ステータス</TableHead>
                     <TableHead>メール</TableHead>
                     <TableHead>電話番号</TableHead>
                     <TableHead className="text-right">注文数</TableHead>
@@ -340,11 +409,14 @@ export default function Customers() {
                       data-testid={`row-customer-${customer.id}`}
                     >
                       <TableCell>
-                        <Link href={`/customers/${customer.id}`}>
+                        <Link href={`/customers/${customer.id}`} data-testid={`link-customer-${customer.id}`}>
                           <span className="font-medium hover:underline" data-testid={`text-customer-name-${customer.id}`}>
                             {customer.canonicalName}
                           </span>
                         </Link>
+                      </TableCell>
+                      <TableCell data-testid={`text-customer-status-${customer.id}`}>
+                        <MergeStatusBadge status={customer.mergeStatus} sourceCount={customer.mergedSourceCount} />
                       </TableCell>
                       <TableCell className="text-muted-foreground" data-testid={`text-customer-email-${customer.id}`}>
                         {customer.email || "-"}
@@ -435,6 +507,32 @@ export default function Customers() {
   );
 }
 
+function MergeStatusBadge({ status, sourceCount }: { status: string; sourceCount: number }) {
+  switch (status) {
+    case "merge_target":
+      return (
+        <Badge variant="default" className="text-xs" data-testid="badge-merge-target">
+          <GitMerge className="mr-1 h-3 w-3" />
+          統合済 ({sourceCount})
+        </Badge>
+      );
+    case "has_duplicates":
+      return (
+        <Badge variant="secondary" className="text-xs" data-testid="badge-has-duplicates">
+          <AlertTriangle className="mr-1 h-3 w-3" />
+          重複候補
+        </Badge>
+      );
+    default:
+      return (
+        <Badge variant="outline" className="text-xs" data-testid="badge-normal">
+          <CheckCircle className="mr-1 h-3 w-3" />
+          通常
+        </Badge>
+      );
+  }
+}
+
 function CustomersListSkeleton() {
   return (
     <div className="p-6 space-y-6">
@@ -442,8 +540,8 @@ function CustomersListSkeleton() {
         <Skeleton className="h-6 w-6" />
         <Skeleton className="h-8 w-32" />
       </div>
-      <div className="grid gap-4 md:grid-cols-3">
-        {Array.from({ length: 3 }).map((_, i) => (
+      <div className="grid gap-4 md:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
           <Card key={i}>
             <CardHeader className="pb-2">
               <Skeleton className="h-4 w-20" />
