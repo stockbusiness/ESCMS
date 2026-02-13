@@ -74,8 +74,9 @@ async function runScheduledSync(): Promise<void> {
         });
 
         console.log(`Store ${store.name} synced: ${result.newOrdersCount} new orders`);
-      } catch (error) {
-        console.error(`Failed to sync store ${store.name}:`, error);
+      } catch (error: any) {
+        const errMsg = error?.message || String(error);
+        console.warn(`Sync failed for store "${store.name}" (${store.platform}): ${errMsg}`);
         
         await storage.createSyncLog({
           storeId: store.id,

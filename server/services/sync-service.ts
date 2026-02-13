@@ -109,8 +109,9 @@ export async function syncStoreOrders(store: StoreWithConnection): Promise<SyncR
     }
     
     return { success: false, ordersCount: 0, newOrdersCount: 0, errors: ["Unknown platform"] };
-  } catch (error) {
-    console.error("Sync failed:", error);
+  } catch (error: any) {
+    const errMsg = error?.message || String(error);
+    console.warn(`Sync failed for "${store.name}" (${store.platform}): ${errMsg}`);
     return {
       success: false,
       ordersCount: 0,
