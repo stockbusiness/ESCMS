@@ -14,7 +14,7 @@ Communication language: Japanese preferred.
 - **Multi-Tenant Architecture**: Supports organizations with a 4-tier role-based access control system (System Admin, Org Admin, Staff with per-page permissions, Member).
 - **Japanese-First Design**: UI, formatting, and typography are optimized for the Japanese language and user experience.
 - **Modular Service Layer**: Dedicated services for EC platform APIs, synchronization, shipments, automation, and scheduling ensure a scalable and maintainable codebase.
-- **Plugin System**: Enables modular feature activation (e.g., EC integration, analytics) with a freemium model supported by Stripe for paid plugins.
+- **Plugin System**: Enables modular feature activation (e.g., EC integration, analytics) with a freemium model.
 - **EC Data OS Features**: Includes SKU mappings, customer identifiers, change history, order profit calculation, daily/product/customer LTV analytics, and advanced decision engines.
 - **Public API Infrastructure**: Versioned REST API (`/api/v1/*`) with API key authentication, permission scoping, and rate limiting.
 - **Freemium Plan System**: Three tiers (free/standard/pro) with usage tracking, backend limit enforcement, and upsell mechanisms.
@@ -41,7 +41,7 @@ Communication language: Japanese preferred.
 - **Automation Rules**: No-code rule builder for order processing.
 - **Advanced Analytics**: Platform comparison, revenue trends, product performance, with CSV export capabilities.
 - **Decision Engine v1**: Rule-based alert system for profit margin decline, revenue sudden decline, and dependency risk, with priority scoring.
-- **Decision Engine v2.2 (INSIGHT)**: Statistical anomaly detection using MAD (Median Absolute Deviation) and robust_z scoring to detect demand anomalies and stockout risks. Features include baseline calculation with quality fallbacks, DOW sampling, confidence scoring with penalties, and suppression logic.
+- **Decision Engine v2.2 (INSIGHT)**: Statistical anomaly detection using MAD (Median Absolute Deviation) and robust_z scoring for demand anomalies and stockout risks.
 - **Inventory History Layer**: Daily snapshots for turnover/sell-through rate calculation and stockout detection.
 - **Dependency Analysis**: Calculates mall dependency ratios, SKU concentration, customer dependency, and profit concentration using HHI.
 - **Webhook Infrastructure**: HMAC-signed event delivery with retry logic and delivery logging.
