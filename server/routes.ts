@@ -54,6 +54,28 @@ export async function registerRoutes(
     return memberships[0]?.organizationId || undefined;
   }
 
+  async function getUserOrgRole(req: Request): Promise<{ orgId: string; role: string } | undefined> {
+    const user = req.user as { id: string } | undefined;
+    if (!user) return undefined;
+    const memberships = await storage.getMembershipsByUser(user.id);
+    if (memberships.length === 0) return undefined;
+    return { orgId: memberships[0].organizationId, role: memberships[0].role };
+  }
+
+  const requireOrgAdmin = async (req: Request, res: Response, next: NextFunction) => {
+    if (!req.user) {
+      return res.status(401).json({ error: "認証が必要です" });
+    }
+    const user = req.user as { id: string };
+    const isSystemAdmin = await storage.isSystemAdmin(user.id);
+    if (isSystemAdmin) return next();
+    const info = await getUserOrgRole(req);
+    if (!info || info.role === "member") {
+      return res.status(403).json({ error: "組織管理者権限が必要です" });
+    }
+    next();
+  };
+
   // Stripe webhook (needs raw body - must be before json parsing takes effect on this route)
   app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), async (req, res) => {
     try {
@@ -68,7 +90,7 @@ export async function registerRoutes(
   });
   
   // CSV Import - Customers
-  app.post("/api/import/customers", async (req, res) => {
+  app.post("/api/import/customers", requireOrgAdmin, async (req, res) => {
     try {
       const orgId = await getUserOrgId(req);
       if (!orgId) {
@@ -121,7 +143,7 @@ export async function registerRoutes(
   });
 
   // CSV Import - Orders
-  app.post("/api/import/orders", async (req, res) => {
+  app.post("/api/import/orders", requireOrgAdmin, async (req, res) => {
     try {
       const orgId = await getUserOrgId(req);
       if (!orgId) {
@@ -285,7 +307,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/stores", async (req, res) => {
+  app.post("/api/stores", requireOrgAdmin, async (req, res) => {
     try {
       const orgId = await getUserOrgId(req);
       if (!orgId) {
@@ -326,7 +348,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/stores/:id", async (req, res) => {
+  app.delete("/api/stores/:id", requireOrgAdmin, async (req, res) => {
     try {
       const orgId = await getUserOrgId(req);
       const store = await storage.getStore(req.params.id);
@@ -348,7 +370,7 @@ export async function registerRoutes(
   });
 
   // Update store credentials
-  app.put("/api/stores/:id/credentials", async (req, res) => {
+  app.put("/api/stores/:id/credentials", requireOrgAdmin, async (req, res) => {
     try {
       const orgId = await getUserOrgId(req);
       const store = await storage.getStore(req.params.id);
@@ -1692,6 +1714,130 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/user/role", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as { id: string };
+      const info = await getUserOrgRole(req);
+      const isSystemAdmin = await storage.isSystemAdmin(user.id);
+      res.json({
+        role: isSystemAdmin ? "system_admin" : (info?.role || "member"),
+        organizationId: info?.orgId || null,
+      });
+    } catch (error) {
+      console.error("Failed to get user role:", error);
+      res.status(500).json({ error: "ユーザー権限の取得に失敗しました" });
+    }
+  });
+
+  // ============================================
+  // Org Member Management (org_admin or system_admin)
+  // ============================================
+
+  app.get("/api/org/members", requireAuth, requireOrgAdmin, async (req, res) => {
+    try {
+      const orgId = await getUserOrgId(req);
+      if (!orgId) {
+        return res.status(400).json({ error: "組織に所属していません" });
+      }
+      const members = await storage.getOrganizationMembers(orgId);
+      res.json(members);
+    } catch (error) {
+      console.error("Failed to get org members:", error);
+      res.status(500).json({ error: "メンバー一覧の取得に失敗しました" });
+    }
+  });
+
+  app.post("/api/org/members", requireAuth, requireOrgAdmin, async (req, res) => {
+    try {
+      const orgId = await getUserOrgId(req);
+      if (!orgId) {
+        return res.status(400).json({ error: "組織に所属していません" });
+      }
+      const { userId, role } = req.body;
+      if (!userId || !role) {
+        return res.status(400).json({ error: "ユーザーIDとロールは必須です" });
+      }
+      if (role === "system_admin") {
+        return res.status(403).json({ error: "システム管理者の追加はできません" });
+      }
+      const existing = await storage.getUserRole(userId, orgId);
+      if (existing) {
+        return res.status(400).json({ error: "このユーザーは既にメンバーです" });
+      }
+      const member = await storage.addMember({
+        organizationId: orgId,
+        userId,
+        role: role as "org_admin" | "member",
+      });
+      res.status(201).json(member);
+    } catch (error) {
+      console.error("Failed to add org member:", error);
+      res.status(500).json({ error: "メンバーの追加に失敗しました" });
+    }
+  });
+
+  app.patch("/api/org/members/:id/role", requireAuth, requireOrgAdmin, async (req, res) => {
+    try {
+      const orgId = await getUserOrgId(req);
+      if (!orgId) {
+        return res.status(400).json({ error: "組織に所属していません" });
+      }
+      const { role } = req.body;
+      if (!role) {
+        return res.status(400).json({ error: "ロールは必須です" });
+      }
+      if (role === "system_admin") {
+        return res.status(403).json({ error: "システム管理者への変更はできません" });
+      }
+      const currentUser = req.user as { id: string };
+      const members = await storage.getOrganizationMembers(orgId);
+      const targetMember = members.find(m => m.id === req.params.id);
+      if (!targetMember) {
+        return res.status(404).json({ error: "メンバーが見つかりません" });
+      }
+      if (targetMember.userId === currentUser.id) {
+        return res.status(400).json({ error: "自分自身のロールは変更できません" });
+      }
+      if (targetMember.role === "system_admin") {
+        return res.status(403).json({ error: "システム管理者のロールは変更できません" });
+      }
+      const updated = await storage.updateMemberRole(req.params.id, role);
+      res.json(updated);
+    } catch (error) {
+      console.error("Failed to update member role:", error);
+      res.status(500).json({ error: "ロールの更新に失敗しました" });
+    }
+  });
+
+  app.delete("/api/org/members/:id", requireAuth, requireOrgAdmin, async (req, res) => {
+    try {
+      const orgId = await getUserOrgId(req);
+      if (!orgId) {
+        return res.status(400).json({ error: "組織に所属していません" });
+      }
+      const currentUser = req.user as { id: string };
+      const members = await storage.getOrganizationMembers(orgId);
+      const targetMember = members.find(m => m.id === req.params.id);
+      if (!targetMember) {
+        return res.status(404).json({ error: "メンバーが見つかりません" });
+      }
+      if (targetMember.userId === currentUser.id) {
+        return res.status(400).json({ error: "自分自身を削除することはできません" });
+      }
+      if (targetMember.role === "system_admin") {
+        return res.status(403).json({ error: "システム管理者は削除できません" });
+      }
+      const removed = await storage.removeMember(req.params.id);
+      if (!removed) {
+        return res.status(404).json({ error: "メンバーが見つかりません" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Failed to remove org member:", error);
+      res.status(500).json({ error: "メンバーの削除に失敗しました" });
+    }
+  });
+
   // ============================================
   // Plugin Routes
   // ============================================
@@ -1872,7 +2018,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/products", requireAuth, async (req, res) => {
+  app.post("/api/products", requireAuth, requireOrgAdmin, async (req, res) => {
     try {
       const orgId = await getUserOrgId(req);
       if (!orgId) {
@@ -1888,7 +2034,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/products/:id", requireAuth, async (req, res) => {
+  app.patch("/api/products/:id", requireAuth, requireOrgAdmin, async (req, res) => {
     try {
       const orgId = await getUserOrgId(req);
       const existing = await storage.getProduct(req.params.id);
@@ -1909,7 +2055,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/products/:id", requireAuth, async (req, res) => {
+  app.delete("/api/products/:id", requireAuth, requireOrgAdmin, async (req, res) => {
     try {
       const orgId = await getUserOrgId(req);
       const existing = await storage.getProduct(req.params.id);
@@ -1930,7 +2076,7 @@ export async function registerRoutes(
     }
   });
 
-  app.put("/api/products/:productId/inventory", requireAuth, async (req, res) => {
+  app.put("/api/products/:productId/inventory", requireAuth, requireOrgAdmin, async (req, res) => {
     try {
       const orgId = await getUserOrgId(req);
       const product = await storage.getProduct(req.params.productId);
@@ -1976,7 +2122,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/organizations/:orgId/plugins/:pluginId/enable", requireAuth, requireOrgMembership, async (req, res) => {
+  app.post("/api/organizations/:orgId/plugins/:pluginId/enable", requireAuth, requireOrgMembership, requireOrgAdmin, async (req, res) => {
     try {
       const plugin = await storage.getPlugin(req.params.pluginId);
       if (!plugin) {
@@ -2002,7 +2148,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/organizations/:orgId/plugins/:pluginId/disable", requireAuth, requireOrgMembership, async (req, res) => {
+  app.post("/api/organizations/:orgId/plugins/:pluginId/disable", requireAuth, requireOrgMembership, requireOrgAdmin, async (req, res) => {
     try {
       const result = await storage.disablePlugin(req.params.orgId, req.params.pluginId);
       res.json({ success: result });
@@ -2013,7 +2159,7 @@ export async function registerRoutes(
   });
 
   // Stripe checkout for plugin purchase
-  app.post("/api/organizations/:orgId/plugins/:pluginId/checkout", requireAuth, requireOrgMembership, async (req, res) => {
+  app.post("/api/organizations/:orgId/plugins/:pluginId/checkout", requireAuth, requireOrgMembership, requireOrgAdmin, async (req, res) => {
     try {
       const { orgId, pluginId } = req.params;
       const plugin = await storage.getPlugin(pluginId);
@@ -2104,7 +2250,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/automation-rules", requireAuth, async (req, res) => {
+  app.post("/api/automation-rules", requireAuth, requireOrgAdmin, async (req, res) => {
     try {
       const orgId = await getUserOrgId(req);
       if (!orgId) {
@@ -2120,7 +2266,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/automation-rules/:id", requireAuth, async (req, res) => {
+  app.patch("/api/automation-rules/:id", requireAuth, requireOrgAdmin, async (req, res) => {
     try {
       const updated = await storage.updateAutomationRule(req.params.id, req.body);
       if (!updated) return res.status(404).json({ error: "ルールが見つかりません" });
@@ -2130,7 +2276,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/automation-rules/:id", requireAuth, async (req, res) => {
+  app.delete("/api/automation-rules/:id", requireAuth, requireOrgAdmin, async (req, res) => {
     try {
       const deleted = await storage.deleteAutomationRule(req.params.id);
       if (!deleted) return res.status(404).json({ error: "ルールが見つかりません" });
@@ -2140,7 +2286,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/automation-rules/:id/toggle", requireAuth, async (req, res) => {
+  app.post("/api/automation-rules/:id/toggle", requireAuth, requireOrgAdmin, async (req, res) => {
     try {
       const { isActive } = req.body;
       const updated = await storage.toggleAutomationRule(req.params.id, isActive);
@@ -2173,7 +2319,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/email-templates", requireAuth, async (req, res) => {
+  app.post("/api/email-templates", requireAuth, requireOrgAdmin, async (req, res) => {
     try {
       const validated = insertEmailTemplateSchema.parse(req.body);
       const template = await storage.createEmailTemplate(validated);
@@ -2184,7 +2330,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/email-templates/:id", requireAuth, async (req, res) => {
+  app.patch("/api/email-templates/:id", requireAuth, requireOrgAdmin, async (req, res) => {
     try {
       const updated = await storage.updateEmailTemplate(req.params.id, req.body);
       if (!updated) return res.status(404).json({ error: "テンプレートが見つかりません" });
@@ -2194,7 +2340,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/email-templates/:id", requireAuth, async (req, res) => {
+  app.delete("/api/email-templates/:id", requireAuth, requireOrgAdmin, async (req, res) => {
     try {
       const deleted = await storage.deleteEmailTemplate(req.params.id);
       if (!deleted) return res.status(404).json({ error: "テンプレートが見つかりません" });
@@ -2364,7 +2510,7 @@ export async function registerRoutes(
   });
 
   // SKU Mappings - Create
-  app.post("/api/sku-mappings", requireAuth, async (req, res) => {
+  app.post("/api/sku-mappings", requireAuth, requireOrgAdmin, async (req, res) => {
     try {
       const parsed = insertSkuMappingSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -2379,7 +2525,7 @@ export async function registerRoutes(
   });
 
   // SKU Mappings - Update
-  app.patch("/api/sku-mappings/:id", requireAuth, async (req, res) => {
+  app.patch("/api/sku-mappings/:id", requireAuth, requireOrgAdmin, async (req, res) => {
     try {
       const updated = await storage.updateSkuMapping(req.params.id, req.body);
       if (!updated) {
@@ -2393,7 +2539,7 @@ export async function registerRoutes(
   });
 
   // SKU Mappings - Delete
-  app.delete("/api/sku-mappings/:id", requireAuth, async (req, res) => {
+  app.delete("/api/sku-mappings/:id", requireAuth, requireOrgAdmin, async (req, res) => {
     try {
       const deleted = await storage.deleteSkuMapping(req.params.id);
       if (!deleted) {
@@ -2698,7 +2844,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/api-keys", requireAuth, async (req, res) => {
+  app.post("/api/api-keys", requireAuth, requireOrgAdmin, async (req, res) => {
     try {
       const user = req.user as { id: string };
       const memberships = await storage.getMembershipsByUser(user.id);
@@ -2731,7 +2877,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/api-keys/:id", requireAuth, async (req, res) => {
+  app.patch("/api/api-keys/:id", requireAuth, requireOrgAdmin, async (req, res) => {
     try {
       const user = req.user as { id: string };
       const memberships = await storage.getMembershipsByUser(user.id);
@@ -2750,7 +2896,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/api-keys/:id", requireAuth, async (req, res) => {
+  app.delete("/api/api-keys/:id", requireAuth, requireOrgAdmin, async (req, res) => {
     try {
       const user = req.user as { id: string };
       const memberships = await storage.getMembershipsByUser(user.id);
@@ -2868,7 +3014,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/webhooks", isAuthenticated, async (req, res) => {
+  app.post("/api/webhooks", isAuthenticated, requireOrgAdmin, async (req, res) => {
     try {
       const user = req.user as any;
       const memberships = await storage.getMembershipsByUser(user.id);
@@ -2896,7 +3042,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/webhooks/:id", isAuthenticated, async (req, res) => {
+  app.patch("/api/webhooks/:id", isAuthenticated, requireOrgAdmin, async (req, res) => {
     try {
       const user = req.user as any;
       const memberships = await storage.getMembershipsByUser(user.id);
@@ -2916,7 +3062,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/webhooks/:id", isAuthenticated, async (req, res) => {
+  app.delete("/api/webhooks/:id", isAuthenticated, requireOrgAdmin, async (req, res) => {
     try {
       const user = req.user as any;
       const memberships = await storage.getMembershipsByUser(user.id);
@@ -3192,7 +3338,7 @@ export async function registerRoutes(
     }
   });
 
-  app.put("/api/engine-config/:key", isAuthenticated, async (req, res) => {
+  app.put("/api/engine-config/:key", isAuthenticated, requireOrgAdmin, async (req, res) => {
     try {
       const user = req.user as any;
       const memberships = await storage.getMembershipsByUser(user.id);

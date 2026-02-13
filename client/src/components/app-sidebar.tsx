@@ -25,9 +25,12 @@ import {
   Ticket,
   CreditCard,
   Merge,
+  UserCog,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
+import { useUserRole } from "@/hooks/use-user-role";
+import { Badge } from "@/components/ui/badge";
 import {
   Sidebar,
   SidebarContent,
@@ -42,55 +45,49 @@ import {
 } from "@/components/ui/sidebar";
 
 const mainMenuItems = [
-  { title: "ダッシュボード", url: "/", icon: LayoutDashboard, pluginId: null },
-  { title: "受注一覧", url: "/orders", icon: ShoppingCart, pluginId: null },
-  { title: "出荷管理", url: "/shipments", icon: Truck, pluginId: "shipment_management" },
-  { title: "顧客管理", url: "/customers", icon: Users, pluginId: null },
-  { title: "名寄せ管理", url: "/customers/merge", icon: Merge, pluginId: null },
-  { title: "在庫・商品管理", url: "/products", icon: Package, pluginId: "inventory_management" },
-  { title: "SKUマッピング", url: "/sku-mappings", icon: Link2, pluginId: "inventory_management" },
-  { title: "自動処理ルール", url: "/automation-rules", icon: Zap, pluginId: "automation_rules" },
-  { title: "メール通知", url: "/email-templates", icon: Mail, pluginId: "email_automation" },
-  { title: "売上分析", url: "/analytics", icon: BarChart3, pluginId: "advanced_analytics" },
-  { title: "アラート", url: "/alerts", icon: Bell, pluginId: null },
-  { title: "依存度分析", url: "/dependency-analysis", icon: GitBranch, pluginId: "advanced_analytics" },
-  { title: "Webhook管理", url: "/webhooks", icon: Webhook, pluginId: null },
-  { title: "INSIGHT", url: "/insights", icon: Brain, pluginId: null },
-  { title: "サポート", url: "/support", icon: HeadphonesIcon, pluginId: null },
+  { title: "ダッシュボード", url: "/", icon: LayoutDashboard, pluginId: null, adminOnly: false },
+  { title: "受注一覧", url: "/orders", icon: ShoppingCart, pluginId: null, adminOnly: false },
+  { title: "出荷管理", url: "/shipments", icon: Truck, pluginId: "shipment_management", adminOnly: false },
+  { title: "顧客管理", url: "/customers", icon: Users, pluginId: null, adminOnly: false },
+  { title: "名寄せ管理", url: "/customers/merge", icon: Merge, pluginId: null, adminOnly: false },
+  { title: "在庫・商品管理", url: "/products", icon: Package, pluginId: "inventory_management", adminOnly: false },
+  { title: "SKUマッピング", url: "/sku-mappings", icon: Link2, pluginId: "inventory_management", adminOnly: false },
+  { title: "自動処理ルール", url: "/automation-rules", icon: Zap, pluginId: "automation_rules", adminOnly: true },
+  { title: "メール通知", url: "/email-templates", icon: Mail, pluginId: "email_automation", adminOnly: true },
+  { title: "売上分析", url: "/analytics", icon: BarChart3, pluginId: "advanced_analytics", adminOnly: false },
+  { title: "アラート", url: "/alerts", icon: Bell, pluginId: null, adminOnly: false },
+  { title: "依存度分析", url: "/dependency-analysis", icon: GitBranch, pluginId: "advanced_analytics", adminOnly: false },
+  { title: "Webhook管理", url: "/webhooks", icon: Webhook, pluginId: null, adminOnly: true },
+  { title: "INSIGHT", url: "/insights", icon: Brain, pluginId: null, adminOnly: false },
+  { title: "サポート", url: "/support", icon: HeadphonesIcon, pluginId: null, adminOnly: false },
 ];
 
 const settingsMenuItems = [
-  { title: "EC接続設定", url: "/connections", icon: Link2, pluginId: null },
-  { title: "同期ログ", url: "/logs", icon: History, pluginId: "sync_logs" },
-  { title: "プラグイン設定", url: "/plugin-settings", icon: Puzzle, pluginId: null },
-  { title: "APIキー管理", url: "/api-keys", icon: Key, pluginId: null },
-  { title: "APIドキュメント", url: "/api-docs", icon: BookOpen, pluginId: null },
-  { title: "判断エンジン設定", url: "/engine-config", icon: Settings2, pluginId: null },
-  { title: "アカウント設定", url: "/settings", icon: Settings, pluginId: null },
+  { title: "EC接続設定", url: "/connections", icon: Link2, pluginId: null, adminOnly: true },
+  { title: "同期ログ", url: "/logs", icon: History, pluginId: "sync_logs", adminOnly: false },
+  { title: "メンバー管理", url: "/members", icon: UserCog, pluginId: null, adminOnly: true },
+  { title: "プラグイン設定", url: "/plugin-settings", icon: Puzzle, pluginId: null, adminOnly: true },
+  { title: "APIキー管理", url: "/api-keys", icon: Key, pluginId: null, adminOnly: true },
+  { title: "APIドキュメント", url: "/api-docs", icon: BookOpen, pluginId: null, adminOnly: false },
+  { title: "判断エンジン設定", url: "/engine-config", icon: Settings2, pluginId: null, adminOnly: true },
+  { title: "アカウント設定", url: "/settings", icon: Settings, pluginId: null, adminOnly: false },
 ];
+
+function getRoleBadge(role: string) {
+  switch (role) {
+    case "system_admin":
+      return <Badge variant="destructive" className="text-[10px] px-1.5 py-0">SysAdmin</Badge>;
+    case "org_admin":
+      return <Badge variant="default" className="text-[10px] px-1.5 py-0">管理者</Badge>;
+    default:
+      return <Badge variant="secondary" className="text-[10px] px-1.5 py-0">メンバー</Badge>;
+  }
+}
 
 export function AppSidebar() {
   const [location] = useLocation();
   const { user, logout, isLoggingOut } = useAuth();
-
-  const { data: isAdminData } = useQuery<{ isSystemAdmin: boolean }>({
-    queryKey: ["/api/user/is-admin"],
-    enabled: !!user,
-    staleTime: 30 * 1000,
-    retry: 1,
-    queryFn: async () => {
-      const res = await fetch("/api/user/is-admin", {
-        credentials: "include",
-      });
-      if (!res.ok) {
-        if (res.status === 401) {
-          return { isSystemAdmin: false };
-        }
-        throw new Error("Failed to check admin status");
-      }
-      return res.json();
-    },
-  });
+  const { role, isOrgAdmin, isSystemAdmin } = useUserRole();
 
   const { data: pluginsData } = useQuery<{ plugins: string[] }>({
     queryKey: ["/api/user/plugins"],
@@ -101,11 +98,15 @@ export function AppSidebar() {
   const activePlugins = pluginsData?.plugins || [];
 
   const visibleMainItems = mainMenuItems.filter(
-    item => item.pluginId === null || activePlugins.includes(item.pluginId)
+    item =>
+      (item.pluginId === null || activePlugins.includes(item.pluginId)) &&
+      (!item.adminOnly || isOrgAdmin)
   );
 
   const visibleSettingsItems = settingsMenuItems.filter(
-    item => item.pluginId === null || activePlugins.includes(item.pluginId)
+    item =>
+      (item.pluginId === null || activePlugins.includes(item.pluginId)) &&
+      (!item.adminOnly || isOrgAdmin)
   );
 
   return (
@@ -161,7 +162,7 @@ export function AppSidebar() {
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
-              {isAdminData?.isSystemAdmin && (
+              {isSystemAdmin && (
                 <>
                   <SidebarMenuItem>
                     <SidebarMenuButton
@@ -215,9 +216,12 @@ export function AppSidebar() {
                 </span>
               </div>
               <div className="flex-1 min-w-0">
-                <p className="truncate font-medium text-sm">
-                  {user.lastName} {user.firstName}
-                </p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <p className="truncate font-medium text-sm">
+                    {user.lastName} {user.firstName}
+                  </p>
+                  {getRoleBadge(role)}
+                </div>
                 <p className="truncate text-xs text-muted-foreground">
                   {user.email}
                 </p>

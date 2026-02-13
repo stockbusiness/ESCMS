@@ -45,6 +45,7 @@ import SupportTicketDetail from "@/pages/support-ticket-detail";
 import AdminTickets from "@/pages/admin-tickets";
 import AdminSupportMenus from "@/pages/admin-support-menus";
 import CustomerMerge from "@/pages/customer-merge";
+import Members from "@/pages/members";
 import ResetPassword from "@/pages/reset-password";
 import NotFound from "@/pages/not-found";
 
@@ -75,6 +76,7 @@ function Router() {
       <Route path="/webhooks" component={Webhooks} />
       <Route path="/insights" component={Insights} />
       <Route path="/engine-config" component={EngineConfig} />
+      <Route path="/members" component={Members} />
       <Route path="/support" component={Support} />
       <Route path="/support/tickets/:id" component={SupportTicketDetail} />
       <Route path="/admin/tickets" component={AdminTickets} />

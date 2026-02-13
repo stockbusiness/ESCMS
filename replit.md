@@ -34,6 +34,7 @@ Communication language: Japanese preferred.
 - **Graceful Shutdown**: SIGTERM/SIGINT handlers, uncaught exception logging.
 - **Multi-Tenant Data Isolation**: All core storage methods filter by organizationId. Routes extract user's org via `getUserOrgId()` helper. Individual resource access includes ownership verification. Admin routes remain unscoped for system-wide management.
 - **Org Scoping Strategy**: Stores have direct `organizationId`. Orders/shipments/syncLogs scoped via store's org. Customers have direct `organizationId`. Analytics scoped via store chain.
+- **Role-Based Access Control**: Three roles (system_admin, org_admin, member). `requireOrgAdmin` middleware protects all destructive operations (store/product/apikey/webhook/automation/email/sku/engine-config/import CRUD). org_admin can manage org members. system_admin has full system access. Members have read-only + order processing.
 
 ### Data Storage
 - **Database**: PostgreSQL
@@ -120,6 +121,7 @@ Communication language: Japanese preferred.
 - `/admin` - System admin: org/user/plugin/Stripe management
 - `/products` - Product & inventory management (plugin)
 - `/sku-mappings` - Cross-platform SKU mapping
+- `/members` - Org member management (org_admin only): member list, role changes, member removal
 - `/plugin-settings` - Plugin activation/subscription management
 - `/automation-rules` - No-code automation rule builder (plugin)
 - `/email-templates` - Bilingual email template management (plugin)
