@@ -14,6 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useToast } from "@/hooks/use-toast";
 import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check, MessageSquare } from "lucide-react";
 import { useState } from "react";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { format } from "date-fns";
 import { ja } from "date-fns/locale";
 import type { Organization, User as UserType, OrganizationMember, Plugin, Inquiry } from "@shared/schema";
@@ -50,6 +51,8 @@ function AdminPage() {
   const [editUserFirstName, setEditUserFirstName] = useState("");
   const [editUserLastName, setEditUserLastName] = useState("");
   const [editUserPassword, setEditUserPassword] = useState("");
+  
+  const [confirmAction, setConfirmAction] = useState<{ title: string; description: string; onConfirm: () => void } | null>(null);
 
   const [editingPlugin, setEditingPlugin] = useState<Plugin | null>(null);
   const [editPluginName, setEditPluginName] = useState("");
@@ -530,9 +533,11 @@ function AdminPage() {
                               size="icon"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                if (confirm(`「${org.name}」を削除しますか？この操作は取り消せません。`)) {
-                                  deleteOrgMutation.mutate(org.id);
-                                }
+                                setConfirmAction({
+                                  title: "組織を削除",
+                                  description: `「${org.name}」を削除しますか？この操作は取り消せません。`,
+                                  onConfirm: () => deleteOrgMutation.mutate(org.id),
+                                });
                               }}
                               data-testid={`button-delete-org-${org.id}`}
                             >
@@ -667,9 +672,11 @@ function AdminPage() {
                             variant="ghost"
                             size="icon"
                             onClick={() => {
-                              if (confirm("このメンバーを削除しますか？")) {
-                                removeMemberMutation.mutate(member.id);
-                              }
+                              setConfirmAction({
+                                title: "メンバーを削除",
+                                description: "このメンバーを組織から削除しますか？",
+                                onConfirm: () => removeMemberMutation.mutate(member.id),
+                              });
                             }}
                             data-testid={`button-remove-member-${member.id}`}
                           >
@@ -784,61 +791,65 @@ function AdminPage() {
               ) : users.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">ユーザーがいません</div>
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>名前</TableHead>
-                      <TableHead>メールアドレス</TableHead>
-                      <TableHead>登録日</TableHead>
-                      <TableHead className="text-right">操作</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {users.map((u) => (
-                      <TableRow key={u.id} data-testid={`user-row-${u.id}`}>
-                        <TableCell className="font-medium">
-                          {u.firstName} {u.lastName}
-                        </TableCell>
-                        <TableCell>{u.email}</TableCell>
-                        <TableCell>
-                          {u.createdAt && format(new Date(u.createdAt), "yyyy/MM/dd", { locale: ja })}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => openViewUserDialog(u)}
-                              data-testid={`button-view-user-${u.id}`}
-                            >
-                              <Eye className="w-4 h-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => openEditUserDialog(u)}
-                              data-testid={`button-edit-user-${u.id}`}
-                            >
-                              <Edit className="w-4 h-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => {
-                                if (confirm(`「${u.firstName} ${u.lastName}」を削除しますか？この操作は取り消せません。`)) {
-                                  deleteUserMutation.mutate(u.id);
-                                }
-                              }}
-                              data-testid={`button-delete-user-${u.id}`}
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>名前</TableHead>
+                        <TableHead>メールアドレス</TableHead>
+                        <TableHead>登録日</TableHead>
+                        <TableHead className="text-right">操作</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {users.map((u) => (
+                        <TableRow key={u.id} data-testid={`user-row-${u.id}`}>
+                          <TableCell className="font-medium">
+                            {u.firstName} {u.lastName}
+                          </TableCell>
+                          <TableCell>{u.email}</TableCell>
+                          <TableCell>
+                            {u.createdAt && format(new Date(u.createdAt), "yyyy/MM/dd", { locale: ja })}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex justify-end gap-1">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => openViewUserDialog(u)}
+                                data-testid={`button-view-user-${u.id}`}
+                              >
+                                <Eye className="w-4 h-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => openEditUserDialog(u)}
+                                data-testid={`button-edit-user-${u.id}`}
+                              >
+                                <Edit className="w-4 h-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
+                                  setConfirmAction({
+                                    title: "ユーザーを削除",
+                                    description: `「${u.firstName} ${u.lastName}」を削除しますか？この操作は取り消せません。`,
+                                    onConfirm: () => deleteUserMutation.mutate(u.id),
+                                  });
+                                }}
+                                data-testid={`button-delete-user-${u.id}`}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
               )}
             </CardContent>
           </Card>
@@ -859,51 +870,53 @@ function AdminPage() {
                   <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                 </div>
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>ID</TableHead>
-                      <TableHead>名前</TableHead>
-                      <TableHead>カテゴリ</TableHead>
-                      <TableHead>月額</TableHead>
-                      <TableHead>基本</TableHead>
-                      <TableHead>操作</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {allPlugins.map(plugin => (
-                      <TableRow key={plugin.id} data-testid={`row-plugin-${plugin.id}`}>
-                        <TableCell className="font-mono text-xs">{plugin.id}</TableCell>
-                        <TableCell data-testid={`text-admin-plugin-name-${plugin.id}`}>{plugin.name}</TableCell>
-                        <TableCell>
-                          <Badge variant="secondary">{plugin.category}</Badge>
-                        </TableCell>
-                        <TableCell data-testid={`text-admin-plugin-price-${plugin.id}`}>
-                          {plugin.monthlyPrice === 0 ? "無料" : `¥${plugin.monthlyPrice.toLocaleString()}`}
-                        </TableCell>
-                        <TableCell>
-                          {plugin.isCore ? <Badge variant="default">基本</Badge> : null}
-                        </TableCell>
-                        <TableCell>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            onClick={() => {
-                              setEditingPlugin(plugin);
-                              setEditPluginName(plugin.name);
-                              setEditPluginDesc(plugin.description || "");
-                              setEditPluginPrice(plugin.monthlyPrice);
-                              setEditPluginCategory(plugin.category);
-                            }}
-                            data-testid={`button-edit-plugin-${plugin.id}`}
-                          >
-                            <Edit className="w-4 h-4" />
-                          </Button>
-                        </TableCell>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>ID</TableHead>
+                        <TableHead>名前</TableHead>
+                        <TableHead>カテゴリ</TableHead>
+                        <TableHead>月額</TableHead>
+                        <TableHead>基本</TableHead>
+                        <TableHead>操作</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {allPlugins.map(plugin => (
+                        <TableRow key={plugin.id} data-testid={`row-plugin-${plugin.id}`}>
+                          <TableCell className="font-mono text-xs">{plugin.id}</TableCell>
+                          <TableCell data-testid={`text-admin-plugin-name-${plugin.id}`}>{plugin.name}</TableCell>
+                          <TableCell>
+                            <Badge variant="secondary">{plugin.category}</Badge>
+                          </TableCell>
+                          <TableCell data-testid={`text-admin-plugin-price-${plugin.id}`}>
+                            {plugin.monthlyPrice === 0 ? "無料" : `¥${plugin.monthlyPrice.toLocaleString()}`}
+                          </TableCell>
+                          <TableCell>
+                            {plugin.isCore ? <Badge variant="default">基本</Badge> : null}
+                          </TableCell>
+                          <TableCell>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => {
+                                setEditingPlugin(plugin);
+                                setEditPluginName(plugin.name);
+                                setEditPluginDesc(plugin.description || "");
+                                setEditPluginPrice(plugin.monthlyPrice);
+                                setEditPluginCategory(plugin.category);
+                              }}
+                              data-testid={`button-edit-plugin-${plugin.id}`}
+                            >
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
               )}
             </CardContent>
           </Card>
@@ -1080,59 +1093,61 @@ function AdminPage() {
               ) : inquiriesList.length === 0 ? (
                 <p className="text-muted-foreground text-sm text-center py-8">問い合わせはありません</p>
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>種別</TableHead>
-                      <TableHead>会社名</TableHead>
-                      <TableHead>担当者</TableHead>
-                      <TableHead>メール</TableHead>
-                      <TableHead>電話</TableHead>
-                      <TableHead>日時</TableHead>
-                      <TableHead>ステータス</TableHead>
-                      <TableHead>操作</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {inquiriesList.map((inquiry) => (
-                      <TableRow key={inquiry.id} data-testid={`row-inquiry-${inquiry.id}`}>
-                        <TableCell>
-                          <Badge variant="secondary">
-                            {inquiry.type === "document_request" ? "資料請求" : "問い合わせ"}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="font-medium">{inquiry.companyName}</TableCell>
-                        <TableCell>{inquiry.contactName}</TableCell>
-                        <TableCell className="text-sm">{inquiry.email}</TableCell>
-                        <TableCell className="text-sm">{inquiry.phone || "-"}</TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {format(new Date(inquiry.createdAt), "yyyy/MM/dd HH:mm", { locale: ja })}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={inquiry.status === "unread" ? "destructive" : inquiry.status === "replied" ? "default" : "secondary"}>
-                            {inquiry.status === "unread" ? "未読" : inquiry.status === "read" ? "既読" : inquiry.status === "replied" ? "返信済" : "完了"}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Select
-                            value={inquiry.status}
-                            onValueChange={(value) => updateInquiryStatusMutation.mutate({ id: inquiry.id, status: value })}
-                          >
-                            <SelectTrigger className="w-[120px]" data-testid={`select-inquiry-status-${inquiry.id}`}>
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="unread">未読</SelectItem>
-                              <SelectItem value="read">既読</SelectItem>
-                              <SelectItem value="replied">返信済</SelectItem>
-                              <SelectItem value="closed">完了</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </TableCell>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>種別</TableHead>
+                        <TableHead>会社名</TableHead>
+                        <TableHead>担当者</TableHead>
+                        <TableHead>メール</TableHead>
+                        <TableHead>電話</TableHead>
+                        <TableHead>日時</TableHead>
+                        <TableHead>ステータス</TableHead>
+                        <TableHead>操作</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {inquiriesList.map((inquiry) => (
+                        <TableRow key={inquiry.id} data-testid={`row-inquiry-${inquiry.id}`}>
+                          <TableCell>
+                            <Badge variant="secondary">
+                              {inquiry.type === "document_request" ? "資料請求" : "問い合わせ"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="font-medium">{inquiry.companyName}</TableCell>
+                          <TableCell>{inquiry.contactName}</TableCell>
+                          <TableCell className="text-sm">{inquiry.email}</TableCell>
+                          <TableCell className="text-sm">{inquiry.phone || "-"}</TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {format(new Date(inquiry.createdAt), "yyyy/MM/dd HH:mm", { locale: ja })}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={inquiry.status === "unread" ? "destructive" : inquiry.status === "replied" ? "default" : "secondary"}>
+                              {inquiry.status === "unread" ? "未読" : inquiry.status === "read" ? "既読" : inquiry.status === "replied" ? "返信済" : "完了"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Select
+                              value={inquiry.status}
+                              onValueChange={(value) => updateInquiryStatusMutation.mutate({ id: inquiry.id, status: value })}
+                            >
+                              <SelectTrigger className="w-[120px]" data-testid={`select-inquiry-status-${inquiry.id}`}>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="unread">未読</SelectItem>
+                                <SelectItem value="read">既読</SelectItem>
+                                <SelectItem value="replied">返信済</SelectItem>
+                                <SelectItem value="closed">完了</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
               )}
               {inquiriesList.some(i => i.message) && (
                 <div className="mt-6 space-y-3">
@@ -1321,6 +1336,18 @@ function AdminPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!confirmAction}
+        onOpenChange={(open) => !open && setConfirmAction(null)}
+        title={confirmAction?.title || ""}
+        description={confirmAction?.description || ""}
+        confirmLabel="削除"
+        onConfirm={() => {
+          confirmAction?.onConfirm();
+          setConfirmAction(null);
+        }}
+      />
     </div>
   );
 }

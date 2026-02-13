@@ -213,8 +213,8 @@ async function syncAmazonOrders(
 
   for (const amazonOrder of allOrders) {
     try {
-      const existingOrders = await storage.getOrders({ search: amazonOrder.AmazonOrderId });
-      if (existingOrders.some(o => o.externalOrderId === amazonOrder.AmazonOrderId)) {
+      const existingOrdersResult = await storage.getOrders({ search: amazonOrder.AmazonOrderId });
+      if (existingOrdersResult.data.some(o => o.externalOrderId === amazonOrder.AmazonOrderId)) {
         continue;
       }
 
@@ -308,8 +308,8 @@ async function syncShopifyOrders(
 
   for (const shopifyOrder of shopifyOrders) {
     try {
-      const existingOrders = await storage.getOrders({ search: shopifyOrder.name });
-      if (existingOrders.some(o => o.externalOrderId === shopifyOrder.name)) {
+      const existingOrdersResult = await storage.getOrders({ search: shopifyOrder.name });
+      if (existingOrdersResult.data.some(o => o.externalOrderId === shopifyOrder.name)) {
         continue;
       }
 
@@ -414,8 +414,8 @@ async function syncWixOrders(
 
       const mapped = mapWixOrderToInternal(wixOrder, store.id);
 
-      const existingOrders = await storage.getOrders({ search: wixOrder.id });
-      const existingOrder = existingOrders.find(o => o.externalOrderId === wixOrder.id);
+      const existingOrdersResult = await storage.getOrders({ search: wixOrder.id });
+      const existingOrder = existingOrdersResult.data.find(o => o.externalOrderId === wixOrder.id);
       
       if (existingOrder) {
         await storage.updateOrder(existingOrder.id, {
@@ -546,8 +546,8 @@ async function syncGenericOrders(
 
   for (const mapped of mappedOrders) {
     try {
-      const existingOrders = await storage.getOrders({ search: mapped.order.externalOrderId });
-      const existingOrder = existingOrders.find(o => o.externalOrderId === mapped.order.externalOrderId);
+      const existingOrdersResult = await storage.getOrders({ search: mapped.order.externalOrderId });
+      const existingOrder = existingOrdersResult.data.find(o => o.externalOrderId === mapped.order.externalOrderId);
 
       if (existingOrder) {
         await storage.updateOrder(existingOrder.id, {

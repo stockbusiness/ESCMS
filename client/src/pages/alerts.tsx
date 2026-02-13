@@ -233,72 +233,74 @@ export default function Alerts() {
           {isAlertsLoading ? (
             <Skeleton className="h-[300px] w-full" />
           ) : alerts && alerts.length > 0 ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>重要度</TableHead>
-                  <TableHead>タイトル</TableHead>
-                  <TableHead>タイプ</TableHead>
-                  <TableHead>ステータス</TableHead>
-                  <TableHead className="text-right">優先度</TableHead>
-                  <TableHead>作成日</TableHead>
-                  <TableHead>アクション</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {alerts.map((alert) => (
-                  <TableRow key={alert.id} data-testid={`row-alert-${alert.id}`}>
-                    <TableCell><SeverityBadge severity={alert.severity} /></TableCell>
-                    <TableCell className="font-medium">{alert.title}</TableCell>
-                    <TableCell className="text-muted-foreground">{alertTypeLabels[alert.type] || alert.type}</TableCell>
-                    <TableCell><StatusBadge status={alert.status} /></TableCell>
-                    <TableCell className="text-right">{alert.priorityScore}</TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {new Date(alert.createdAt).toLocaleDateString("ja-JP")}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        {alert.status === "active" && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => updateStatus.mutate({ id: alert.id, newStatus: "acknowledged" })}
-                            disabled={updateStatus.isPending}
-                            data-testid={`button-acknowledge-${alert.id}`}
-                          >
-                            <Eye className="h-3 w-3 mr-1" />
-                            確認
-                          </Button>
-                        )}
-                        {(alert.status === "active" || alert.status === "acknowledged") && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => updateStatus.mutate({ id: alert.id, newStatus: "resolved" })}
-                            disabled={updateStatus.isPending}
-                            data-testid={`button-resolve-${alert.id}`}
-                          >
-                            <Check className="h-3 w-3 mr-1" />
-                            解決
-                          </Button>
-                        )}
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          asChild
-                          data-testid={`button-consult-${alert.id}`}
-                        >
-                          <Link href={`/support?alertId=${alert.id}&title=${encodeURIComponent(alert.title)}`}>
-                            <HeadphonesIcon className="h-3 w-3 mr-1" />
-                            相談
-                          </Link>
-                        </Button>
-                      </div>
-                    </TableCell>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>重要度</TableHead>
+                    <TableHead>タイトル</TableHead>
+                    <TableHead>タイプ</TableHead>
+                    <TableHead>ステータス</TableHead>
+                    <TableHead className="text-right">優先度</TableHead>
+                    <TableHead>作成日</TableHead>
+                    <TableHead>アクション</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {alerts.map((alert) => (
+                    <TableRow key={alert.id} data-testid={`row-alert-${alert.id}`}>
+                      <TableCell><SeverityBadge severity={alert.severity} /></TableCell>
+                      <TableCell className="font-medium">{alert.title}</TableCell>
+                      <TableCell className="text-muted-foreground">{alertTypeLabels[alert.type] || alert.type}</TableCell>
+                      <TableCell><StatusBadge status={alert.status} /></TableCell>
+                      <TableCell className="text-right">{alert.priorityScore}</TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {new Date(alert.createdAt).toLocaleDateString("ja-JP")}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1">
+                          {alert.status === "active" && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => updateStatus.mutate({ id: alert.id, newStatus: "acknowledged" })}
+                              disabled={updateStatus.isPending}
+                              data-testid={`button-acknowledge-${alert.id}`}
+                            >
+                              <Eye className="h-3 w-3 mr-1" />
+                              確認
+                            </Button>
+                          )}
+                          {(alert.status === "active" || alert.status === "acknowledged") && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => updateStatus.mutate({ id: alert.id, newStatus: "resolved" })}
+                              disabled={updateStatus.isPending}
+                              data-testid={`button-resolve-${alert.id}`}
+                            >
+                              <Check className="h-3 w-3 mr-1" />
+                              解決
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            asChild
+                            data-testid={`button-consult-${alert.id}`}
+                          >
+                            <Link href={`/support?alertId=${alert.id}&title=${encodeURIComponent(alert.title)}`}>
+                              <HeadphonesIcon className="h-3 w-3 mr-1" />
+                              相談
+                            </Link>
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           ) : (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <Bell className="h-12 w-12 text-muted-foreground/50 mb-3" />

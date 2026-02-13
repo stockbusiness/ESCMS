@@ -45,6 +45,7 @@ import SupportTicketDetail from "@/pages/support-ticket-detail";
 import AdminTickets from "@/pages/admin-tickets";
 import AdminSupportMenus from "@/pages/admin-support-menus";
 import CustomerMerge from "@/pages/customer-merge";
+import ResetPassword from "@/pages/reset-password";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -132,6 +133,7 @@ function AppContent() {
       <Route path="/auth">
         {isAuthenticated ? <Redirect to="/" /> : <AuthPage />}
       </Route>
+      <Route path="/reset-password" component={ResetPassword} />
       <Route>
         {isAuthenticated ? <AuthenticatedLayout /> : <Redirect to="/auth" />}
       </Route>

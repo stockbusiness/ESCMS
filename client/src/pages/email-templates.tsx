@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Mail, Plus, Edit, Trash2, Eye, Copy } from "lucide-react";
 import { ManualHelpButton } from "@/components/manual-help-button";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 
 interface EmailTemplate {
   id: string;
@@ -77,6 +78,7 @@ export default function EmailTemplates() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(defaultForm);
   const [previewTemplate, setPreviewTemplate] = useState<EmailTemplate | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<EmailTemplate | null>(null);
 
   const { data: templates, isLoading } = useQuery<EmailTemplate[]>({
     queryKey: ["/api/email-templates"],
@@ -311,11 +313,7 @@ export default function EmailTemplates() {
                   <Button
                     size="icon"
                     variant="ghost"
-                    onClick={() => {
-                      if (confirm("このテンプレートを削除しますか？")) {
-                        deleteMutation.mutate(template.id);
-                      }
-                    }}
+                    onClick={() => setDeleteTarget(template)}
                     data-testid={`button-delete-${template.id}`}
                   >
                     <Trash2 className="h-4 w-4" />
@@ -528,6 +526,18 @@ export default function EmailTemplates() {
           )}
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title="テンプレートを削除"
+        description={`「${deleteTarget?.name || ""}」を削除しますか？`}
+        confirmLabel="削除"
+        onConfirm={() => {
+          if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
+          setDeleteTarget(null);
+        }}
+      />
     </div>
   );
 }

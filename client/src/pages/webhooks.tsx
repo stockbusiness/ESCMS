@@ -202,70 +202,72 @@ export default function Webhooks() {
           {isLoading ? (
             <Skeleton className="h-[300px] w-full" />
           ) : webhooks && webhooks.length > 0 ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>名前</TableHead>
-                  <TableHead>URL</TableHead>
-                  <TableHead>イベント</TableHead>
-                  <TableHead>ステータス</TableHead>
-                  <TableHead className="text-right">失敗回数</TableHead>
-                  <TableHead>アクション</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {webhooks.map((webhook) => (
-                  <TableRow
-                    key={webhook.id}
-                    className="cursor-pointer"
-                    onClick={() => setSelectedWebhookId(selectedWebhookId === webhook.id ? null : webhook.id)}
-                    data-testid={`row-webhook-${webhook.id}`}
-                  >
-                    <TableCell className="font-medium">{webhook.name}</TableCell>
-                    <TableCell className="text-muted-foreground max-w-[200px] truncate">{webhook.targetUrl}</TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1">
-                        {webhook.events.map((event) => (
-                          <Badge key={event} variant="outline" className="text-xs no-default-hover-elevate no-default-active-elevate">
-                            {event}
-                          </Badge>
-                        ))}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={webhook.active ? "default" : "secondary"}
-                        className="cursor-pointer"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleActive.mutate({ id: webhook.id, active: !webhook.active });
-                        }}
-                        data-testid={`badge-status-${webhook.id}`}
-                      >
-                        {webhook.active ? "有効" : "無効"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">{webhook.failureCount}</TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        <Button
-                          size="icon"
-                          variant="ghost"
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>名前</TableHead>
+                    <TableHead>URL</TableHead>
+                    <TableHead>イベント</TableHead>
+                    <TableHead>ステータス</TableHead>
+                    <TableHead className="text-right">失敗回数</TableHead>
+                    <TableHead>アクション</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {webhooks.map((webhook) => (
+                    <TableRow
+                      key={webhook.id}
+                      className="cursor-pointer"
+                      onClick={() => setSelectedWebhookId(selectedWebhookId === webhook.id ? null : webhook.id)}
+                      data-testid={`row-webhook-${webhook.id}`}
+                    >
+                      <TableCell className="font-medium">{webhook.name}</TableCell>
+                      <TableCell className="text-muted-foreground max-w-[200px] truncate">{webhook.targetUrl}</TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1">
+                          {webhook.events.map((event) => (
+                            <Badge key={event} variant="outline" className="text-xs no-default-hover-elevate no-default-active-elevate">
+                              {event}
+                            </Badge>
+                          ))}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={webhook.active ? "default" : "secondary"}
+                          className="cursor-pointer"
                           onClick={(e) => {
                             e.stopPropagation();
-                            deleteWebhook.mutate(webhook.id);
+                            toggleActive.mutate({ id: webhook.id, active: !webhook.active });
                           }}
-                          disabled={deleteWebhook.isPending}
-                          data-testid={`button-delete-${webhook.id}`}
+                          data-testid={`badge-status-${webhook.id}`}
                         >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                          {webhook.active ? "有効" : "無効"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">{webhook.failureCount}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              deleteWebhook.mutate(webhook.id);
+                            }}
+                            disabled={deleteWebhook.isPending}
+                            data-testid={`button-delete-${webhook.id}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           ) : (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <Webhook className="h-12 w-12 text-muted-foreground/50 mb-3" />
@@ -284,34 +286,36 @@ export default function Webhooks() {
             {isDeliveriesLoading ? (
               <Skeleton className="h-[200px] w-full" />
             ) : deliveries && deliveries.length > 0 ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>イベント</TableHead>
-                    <TableHead>ステータス</TableHead>
-                    <TableHead className="text-right">ステータスコード</TableHead>
-                    <TableHead className="text-right">試行回数</TableHead>
-                    <TableHead>作成日</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {deliveries.map((delivery) => (
-                    <TableRow key={delivery.id} data-testid={`row-delivery-${delivery.id}`}>
-                      <TableCell className="font-medium">{delivery.event}</TableCell>
-                      <TableCell>
-                        <Badge variant={delivery.status === "success" ? "default" : delivery.status === "failed" ? "destructive" : "secondary"}>
-                          {delivery.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">{delivery.statusCode ?? "-"}</TableCell>
-                      <TableCell className="text-right">{delivery.attemptCount}</TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {new Date(delivery.createdAt).toLocaleDateString("ja-JP")}
-                      </TableCell>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>イベント</TableHead>
+                      <TableHead>ステータス</TableHead>
+                      <TableHead className="text-right">ステータスコード</TableHead>
+                      <TableHead className="text-right">試行回数</TableHead>
+                      <TableHead>作成日</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {deliveries.map((delivery) => (
+                      <TableRow key={delivery.id} data-testid={`row-delivery-${delivery.id}`}>
+                        <TableCell className="font-medium">{delivery.event}</TableCell>
+                        <TableCell>
+                          <Badge variant={delivery.status === "success" ? "default" : delivery.status === "failed" ? "destructive" : "secondary"}>
+                            {delivery.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">{delivery.statusCode ?? "-"}</TableCell>
+                        <TableCell className="text-right">{delivery.attemptCount}</TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {new Date(delivery.createdAt).toLocaleDateString("ja-JP")}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
             ) : (
               <div className="flex flex-col items-center justify-center py-8 text-center">
                 <p className="text-sm text-muted-foreground">配信履歴はありません</p>

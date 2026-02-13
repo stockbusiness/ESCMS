@@ -2,10 +2,11 @@ import type { Express, Request, Response, NextFunction } from "express";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import bcrypt from "bcrypt";
+import crypto from "crypto";
 import { db } from "./db";
-import { users } from "@shared/schema";
-import { eq } from "drizzle-orm";
-import { registerSchema, loginSchema, changePasswordSchema, type User } from "@shared/models/auth";
+import { users, organizationMembers } from "@shared/schema";
+import { eq, and, isNull, gt } from "drizzle-orm";
+import { registerSchema, loginSchema, changePasswordSchema, resetPasswordSchema, passwordResetTokens, type User } from "@shared/models/auth";
 
 const PgSession = connectPgSimple(session);
 
@@ -24,6 +25,58 @@ declare global {
 }
 
 const SALT_ROUNDS = 10;
+
+const loginAttempts = new Map<string, { count: number; lastAttempt: number; lockedUntil?: number }>();
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOCKOUT_DURATION = 15 * 60 * 1000;
+const ATTEMPT_WINDOW = 15 * 60 * 1000;
+
+function checkRateLimit(key: string): { allowed: boolean; remainingAttempts: number; lockoutSeconds?: number } {
+  const now = Date.now();
+  const record = loginAttempts.get(key);
+
+  if (!record) {
+    return { allowed: true, remainingAttempts: MAX_LOGIN_ATTEMPTS };
+  }
+
+  if (record.lockedUntil && now < record.lockedUntil) {
+    const lockoutSeconds = Math.ceil((record.lockedUntil - now) / 1000);
+    return { allowed: false, remainingAttempts: 0, lockoutSeconds };
+  }
+
+  if (now - record.lastAttempt > ATTEMPT_WINDOW) {
+    loginAttempts.delete(key);
+    return { allowed: true, remainingAttempts: MAX_LOGIN_ATTEMPTS };
+  }
+
+  return { allowed: true, remainingAttempts: MAX_LOGIN_ATTEMPTS - record.count };
+}
+
+function recordFailedAttempt(key: string): void {
+  const now = Date.now();
+  const record = loginAttempts.get(key) || { count: 0, lastAttempt: now };
+  record.count += 1;
+  record.lastAttempt = now;
+
+  if (record.count >= MAX_LOGIN_ATTEMPTS) {
+    record.lockedUntil = now + LOCKOUT_DURATION;
+  }
+
+  loginAttempts.set(key, record);
+}
+
+function clearAttempts(key: string): void {
+  loginAttempts.delete(key);
+}
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, record] of loginAttempts.entries()) {
+    if (now - record.lastAttempt > ATTEMPT_WINDOW && (!record.lockedUntil || now > record.lockedUntil)) {
+      loginAttempts.delete(key);
+    }
+  }
+}, 5 * 60 * 1000);
 
 export function setupAuth(app: Express) {
   const sessionSecret = process.env.SESSION_SECRET;
@@ -90,21 +143,36 @@ export function registerAuthRoutes(app: Express) {
       }
 
       const { email, password } = parsed.data;
+      const rateLimitKey = email.toLowerCase();
 
-      // Find user
+      const rateCheck = checkRateLimit(rateLimitKey);
+      if (!rateCheck.allowed) {
+        return res.status(429).json({
+          error: `ログイン試行回数が上限に達しました。${Math.ceil((rateCheck.lockoutSeconds || 0) / 60)}分後に再試行してください。`,
+          lockoutSeconds: rateCheck.lockoutSeconds,
+        });
+      }
+
       const user = await db.query.users.findFirst({
-        where: eq(users.email, email.toLowerCase()),
+        where: eq(users.email, rateLimitKey),
       });
 
       if (!user) {
+        recordFailedAttempt(rateLimitKey);
         return res.status(401).json({ error: "メールアドレスまたはパスワードが正しくありません" });
       }
 
-      // Verify password
       const isValid = await bcrypt.compare(password, user.password);
       if (!isValid) {
-        return res.status(401).json({ error: "メールアドレスまたはパスワードが正しくありません" });
+        recordFailedAttempt(rateLimitKey);
+        const updated = checkRateLimit(rateLimitKey);
+        const msg = updated.remainingAttempts <= 2
+          ? `メールアドレスまたはパスワードが正しくありません（残り${updated.remainingAttempts}回）`
+          : "メールアドレスまたはパスワードが正しくありません";
+        return res.status(401).json({ error: msg });
       }
+
+      clearAttempts(rateLimitKey);
 
       // Regenerate session to prevent session fixation
       req.session.regenerate((err) => {
@@ -200,6 +268,130 @@ export function registerAuthRoutes(app: Express) {
     } catch (error) {
       console.error("Password change error:", error);
       res.status(500).json({ error: "パスワードの変更に失敗しました" });
+    }
+  });
+
+  app.post("/api/auth/request-reset", async (req, res) => {
+    try {
+      const { email } = req.body;
+      if (!email) {
+        return res.status(400).json({ error: "メールアドレスを入力してください" });
+      }
+
+      const user = await db.query.users.findFirst({
+        where: eq(users.email, email.toLowerCase()),
+      });
+
+      res.json({ success: true, message: "リセット要求を受け付けました。管理者にお問い合わせください。" });
+
+      if (user) {
+        const token = crypto.randomBytes(32).toString("hex");
+        const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+        await db.insert(passwordResetTokens).values({
+          userId: user.id,
+          token,
+          expiresAt,
+        });
+
+        console.log(`Password reset token generated for ${email}: ${token}`);
+      }
+    } catch (error) {
+      console.error("Password reset request error:", error);
+      res.status(500).json({ error: "リセット要求の処理に失敗しました" });
+    }
+  });
+
+  app.post("/api/auth/admin-reset", async (req, res) => {
+    if (!req.user) {
+      return res.status(401).json({ error: "認証が必要です" });
+    }
+
+    try {
+      const currentUser = req.user as User;
+      const adminMember = await db.query.organizationMembers.findFirst({
+        where: and(
+          eq(organizationMembers.userId, currentUser.id),
+          eq(organizationMembers.role, "system_admin")
+        ),
+      });
+
+      if (!adminMember) {
+        return res.status(403).json({ error: "管理者権限が必要です" });
+      }
+
+      const { userId } = req.body;
+      if (!userId) {
+        return res.status(400).json({ error: "ユーザーIDが必要です" });
+      }
+
+      const targetUser = await db.query.users.findFirst({
+        where: eq(users.id, userId),
+      });
+
+      if (!targetUser) {
+        return res.status(404).json({ error: "ユーザーが見つかりません" });
+      }
+
+      const token = crypto.randomBytes(32).toString("hex");
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+      await db.insert(passwordResetTokens).values({
+        userId,
+        token,
+        expiresAt,
+      });
+
+      const resetUrl = `/reset-password?token=${token}`;
+      res.json({ success: true, resetUrl, token, expiresIn: "24時間" });
+    } catch (error) {
+      console.error("Admin reset error:", error);
+      res.status(500).json({ error: "リセットトークンの生成に失敗しました" });
+    }
+  });
+
+  app.post("/api/auth/reset-password", async (req, res) => {
+    try {
+      const parsed = resetPasswordSchema.safeParse(req.body);
+      if (!parsed.success) {
+        const errors = parsed.error.flatten();
+        const fieldError = Object.values(errors.fieldErrors).flat()[0];
+        const formError = errors.formErrors[0];
+        return res.status(400).json({
+          error: fieldError || formError || "入力内容を確認してください"
+        });
+      }
+
+      const { token, newPassword } = parsed.data;
+
+      const resetToken = await db.query.passwordResetTokens.findFirst({
+        where: and(
+          eq(passwordResetTokens.token, token),
+          isNull(passwordResetTokens.usedAt),
+          gt(passwordResetTokens.expiresAt, new Date()),
+        ),
+      });
+
+      if (!resetToken) {
+        return res.status(400).json({ error: "無効または期限切れのリセットトークンです" });
+      }
+
+      const hashedPassword = await bcrypt.hash(newPassword, SALT_ROUNDS);
+
+      await db.transaction(async (tx) => {
+        await tx.update(users)
+          .set({ password: hashedPassword, updatedAt: new Date() })
+          .where(eq(users.id, resetToken.userId));
+
+        await tx.update(passwordResetTokens)
+          .set({ usedAt: new Date() })
+          .where(eq(passwordResetTokens.id, resetToken.id));
+      });
+
+      res.json({ success: true, message: "パスワードをリセットしました。新しいパスワードでログインしてください。" });
+    } catch (error) {
+      console.error("Password reset error:", error);
+      res.status(500).json({ error: "パスワードのリセットに失敗しました" });
     }
   });
 }

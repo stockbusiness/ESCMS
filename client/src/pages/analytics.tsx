@@ -479,6 +479,7 @@ export default function Analytics() {
           {isPlatformLoading ? (
             <Skeleton className="h-[200px] w-full" />
           ) : platformData && platformData.length > 0 ? (
+            <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -501,6 +502,7 @@ export default function Analytics() {
                 ))}
               </TableBody>
             </Table>
+            </div>
           ) : (
             <div className="flex flex-col items-center justify-center py-8 text-center">
               <BarChart3 className="h-12 w-12 text-muted-foreground/50 mb-3" />

@@ -295,98 +295,100 @@ export default function Insights() {
           {isInsightsLoading ? (
             <Skeleton className="h-[300px] w-full" />
           ) : insights && insights.length > 0 ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>重要度</TableHead>
-                  <TableHead>タイトル</TableHead>
-                  <TableHead>ルールタイプ</TableHead>
-                  <TableHead>確信度</TableHead>
-                  <TableHead className="text-right">robust_z</TableHead>
-                  <TableHead>ステータス</TableHead>
-                  <TableHead>作成日</TableHead>
-                  <TableHead>アクション</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {insights.map((insight) => (
-                  <TableRow key={insight.id} data-testid={`row-insight-${insight.id}`}>
-                    <TableCell><SeverityBadge severity={insight.severity} /></TableCell>
-                    <TableCell className="font-medium">{insight.title}</TableCell>
-                    <TableCell className="text-muted-foreground">{ruleTypeLabels[insight.ruleType] || insight.ruleType}</TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2" data-testid={`text-confidence-${insight.id}`}>
-                        <div className="w-20 h-2 rounded-full bg-muted overflow-hidden">
-                          <div
-                            className="h-full bg-primary rounded-full"
-                            style={{ width: `${Math.round(insight.confidence)}%` }}
-                          />
-                        </div>
-                        <span className="text-sm text-muted-foreground">{Math.round(insight.confidence)}%</span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {insight.robustZ != null ? Number(insight.robustZ).toFixed(2) : "---"}
-                    </TableCell>
-                    <TableCell><StatusBadge status={insight.status} /></TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {new Date(insight.createdAt).toLocaleDateString("ja-JP")}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        {insight.status === "active" && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => updateStatus.mutate({ id: insight.id, newStatus: "acknowledged" })}
-                            disabled={updateStatus.isPending}
-                            data-testid={`button-acknowledge-${insight.id}`}
-                          >
-                            <Eye className="h-3 w-3 mr-1" />
-                            確認
-                          </Button>
-                        )}
-                        {(insight.status === "active" || insight.status === "acknowledged") && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => updateStatus.mutate({ id: insight.id, newStatus: "resolved" })}
-                            disabled={updateStatus.isPending}
-                            data-testid={`button-resolve-${insight.id}`}
-                          >
-                            <Check className="h-3 w-3 mr-1" />
-                            解決
-                          </Button>
-                        )}
-                        {insight.status !== "suppressed" && insight.status !== "resolved" && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => suppressInsight.mutate({ id: insight.id, hours: 24 })}
-                            disabled={suppressInsight.isPending}
-                            data-testid={`button-suppress-${insight.id}`}
-                          >
-                            <BellOff className="h-3 w-3 mr-1" />
-                            抑制
-                          </Button>
-                        )}
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          asChild
-                          data-testid={`button-consult-${insight.id}`}
-                        >
-                          <Link href={`/support?insightId=${insight.id}&title=${encodeURIComponent(insight.title)}`}>
-                            <HeadphonesIcon className="h-3 w-3 mr-1" />
-                            相談
-                          </Link>
-                        </Button>
-                      </div>
-                    </TableCell>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>重要度</TableHead>
+                    <TableHead>タイトル</TableHead>
+                    <TableHead>ルールタイプ</TableHead>
+                    <TableHead>確信度</TableHead>
+                    <TableHead className="text-right">robust_z</TableHead>
+                    <TableHead>ステータス</TableHead>
+                    <TableHead>作成日</TableHead>
+                    <TableHead>アクション</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {insights.map((insight) => (
+                    <TableRow key={insight.id} data-testid={`row-insight-${insight.id}`}>
+                      <TableCell><SeverityBadge severity={insight.severity} /></TableCell>
+                      <TableCell className="font-medium">{insight.title}</TableCell>
+                      <TableCell className="text-muted-foreground">{ruleTypeLabels[insight.ruleType] || insight.ruleType}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2" data-testid={`text-confidence-${insight.id}`}>
+                          <div className="w-20 h-2 rounded-full bg-muted overflow-hidden">
+                            <div
+                              className="h-full bg-primary rounded-full"
+                              style={{ width: `${Math.round(insight.confidence)}%` }}
+                            />
+                          </div>
+                          <span className="text-sm text-muted-foreground">{Math.round(insight.confidence)}%</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {insight.robustZ != null ? Number(insight.robustZ).toFixed(2) : "---"}
+                      </TableCell>
+                      <TableCell><StatusBadge status={insight.status} /></TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {new Date(insight.createdAt).toLocaleDateString("ja-JP")}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1">
+                          {insight.status === "active" && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => updateStatus.mutate({ id: insight.id, newStatus: "acknowledged" })}
+                              disabled={updateStatus.isPending}
+                              data-testid={`button-acknowledge-${insight.id}`}
+                            >
+                              <Eye className="h-3 w-3 mr-1" />
+                              確認
+                            </Button>
+                          )}
+                          {(insight.status === "active" || insight.status === "acknowledged") && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => updateStatus.mutate({ id: insight.id, newStatus: "resolved" })}
+                              disabled={updateStatus.isPending}
+                              data-testid={`button-resolve-${insight.id}`}
+                            >
+                              <Check className="h-3 w-3 mr-1" />
+                              解決
+                            </Button>
+                          )}
+                          {insight.status !== "suppressed" && insight.status !== "resolved" && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => suppressInsight.mutate({ id: insight.id, hours: 24 })}
+                              disabled={suppressInsight.isPending}
+                              data-testid={`button-suppress-${insight.id}`}
+                            >
+                              <BellOff className="h-3 w-3 mr-1" />
+                              抑制
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            asChild
+                            data-testid={`button-consult-${insight.id}`}
+                          >
+                            <Link href={`/support?insightId=${insight.id}&title=${encodeURIComponent(insight.title)}`}>
+                              <HeadphonesIcon className="h-3 w-3 mr-1" />
+                              相談
+                            </Link>
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           ) : (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <Brain className="h-12 w-12 text-muted-foreground/50 mb-3" />

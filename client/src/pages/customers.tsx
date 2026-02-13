@@ -14,12 +14,13 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
-import { Users, Search, RefreshCw, Copy, TrendingUp, Repeat, GitMerge, AlertTriangle, CheckCircle } from "lucide-react";
+import { Users, Search, RefreshCw, Copy, TrendingUp, Repeat, GitMerge, AlertTriangle, CheckCircle, ChevronLeft, ChevronRight, Upload, Download } from "lucide-react";
 import { ManualHelpButton } from "@/components/manual-help-button";
 import { formatCurrency, formatShortDate } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Customer } from "@shared/schema";
+import { CsvImportDialog } from "@/components/csv-import-dialog";
 import {
   Dialog,
   DialogContent,
@@ -66,7 +67,9 @@ export default function Customers() {
   const [search, setSearch] = useState("");
   const [sortValue, setSortValue] = useState("totalOrders-desc");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [page, setPage] = useState(1);
   const [duplicatesDialogOpen, setDuplicatesDialogOpen] = useState(false);
+  const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [trendPeriod, setTrendPeriod] = useState<"monthly" | "yearly">("monthly");
   const { toast } = useToast();
 
@@ -79,18 +82,24 @@ export default function Customers() {
     if (sortBy) params.set("sortBy", sortBy);
     if (sortOrder) params.set("sortOrder", sortOrder);
     if (statusFilter && statusFilter !== "all") params.set("status", statusFilter);
+    params.set("page", String(page));
     const qs = params.toString();
     return qs ? `/api/customers?${qs}` : "/api/customers";
   };
 
-  const { data: customers, isLoading } = useQuery<CustomerWithStatus[]>({
-    queryKey: ["/api/customers", search, sortBy, sortOrder, statusFilter],
+  const { data: customersResult, isLoading } = useQuery<{ data: CustomerWithStatus[]; total: number; page: number; limit: number }>({
+    queryKey: ["/api/customers", search, sortBy, sortOrder, statusFilter, page],
     queryFn: async () => {
       const res = await fetch(buildUrl(), { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch customers");
       return res.json();
     },
   });
+
+  const customers = customersResult?.data;
+  const total = customersResult?.total ?? 0;
+  const currentLimit = customersResult?.limit ?? 50;
+  const totalPages = Math.max(1, Math.ceil(total / currentLimit));
 
   const { data: stats } = useQuery<CustomerStats>({
     queryKey: ["/api/customers/stats"],
@@ -152,7 +161,7 @@ export default function Customers() {
   });
 
   const statusCounts = customers ? {
-    all: customers.length,
+    all: total,
     normal: customers.filter(c => c.mergeStatus === "normal").length,
     has_duplicates: customers.filter(c => c.mergeStatus === "has_duplicates").length,
     merge_target: customers.filter(c => c.mergeStatus === "merge_target").length,
@@ -172,6 +181,24 @@ export default function Customers() {
           </h1>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            variant="outline"
+            onClick={() => setCsvImportOpen(true)}
+            data-testid="button-csv-import"
+          >
+            <Upload className="mr-2 h-4 w-4" />
+            CSVインポート
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              window.open("/api/export/customers", "_blank");
+            }}
+            data-testid="button-export-customers"
+          >
+            <Download className="mr-2 h-4 w-4" />
+            CSV出力
+          </Button>
           <Button
             variant="outline"
             onClick={() => backfillMutation.mutate()}
@@ -318,12 +345,12 @@ export default function Customers() {
                 <Input
                   placeholder="名前・メール・電話等で検索..."
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                   className="pl-9"
                   data-testid="input-search-customers"
                 />
               </div>
-              <Select value={sortValue} onValueChange={setSortValue}>
+              <Select value={sortValue} onValueChange={(v) => { setSortValue(v); setPage(1); }}>
                 <SelectTrigger className="w-[180px]" data-testid="select-sort">
                   <SelectValue />
                 </SelectTrigger>
@@ -342,7 +369,7 @@ export default function Customers() {
             <Button
               variant={statusFilter === "all" ? "default" : "outline"}
               size="sm"
-              onClick={() => setStatusFilter("all")}
+              onClick={() => { setStatusFilter("all"); setPage(1); }}
               data-testid="button-filter-all"
             >
               すべて
@@ -350,7 +377,7 @@ export default function Customers() {
             <Button
               variant={statusFilter === "normal" ? "default" : "outline"}
               size="sm"
-              onClick={() => setStatusFilter("normal")}
+              onClick={() => { setStatusFilter("normal"); setPage(1); }}
               data-testid="button-filter-normal"
             >
               <CheckCircle className="mr-1 h-3.5 w-3.5" />
@@ -359,7 +386,7 @@ export default function Customers() {
             <Button
               variant={statusFilter === "has_duplicates" ? "default" : "outline"}
               size="sm"
-              onClick={() => setStatusFilter("has_duplicates")}
+              onClick={() => { setStatusFilter("has_duplicates"); setPage(1); }}
               data-testid="button-filter-duplicates"
             >
               <AlertTriangle className="mr-1 h-3.5 w-3.5" />
@@ -368,7 +395,7 @@ export default function Customers() {
             <Button
               variant={statusFilter === "merge_target" ? "default" : "outline"}
               size="sm"
-              onClick={() => setStatusFilter("merge_target")}
+              onClick={() => { setStatusFilter("merge_target"); setPage(1); }}
               data-testid="button-filter-merged"
             >
               <GitMerge className="mr-1 h-3.5 w-3.5" />
@@ -388,6 +415,7 @@ export default function Customers() {
               </p>
             </div>
           ) : (
+            <>
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
@@ -440,9 +468,34 @@ export default function Customers() {
                 </TableBody>
               </Table>
             </div>
+            {total > 0 && (
+              <div className="flex items-center justify-between gap-4 pt-4">
+                <p className="text-sm text-muted-foreground" data-testid="text-pagination-info">
+                  {total}件中 {((page - 1) * currentLimit) + 1}〜{Math.min(page * currentLimit, total)}件目
+                </p>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(p => p - 1)} data-testid="button-prev-page">
+                    <ChevronLeft className="mr-1 h-4 w-4" />
+                    前のページ
+                  </Button>
+                  <span className="text-sm">{page} / {totalPages}</span>
+                  <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)} data-testid="button-next-page">
+                    次のページ
+                    <ChevronRight className="ml-1 h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
+            </>
           )}
         </CardContent>
       </Card>
+
+      <CsvImportDialog
+        open={csvImportOpen}
+        onOpenChange={setCsvImportOpen}
+        type="customers"
+      />
 
       <Dialog open={duplicatesDialogOpen} onOpenChange={setDuplicatesDialogOpen}>
         <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">

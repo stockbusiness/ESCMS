@@ -63,7 +63,7 @@ export default function Shipments() {
         </CardHeader>
         <CardContent>
           {shipments && shipments.length > 0 ? (
-            <div className="rounded-md border">
+            <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>

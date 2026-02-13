@@ -27,7 +27,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { Eye, Truck, Search, ShoppingCart, RefreshCw, Download, CheckSquare, Filter, ChevronDown, X } from "lucide-react";
+import { Eye, Truck, Search, ShoppingCart, RefreshCw, Download, CheckSquare, Filter, ChevronDown, ChevronLeft, ChevronRight, X, Upload } from "lucide-react";
 import { ManualHelpButton } from "@/components/manual-help-button";
 import { PlatformBadge, StatusBadge } from "@/components/status-badge";
 import { StoreSelector } from "@/components/store-selector";
@@ -37,6 +37,7 @@ import { formatCurrency, formatShortDate } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Order, OrderStatus, PlatformType } from "@shared/schema";
+import { CsvImportDialog } from "@/components/csv-import-dialog";
 
 interface OrderFilters {
   platform: string;
@@ -60,12 +61,14 @@ const defaultFilters: OrderFilters = {
 
 export default function Orders() {
   const [filters, setFilters] = useState<OrderFilters>(defaultFilters);
+  const [page, setPage] = useState(1);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [shipmentDialogOpen, setShipmentDialogOpen] = useState(false);
   const [selectedOrderIds, setSelectedOrderIds] = useState<Set<string>>(new Set());
   const [bulkStatus, setBulkStatus] = useState<string>("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [bulkShipmentDialogOpen, setBulkShipmentDialogOpen] = useState(false);
+  const [csvImportOpen, setCsvImportOpen] = useState(false);
   const { toast } = useToast();
 
   const buildOrdersUrl = () => {
@@ -91,18 +94,24 @@ export default function Orders() {
     if (filters.status && filters.status !== "all") {
       params.set("status", filters.status);
     }
+    params.set("page", String(page));
     const queryString = params.toString();
     return queryString ? `/api/orders?${queryString}` : "/api/orders";
   };
 
-  const { data: orders, isLoading, refetch } = useQuery<Order[]>({
-    queryKey: ["/api/orders", filters],
+  const { data: ordersResult, isLoading, refetch } = useQuery<{ data: Order[]; total: number; page: number; limit: number }>({
+    queryKey: ["/api/orders", filters, page],
     queryFn: async () => {
       const res = await fetch(buildOrdersUrl(), { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch orders");
       return res.json();
     },
   });
+
+  const orders = ordersResult?.data;
+  const total = ordersResult?.total ?? 0;
+  const currentLimit = ordersResult?.limit ?? 50;
+  const totalPages = Math.max(1, Math.ceil(total / currentLimit));
 
   const createShipmentMutation = useMutation({
     mutationFn: async ({ orderId, data }: { orderId: string; data: { carrier: string; trackingNumber: string } }) => {
@@ -191,7 +200,7 @@ export default function Orders() {
     setShipmentDialogOpen(true);
   };
 
-  const filteredOrders = orders;
+  const filteredOrders = orders ?? [];
 
   const handleExportCSV = () => {
     const params = new URLSearchParams();
@@ -250,10 +259,12 @@ export default function Orders() {
 
   const updateFilter = (key: keyof OrderFilters, value: string) => {
     setFilters((prev) => ({ ...prev, [key]: value }));
+    setPage(1);
   };
 
   const clearFilters = () => {
     setFilters(defaultFilters);
+    setPage(1);
   };
 
   const hasActiveFilters = 
@@ -267,7 +278,7 @@ export default function Orders() {
     return <OrdersSkeleton />;
   }
 
-  const allSelected = filteredOrders && filteredOrders.length > 0 && selectedOrderIds.size === filteredOrders.length;
+  const allSelected = filteredOrders.length > 0 && selectedOrderIds.size === filteredOrders.length;
 
   return (
     <div className="p-6 space-y-6">
@@ -277,6 +288,14 @@ export default function Orders() {
           <p className="text-muted-foreground">全ECプラットフォームの注文を管理</p>
         </div>
         <div className="flex gap-2">
+          <Button
+            variant="outline"
+            onClick={() => setCsvImportOpen(true)}
+            data-testid="button-csv-import"
+          >
+            <Upload className="mr-2 h-4 w-4" />
+            CSVインポート
+          </Button>
           <Button variant="outline" onClick={handleExportCSV} data-testid="button-export-orders">
             <Download className="mr-2 h-4 w-4" />
             CSV出力
@@ -366,7 +385,7 @@ export default function Orders() {
               </Collapsible>
             </div>
             <p className="text-sm text-muted-foreground">
-              {filteredOrders?.length ?? 0}件の注文
+              {total}件の注文
             </p>
           </div>
 
@@ -437,8 +456,9 @@ export default function Orders() {
           </Collapsible>
         </CardHeader>
         <CardContent>
-          {filteredOrders && filteredOrders.length > 0 ? (
-            <div className="rounded-md border">
+          {filteredOrders.length > 0 ? (
+            <>
+            <div className="rounded-md border overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -510,6 +530,25 @@ export default function Orders() {
                 </TableBody>
               </Table>
             </div>
+            {total > 0 && (
+              <div className="flex items-center justify-between gap-4 pt-4">
+                <p className="text-sm text-muted-foreground" data-testid="text-pagination-info">
+                  {total}件中 {((page - 1) * currentLimit) + 1}〜{Math.min(page * currentLimit, total)}件目
+                </p>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(p => p - 1)} data-testid="button-prev-page">
+                    <ChevronLeft className="mr-1 h-4 w-4" />
+                    前のページ
+                  </Button>
+                  <span className="text-sm">{page} / {totalPages}</span>
+                  <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)} data-testid="button-next-page">
+                    次のページ
+                    <ChevronRight className="ml-1 h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
+            </>
           ) : (
             <div className="flex flex-col items-center justify-center py-16 text-center">
               <ShoppingCart className="h-16 w-16 text-muted-foreground/30 mb-4" />
@@ -523,6 +562,12 @@ export default function Orders() {
           )}
         </CardContent>
       </Card>
+
+      <CsvImportDialog
+        open={csvImportOpen}
+        onOpenChange={setCsvImportOpen}
+        type="orders"
+      />
 
       <ShipmentDialog
         order={selectedOrder}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -112,6 +113,7 @@ export default function SkuMappings() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingMapping, setEditingMapping] = useState<SkuMappingWithRelations | null>(null);
   const [formData, setFormData] = useState<MappingFormData>(emptyFormData);
+  const [deleteTarget, setDeleteTarget] = useState<SkuMappingWithRelations | null>(null);
   const { toast } = useToast();
 
   const { data: mappings, isLoading } = useQuery<SkuMappingWithRelations[]>({
@@ -193,9 +195,7 @@ export default function SkuMappings() {
   };
 
   const handleDeleteClick = (mapping: SkuMappingWithRelations) => {
-    if (window.confirm(`「${mapping.externalSku}」のマッピングを削除しますか？`)) {
-      deleteMutation.mutate(mapping.id);
-    }
+    setDeleteTarget(mapping);
   };
 
   const handleSubmit = () => {
@@ -442,6 +442,18 @@ export default function SkuMappings() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title="マッピングを削除"
+        description={`「${deleteTarget?.externalSku || ""}」のマッピングを削除しますか？`}
+        confirmLabel="削除"
+        onConfirm={() => {
+          if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
+          setDeleteTarget(null);
+        }}
+      />
     </div>
   );
 }

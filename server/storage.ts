@@ -86,7 +86,9 @@ export interface IStorage {
     minAmount?: number;
     maxAmount?: number;
     status?: string;
-  }): Promise<Order[]>;
+    page?: number;
+    limit?: number;
+  }): Promise<{ data: Order[]; total: number; page: number; limit: number }>;
   getOrder(id: string): Promise<OrderWithItems | undefined>;
   createOrder(order: InsertOrder): Promise<Order>;
   updateOrder(id: string, data: Partial<InsertOrder>): Promise<Order | undefined>;
@@ -143,7 +145,7 @@ export interface IStorage {
   removeMember(id: string): Promise<boolean>;
 
   // Customers
-  getCustomers(filters?: { search?: string; sortBy?: string; sortOrder?: string; status?: string }): Promise<(Customer & { mergeStatus: string; mergedSourceCount: number })[]>;
+  getCustomers(filters?: { search?: string; sortBy?: string; sortOrder?: string; status?: string; page?: number; limit?: number }): Promise<{ data: (Customer & { mergeStatus: string; mergedSourceCount: number })[]; total: number; page: number; limit: number }>;
   getCustomer(id: string): Promise<CustomerWithOrders | undefined>;
   createCustomer(customer: InsertCustomer): Promise<Customer>;
   updateCustomer(id: string, data: Partial<InsertCustomer>): Promise<Customer | undefined>;
@@ -445,15 +447,17 @@ export class DatabaseStorage implements IStorage {
     minAmount?: number;
     maxAmount?: number;
     status?: string;
-  }): Promise<Order[]> {
+    page?: number;
+    limit?: number;
+  }): Promise<{ data: Order[]; total: number; page: number; limit: number }> {
+    const page = filters?.page || 1;
+    const limit = filters?.limit || 50;
     const conditions: any[] = [];
     
-    // Apply platform filter
     if (filters?.platform && filters.platform !== "all") {
       conditions.push(eq(orders.platform, filters.platform));
     }
     
-    // Apply search filter
     if (filters?.search && filters.search.trim() !== "") {
       const searchTerm = `%${filters.search.toLowerCase()}%`;
       conditions.push(
@@ -461,7 +465,6 @@ export class DatabaseStorage implements IStorage {
       );
     }
 
-    // Apply date range filter
     if (filters?.dateFrom) {
       conditions.push(gte(orders.orderDate, new Date(filters.dateFrom)));
     }
@@ -471,7 +474,6 @@ export class DatabaseStorage implements IStorage {
       conditions.push(lte(orders.orderDate, endDate));
     }
 
-    // Apply amount range filter
     if (filters?.minAmount !== undefined && filters.minAmount > 0) {
       conditions.push(gte(orders.totalAmount, String(filters.minAmount)));
     }
@@ -479,25 +481,27 @@ export class DatabaseStorage implements IStorage {
       conditions.push(lte(orders.totalAmount, String(filters.maxAmount)));
     }
 
-    // Apply status filter
     if (filters?.status && filters.status !== "all") {
       conditions.push(eq(orders.status, filters.status));
     }
-    
-    if (conditions.length > 0) {
-      const result = await db
-        .select()
-        .from(orders)
-        .where(and(...conditions))
-        .orderBy(desc(orders.orderDate));
-      return result;
-    }
-    
-    const result = await db.query.orders.findMany({
-      orderBy: [desc(orders.orderDate)],
-    });
-    
-    return result;
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [countResult] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(orders)
+      .where(whereClause);
+    const total = Number(countResult.count);
+
+    const data = await db
+      .select()
+      .from(orders)
+      .where(whereClause)
+      .orderBy(desc(orders.orderDate))
+      .limit(limit)
+      .offset((page - 1) * limit);
+
+    return { data, total, page, limit };
   }
 
   async getOrder(id: string): Promise<OrderWithItems | undefined> {
@@ -785,7 +789,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Customers
-  async getCustomers(filters?: { search?: string; sortBy?: string; sortOrder?: string; status?: string }): Promise<(Customer & { mergeStatus: string; mergedSourceCount: number })[]> {
+  async getCustomers(filters?: { search?: string; sortBy?: string; sortOrder?: string; status?: string; page?: number; limit?: number }): Promise<{ data: (Customer & { mergeStatus: string; mergedSourceCount: number })[]; total: number; page: number; limit: number }> {
+    const page = filters?.page || 1;
+    const limit = filters?.limit || 50;
     const conditions: any[] = [isNull(customers.mergedIntoId)];
 
     if (filters?.search && filters.search.trim() !== "") {
@@ -830,12 +836,6 @@ export class DatabaseStorage implements IStorage {
         break;
     }
 
-    const result = await db
-      .selectDistinct()
-      .from(customers)
-      .where(and(...conditions))
-      .orderBy(orderByClause);
-
     const mergedSourceCounts = await db
       .select({
         targetId: customers.mergedIntoId,
@@ -847,43 +847,77 @@ export class DatabaseStorage implements IStorage {
 
     const mergeCountMap = new Map(mergedSourceCounts.map(r => [r.targetId, Number(r.count)]));
 
-    const allActive = result;
-    const duplicateIdSet = new Set<string>();
-    for (let i = 0; i < allActive.length; i++) {
-      for (let j = i + 1; j < allActive.length; j++) {
-        const a = allActive[i];
-        const b = allActive[j];
-        let isMatch = false;
-        if (a.email && b.email && a.email.toLowerCase() === b.email.toLowerCase()) isMatch = true;
-        if (!isMatch && a.phone && b.phone) {
-          const normA = a.phone.replace(/[-\s\(\)]/g, "");
-          const normB = b.phone.replace(/[-\s\(\)]/g, "");
-          if (normA === normB) isMatch = true;
-        }
-        if (!isMatch && a.canonicalName === b.canonicalName && a.canonicalName.trim() !== "") isMatch = true;
-        if (isMatch) {
-          duplicateIdSet.add(a.id);
-          duplicateIdSet.add(b.id);
+    if (filters?.status && filters.status !== "all") {
+      const allResult = await db
+        .selectDistinct()
+        .from(customers)
+        .where(and(...conditions))
+        .orderBy(orderByClause);
+
+      const allActive = allResult;
+      const duplicateIdSet = new Set<string>();
+      for (let i = 0; i < allActive.length; i++) {
+        for (let j = i + 1; j < allActive.length; j++) {
+          const a = allActive[i];
+          const b = allActive[j];
+          let isMatch = false;
+          if (a.email && b.email && a.email.toLowerCase() === b.email.toLowerCase()) isMatch = true;
+          if (!isMatch && a.phone && b.phone) {
+            const normA = a.phone.replace(/[-\s\(\)]/g, "");
+            const normB = b.phone.replace(/[-\s\(\)]/g, "");
+            if (normA === normB) isMatch = true;
+          }
+          if (!isMatch && a.canonicalName === b.canonicalName && a.canonicalName.trim() !== "") isMatch = true;
+          if (isMatch) {
+            duplicateIdSet.add(a.id);
+            duplicateIdSet.add(b.id);
+          }
         }
       }
+
+      const enriched = allResult.map(c => {
+        const mergedSourceCount = mergeCountMap.get(c.id) || 0;
+        let mergeStatus = "normal";
+        if (mergedSourceCount > 0) {
+          mergeStatus = "merge_target";
+        } else if (duplicateIdSet.has(c.id)) {
+          mergeStatus = "has_duplicates";
+        }
+        return { ...c, mergeStatus, mergedSourceCount };
+      });
+
+      const filtered = enriched.filter(c => c.mergeStatus === filters.status);
+      const total = filtered.length;
+      const data = filtered.slice((page - 1) * limit, page * limit);
+      return { data, total, page, limit };
     }
+
+    const whereClause = and(...conditions);
+
+    const [countResult] = await db
+      .select({ count: sql<number>`count(DISTINCT ${customers.id})` })
+      .from(customers)
+      .where(whereClause);
+    const total = Number(countResult.count);
+
+    const result = await db
+      .selectDistinct()
+      .from(customers)
+      .where(whereClause)
+      .orderBy(orderByClause)
+      .limit(limit)
+      .offset((page - 1) * limit);
 
     const enriched = result.map(c => {
       const mergedSourceCount = mergeCountMap.get(c.id) || 0;
       let mergeStatus = "normal";
       if (mergedSourceCount > 0) {
         mergeStatus = "merge_target";
-      } else if (duplicateIdSet.has(c.id)) {
-        mergeStatus = "has_duplicates";
       }
       return { ...c, mergeStatus, mergedSourceCount };
     });
 
-    if (filters?.status && filters.status !== "all") {
-      return enriched.filter(c => c.mergeStatus === filters.status);
-    }
-
-    return enriched;
+    return { data: enriched, total, page, limit };
   }
 
   async getCustomer(id: string): Promise<CustomerWithOrders | undefined> {
@@ -1019,49 +1053,66 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getDuplicateCandidates(): Promise<{ customer: Customer; duplicates: Customer[] }[]> {
-    const allCustomers = await db
+    const duplicatePairs = await db.execute(sql`
+      SELECT DISTINCT
+        LEAST(a.id, b.id) AS id_a,
+        GREATEST(a.id, b.id) AS id_b
+      FROM customers a
+      JOIN customers b ON a.id < b.id
+        AND a.merged_into_id IS NULL
+        AND b.merged_into_id IS NULL
+      WHERE (
+        (a.email IS NOT NULL AND b.email IS NOT NULL AND LOWER(a.email) = LOWER(b.email))
+        OR (a.phone IS NOT NULL AND b.phone IS NOT NULL AND REGEXP_REPLACE(a.phone, '[-\\s\\(\\)]', '', 'g') = REGEXP_REPLACE(b.phone, '[-\\s\\(\\)]', '', 'g'))
+        OR (LENGTH(REGEXP_REPLACE(LOWER(a.canonical_name), '[\\s\u3000]', '', 'g')) > 1 AND REGEXP_REPLACE(LOWER(a.canonical_name), '[\\s\u3000]', '', 'g') = REGEXP_REPLACE(LOWER(b.canonical_name), '[\\s\u3000]', '', 'g'))
+      )
+    `);
+
+    const pairs = duplicatePairs.rows as { id_a: string; id_b: string }[];
+    if (pairs.length === 0) return [];
+
+    const involvedIds = new Set<string>();
+    for (const p of pairs) {
+      involvedIds.add(p.id_a);
+      involvedIds.add(p.id_b);
+    }
+
+    const involvedCustomers = await db
       .select()
       .from(customers)
-      .where(isNull(customers.mergedIntoId))
-      .orderBy(customers.canonicalName);
+      .where(inArray(customers.id, Array.from(involvedIds)));
+
+    const customerMap = new Map(involvedCustomers.map(c => [c.id, c]));
 
     const groups: { customer: Customer; duplicates: Customer[] }[] = [];
     const processed = new Set<string>();
 
-    for (let i = 0; i < allCustomers.length; i++) {
-      if (processed.has(allCustomers[i].id)) continue;
+    const adjacency = new Map<string, Set<string>>();
+    for (const p of pairs) {
+      if (!adjacency.has(p.id_a)) adjacency.set(p.id_a, new Set());
+      if (!adjacency.has(p.id_b)) adjacency.set(p.id_b, new Set());
+      adjacency.get(p.id_a)!.add(p.id_b);
+      adjacency.get(p.id_b)!.add(p.id_a);
+    }
+
+    for (const [id, neighbors] of adjacency) {
+      if (processed.has(id)) continue;
+      const primary = customerMap.get(id);
+      if (!primary) continue;
 
       const dupes: Customer[] = [];
-      for (let j = i + 1; j < allCustomers.length; j++) {
-        if (processed.has(allCustomers[j].id)) continue;
-
-        const a = allCustomers[i];
-        const b = allCustomers[j];
-
-        let isMatch = false;
-        if (a.email && b.email && a.email.toLowerCase() === b.email.toLowerCase()) {
-          isMatch = true;
-        }
-        if (!isMatch && a.phone && b.phone) {
-          const normA = a.phone.replace(/[-\s\(\)]/g, "");
-          const normB = b.phone.replace(/[-\s\(\)]/g, "");
-          if (normA === normB) isMatch = true;
-        }
-        if (!isMatch) {
-          const normNameA = a.canonicalName.replace(/[\s　]/g, "").toLowerCase();
-          const normNameB = b.canonicalName.replace(/[\s　]/g, "").toLowerCase();
-          if (normNameA === normNameB && normNameA.length > 1) isMatch = true;
-        }
-
-        if (isMatch) {
-          dupes.push(allCustomers[j]);
-          processed.add(allCustomers[j].id);
+      for (const neighborId of neighbors) {
+        if (processed.has(neighborId)) continue;
+        const dup = customerMap.get(neighborId);
+        if (dup) {
+          dupes.push(dup);
+          processed.add(neighborId);
         }
       }
 
       if (dupes.length > 0) {
-        processed.add(allCustomers[i].id);
-        groups.push({ customer: allCustomers[i], duplicates: dupes });
+        processed.add(id);
+        groups.push({ customer: primary, duplicates: dupes });
       }
     }
 

@@ -82,8 +82,17 @@ export default function AuthPage() {
               ログイン
             </Button>
           </form>
-          <div className="mt-4 text-center text-sm text-muted-foreground">
-            アカウントをお持ちでない場合は管理者にお問い合わせください
+          <div className="mt-4 space-y-2 text-center text-sm text-muted-foreground">
+            <div>
+              <Button
+                variant="ghost"
+                data-testid="link-forgot-password"
+                onClick={() => setLocation("/reset-password")}
+              >
+                パスワードをお忘れですか？
+              </Button>
+            </div>
+            <div>アカウントをお持ちでない場合は管理者にお問い合わせください</div>
           </div>
         </CardContent>
       </Card>

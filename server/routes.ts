@@ -35,6 +35,155 @@ export async function registerRoutes(
     }
   });
   
+  // CSV Import - Customers
+  app.post("/api/import/customers", async (req, res) => {
+    try {
+      const { rows } = req.body as {
+        rows: Array<{
+          name: string;
+          email?: string;
+          phone?: string;
+          address?: string;
+          postalCode?: string;
+          city?: string;
+          country?: string;
+        }>;
+      };
+
+      let imported = 0;
+      let skipped = 0;
+      const errors: string[] = [];
+
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        try {
+          if (!row.name || row.name.trim() === "") {
+            skipped++;
+            continue;
+          }
+          await storage.findOrCreateCustomer(
+            row.name,
+            row.email || null,
+            row.phone || null,
+            row.address || null,
+            row.postalCode || null,
+            row.city || null,
+            row.country || null,
+          );
+          imported++;
+        } catch (err) {
+          errors.push(`行${i + 1}: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+
+      res.json({ imported, skipped, errors });
+    } catch (error) {
+      console.error("Failed to import customers:", error);
+      res.status(500).json({ error: "顧客のインポートに失敗しました" });
+    }
+  });
+
+  // CSV Import - Orders
+  app.post("/api/import/orders", async (req, res) => {
+    try {
+      const { rows } = req.body as {
+        rows: Array<{
+          externalOrderId: string;
+          platform: string;
+          customerName: string;
+          customerEmail?: string;
+          totalAmount: number;
+          currency?: string;
+          status?: string;
+          orderDate?: string;
+          items?: Array<{ productName: string; quantity: number; unitPrice: number }>;
+        }>;
+      };
+
+      let imported = 0;
+      let skipped = 0;
+      const errors: string[] = [];
+
+      const allStores = await storage.getStores();
+
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        try {
+          if (!row.externalOrderId || !row.platform || !row.customerName) {
+            errors.push(`行${i + 1}: 注文ID、プラットフォーム、顧客名は必須です`);
+            continue;
+          }
+
+          const existingOrders = await storage.getOrders({
+            search: row.externalOrderId,
+            limit: 1,
+          });
+          const duplicate = existingOrders.data.find(
+            (o) => o.externalOrderId === row.externalOrderId && o.platform === row.platform
+          );
+          if (duplicate) {
+            skipped++;
+            continue;
+          }
+
+          const customer = await storage.findOrCreateCustomer(
+            row.customerName,
+            row.customerEmail || null,
+            null,
+          );
+
+          let storeId: string;
+          const matchingStore = allStores.find((s) => s.platform === row.platform);
+          if (matchingStore) {
+            storeId = matchingStore.id;
+          } else {
+            const newStore = await storage.createStore({
+              name: `${row.platform} (CSVインポート)`,
+              platform: row.platform as any,
+              isActive: true,
+            });
+            allStores.push(newStore as any);
+            storeId = newStore.id;
+          }
+
+          const order = await storage.createOrder({
+            storeId,
+            customerId: customer.id,
+            externalOrderId: row.externalOrderId,
+            platform: row.platform as any,
+            status: (row.status as any) || "pending",
+            customerName: row.customerName,
+            customerEmail: row.customerEmail || null,
+            totalAmount: String(row.totalAmount),
+            currency: row.currency || "JPY",
+            orderDate: row.orderDate ? new Date(row.orderDate) : new Date(),
+          });
+
+          if (row.items && row.items.length > 0) {
+            await storage.createOrderItems(
+              row.items.map((item) => ({
+                orderId: order.id,
+                productName: item.productName,
+                quantity: item.quantity,
+                unitPrice: String(item.unitPrice),
+                totalPrice: String(item.quantity * item.unitPrice),
+              }))
+            );
+          }
+
+          imported++;
+        } catch (err) {
+          errors.push(`行${i + 1}: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+
+      res.json({ imported, skipped, errors });
+    } catch (error) {
+      console.error("Failed to import orders:", error);
+      res.status(500).json({ error: "注文のインポートに失敗しました" });
+    }
+  });
+
   // Dashboard stats
   app.get("/api/dashboard/stats", async (req, res) => {
     try {
@@ -437,8 +586,8 @@ export async function registerRoutes(
   // Orders
   app.get("/api/orders", async (req, res) => {
     try {
-      const { platform, search, dateFrom, dateTo, minAmount, maxAmount, status } = req.query;
-      const orders = await storage.getOrders({
+      const { platform, search, dateFrom, dateTo, minAmount, maxAmount, status, page, limit } = req.query;
+      const result = await storage.getOrders({
         platform: platform as string,
         search: search as string,
         dateFrom: dateFrom as string,
@@ -446,8 +595,10 @@ export async function registerRoutes(
         minAmount: minAmount ? Number(minAmount) : undefined,
         maxAmount: maxAmount ? Number(maxAmount) : undefined,
         status: status as string,
+        page: page ? Number(page) : undefined,
+        limit: limit ? Number(limit) : undefined,
       });
-      res.json(orders);
+      res.json(result);
     } catch (error) {
       console.error("Failed to get orders:", error);
       res.status(500).json({ error: "受注一覧の取得に失敗しました" });
@@ -720,14 +871,16 @@ export async function registerRoutes(
 
   app.get("/api/customers", async (req, res) => {
     try {
-      const { search, sortBy, sortOrder, status } = req.query;
-      const customersList = await storage.getCustomers({
+      const { search, sortBy, sortOrder, status, page, limit } = req.query;
+      const result = await storage.getCustomers({
         search: search as string,
         sortBy: sortBy as string,
         sortOrder: sortOrder as string,
         status: status as string,
+        page: page ? Number(page) : undefined,
+        limit: limit ? Number(limit) : undefined,
       });
-      res.json(customersList);
+      res.json(result);
     } catch (error) {
       console.error("Failed to get customers:", error);
       res.status(500).json({ error: "顧客一覧の取得に失敗しました" });
@@ -842,7 +995,8 @@ export async function registerRoutes(
 
   app.post("/api/customers/backfill", async (req, res) => {
     try {
-      const allOrders = await storage.getOrders();
+      const allOrdersResult = await storage.getOrders({ limit: 10000 });
+      const allOrders = allOrdersResult.data;
       let linked = 0;
       let skipped = 0;
 
@@ -869,7 +1023,7 @@ export async function registerRoutes(
         }
       }
 
-      res.json({ success: true, linked, skipped, total: allOrders.length });
+      res.json({ success: true, linked, skipped, total: allOrdersResult.total });
     } catch (error) {
       console.error("Failed to backfill customers:", error);
       res.status(500).json({ error: "顧客データの一括紐付けに失敗しました" });
@@ -884,7 +1038,7 @@ export async function registerRoutes(
   app.get("/api/export/orders", async (req, res) => {
     try {
       const { platform, search, dateFrom, dateTo, minAmount, maxAmount, status } = req.query;
-      const ordersData = await storage.getOrders({
+      const ordersResult = await storage.getOrders({
         platform: platform as string,
         search: search as string,
         dateFrom: dateFrom as string,
@@ -892,7 +1046,9 @@ export async function registerRoutes(
         minAmount: minAmount ? Number(minAmount) : undefined,
         maxAmount: maxAmount ? Number(maxAmount) : undefined,
         status: status as string,
+        limit: 10000,
       });
+      const ordersData = ordersResult.data;
 
       // Get shipment info for each order
       const shipmentsData = await storage.getShipments();
@@ -962,6 +1118,64 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Failed to export orders:", error);
       res.status(500).json({ error: "注文データのエクスポートに失敗しました" });
+    }
+  });
+
+  app.get("/api/export/customers", async (req, res) => {
+    try {
+      const customersResult = await storage.getCustomers({ limit: 10000 });
+      const customersData = customersResult.data;
+
+      const headers = [
+        "顧客ID",
+        "氏名",
+        "メールアドレス",
+        "電話番号",
+        "住所",
+        "郵便番号",
+        "市区町村",
+        "国",
+        "注文回数",
+        "累計購入金額",
+        "累計利益",
+        "平均注文額",
+        "LTV",
+        "初回注文日",
+        "最終注文日",
+        "備考",
+      ];
+
+      const rows = customersData.map((c) => [
+        c.id,
+        c.canonicalName,
+        c.email || "",
+        c.phone || "",
+        c.address || "",
+        c.postalCode || "",
+        c.city || "",
+        c.country || "",
+        c.totalOrders,
+        c.totalSpent,
+        c.totalProfit || "0",
+        c.avgOrderValue || "0",
+        c.ltv || "0",
+        c.firstOrderDate ? new Date(c.firstOrderDate).toISOString().split("T")[0] : "",
+        c.lastOrderDate ? new Date(c.lastOrderDate).toISOString().split("T")[0] : "",
+        c.note || "",
+      ]);
+
+      const csvContent = [
+        headers.join(","),
+        ...rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")),
+      ].join("\n");
+
+      const bom = "\uFEFF";
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename=customers_${new Date().toISOString().split("T")[0]}.csv`);
+      res.send(bom + csvContent);
+    } catch (error) {
+      console.error("Failed to export customers:", error);
+      res.status(500).json({ error: "顧客データのエクスポートに失敗しました" });
     }
   });
 

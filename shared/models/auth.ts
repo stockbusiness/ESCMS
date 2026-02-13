@@ -63,3 +63,23 @@ export const changePasswordSchema = z.object({
 });
 
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
+export const passwordResetTokens = pgTable("password_reset_tokens", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  token: varchar("token").notNull().unique(),
+  expiresAt: timestamp("expires_at").notNull(),
+  usedAt: timestamp("used_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(1, "トークンが必要です"),
+  newPassword: z.string().min(8, "新しいパスワードは8文字以上で入力してください"),
+  confirmPassword: z.string().min(1, "確認用パスワードを入力してください"),
+}).refine((data) => data.newPassword === data.confirmPassword, {
+  message: "新しいパスワードが一致しません",
+  path: ["confirmPassword"],
+});
+
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;

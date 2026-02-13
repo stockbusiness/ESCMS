@@ -115,13 +115,13 @@ export function createApiV1Router(): Router {
       const limit = Math.min(Number(limitParam) || 50, 100);
       const offset = ((Number(page) || 1) - 1) * limit;
 
-      const allOrders = await storage.getOrders();
+      const allOrdersResult = await storage.getOrders();
       const stores = await storage.getStores();
       const orgStoreIds = stores
         .filter((s) => s.organizationId === orgId)
         .map((s) => s.id);
 
-      let filtered = allOrders.filter((o) => orgStoreIds.includes(o.storeId || ""));
+      let filtered = allOrdersResult.data.filter((o) => orgStoreIds.includes(o.storeId || ""));
 
       if (status) filtered = filtered.filter((o) => o.status === status);
       if (platform) {

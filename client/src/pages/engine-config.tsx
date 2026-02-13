@@ -107,6 +107,7 @@ export default function EngineConfig() {
           {isLoading ? (
             <Skeleton className="h-[400px] w-full" />
           ) : data && data.meta.length > 0 ? (
+            <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -240,6 +241,7 @@ export default function EngineConfig() {
                 })}
               </TableBody>
             </Table>
+            </div>
           ) : (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <Settings2 className="h-12 w-12 text-muted-foreground/50 mb-3" />
