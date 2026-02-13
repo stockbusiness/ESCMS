@@ -150,6 +150,7 @@ export interface IStorage {
   findOrCreateCustomer(name: string, email: string | null, phone: string | null, address?: string | null, postalCode?: string | null, city?: string | null, country?: string | null): Promise<Customer>;
   mergeCustomers(targetId: string, sourceId: string): Promise<Customer | undefined>;
   getDuplicateCandidates(): Promise<{ customer: Customer; duplicates: Customer[] }[]>;
+  getMergedCustomerHistory(): Promise<{ target: Customer; sources: Customer[] }[]>;
   recalcCustomerStats(customerId: string): Promise<void>;
   getCustomerStats(): Promise<{ totalCustomers: number; averageSpend: number; repeatRate: number }>;
   getCustomerTrend(period: 'monthly' | 'yearly'): Promise<{ label: string; count: number }[]>;
@@ -1017,6 +1018,40 @@ export class DatabaseStorage implements IStorage {
     }
 
     return groups;
+  }
+
+  async getMergedCustomerHistory(): Promise<{ target: Customer; sources: Customer[] }[]> {
+    const mergedSources = await db
+      .select()
+      .from(customers)
+      .where(sql`${customers.mergedIntoId} IS NOT NULL`)
+      .orderBy(desc(customers.updatedAt));
+
+    if (mergedSources.length === 0) return [];
+
+    const targetIds = [...new Set(mergedSources.map(s => s.mergedIntoId!))];
+    const targets = await db
+      .select()
+      .from(customers)
+      .where(inArray(customers.id, targetIds));
+
+    const targetMap = new Map<string, Customer>();
+    for (const t of targets) {
+      targetMap.set(t.id, t);
+    }
+
+    const groups = new Map<string, { target: Customer; sources: Customer[] }>();
+    for (const source of mergedSources) {
+      const targetId = source.mergedIntoId!;
+      const target = targetMap.get(targetId);
+      if (!target) continue;
+      if (!groups.has(targetId)) {
+        groups.set(targetId, { target, sources: [] });
+      }
+      groups.get(targetId)!.sources.push(source);
+    }
+
+    return Array.from(groups.values());
   }
 
   async recalcCustomerStats(customerId: string): Promise<void> {
