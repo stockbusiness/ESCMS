@@ -135,9 +135,10 @@ ESCMS/
 │
 ├── server/                          # バックエンド（Express.js + TypeScript）
 │   ├── index.ts                     # サーバー起動エントリー
-│   ├── routes.ts                    # APIルート定義（全エンドポイント）
+│   ├── routes.ts                    # APIエントリポイント（42行、認証 + registerSplitRoutes）
 │   ├── storage.ts                   # データアクセス層（ストレージインターフェース + 実装）
-│   ├── auth.ts                      # 認証ミドルウェア
+│   ├── middleware.ts                # 認証・組織ミドルウェア
+│   ├── auth.ts                      # 認証設定
 │   ├── db.ts                        # データベース接続
 │   ├── encryption.ts                # 暗号化ユーティリティ
 │   ├── seed.ts                      # 初期データ投入
@@ -145,20 +146,54 @@ ESCMS/
 │   ├── static.ts                    # 静的ファイル配信
 │   ├── vite.ts                      # Vite開発サーバー統合
 │   │
-│   ├── services/                    # ビジネスロジック
-│   │   ├── decision-engine.ts           # 判断エンジン v1（利益率低下・売上急落・依存リスク）
-│   │   ├── decision-engine-v2.ts        # 判断エンジン v2（MAD/robust_z 統計的異常検知）
-│   │   ├── dependency-analysis.ts       # 依存度分析（HHI・集中度計算）
-│   │   ├── inventory-history.ts         # 在庫履歴（スナップショット・回転率）
-│   │   ├── engine-config.ts             # エンジンパラメータ管理
+│   ├── routes/                      # ルートハンドラ（10ファイル）
+│   │   ├── index.ts                     # ルート登録（registerSplitRoutes）
+│   │   ├── store-routes.ts              # ダッシュボード・店舗管理
+│   │   ├── order-routes.ts              # 受注・出荷・同期ログ
+│   │   ├── customer-routes.ts           # 顧客管理・名寄せ
+│   │   ├── analytics-routes.ts          # 分析（/api/analytics）
+│   │   ├── product-routes.ts            # 商品・在庫・SKUマッピング
+│   │   ├── automation-routes.ts         # 自動化ルール・メールテンプレート
+│   │   ├── platform-routes.ts           # インポート/エクスポート・Stripe・プラン
+│   │   ├── os-routes.ts                 # OS Engine API（/api/os/v1/*）
+│   │   ├── admin-routes.ts              # システム管理（/api/admin）
+│   │   └── support-routes.ts            # サポート（/api/support）
+│   │
+│   ├── os/                          # OS Engine（分析・検知・集計）
+│   │   ├── engines/                     # 分析・検知エンジン
+│   │   │   ├── decision-engine.ts           # 決定エンジン v1
+│   │   │   ├── insight-engine.ts            # INSIGHTエンジン v2.2（MAD/robust_z）
+│   │   │   ├── dependency-analysis.ts       # 依存度分析（HHI・集中度）
+│   │   │   ├── engine-config.ts             # エンジンパラメータ管理
+│   │   │   └── inventory-history.ts         # 在庫スナップショット・回転率
+│   │   ├── usecases/                    # OSビジネスロジック
+│   │   │   ├── run-decision-engine.ts       # 決定エンジン実行
+│   │   │   ├── run-insight-engine.ts        # インサイト実行
+│   │   │   ├── calculate-dependency.ts      # 依存度計算
+│   │   │   └── get-profit-analysis.ts       # 利益分析（差分戦略）
+│   │   ├── jobs/                        # バッチジョブ
+│   │   │   └── profit-aggregation.ts        # 日次/月次利益集計
+│   │   └── logger.ts                    # 構造化ロガー（[os-engine]/[front-saas]）
+│   │
+│   ├── usecases/                    # Front SaaS ビジネスロジック
+│   │   ├── store-usecases.ts            # 店舗CRUD・接続テスト・同期
+│   │   ├── order-usecases.ts            # 一括ステータス更新・出荷登録
+│   │   ├── import-export-usecases.ts    # CSV入出力
+│   │   └── helpers/                     # 共有ヘルパー
+│   │       ├── credential-helpers.ts        # 暗号化・復号化
+│   │       ├── ownership-guards.ts          # 所有権検証（型付きエラー）
+│   │       ├── connection-dispatch.ts       # 16プラットフォーム接続テスト
+│   │       └── error-handler.ts             # UseCase→HTTPエラー変換
+│   │
+│   ├── services/                    # 外部API・サービス層
 │   │   ├── automation-engine.ts         # 自動化ルールエンジン
 │   │   ├── sync-service.ts              # EC同期サービス
-│   │   ├── scheduler.ts                # 定期実行スケジューラー
+│   │   ├── scheduler.ts                 # 同期オーケストレーター
 │   │   ├── shipment-service.ts          # 出荷管理サービス
 │   │   ├── webhook-service.ts           # Webhook配信サービス
 │   │   ├── stripe-service.ts            # Stripe決済サービス
 │   │   │
-│   │   └── （EC API連携）
+│   │   └── （EC API連携 16ファイル）
 │   │       ├── amazon-sp-api.ts         # Amazon SP-API（JP/US）
 │   │       ├── shopify-api.ts           # Shopify Admin API
 │   │       ├── shopify-oauth.ts         # Shopify OAuth
@@ -218,104 +253,34 @@ ESCMS/
 | `client/src/components/` | 共通コンポーネント | 12ファイル |
 | `client/src/components/ui/` | shadcn/ui 基盤コンポーネント | 39ファイル |
 | `client/src/hooks/` | カスタムフック | 4ファイル |
-| `server/services/` | ビジネスロジック・EC API連携 | 27ファイル |
+| `server/routes/` | ルートハンドラ（ドメイン別） | 11ファイル |
+| `server/os/` | OS Engine（分析・検知・集計） | 11ファイル |
+| `server/usecases/` | Front SaaS ビジネスロジック | 3 + 4ヘルパー |
+| `server/services/` | 外部API連携・同期・自動化 | 22ファイル |
 | `shared/` | フロント・バックエンド共有型定義 | 2ファイル |
-| `docs/` | ドキュメント | 9ファイル |
+| `docs/` | ドキュメント | 10ファイル |
 
 ---
 
-### 1.2 移行後ディレクトリ構造（計画）
+### 1.2 移行履歴と現状構成
 
-Phase 1 で `routes/`・`usecases/` を導入し、Phase 2 以降で `os/` を新設する計画。
-以下は **現状構成 → 移行後構成** の対比。
+Phase 1〜4 を経て、OS Engine とFront SaaS の論理分離が完了。
 
-#### 現状構成
+#### 移行履歴
 
-```
-server/
-├── routes.ts               ← 全APIルート（3,400行超・全機能混在）
-├── storage.ts              ← 全テーブルのデータアクセス（2,500行超）
-├── api-v1.ts
-├── auth.ts
-├── db.ts
-├── encryption.ts
-├── seed.ts
-├── static.ts
-├── vite.ts
-│
-└── services/               ← OS系ロジックとEC連携が並列配置
-    ├── decision-engine.ts
-    ├── decision-engine-v2.ts
-    ├── dependency-analysis.ts
-    ├── inventory-history.ts
-    ├── engine-config.ts
-    ├── automation-engine.ts
-    ├── sync-service.ts
-    ├── scheduler.ts
-    ├── shipment-service.ts
-    ├── webhook-service.ts
-    ├── stripe-service.ts
-    └── （EC API連携 16ファイル）
-```
+| フェーズ | 完了時期 | 対象 | 成果 |
+|---|---|---|---|
+| Phase 1 | 2026年2月 | 基盤整備 | `os_profit_summaries`導入、`middleware.ts`共通化、UseCase層新設、利益差分戦略 |
+| Phase 2 | 2026年2月 | ルート分割 | `routes.ts`（3,071行→42行）を10ファイルに分割、`routes/index.ts`でマウント管理 |
+| Phase 3 | 2026年2月 | サービス層リファクタ | ビジネスロジックをルートからUseCaseに抽出、共有ヘルパー4種新設 |
+| Phase 4 | 2026年2月 | OS Engine分離 | `server/os/`新設（engines/usecases/jobs）、APIバージョニング（/api/os/v1）、ロガー、ジョブ分離 |
 
-#### 移行後構成（Phase 1 → Phase 3）
-
-```
-server/
-├── routes.ts               ← 薄いエントリー（各routes/*.tsへ委譲）
-│
-├── routes/                 ← 【Phase 1 新設】機能別ルート定義
-│   ├── os-routes.ts            # OS系API（アラート・インサイト・分析）
-│   ├── order-routes.ts         # 注文CRUD・検索
-│   ├── store-routes.ts         # 店舗・接続管理
-│   ├── product-routes.ts       # 商品・在庫
-│   ├── customer-routes.ts      # 顧客管理
-│   ├── plan-routes.ts          # プラン・課金
-│   ├── admin-routes.ts         # 管理者・設定
-│   └── support-routes.ts       # サポート
-│
-├── usecases/               ← 【Phase 1 新設】ユースケース層（サービス間調整）
-│   ├── run-decision-engine.ts     # v1/v2エンジン実行 → 結果保存 → 通知
-│   ├── get-profit-analysis.ts     # 事前集計読取 + 当日差分計算
-│   ├── calculate-dependency.ts    # 依存度計算 → 結果保存
-│   ├── manage-automation.ts       # ルール評価・実行管理
-│   ├── export-csv.ts             # CSVエクスポート（プラン制限含む）
-│   └── sync-store.ts            # EC同期（接続→取得→保存の調整）
-│
-├── os/                     ← 【Phase 2-3 新設】OS境界モジュール
-│   ├── interfaces/
-│   │   ├── os-data-provider.ts     # OS側がフロントデータを取得するIF
-│   │   └── os-result-consumer.ts   # フロント側がOS結果を取得するIF
-│   ├── services/               # OS専用ロジック（既存servicesから移動）
-│   │   ├── decision-engine.ts
-│   │   ├── decision-engine-v2.ts
-│   │   ├── dependency-analysis.ts
-│   │   ├── inventory-history.ts
-│   │   ├── engine-config.ts
-│   │   └── automation-engine.ts
-│   └── storage/                # OS専用データアクセス
-│       └── os-storage.ts
-│
-├── storage.ts              ← フロント側データアクセスに縮小
-├── api-v1.ts
-├── auth.ts, db.ts, encryption.ts, seed.ts, static.ts, vite.ts
-│
-└── services/               ← フロント側サービスのみ残留
-    ├── sync-service.ts
-    ├── scheduler.ts
-    ├── shipment-service.ts
-    ├── webhook-service.ts
-    ├── stripe-service.ts
-    └── （EC API連携 16ファイル）
-```
-
-#### 移行方針
+#### 将来の移行候補
 
 | フェーズ | 対象 | 方針 |
 |---|---|---|
-| Phase 1 | `routes/`, `usecases/` | `routes.ts`を残しつつ内部で`routes/*.ts`に委譲する段階移行。一括移設はしない |
-| Phase 2 | `server/os/services/` | 既存`services/`からOS系ファイルを移動。import先の変更のみ |
-| Phase 3 | `server/os/interfaces/`, `server/os/storage/` | インターフェース定義を追加し、実装を差し替え可能にする |
+| Phase 5（将来） | sync-service | `server/os/sync/` に移動、同期ロジックをOS Engine側に集約 |
+| Phase 6（将来） | ジョブ独立化 | scheduler.ts解体、BullMQ等のジョブキュー基盤導入、独立ワーカー化 |
 
 ---
 
@@ -377,10 +342,10 @@ server/
 | `mad_cache` | MAD計算キャッシュ | 現存 |
 | `engine_config` | エンジン設定パラメータ | 現存 |
 | `automation_rules` | 自動化ルール | 現存 |
-| `os_profit_summaries` | 利益事前集計（日次/月次） | **Phase 1 計画** |
-| `os_score_runs` | OS系エンジン実行履歴 | **Phase 2 計画** |
-| `os_benchmarks` | 業界ベンチマーク基準値 | **Phase 2 計画** |
-| `os_opportunity_events` | 改善余地イベント（汎用） | **Phase 2 計画** |
+| `os_profit_summaries` | 利益事前集計（日次/月次） | 現存（Phase 1実装済） |
+| `os_score_runs` | OS系エンジン実行履歴 | **将来計画** |
+| `os_benchmarks` | 業界ベンチマーク基準値 | **将来計画** |
+| `os_opportunity_events` | 改善余地イベント（汎用） | **将来計画** |
 
 #### 課金・プラン（5テーブル）
 

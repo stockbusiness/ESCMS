@@ -357,16 +357,20 @@ organizations ─┬── organization_members ── users
 | GET | `/customer-ltv` | 顧客LTV |
 | GET | `/export-csv` | CSV出力 |
 
-#### OS Engine（決定エンジン・インサイト）
+#### OS Engine（`/api/os/v1`）
 
 | メソッド | パス | 説明 |
 |---------|------|------|
-| GET | `/api/alerts` | アラート一覧 |
-| POST | `/api/alerts/run-detection` | アラート検知実行 |
-| GET | `/api/insights` | インサイト一覧 |
-| POST | `/api/insights/run-detection` | 異常検知実行 |
-| GET | `/api/dependency-analysis` | 依存度分析 |
-| POST | `/api/dependency-analysis/calculate` | 依存度計算実行 |
+| GET | `/api/os/v1/alerts` | アラート一覧 |
+| POST | `/api/os/v1/alerts/run-detection` | アラート検知実行 |
+| PATCH | `/api/os/v1/alerts/:id/status` | アラートステータス更新 |
+| GET | `/api/os/v1/insights` | インサイト一覧 |
+| POST | `/api/os/v1/insights/run-detection` | 異常検知実行 |
+| PATCH | `/api/os/v1/insights/:id/status` | インサイトステータス更新 |
+| GET | `/api/os/v1/dependency-analysis` | 依存度分析 |
+| POST | `/api/os/v1/dependency-analysis/calculate` | 依存度計算実行 |
+| GET | `/api/os/v1/engine-config` | エンジン設定取得 |
+| PUT | `/api/os/v1/engine-config` | エンジン設定更新 |
 
 #### インポート/エクスポート
 
@@ -638,7 +642,7 @@ MAD（中央絶対偏差）とrobust_zスコアによる統計的異常検知:
 
 ## 14. 開発フェーズ履歴
 
-### Phase 1: OS Engine分離（2026年2月）
+### Phase 1: OS Engine分離基盤（2026年2月）
 - 利益事前集計テーブル（`os_profit_summaries`）の導入
 - ミドルウェアの共通化（`server/middleware.ts`）
 - UseCase層の新設（決定エンジン、インサイト、依存度分析、利益分析）
@@ -655,6 +659,14 @@ MAD（中央絶対偏差）とrobust_zスコアによる統計的異常検知:
 - order-routes.ts: 320行 → 115行（64%削減）
 - platform-routes.ts: 1,339行 → 1,062行（21%削減）
 - 4つの共有ヘルパー: 暗号化、所有権検証、接続ディスパッチ、エラーマッピング
+
+### Phase 4: OS Engineフォルダ分離（2026年2月） ✓ COMPLETED
+- OS Engine物理分離: `server/os/` に `engines/`, `usecases/`, `jobs/` を新設
+- OS APIバージョニング: `/api/os/v1/*` にマウント、フロントエンド参照を更新
+- データ責務テーブル: 全40+テーブルをOS Engine / Front SaaSに分類
+- 構造化Observability: `[os-engine][module]` / `[front-saas][module]` プレフィックスロガー
+- ジョブ戦略: 利益集計バッチを `server/os/jobs/` に分離、scheduler.tsを同期専用に軽量化
+- 境界ドキュメント: `docs/OS_責務境界定義.md`（責務定義、データ所属、ジョブ戦略、移行方針）
 
 ---
 
@@ -676,8 +688,9 @@ MAD（中央絶対偏差）とrobust_zスコアによる統計的異常検知:
 |------|------|
 | フロントエンドページ数 | 40 |
 | APIルートファイル数 | 10 |
-| サービスファイル数 | 29 |
-| UseCaseファイル数 | 7 + 4ヘルパー |
+| OS Engineファイル数 | 11（engines 5 + usecases 4 + jobs 1 + logger 1） |
+| Front SaaS UseCaseファイル数 | 3 + 4ヘルパー |
+| サービスファイル数（EC API連携等） | 22 |
 | 対応ECプラットフォーム数 | 16 |
-| データベーステーブル数 | 30+ |
+| データベーステーブル数 | 40+ |
 | バックエンドコード行数（サービス層） | 約12,000行 |
