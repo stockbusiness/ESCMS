@@ -2,9 +2,7 @@ import { Router } from "express";
 import { storage } from "../storage";
 import { isAuthenticated } from "../auth";
 import { requireOrgAdmin } from "../middleware";
-import { runDecisionEngineUseCase } from "../os/usecases/run-decision-engine";
-import { runInsightEngineUseCase, collectInventoryDataUseCase } from "../os/usecases/run-insight-engine";
-import { calculateDependencyUseCase } from "../os/usecases/calculate-dependency";
+import { enqueueAndExecute, getJobStatus, getLatestJobRun, getJobHistory } from "../os/jobs/job-runner";
 
 const router = Router();
 
@@ -63,8 +61,8 @@ router.post("/alerts/run-detection", isAuthenticated, async (req, res) => {
     const orgId = memberships[0]?.organizationId;
     if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
 
-    const result = await runDecisionEngineUseCase(orgId);
-    res.json(result);
+    const jobResult = await enqueueAndExecute(orgId, "decision_engine");
+    res.json({ jobId: jobResult.jobId, jobStatus: jobResult.status, ...(jobResult.result || {}) });
   } catch (error) {
     res.status(500).json({ error: "判断エンジン実行に失敗しました" });
   }
@@ -106,9 +104,8 @@ router.post("/dependency-analysis/calculate", isAuthenticated, async (req, res) 
     const orgId = memberships[0]?.organizationId;
     if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
 
-    const periodDays = Number(req.query.periodDays) || 30;
-    const result = await calculateDependencyUseCase(orgId, periodDays);
-    res.json(result);
+    const jobResult = await enqueueAndExecute(orgId, "dependency_analysis");
+    res.json({ jobId: jobResult.jobId, jobStatus: jobResult.status, ...(jobResult.result || {}) });
   } catch (error) {
     res.status(500).json({ error: "依存度分析の計算に失敗しました" });
   }
@@ -197,8 +194,8 @@ router.post("/insights/run-detection", isAuthenticated, async (req, res) => {
     const orgId = memberships[0]?.organizationId;
     if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
 
-    const result = await runInsightEngineUseCase(orgId);
-    res.json(result);
+    const jobResult = await enqueueAndExecute(orgId, "insight_engine");
+    res.json({ jobId: jobResult.jobId, jobStatus: jobResult.status, ...(jobResult.result || {}) });
   } catch (error) {
     res.status(500).json({ error: "検出の実行に失敗しました" });
   }
@@ -211,8 +208,8 @@ router.post("/insights/collect-data", isAuthenticated, async (req, res) => {
     const orgId = memberships[0]?.organizationId;
     if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
 
-    const result = await collectInventoryDataUseCase(orgId);
-    res.json(result);
+    const jobResult = await enqueueAndExecute(orgId, "inventory_collection");
+    res.json({ jobId: jobResult.jobId, jobStatus: jobResult.status, ...(jobResult.result || {}) });
   } catch (error) {
     res.status(500).json({ error: "データ収集に失敗しました" });
   }
@@ -226,7 +223,8 @@ router.get("/engine-config", isAuthenticated, async (req, res) => {
     if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
 
     const { getEngineParams, getParamMeta } = await import("../os/engines/engine-config");
-    const params = await getEngineParams(orgId);
+    const { getOsRepositories } = await import("../os/repositories");
+    const params = await getEngineParams(orgId, getOsRepositories().engineConfig);
     const meta = getParamMeta();
     const configs = await storage.getEngineConfig(orgId);
     res.json({ params, meta, configs });
@@ -248,6 +246,54 @@ router.put("/engine-config/:key", isAuthenticated, requireOrgAdmin, async (req, 
     res.json(result);
   } catch (error) {
     res.status(500).json({ error: "設定の更新に失敗しました" });
+  }
+});
+
+router.get("/jobs", isAuthenticated, async (req, res) => {
+  try {
+    const user = req.user as any;
+    const memberships = await storage.getMembershipsByUser(user.id);
+    const orgId = memberships[0]?.organizationId;
+    if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+    const jobType = req.query.jobType as string | undefined;
+    const limit = Number(req.query.limit) || 20;
+    const history = await getJobHistory(orgId, jobType as any, limit);
+    res.json(history);
+  } catch (error) {
+    res.status(500).json({ error: "ジョブ履歴の取得に失敗しました" });
+  }
+});
+
+router.get("/jobs/latest/:jobType", isAuthenticated, async (req, res) => {
+  try {
+    const user = req.user as any;
+    const memberships = await storage.getMembershipsByUser(user.id);
+    const orgId = memberships[0]?.organizationId;
+    if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+    const latest = await getLatestJobRun(orgId, req.params.jobType as any);
+    res.json(latest);
+  } catch (error) {
+    res.status(500).json({ error: "最新ジョブの取得に失敗しました" });
+  }
+});
+
+router.get("/jobs/:jobId", isAuthenticated, async (req, res) => {
+  try {
+    const job = await getJobStatus(req.params.jobId);
+    if (!job) return res.status(404).json({ error: "ジョブが見つかりません" });
+
+    const user = req.user as any;
+    const memberships = await storage.getMembershipsByUser(user.id);
+    const orgId = memberships[0]?.organizationId;
+    if (job.organizationId !== orgId) {
+      return res.status(403).json({ error: "アクセス権がありません" });
+    }
+
+    res.json(job);
+  } catch (error) {
+    res.status(500).json({ error: "ジョブステータスの取得に失敗しました" });
   }
 });
 

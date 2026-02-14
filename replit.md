@@ -56,17 +56,24 @@ Communication language: Japanese preferred.
 - **Shared Helpers**: credential-helpers.ts (encrypt/decrypt credential maps), ownership-guards.ts (typed error classes + reusable store/order/customer ownership checks), connection-dispatch.ts (16-platform test dispatch table), error-handler.ts (UseCase error → HTTP response mapping).
 
 ### OS Engine Folder Separation (Phase 4 - Feb 2026) ✓ COMPLETED
-- **Logical Separation**: OS Engine files physically separated into `server/os/` directory with `engines/`, `usecases/`, and `jobs/` subdirectories.
+- **Logical Separation**: OS Engine files physically separated into `server/os/` directory with `engines/`, `usecases/`, `jobs/`, and `repositories/` subdirectories.
 - **OS Engines** (`server/os/engines/`): decision-engine.ts, insight-engine.ts, dependency-analysis.ts, engine-config.ts, inventory-history.ts. These contain data analysis, anomaly detection, and computation logic.
-- **OS UseCases** (`server/os/usecases/`): run-decision-engine.ts, run-insight-engine.ts, calculate-dependency.ts, get-profit-analysis.ts. These orchestrate OS Engine calls with storage access.
-- **OS Jobs** (`server/os/jobs/`): profit-aggregation.ts (daily/monthly profit batch, extracted from scheduler.ts).
-- **Front SaaS UseCases** (`server/usecases/`): store-usecases.ts, order-usecases.ts, import-export-usecases.ts + helpers/. These handle tenant-facing business operations.
-- **Dependency Rule**: Front SaaS → OS Engine (allowed via route handlers importing from `../os/`), OS Engine → Front SaaS (forbidden). OS Engine depends only on storage and shared/schema.
-- **OS API Versioning**: OS routes mounted at `/api/os/v1/*` (alerts, insights, dependency-analysis, engine-config). Frontend references updated accordingly.
+- **OS UseCases** (`server/os/usecases/`): run-decision-engine.ts, run-insight-engine.ts, calculate-dependency.ts, get-profit-analysis.ts. These orchestrate OS Engine calls with repository access.
+- **OS Jobs** (`server/os/jobs/`): profit-aggregation.ts (daily/monthly profit batch), job-runner.ts (generic job runner with enqueue+read pattern and idempotency).
+- **OS Repositories** (`server/os/repositories/`): 10 repository interfaces (Alert, Insight, Dependency, Inventory, Product, EngineConfig, Profit, Organization, AnalyticsQuery, Job) with implementations in `impl/`. All OS Engine files use dependency injection via `getOsRepositories()` — zero direct storage.ts/db imports in engines/usecases/jobs.
+- **Front SaaS UseCases** (`server/usecases/`): store-usecases.ts, order-usecases.ts, import-export-usecases.ts, analytics-usecases.ts + helpers/. These handle tenant-facing business operations.
+- **Dependency Rule**: Front SaaS → OS Engine (allowed via route handlers importing from `../os/`), OS Engine → Front SaaS (forbidden). OS Engine depends only on repositories and shared/schema.
+- **OS API Versioning**: OS routes mounted at `/api/os/v1/*` (alerts, insights, dependency-analysis, engine-config, jobs). Frontend references updated accordingly.
 - **Data Responsibility Table**: All 40+ tables classified as OS Engine or Front SaaS ownership in `docs/OS_責務境界定義.md` section 6.
 - **Observability**: Structured logger (`server/os/logger.ts`) with `[os-engine][module]` and `[front-saas][module]` prefixes. Applied to OS UseCases and scheduler.
 - **Job Strategy**: Profit aggregation batch extracted to `server/os/jobs/profit-aggregation.ts`. scheduler.ts reduced to sync-only orchestrator. Future migration path documented (Phase 5: sync-service to OS, Phase 6: independent workers).
 - **Boundary Documentation**: `docs/OS_責務境界定義.md` defines clear separation rules, data ownership, job strategy, and migration candidates.
+
+### Repository Interface & Job Structure (Phase 5 - Feb 2026) ✓ COMPLETED
+- **P2: Repository Interface Pattern**: 10 repository interfaces isolate OS Engine from direct storage/db access. Interface definitions in `server/os/repositories/types.ts`, implementations in `server/os/repositories/impl/`. Factory function `getOsRepositories()` in `server/os/repositories/index.ts`.
+- **P3: Job Structure Expansion**: `os_job_runs` table with idempotency keys (`{org_id}:{job_type}:{date}`). `job-runner.ts` provides `enqueueAndExecute()` (synchronous), `enqueueJob()` + `executeJob()` (async-ready), `getJobStatus()`, `getLatestJobRun()`, `getJobHistory()`. Supports 5 job types: decision_engine, insight_engine, dependency_analysis, profit_aggregation, inventory_collection. Failed jobs can be re-enqueued (reset to pending). API endpoints: `GET /api/os/v1/jobs`, `GET /api/os/v1/jobs/latest/:jobType`, `GET /api/os/v1/jobs/:jobId`.
+- **P1 Residual: Analytics UseCase**: `analytics-usecases.ts` created with 12 UseCase functions. analytics-routes.ts now delegates to UseCases instead of calling storage directly.
+- **P5: os_opportunity_events Schema**: Integration reference layer table defined. Columns: sourceEngine (v1/v2/dependency/custom), sourceAlertId, sourceInsightId, eventType, severity, title, estimatedImpact (jsonb), recommendedActions (jsonb), status (open/acknowledged/resolved/dismissed). No writes implemented — schema-only for future evaluation per D-04 decision.
 
 ### Key Features
 - **Inventory Management**: Product CRUD, stock tracking per store, low-stock alerts.

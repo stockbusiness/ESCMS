@@ -846,7 +846,13 @@ router.post("/inventory/snapshots/generate", isAuthenticated, async (req, res) =
     if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
 
     const { generateInventorySnapshots } = await import("../os/engines/inventory-history");
-    const count = await generateInventorySnapshots(orgId);
+    const { getOsRepositories } = await import("../os/repositories");
+    const repos = getOsRepositories();
+    const count = await generateInventorySnapshots(orgId, {
+      inventory: repos.inventory,
+      product: repos.product,
+      analyticsQuery: repos.analyticsQuery,
+    });
     res.json({ generated: count });
   } catch (error) {
     res.status(500).json({ error: "スナップショット生成に失敗しました" });
@@ -861,8 +867,14 @@ router.get("/inventory/trend/:productId", isAuthenticated, async (req, res) => {
     if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
 
     const { getInventoryTrend } = await import("../os/engines/inventory-history");
+    const { getOsRepositories } = await import("../os/repositories");
+    const repos = getOsRepositories();
     const days = Number(req.query.days) || 30;
-    const trend = await getInventoryTrend(orgId, req.params.productId, days);
+    const trend = await getInventoryTrend(orgId, req.params.productId, days, {
+      inventory: repos.inventory,
+      product: repos.product,
+      analyticsQuery: repos.analyticsQuery,
+    });
     res.json(trend);
   } catch (error) {
     res.status(500).json({ error: "在庫推移の取得に失敗しました" });

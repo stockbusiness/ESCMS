@@ -1185,6 +1185,63 @@ export const insertOsProfitSummarySchema = createInsertSchema(osProfitSummaries)
 export type OsProfitSummary = typeof osProfitSummaries.$inferSelect;
 export type InsertOsProfitSummary = z.infer<typeof insertOsProfitSummarySchema>;
 
+// ===== OS Job管理テーブル（Phase 5 P3） =====
+
+export const osJobStatuses = ["pending", "running", "completed", "failed"] as const;
+export type OsJobStatus = typeof osJobStatuses[number];
+
+export const osJobTypes = ["decision_engine", "insight_engine", "dependency_analysis", "profit_aggregation", "inventory_collection"] as const;
+export type OsJobType = typeof osJobTypes[number];
+
+export const osJobRuns = pgTable("os_job_runs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  jobType: text("job_type").notNull().$type<OsJobType>(),
+  status: text("status").notNull().$type<OsJobStatus>().default("pending"),
+  idempotencyKey: varchar("idempotency_key", { length: 255 }).notNull(),
+  result: jsonb("result"),
+  errorMessage: text("error_message"),
+  startedAt: timestamp("started_at"),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertOsJobRunSchema = createInsertSchema(osJobRuns).omit({ id: true, createdAt: true, startedAt: true, completedAt: true });
+
+export type OsJobRun = typeof osJobRuns.$inferSelect;
+export type InsertOsJobRun = z.infer<typeof insertOsJobRunSchema>;
+
+// ===== OS統合参照レイヤー（Phase 5 P5） =====
+
+export const osOpportunityEventStatuses = ["open", "acknowledged", "resolved", "dismissed"] as const;
+export type OsOpportunityEventStatus = typeof osOpportunityEventStatuses[number];
+
+export const osOpportunitySourceEngines = ["v1", "v2", "dependency", "custom"] as const;
+export type OsOpportunitySourceEngine = typeof osOpportunitySourceEngines[number];
+
+export const osOpportunityEvents = pgTable("os_opportunity_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  sourceEngine: text("source_engine").notNull().$type<OsOpportunitySourceEngine>(),
+  sourceAlertId: varchar("source_alert_id").references(() => alerts.id, { onDelete: "set null" }),
+  sourceInsightId: varchar("source_insight_id").references(() => insights.id, { onDelete: "set null" }),
+  eventType: text("event_type").notNull(),
+  severity: text("severity").notNull().default("warning"),
+  title: text("title").notNull(),
+  description: text("description"),
+  estimatedImpact: jsonb("estimated_impact"),
+  recommendedActions: jsonb("recommended_actions"),
+  status: text("status").notNull().$type<OsOpportunityEventStatus>().default("open"),
+  notifiedAt: timestamp("notified_at"),
+  resolvedAt: timestamp("resolved_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertOsOpportunityEventSchema = createInsertSchema(osOpportunityEvents).omit({ id: true, createdAt: true, notifiedAt: true, resolvedAt: true });
+
+export type OsOpportunityEvent = typeof osOpportunityEvents.$inferSelect;
+export type InsertOsOpportunityEvent = z.infer<typeof insertOsOpportunityEventSchema>;
+
 // Extended types for frontend
 export type OrderWithItems = Order & {
   items: OrderItem[];

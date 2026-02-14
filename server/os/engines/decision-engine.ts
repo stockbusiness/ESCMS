@@ -1,7 +1,11 @@
-import { storage } from "../../storage";
 import { type InsertAlert, type AlertSeverity } from "@shared/schema";
-import { db } from "../../db";
-import { sql } from "drizzle-orm";
+import type { IOsAlertRepository, IOsDependencyRepository, IOsAnalyticsQueryRepository } from "../repositories/types";
+
+export interface DecisionEngineRepositories {
+  alert: IOsAlertRepository;
+  dependency: IOsDependencyRepository;
+  analyticsQuery: IOsAnalyticsQueryRepository;
+}
 
 interface DetectionResult {
   type: string;
@@ -23,37 +27,16 @@ function calculatePriorityScore(baseSeverity: AlertSeverity, impactScope: 'produ
   return Math.round(severityScores[baseSeverity] * impactFactors[impactScope] * urgencyFactors[changeSpeed]);
 }
 
-export async function detectProfitMarginDecline(organizationId: string): Promise<DetectionResult[]> {
+export async function detectProfitMarginDecline(organizationId: string, repos: DecisionEngineRepositories): Promise<DetectionResult[]> {
   const results: DetectionResult[] = [];
 
-  const recentData = await db.execute(sql`
-    SELECT platform,
-      COALESCE(SUM(CAST("totalProfit" AS numeric)), 0) as profit,
-      COALESCE(SUM(CAST("totalRevenue" AS numeric)), 0) as revenue
-    FROM daily_summaries
-    WHERE "organizationId" = ${organizationId}
-    AND date >= NOW() - interval '7 days'
-    GROUP BY platform
-  `);
-
-  const previousData = await db.execute(sql`
-    SELECT platform,
-      COALESCE(SUM(CAST("totalProfit" AS numeric)), 0) as profit,
-      COALESCE(SUM(CAST("totalRevenue" AS numeric)), 0) as revenue
-    FROM daily_summaries
-    WHERE "organizationId" = ${organizationId}
-    AND date >= NOW() - interval '14 days'
-    AND date < NOW() - interval '7 days'
-    GROUP BY platform
-  `);
-
-  const recentRows = recentData.rows as any[];
-  const previousRows = previousData.rows as any[];
+  const recentRows = await repos.analyticsQuery.getPlatformProfitByPeriod(organizationId, 7, 0);
+  const previousRows = await repos.analyticsQuery.getPlatformProfitByPeriod(organizationId, 14, 7);
 
   const recentTotal = { profit: 0, revenue: 0 };
   const previousTotal = { profit: 0, revenue: 0 };
-  recentRows.forEach(r => { recentTotal.profit += parseFloat(r.profit); recentTotal.revenue += parseFloat(r.revenue); });
-  previousRows.forEach(r => { previousTotal.profit += parseFloat(r.profit); previousTotal.revenue += parseFloat(r.revenue); });
+  recentRows.forEach(r => { recentTotal.profit += r.profit; recentTotal.revenue += r.revenue; });
+  previousRows.forEach(r => { previousTotal.profit += r.profit; previousTotal.revenue += r.revenue; });
 
   if (previousTotal.revenue >= 10000 && recentTotal.revenue >= 10000) {
     const recentMargin = (recentTotal.profit / recentTotal.revenue) * 100;
@@ -84,26 +67,10 @@ export async function detectProfitMarginDecline(organizationId: string): Promise
   return results;
 }
 
-export async function detectRevenueSuddenDecline(organizationId: string): Promise<DetectionResult[]> {
+export async function detectRevenueSuddenDecline(organizationId: string, repos: DecisionEngineRepositories): Promise<DetectionResult[]> {
   const results: DetectionResult[] = [];
 
-  const recentData = await db.execute(sql`
-    SELECT COALESCE(SUM(CAST("totalRevenue" AS numeric)), 0) / 3 as avg_daily
-    FROM daily_summaries
-    WHERE "organizationId" = ${organizationId}
-    AND date >= NOW() - interval '3 days'
-  `);
-
-  const previousData = await db.execute(sql`
-    SELECT COALESCE(SUM(CAST("totalRevenue" AS numeric)), 0) / 7 as avg_daily
-    FROM daily_summaries
-    WHERE "organizationId" = ${organizationId}
-    AND date >= NOW() - interval '10 days'
-    AND date < NOW() - interval '3 days'
-  `);
-
-  const recentAvg = parseFloat((recentData.rows[0] as any)?.avg_daily || '0');
-  const previousAvg = parseFloat((previousData.rows[0] as any)?.avg_daily || '0');
+  const { recentAvg, previousAvg } = await repos.analyticsQuery.getDailyRevenueAvg(organizationId, 3, 10, 3);
 
   if (previousAvg >= 5000) {
     const changeRate = ((recentAvg - previousAvg) / Math.abs(previousAvg)) * 100;
@@ -132,9 +99,9 @@ export async function detectRevenueSuddenDecline(organizationId: string): Promis
   return results;
 }
 
-export async function detectDependencyRisk(organizationId: string): Promise<DetectionResult[]> {
+export async function detectDependencyRisk(organizationId: string, repos: DecisionEngineRepositories): Promise<DetectionResult[]> {
   const results: DetectionResult[] = [];
-  const latest = await storage.getLatestDependencyMetrics(organizationId);
+  const latest = await repos.dependency.getLatestDependencyMetrics(organizationId);
   if (!latest) return results;
 
   const mallDep = parseFloat(latest.mallDependencyRatio || '0');
@@ -175,13 +142,13 @@ export async function detectDependencyRisk(organizationId: string): Promise<Dete
   return results;
 }
 
-export async function runDecisionEngine(organizationId: string): Promise<{ newAlerts: number; resolvedAlerts: number }> {
+export async function runDecisionEngine(organizationId: string, repos: DecisionEngineRepositories): Promise<{ newAlerts: number; resolvedAlerts: number }> {
   const allDetections: DetectionResult[] = [];
 
   const [profitDeclines, revenueDeclines, dependencyRisks] = await Promise.all([
-    detectProfitMarginDecline(organizationId),
-    detectRevenueSuddenDecline(organizationId),
-    detectDependencyRisk(organizationId),
+    detectProfitMarginDecline(organizationId, repos),
+    detectRevenueSuddenDecline(organizationId, repos),
+    detectDependencyRisk(organizationId, repos),
   ]);
 
   allDetections.push(...profitDeclines, ...revenueDeclines, ...dependencyRisks);
@@ -192,7 +159,7 @@ export async function runDecisionEngine(organizationId: string): Promise<{ newAl
   const detectedTypes = new Set(allDetections.map(d => d.type));
 
   for (const detection of allDetections) {
-    const existing = await storage.getActiveAlertsByType(organizationId, detection.type);
+    const existing = await repos.alert.getActiveAlertsByType(organizationId, detection.type);
     if (existing.length === 0) {
       const alert: InsertAlert = {
         organizationId,
@@ -207,7 +174,7 @@ export async function runDecisionEngine(organizationId: string): Promise<{ newAl
         platform: detection.platform || null,
         priorityScore: detection.priorityScore,
       };
-      await storage.createAlert(alert);
+      await repos.alert.createAlert(alert);
       newAlerts++;
     }
   }
@@ -215,7 +182,7 @@ export async function runDecisionEngine(organizationId: string): Promise<{ newAl
   const alertTypes = ['profit_margin_decline', 'revenue_sudden_decline', 'dependency_risk'];
   for (const type of alertTypes) {
     if (!detectedTypes.has(type)) {
-      const resolved = await storage.resolveAlertsByType(organizationId, type);
+      const resolved = await repos.alert.resolveAlertsByType(organizationId, type);
       resolvedAlerts += resolved;
     }
   }

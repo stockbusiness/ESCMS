@@ -1,31 +1,28 @@
-import { storage } from "../../storage";
 import { type InsertInventorySnapshot, type InsertInventoryStockout } from "@shared/schema";
-import { db } from "../../db";
-import { sql } from "drizzle-orm";
-import { inventory, products, orders, orderItems } from "@shared/schema";
+import type { IOsInventoryRepository, IOsProductRepository, IOsAnalyticsQueryRepository } from "../repositories/types";
 
-export async function generateInventorySnapshots(organizationId: string): Promise<number> {
-  const productList = await storage.getProducts({ organizationId });
+export interface InventoryHistoryRepositories {
+  inventory: IOsInventoryRepository;
+  product: IOsProductRepository;
+  analyticsQuery: IOsAnalyticsQueryRepository;
+}
+
+export async function generateInventorySnapshots(organizationId: string, repos: InventoryHistoryRepositories): Promise<number> {
+  const productList = await repos.product.getProducts({ organizationId });
   let snapshotCount = 0;
   const now = new Date();
 
-  const storeIdsResult = await db.execute(sql`SELECT id FROM stores WHERE "organizationId" = ${organizationId}`);
-  const orgStoreIds = (storeIdsResult.rows as any[]).map(r => r.id);
+  const orgStoreIds = await repos.analyticsQuery.getStoreIdsForOrg(organizationId);
 
   if (orgStoreIds.length === 0) {
     return 0;
   }
 
+  const dateFrom = new Date();
+  dateFrom.setDate(dateFrom.getDate() - 30);
+
   for (const product of productList) {
-    const salesData = await db.execute(sql`
-      SELECT COALESCE(SUM(oi.quantity), 0)::integer as total_sold
-      FROM order_items oi
-      JOIN orders o ON oi."orderId" = o.id
-      WHERE oi."productName" ILIKE ${`%${product.name}%`}
-      AND o."orderDate" >= NOW() - interval '30 days'
-      AND o."storeId" = ANY(${orgStoreIds})
-    `);
-    const totalSold = (salesData.rows[0] as any)?.total_sold || 0;
+    const totalSold = await repos.analyticsQuery.getSalesTotal(orgStoreIds, product.name, dateFrom);
 
     for (const inv of product.inventory) {
       const avgInventory = (inv.quantity + (inv.quantity + totalSold)) / 2;
@@ -45,13 +42,13 @@ export async function generateInventorySnapshots(organizationId: string): Promis
         sellThroughRate: sellThroughRate.toFixed(4),
       };
 
-      await storage.createInventorySnapshot(snapshot);
+      await repos.inventory.createInventorySnapshot(snapshot);
       snapshotCount++;
 
       const available = inv.quantity - (inv.reservedQuantity || 0);
       if (available <= 0) {
-        const existingStockouts = await storage.getInventoryStockouts(organizationId, product.id);
-        const activeStockout = existingStockouts.find(s => !s.endedAt && s.storeId === (inv.storeId || null));
+        const existingStockouts = await repos.inventory.getInventoryStockouts(organizationId, product.id);
+        const activeStockout = existingStockouts.find((s: any) => !s.endedAt && s.storeId === (inv.storeId || null));
         if (!activeStockout) {
           const stockout: InsertInventoryStockout = {
             organizationId,
@@ -59,13 +56,13 @@ export async function generateInventorySnapshots(organizationId: string): Promis
             storeId: inv.storeId || null,
             startedAt: now,
           };
-          await storage.createInventoryStockout(stockout);
+          await repos.inventory.createInventoryStockout(stockout);
         }
       } else {
-        const existingStockouts = await storage.getInventoryStockouts(organizationId, product.id);
-        const activeStockout = existingStockouts.find(s => !s.endedAt && s.storeId === (inv.storeId || null));
+        const existingStockouts = await repos.inventory.getInventoryStockouts(organizationId, product.id);
+        const activeStockout = existingStockouts.find((s: any) => !s.endedAt && s.storeId === (inv.storeId || null));
         if (activeStockout) {
-          await storage.resolveInventoryStockout(activeStockout.id);
+          await repos.inventory.resolveInventoryStockout(activeStockout.id);
         }
       }
     }
@@ -74,16 +71,16 @@ export async function generateInventorySnapshots(organizationId: string): Promis
   return snapshotCount;
 }
 
-export async function getInventoryTrend(organizationId: string, productId: string, days: number = 30) {
+export async function getInventoryTrend(organizationId: string, productId: string, days: number = 30, repos: InventoryHistoryRepositories) {
   const dateFrom = new Date();
   dateFrom.setDate(dateFrom.getDate() - days);
-  const snapshots = await storage.getInventorySnapshots(
+  const snapshots = await repos.inventory.getInventorySnapshots(
     organizationId,
     productId,
     dateFrom.toISOString(),
     new Date().toISOString()
   );
-  return snapshots.map(s => ({
+  return snapshots.map((s: any) => ({
     date: s.date,
     quantity: s.quantity,
     available: s.availableQuantity,

@@ -1,4 +1,4 @@
-import { storage } from "../../storage";
+import type { IOsEngineConfigRepository } from "../repositories/types";
 
 export interface EngineParams {
   baselineWindow: number;
@@ -60,9 +60,9 @@ const PARAM_META: Record<keyof EngineParams, { description: string; configurable
   categoryFallbackMinSkus: { description: "カテゴリ平均フォールバックの最低SKU件数", configurable: true, min: 3, max: 50 },
 };
 
-export async function getEngineParams(organizationId: string): Promise<EngineParams> {
+export async function getEngineParams(organizationId: string, configRepo: IOsEngineConfigRepository): Promise<EngineParams> {
   const params = { ...DEFAULTS };
-  const configs = await storage.getEngineConfig(organizationId);
+  const configs = await configRepo.getEngineConfig(organizationId);
 
   for (const config of configs) {
     const key = config.paramKey as keyof EngineParams;

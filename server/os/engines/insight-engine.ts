@@ -1,8 +1,20 @@
-import { storage } from "../../storage";
 import { type InsertInsight, type InsightSeverity } from "@shared/schema";
 import { getEngineParams, type EngineParams } from "./engine-config";
-import { db } from "../../db";
-import { sql } from "drizzle-orm";
+import type {
+  IOsInsightRepository,
+  IOsInventoryRepository,
+  IOsProductRepository,
+  IOsEngineConfigRepository,
+  IOsAnalyticsQueryRepository,
+} from "../repositories/types";
+
+export interface InsightEngineRepositories {
+  insight: IOsInsightRepository;
+  inventory: IOsInventoryRepository;
+  product: IOsProductRepository;
+  engineConfig: IOsEngineConfigRepository;
+  analyticsQuery: IOsAnalyticsQueryRepository;
+}
 
 interface BaselineResult {
   avg: number;
@@ -44,13 +56,14 @@ export async function calculateBaselineInStockRatio(
   organizationId: string,
   productId: string,
   storeId: string | null,
-  windowDays: number
+  windowDays: number,
+  repos: InsightEngineRepositories
 ): Promise<number> {
   const dateTo = new Date();
   const dateFrom = new Date();
   dateFrom.setDate(dateFrom.getDate() - windowDays);
 
-  const inStockDays = await storage.getInStockDays(organizationId, productId, storeId, dateFrom, dateTo);
+  const inStockDays = await repos.inventory.getInStockDays(organizationId, productId, storeId, dateFrom, dateTo);
   return windowDays > 0 ? inStockDays / windowDays : 0;
 }
 
@@ -58,24 +71,23 @@ export async function calculateBaselineAvg(
   organizationId: string,
   productId: string,
   storeId: string | null,
-  params: EngineParams
+  params: EngineParams,
+  repos: InsightEngineRepositories
 ): Promise<BaselineResult> {
   const warnings: string[] = [];
   let windowDays = params.baselineWindow;
   let method: BaselineResult['method'] = 'direct';
 
   const dateTo = new Date();
-  const dateFrom = new Date();
-  dateFrom.setDate(dateFrom.getDate() - windowDays);
 
-  let inStockRatio = await calculateBaselineInStockRatio(organizationId, productId, storeId, windowDays);
+  let inStockRatio = await calculateBaselineInStockRatio(organizationId, productId, storeId, windowDays, repos);
 
   if (inStockRatio < params.baselineInStockThreshold) {
     warnings.push('baseline_quality_low');
     method = 'extended';
 
     for (let extDays = windowDays * 2; extDays <= params.baselineWindowMax; extDays += windowDays) {
-      inStockRatio = await calculateBaselineInStockRatio(organizationId, productId, storeId, extDays);
+      inStockRatio = await calculateBaselineInStockRatio(organizationId, productId, storeId, extDays, repos);
       if (inStockRatio >= params.baselineInStockThreshold) {
         windowDays = extDays;
         break;
@@ -84,11 +96,11 @@ export async function calculateBaselineAvg(
     }
 
     if (inStockRatio < params.baselineInStockThreshold) {
-      const product = await storage.getProduct(productId);
+      const product = await repos.product.getProduct(productId);
       const category = product?.category;
 
       if (category) {
-        const categoryMedian = await storage.getCategorySalesMedian(organizationId, category);
+        const categoryMedian = await repos.product.getCategorySalesMedian(organizationId, category);
         if (categoryMedian > 0) {
           return {
             avg: categoryMedian,
@@ -101,7 +113,7 @@ export async function calculateBaselineAvg(
         }
       }
 
-      const tenantMedian = await storage.getTenantSalesMedian(organizationId);
+      const tenantMedian = await repos.product.getTenantSalesMedian(organizationId);
       return {
         avg: tenantMedian,
         inStockRatio,
@@ -116,9 +128,9 @@ export async function calculateBaselineAvg(
   const extDateFrom = new Date();
   extDateFrom.setDate(extDateFrom.getDate() - windowDays);
 
-  const data = await storage.getDailyInventoryData(organizationId, productId, storeId, extDateFrom, dateTo);
-  const inStockData = data.filter(d => d.isInStock);
-  const totalSold = inStockData.reduce((sum, d) => sum + d.quantitySold, 0);
+  const data = await repos.inventory.getDailyInventoryData(organizationId, productId, storeId, extDateFrom, dateTo);
+  const inStockData = data.filter((d: any) => d.isInStock);
+  const totalSold = inStockData.reduce((sum: number, d: any) => sum + d.quantitySold, 0);
   const inStockDayCount = Math.max(inStockData.length, 1);
   const avg = totalSold / inStockDayCount;
 
@@ -151,15 +163,16 @@ export async function calculateRobustZ(
   productId: string,
   storeId: string | null,
   currentValue: number,
-  params: EngineParams
+  params: EngineParams,
+  repos: InsightEngineRepositories
 ): Promise<RobustZResult> {
   const dateTo = new Date();
   const dateFrom = new Date();
   dateFrom.setDate(dateFrom.getDate() - params.madPopulationWindow);
 
-  const data = await storage.getDailyInventoryData(organizationId, productId, storeId, dateFrom, dateTo);
-  const inStockData = data.filter(d => d.isInStock);
-  const values = inStockData.map(d => d.quantitySold);
+  const data = await repos.inventory.getDailyInventoryData(organizationId, productId, storeId, dateFrom, dateTo);
+  const inStockData = data.filter((d: any) => d.isInStock);
+  const values = inStockData.map((d: any) => d.quantitySold);
 
   const median = calculateMedian(values);
   let mad = calculateMAD(values);
@@ -173,7 +186,7 @@ export async function calculateRobustZ(
   const k = 1.4826;
   const robustZ = (currentValue - median) / (k * mad);
 
-  await storage.upsertMadCache({
+  await repos.insight.upsertMadCache({
     organizationId,
     productId,
     storeId: storeId || null,
@@ -199,21 +212,22 @@ export async function calculateDOWAdjustedValue(
   storeId: string | null,
   currentValue: number,
   dayOfWeek: number,
-  params: EngineParams
+  params: EngineParams,
+  repos: InsightEngineRepositories
 ): Promise<{ adjusted: number; dowFactor: number; sampleCount: number }> {
   const dateTo = new Date();
   const dateFrom = new Date();
   dateFrom.setDate(dateFrom.getDate() - params.madPopulationWindow);
 
-  const data = await storage.getDailyInventoryData(organizationId, productId, storeId, dateFrom, dateTo);
-  const inStockData = data.filter(d => d.isInStock);
+  const data = await repos.inventory.getDailyInventoryData(organizationId, productId, storeId, dateFrom, dateTo);
+  const inStockData = data.filter((d: any) => d.isInStock);
 
   const dataDays = inStockData.length;
   const minSamples = dataDays >= params.dowSampleMinDataDaysThreshold
     ? params.dowSampleMinLong
     : params.dowSampleMinShort;
 
-  const dowData = inStockData.filter(d => d.dayOfWeek === dayOfWeek);
+  const dowData = inStockData.filter((d: any) => d.dayOfWeek === dayOfWeek);
 
   if (dowData.length < minSamples) {
     return { adjusted: currentValue, dowFactor: 1.0, sampleCount: dowData.length };
@@ -221,8 +235,8 @@ export async function calculateDOWAdjustedValue(
 
   const samplesUsed = Math.min(dowData.length, params.dowSampleMax);
   const recentDowData = dowData.slice(-samplesUsed);
-  const dowAvg = recentDowData.reduce((sum, d) => sum + d.quantitySold, 0) / recentDowData.length;
-  const overallAvg = inStockData.reduce((sum, d) => sum + d.quantitySold, 0) / Math.max(inStockData.length, 1);
+  const dowAvg = recentDowData.reduce((sum: number, d: any) => sum + d.quantitySold, 0) / recentDowData.length;
+  const overallAvg = inStockData.reduce((sum: number, d: any) => sum + d.quantitySold, 0) / Math.max(inStockData.length, 1);
 
   const dowFactor = overallAvg > 0 ? dowAvg / overallAvg : 1.0;
   const adjusted = dowFactor > 0 ? currentValue / dowFactor : currentValue;
@@ -275,9 +289,10 @@ export async function checkSuppression(
   ruleType: string,
   productId: string,
   storeId: string | null,
-  params: EngineParams
+  params: EngineParams,
+  repos: InsightEngineRepositories
 ): Promise<boolean> {
-  const existing = await storage.getActiveInsightsByRule(organizationId, ruleType, productId);
+  const existing = await repos.insight.getActiveInsightsByRule(organizationId, ruleType, productId);
 
   for (const insight of existing) {
     if (insight.status === 'suppressed' && insight.suppressedUntil) {
@@ -299,29 +314,30 @@ export async function checkSuppression(
 export async function runDemandAnomalyDetection(
   organizationId: string,
   productId: string,
-  storeId: string | null
+  storeId: string | null,
+  repos: InsightEngineRepositories
 ): Promise<InsightCandidate | null> {
-  const params = await getEngineParams(organizationId);
+  const params = await getEngineParams(organizationId, repos.engineConfig);
 
   const dateTo = new Date();
   const dateFrom = new Date();
   dateFrom.setDate(dateFrom.getDate() - 1);
 
-  const recentData = await storage.getDailyInventoryData(organizationId, productId, storeId, dateFrom, dateTo);
+  const recentData = await repos.inventory.getDailyInventoryData(organizationId, productId, storeId, dateFrom, dateTo);
   if (recentData.length === 0) return null;
 
   const latestDay = recentData[recentData.length - 1];
   const currentValue = latestDay.quantitySold;
   const dayOfWeek = latestDay.dayOfWeek;
 
-  const baseline = await calculateBaselineAvg(organizationId, productId, storeId, params);
+  const baseline = await calculateBaselineAvg(organizationId, productId, storeId, params, repos);
 
   const { adjusted: dowAdjusted, dowFactor, sampleCount: dowSamples } =
-    await calculateDOWAdjustedValue(organizationId, productId, storeId, currentValue, dayOfWeek, params);
+    await calculateDOWAdjustedValue(organizationId, productId, storeId, currentValue, dayOfWeek, params, repos);
 
-  const robustZResult = await calculateRobustZ(organizationId, productId, storeId, dowAdjusted, params);
+  const robustZResult = await calculateRobustZ(organizationId, productId, storeId, dowAdjusted, params, repos);
 
-  const allData = await storage.getDailyInventoryData(
+  const allData = await repos.inventory.getDailyInventoryData(
     organizationId, productId, storeId,
     new Date(Date.now() - params.madPopulationWindow * 86400000), dateTo
   );
@@ -340,11 +356,11 @@ export async function runDemandAnomalyDetection(
 
   if (!severity) return null;
 
-  const suppressed = await checkSuppression(organizationId, 'demand_anomaly', productId, storeId, params);
+  const suppressed = await checkSuppression(organizationId, 'demand_anomaly', productId, storeId, params, repos);
   if (suppressed) return null;
 
   const direction = robustZResult.robustZ > 0 ? '増加' : '減少';
-  const product = await storage.getProduct(productId);
+  const product = await repos.product.getProduct(productId);
   const productName = product?.name || productId;
 
   return {
@@ -392,26 +408,27 @@ export async function runDemandAnomalyDetection(
 export async function runStockoutDetection(
   organizationId: string,
   productId: string,
-  storeId: string | null
+  storeId: string | null,
+  repos: InsightEngineRepositories
 ): Promise<InsightCandidate | null> {
-  const params = await getEngineParams(organizationId);
+  const params = await getEngineParams(organizationId, repos.engineConfig);
 
   const dateTo = new Date();
   const dateFrom = new Date();
   dateFrom.setDate(dateFrom.getDate() - params.baselineWindow);
 
-  const data = await storage.getDailyInventoryData(organizationId, productId, storeId, dateFrom, dateTo);
+  const data = await repos.inventory.getDailyInventoryData(organizationId, productId, storeId, dateFrom, dateTo);
   if (data.length === 0) return null;
 
-  const outOfStockDays = data.filter(d => !d.isInStock).length;
+  const outOfStockDays = data.filter((d: any) => !d.isInStock).length;
   const ratio = outOfStockDays / data.length;
 
   if (ratio < 0.3) return null;
 
-  const suppressed = await checkSuppression(organizationId, 'stockout_risk', productId, storeId, params);
+  const suppressed = await checkSuppression(organizationId, 'stockout_risk', productId, storeId, params, repos);
   if (suppressed) return null;
 
-  const product = await storage.getProduct(productId);
+  const product = await repos.product.getProduct(productId);
   const productName = product?.name || productId;
 
   const severity: InsightSeverity = ratio >= 0.7 ? 'critical' : 'warning';
@@ -436,21 +453,21 @@ export async function runStockoutDetection(
   };
 }
 
-export async function runInsightEngine(organizationId: string): Promise<{ newInsights: number; resolvedInsights: number }> {
-  const productList = await storage.getProducts({ organizationId });
+export async function runInsightEngine(organizationId: string, repos: InsightEngineRepositories): Promise<{ newInsights: number; resolvedInsights: number }> {
+  const productList = await repos.product.getProducts({ organizationId });
   let newInsights = 0;
   let resolvedInsights = 0;
 
   for (const product of productList) {
     const inventoryList = product.inventory || [];
     const scopes: { storeId: string | null }[] = inventoryList.length > 0
-      ? inventoryList.map(inv => ({ storeId: inv.storeId || null }))
+      ? inventoryList.map((inv: any) => ({ storeId: inv.storeId || null }))
       : [{ storeId: null }];
 
     for (const scope of scopes) {
-      const demandResult = await runDemandAnomalyDetection(organizationId, product.id, scope.storeId);
+      const demandResult = await runDemandAnomalyDetection(organizationId, product.id, scope.storeId, repos);
       if (demandResult) {
-        const existing = await storage.getActiveInsightsByRule(organizationId, demandResult.ruleType, product.id);
+        const existing = await repos.insight.getActiveInsightsByRule(organizationId, demandResult.ruleType, product.id);
         if (existing.length === 0) {
           const insight: InsertInsight = {
             organizationId,
@@ -472,14 +489,14 @@ export async function runInsightEngine(organizationId: string): Promise<{ newIns
               confidence: demandResult.confidence,
             },
           };
-          await storage.createInsight(insight);
+          await repos.insight.createInsight(insight);
           newInsights++;
         }
       }
 
-      const stockoutResult = await runStockoutDetection(organizationId, product.id, scope.storeId);
+      const stockoutResult = await runStockoutDetection(organizationId, product.id, scope.storeId, repos);
       if (stockoutResult) {
-        const existing = await storage.getActiveInsightsByRule(organizationId, stockoutResult.ruleType, product.id);
+        const existing = await repos.insight.getActiveInsightsByRule(organizationId, stockoutResult.ruleType, product.id);
         if (existing.length === 0) {
           const insight: InsertInsight = {
             organizationId,
@@ -500,7 +517,7 @@ export async function runInsightEngine(organizationId: string): Promise<{ newIns
               confidence: stockoutResult.confidence,
             },
           };
-          await storage.createInsight(insight);
+          await repos.insight.createInsight(insight);
           newInsights++;
         }
       }
@@ -509,21 +526,21 @@ export async function runInsightEngine(organizationId: string): Promise<{ newIns
 
   const ruleTypes = ['demand_anomaly', 'stockout_risk'];
   for (const ruleType of ruleTypes) {
-    const activeInsights = await storage.getActiveInsightsByRule(organizationId, ruleType);
+    const activeInsights = await repos.insight.getActiveInsightsByRule(organizationId, ruleType);
     for (const insight of activeInsights) {
       if (!insight.productId) continue;
       const storeId = insight.storeId || null;
 
       if (ruleType === 'demand_anomaly') {
-        const result = await runDemandAnomalyDetection(organizationId, insight.productId, storeId);
+        const result = await runDemandAnomalyDetection(organizationId, insight.productId, storeId, repos);
         if (!result) {
-          await storage.resolveInsightsByRule(organizationId, ruleType, insight.productId);
+          await repos.insight.resolveInsightsByRule(organizationId, ruleType, insight.productId);
           resolvedInsights++;
         }
       } else if (ruleType === 'stockout_risk') {
-        const result = await runStockoutDetection(organizationId, insight.productId, storeId);
+        const result = await runStockoutDetection(organizationId, insight.productId, storeId, repos);
         if (!result) {
-          await storage.resolveInsightsByRule(organizationId, ruleType, insight.productId);
+          await repos.insight.resolveInsightsByRule(organizationId, ruleType, insight.productId);
           resolvedInsights++;
         }
       }
@@ -533,10 +550,9 @@ export async function runInsightEngine(organizationId: string): Promise<{ newIns
   return { newInsights, resolvedInsights };
 }
 
-export async function collectDailyInventoryData(organizationId: string): Promise<number> {
-  const productList = await storage.getProducts({ organizationId });
-  const storeIdsResult = await db.execute(sql`SELECT id FROM stores WHERE "organization_id" = ${organizationId}`);
-  const orgStoreIds = (storeIdsResult.rows as any[]).map(r => r.id);
+export async function collectDailyInventoryData(organizationId: string, repos: InsightEngineRepositories): Promise<number> {
+  const productList = await repos.product.getProducts({ organizationId });
+  const orgStoreIds = await repos.analyticsQuery.getStoreIdsForOrg(organizationId);
 
   if (orgStoreIds.length === 0) return 0;
 
@@ -547,22 +563,13 @@ export async function collectDailyInventoryData(organizationId: string): Promise
   const records: any[] = [];
 
   for (const product of productList) {
-    const salesResult = await db.execute(sql`
-      SELECT o."store_id" as store_id, COALESCE(SUM(oi.quantity), 0)::integer as qty_sold
-      FROM order_items oi
-      JOIN orders o ON oi."orderId" = o.id
-      WHERE oi."productName" ILIKE ${`%${product.name}%`}
-      AND o."orderDate" >= ${today}
-      AND o."storeId" = ANY(${orgStoreIds})
-      GROUP BY o."store_id"
-    `);
-
+    const salesByStore = await repos.analyticsQuery.getSalesByStore(orgStoreIds, product.name, today);
     const inventoryList = product.inventory || [];
 
     if (inventoryList.length > 0) {
       for (const inv of inventoryList) {
-        const salesRow = (salesResult.rows as any[]).find(r => r.store_id === inv.storeId);
-        const qtySold = salesRow ? parseInt(salesRow.qty_sold) : 0;
+        const salesRow = salesByStore.find(r => r.storeId === inv.storeId);
+        const qtySold = salesRow ? salesRow.qtySold : 0;
         const inStock = inv.quantity > 0;
 
         records.push({
@@ -577,7 +584,7 @@ export async function collectDailyInventoryData(organizationId: string): Promise
         });
       }
     } else {
-      const totalSales = (salesResult.rows as any[]).reduce((s, r) => s + parseInt(r.qty_sold || '0'), 0);
+      const totalSales = salesByStore.reduce((s, r) => s + r.qtySold, 0);
       records.push({
         organizationId,
         productId: product.id,
@@ -592,7 +599,7 @@ export async function collectDailyInventoryData(organizationId: string): Promise
   }
 
   if (records.length > 0) {
-    await storage.bulkCreateDailyInventoryData(records);
+    await repos.inventory.bulkCreateDailyInventoryData(records);
   }
 
   return records.length;

@@ -1,0 +1,103 @@
+import type {
+  InsertAlert,
+  InsertInsight,
+  InsertDependencyMetric,
+  InsertInventorySnapshot,
+  InsertInventoryStockout,
+  InsightSeverity,
+  AlertSeverity,
+  OsJobType,
+  OsJobStatus,
+} from "@shared/schema";
+
+export interface IOsAlertRepository {
+  getActiveAlertsByType(organizationId: string, type: string): Promise<any[]>;
+  createAlert(alert: InsertAlert): Promise<any>;
+  resolveAlertsByType(organizationId: string, type: string): Promise<number>;
+}
+
+export interface IOsInsightRepository {
+  getActiveInsightsByRule(organizationId: string, ruleType: string, productId?: string): Promise<any[]>;
+  createInsight(insight: InsertInsight): Promise<any>;
+  resolveInsightsByRule(organizationId: string, ruleType: string, productId?: string): Promise<number>;
+  upsertMadCache(data: {
+    organizationId: string;
+    productId: string;
+    storeId: string | null;
+    metricType: string;
+    date: Date;
+    madValue: string;
+    medianValue: string;
+    sampleSize: number;
+  }): Promise<void>;
+}
+
+export interface IOsDependencyRepository {
+  getLatestDependencyMetrics(organizationId: string): Promise<any | null>;
+  createDependencyMetrics(metrics: InsertDependencyMetric): Promise<any>;
+}
+
+export interface IOsInventoryRepository {
+  getInStockDays(organizationId: string, productId: string, storeId: string | null, dateFrom: Date, dateTo: Date): Promise<number>;
+  getDailyInventoryData(organizationId: string, productId: string, storeId: string | null, dateFrom: Date, dateTo: Date): Promise<any[]>;
+  bulkCreateDailyInventoryData(records: any[]): Promise<void>;
+  createInventorySnapshot(snapshot: InsertInventorySnapshot): Promise<any>;
+  getInventorySnapshots(organizationId: string, productId: string, dateFrom: string, dateTo: string): Promise<any[]>;
+  getInventoryStockouts(organizationId: string, productId: string): Promise<any[]>;
+  createInventoryStockout(stockout: InsertInventoryStockout): Promise<any>;
+  resolveInventoryStockout(id: string): Promise<void>;
+}
+
+export interface IOsProductRepository {
+  getProducts(filter: { organizationId: string }): Promise<any[]>;
+  getProduct(productId: string): Promise<any | null>;
+  getCategorySalesMedian(organizationId: string, category: string): Promise<number>;
+  getTenantSalesMedian(organizationId: string): Promise<number>;
+}
+
+export interface IOsEngineConfigRepository {
+  getEngineConfig(organizationId: string): Promise<any[]>;
+}
+
+export interface IOsProfitRepository {
+  getOsProfitSummaries(
+    organizationId: string,
+    periodType: string,
+    dateFrom?: string,
+    dateTo?: string,
+    platform?: string | null,
+  ): Promise<any[]>;
+  upsertOsProfitSummary(data: any): Promise<void>;
+  finalizeOsProfitSummaries(organizationId: string, periodType: string, dateFrom: Date, dateTo: Date): Promise<void>;
+}
+
+export interface IOsOrganizationRepository {
+  getOrganization(organizationId: string): Promise<any | null>;
+  getOrganizations(): Promise<any[]>;
+}
+
+export interface IOsJobRepository {
+  findByIdempotencyKey(idempotencyKey: string): Promise<any | null>;
+  createJob(data: { organizationId: string; jobType: OsJobType; status: OsJobStatus; idempotencyKey: string }): Promise<any>;
+  updateJobStatus(jobId: string, update: { status?: OsJobStatus; result?: any; errorMessage?: string | null; startedAt?: Date | null; completedAt?: Date | null }): Promise<void>;
+  getJob(jobId: string): Promise<any | null>;
+  getLatestJob(organizationId: string, jobType: OsJobType): Promise<any | null>;
+  getJobHistory(organizationId: string, jobType?: OsJobType, limit?: number): Promise<any[]>;
+}
+
+export interface IOsAnalyticsQueryRepository {
+  getPlatformProfitByPeriod(organizationId: string, daysFrom: number, daysTo: number): Promise<{ platform: string; profit: number; revenue: number }[]>;
+  getDailyRevenueAvg(organizationId: string, daysRecent: number, daysPreviousFrom: number, daysPreviousTo: number): Promise<{ recentAvg: number; previousAvg: number }>;
+  getStoreIdsForOrg(organizationId: string): Promise<string[]>;
+  getPlatformRevenue(storeIds: string[], periodStart: Date, periodEnd: Date): Promise<any[]>;
+  getTopSkuRevenue(storeIds: string[], periodStart: Date, periodEnd: Date, limit: number): Promise<{ productName: string; revenue: number }[]>;
+  getTotalSkuRevenue(storeIds: string[], periodStart: Date, periodEnd: Date): Promise<number>;
+  getTopCustomerRevenue(storeIds: string[], periodStart: Date, periodEnd: Date, limit: number): Promise<{ customerName: string; revenue: number }[]>;
+  getTotalCustomerRevenue(storeIds: string[], periodStart: Date, periodEnd: Date): Promise<number>;
+  getSalesByStore(storeIds: string[], productName: string, dateFrom: Date): Promise<{ storeId: string; qtySold: number }[]>;
+  getSalesTotal(storeIds: string[], productName: string, dateFrom: Date): Promise<number>;
+  getStorePlatforms(organizationId: string): Promise<{ id: string; platform: string }[]>;
+  getPlatformOrderAggregation(storeIds: string[], dateFrom: Date, dateTo: Date): Promise<any[]>;
+  getOrderSummary(storeIds: string[], dateFrom?: string, dateTo?: string): Promise<any>;
+  getOrderPlatformBreakdown(storeIds: string[], dateFrom?: string, dateTo?: string): Promise<any[]>;
+}

@@ -1,7 +1,4 @@
-import { storage } from "../../storage";
-import { db } from "../../db";
-import { orders, stores } from "@shared/schema";
-import { eq, and, gte, lte, lt, count, sql, inArray } from "drizzle-orm";
+import { getOsRepositories } from "../repositories";
 
 function toJSTDate(d: Date): Date {
   return new Date(d.toLocaleString("en-US", { timeZone: "Asia/Tokyo" }));
@@ -18,8 +15,10 @@ export async function getProfitAnalysisUseCase(
   dateFrom?: string,
   dateTo?: string,
 ): Promise<any> {
-  const orgStores = await db.select({ id: stores.id }).from(stores).where(eq(stores.organizationId, organizationId));
-  if (orgStores.length === 0) {
+  const repos = getOsRepositories();
+
+  const storePlatforms = await repos.analyticsQuery.getStorePlatforms(organizationId);
+  if (storePlatforms.length === 0) {
     return {
       totalRevenue: "0", totalProfit: "0", totalCost: "0",
       totalPlatformFees: "0", totalShippingCost: "0",
@@ -28,7 +27,7 @@ export async function getProfitAnalysisUseCase(
     };
   }
 
-  const storeIds = orgStores.map(s => s.id);
+  const storeIds = storePlatforms.map(s => s.id);
   const todayStart = jstTodayStart();
 
   const effectiveTo = dateTo || undefined;
@@ -39,7 +38,7 @@ export async function getProfitAnalysisUseCase(
     ? new Date(todayStart.getTime() - 1).toISOString()
     : effectiveTo;
 
-  const preAggregated = await storage.getOsProfitSummaries(
+  const preAggregated = await repos.profit.getOsProfitSummaries(
     organizationId,
     "daily",
     dateFrom,
@@ -48,7 +47,7 @@ export async function getProfitAnalysisUseCase(
   );
 
   if (preAggregated.length > 0) {
-    const historicalTotals = preAggregated.filter(r => r.platform === null);
+    const historicalTotals = preAggregated.filter((r: any) => r.platform === null);
 
     if (historicalTotals.length > 0) {
       let aggRevenue = 0, aggProfit = 0, aggCost = 0, aggFees = 0, aggShip = 0, aggOrders = 0;
@@ -62,7 +61,7 @@ export async function getProfitAnalysisUseCase(
         aggOrders += row.orderCount || 0;
       }
 
-      const platformRows = preAggregated.filter(r => r.platform !== null);
+      const platformRows = preAggregated.filter((r: any) => r.platform !== null);
       const platformMap: Record<string, { revenue: number; profit: number; cost: number; fees: number; shipping: number; orders: number }> = {};
       for (const row of platformRows) {
         const p = row.platform || "unknown";
@@ -76,22 +75,29 @@ export async function getProfitAnalysisUseCase(
       }
 
       if (needsTodayDiff) {
-        const todayDiff = await computeTodayDiff(storeIds, todayStart);
-        aggRevenue += todayDiff.total.revenue;
-        aggProfit += todayDiff.total.profit;
-        aggCost += todayDiff.total.cost;
-        aggFees += todayDiff.total.fees;
-        aggShip += todayDiff.total.shipping;
-        aggOrders += todayDiff.total.orders;
+        const todayEnd = new Date(todayStart);
+        todayEnd.setHours(23, 59, 59, 999);
 
-        for (const pd of todayDiff.byPlatform) {
-          if (!platformMap[pd.platform]) platformMap[pd.platform] = { revenue: 0, profit: 0, cost: 0, fees: 0, shipping: 0, orders: 0 };
-          platformMap[pd.platform].revenue += pd.revenue;
-          platformMap[pd.platform].profit += pd.profit;
-          platformMap[pd.platform].cost += pd.cost;
-          platformMap[pd.platform].fees += pd.fees;
-          platformMap[pd.platform].shipping += pd.shipping;
-          platformMap[pd.platform].orders += pd.orders;
+        const platformResults = await repos.analyticsQuery.getPlatformOrderAggregation(storeIds, todayStart, todayEnd);
+
+        for (const row of platformResults) {
+          const rev = parseFloat(row.revenue);
+          const prof = parseFloat(row.profit);
+          const cst = parseFloat(row.cost);
+          const f = parseFloat(row.fees);
+          const s = parseFloat(row.shipping);
+          const o = Number(row.orderCount);
+
+          aggRevenue += rev; aggProfit += prof; aggCost += cst; aggFees += f; aggShip += s; aggOrders += o;
+
+          const platform = row.platform || "unknown";
+          if (!platformMap[platform]) platformMap[platform] = { revenue: 0, profit: 0, cost: 0, fees: 0, shipping: 0, orders: 0 };
+          platformMap[platform].revenue += rev;
+          platformMap[platform].profit += prof;
+          platformMap[platform].cost += cst;
+          platformMap[platform].fees += f;
+          platformMap[platform].shipping += s;
+          platformMap[platform].orders += o;
         }
       }
 
@@ -121,107 +127,12 @@ export async function getProfitAnalysisUseCase(
     }
   }
 
-  return await fallbackLiveCalculation(organizationId, storeIds, dateFrom, dateTo);
-}
-
-interface PlatformDiff {
-  platform: string;
-  revenue: number;
-  profit: number;
-  cost: number;
-  fees: number;
-  shipping: number;
-  orders: number;
-}
-
-async function computeTodayDiff(storeIds: string[], todayStart: Date): Promise<{
-  total: { revenue: number; profit: number; cost: number; fees: number; shipping: number; orders: number };
-  byPlatform: PlatformDiff[];
-}> {
-  const todayEnd = new Date(todayStart);
-  todayEnd.setHours(23, 59, 59, 999);
-
-  const platformResults = await db
-    .select({
-      platform: orders.platform,
-      revenue: sql<string>`COALESCE(SUM(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
-      profit: sql<string>`COALESCE(SUM(CAST(${orders.profit} AS NUMERIC)), 0)::text`,
-      cost: sql<string>`COALESCE(SUM(CAST(${orders.costTotal} AS NUMERIC)), 0)::text`,
-      fees: sql<string>`COALESCE(SUM(CAST(${orders.platformFee} AS NUMERIC)), 0)::text`,
-      shipping: sql<string>`COALESCE(SUM(CAST(${orders.shippingCost} AS NUMERIC)), 0)::text`,
-      orderCount: count(orders.id),
-    })
-    .from(orders)
-    .where(and(
-      inArray(orders.storeId, storeIds),
-      gte(orders.orderDate, todayStart),
-      lte(orders.orderDate, todayEnd),
-    ))
-    .groupBy(orders.platform);
-
-  let totalRev = 0, totalProf = 0, totalCst = 0, totalFees = 0, totalShip = 0, totalOrd = 0;
-  const byPlatform: PlatformDiff[] = [];
-
-  for (const row of platformResults) {
-    const rev = parseFloat(row.revenue);
-    const prof = parseFloat(row.profit);
-    const cst = parseFloat(row.cost);
-    const f = parseFloat(row.fees);
-    const s = parseFloat(row.shipping);
-    const o = Number(row.orderCount);
-
-    totalRev += rev; totalProf += prof; totalCst += cst; totalFees += f; totalShip += s; totalOrd += o;
-
-    byPlatform.push({
-      platform: row.platform || "unknown",
-      revenue: rev, profit: prof, cost: cst, fees: f, shipping: s, orders: o,
-    });
-  }
-
-  return {
-    total: { revenue: totalRev, profit: totalProf, cost: totalCst, fees: totalFees, shipping: totalShip, orders: totalOrd },
-    byPlatform,
-  };
-}
-
-async function fallbackLiveCalculation(organizationId: string, storeIds: string[], dateFrom?: string, dateTo?: string) {
-  const conditions: any[] = [inArray(orders.storeId, storeIds)];
-  if (dateFrom) conditions.push(gte(orders.orderDate, new Date(dateFrom)));
-  if (dateTo) {
-    const endDate = new Date(dateTo);
-    endDate.setHours(23, 59, 59, 999);
-    conditions.push(lte(orders.orderDate, endDate));
-  }
-
-  const [summary] = await db
-    .select({
-      totalRevenue: sql<string>`COALESCE(SUM(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
-      totalProfit: sql<string>`COALESCE(SUM(CAST(${orders.profit} AS NUMERIC)), 0)::text`,
-      totalCost: sql<string>`COALESCE(SUM(CAST(${orders.costTotal} AS NUMERIC)), 0)::text`,
-      totalPlatformFees: sql<string>`COALESCE(SUM(CAST(${orders.platformFee} AS NUMERIC)), 0)::text`,
-      totalShippingCost: sql<string>`COALESCE(SUM(CAST(${orders.shippingCost} AS NUMERIC)), 0)::text`,
-      orderCount: count(orders.id),
-    })
-    .from(orders)
-    .where(and(...conditions));
-
+  const summary = await repos.analyticsQuery.getOrderSummary(storeIds, dateFrom, dateTo);
   const revenue = parseFloat(summary.totalRevenue);
   const profit = parseFloat(summary.totalProfit);
   const profitMargin = revenue > 0 ? ((profit / revenue) * 100).toFixed(2) : "0";
 
-  const platformBreakdown = await db
-    .select({
-      platform: orders.platform,
-      totalRevenue: sql<string>`COALESCE(SUM(CAST(${orders.totalAmount} AS NUMERIC)), 0)::text`,
-      totalProfit: sql<string>`COALESCE(SUM(CAST(${orders.profit} AS NUMERIC)), 0)::text`,
-      totalCost: sql<string>`COALESCE(SUM(CAST(${orders.costTotal} AS NUMERIC)), 0)::text`,
-      totalPlatformFees: sql<string>`COALESCE(SUM(CAST(${orders.platformFee} AS NUMERIC)), 0)::text`,
-      totalShippingCost: sql<string>`COALESCE(SUM(CAST(${orders.shippingCost} AS NUMERIC)), 0)::text`,
-      orderCount: count(orders.id),
-    })
-    .from(orders)
-    .where(and(...conditions))
-    .groupBy(orders.platform);
+  const platformBreakdown = await repos.analyticsQuery.getOrderPlatformBreakdown(storeIds, dateFrom, dateTo);
 
   return {
     ...summary,
