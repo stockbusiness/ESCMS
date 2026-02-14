@@ -2,9 +2,9 @@ import { Router } from "express";
 import { storage } from "../storage";
 import { isAuthenticated } from "../auth";
 import { requireOrgAdmin } from "../middleware";
-import { runDecisionEngineUseCase } from "../usecases/run-decision-engine";
-import { runInsightEngineUseCase, collectInventoryDataUseCase } from "../usecases/run-insight-engine";
-import { calculateDependencyUseCase } from "../usecases/calculate-dependency";
+import { runDecisionEngineUseCase } from "../os/usecases/run-decision-engine";
+import { runInsightEngineUseCase, collectInventoryDataUseCase } from "../os/usecases/run-insight-engine";
+import { calculateDependencyUseCase } from "../os/usecases/calculate-dependency";
 
 const router = Router();
 
@@ -225,7 +225,7 @@ router.get("/engine-config", isAuthenticated, async (req, res) => {
     const orgId = memberships[0]?.organizationId;
     if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
 
-    const { getEngineParams, getParamMeta } = await import("../services/engine-config");
+    const { getEngineParams, getParamMeta } = await import("../os/engines/engine-config");
     const params = await getEngineParams(orgId);
     const meta = getParamMeta();
     const configs = await storage.getEngineConfig(orgId);

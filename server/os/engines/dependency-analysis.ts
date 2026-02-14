@@ -1,6 +1,6 @@
-import { storage } from "../storage";
+import { storage } from "../../storage";
 import { type InsertDependencyMetric } from "@shared/schema";
-import { db } from "../db";
+import { db } from "../../db";
 import { sql } from "drizzle-orm";
 
 export async function calculateDependencyMetrics(organizationId: string, periodDays: number = 30): Promise<any> {
@@ -23,7 +23,7 @@ export async function calculateDependencyMetrics(organizationId: string, periodD
       profitConcentrationIndex: '0',
       hhi: '0',
     };
-    return storage.createDependencyMetric(emptyMetrics);
+    return storage.createDependencyMetrics(emptyMetrics);
   }
 
   const platformRevenue = await db.execute(sql`

@@ -1,7 +1,7 @@
-import { storage } from "../storage";
+import { storage } from "../../storage";
 import { type InsertInsight, type InsightSeverity } from "@shared/schema";
 import { getEngineParams, type EngineParams } from "./engine-config";
-import { db } from "../db";
+import { db } from "../../db";
 import { sql } from "drizzle-orm";
 
 interface BaselineResult {

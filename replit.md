@@ -55,6 +55,15 @@ Communication language: Japanese preferred.
 - **Import/Export UseCases**: `import-export-usecases.ts` - importCustomersUseCase, importOrdersUseCase, exportOrdersCsv, exportCustomersCsv, exportShipmentsCsv. platform-routes.ts reduced from 1339→1062 lines.
 - **Shared Helpers**: credential-helpers.ts (encrypt/decrypt credential maps), ownership-guards.ts (typed error classes + reusable store/order/customer ownership checks), connection-dispatch.ts (16-platform test dispatch table), error-handler.ts (UseCase error → HTTP response mapping).
 
+### OS Engine Folder Separation (Phase 4 - Feb 2026)
+- **Logical Separation**: OS Engine files physically separated into `server/os/` directory with `engines/` and `usecases/` subdirectories.
+- **OS Engines** (`server/os/engines/`): decision-engine.ts, insight-engine.ts, dependency-analysis.ts, engine-config.ts, inventory-history.ts. These contain data analysis, anomaly detection, and computation logic.
+- **OS UseCases** (`server/os/usecases/`): run-decision-engine.ts, run-insight-engine.ts, calculate-dependency.ts, get-profit-analysis.ts. These orchestrate OS Engine calls with storage access.
+- **Front SaaS UseCases** (`server/usecases/`): store-usecases.ts, order-usecases.ts, import-export-usecases.ts + helpers/. These handle tenant-facing business operations.
+- **Dependency Rule**: Front SaaS → OS Engine (allowed via route handlers importing from `../os/`), OS Engine → Front SaaS (forbidden). OS Engine depends only on storage and shared/schema.
+- **Boundary Documentation**: `docs/OS_責務境界定義.md` defines clear separation rules and migration candidates.
+- **Remaining Phase 4 Tasks**: OS API versioning (/os/v1/*), data responsibility table, observability standardization, sync/aggregation job strategy.
+
 ### Key Features
 - **Inventory Management**: Product CRUD, stock tracking per store, low-stock alerts.
 - **Automation Rules**: No-code rule builder for order processing.

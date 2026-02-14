@@ -1,5 +1,5 @@
-import { storage } from "../storage";
-import { calculateDependencyMetrics as calculateMetrics } from "../services/dependency-analysis";
+import { storage } from "../../storage";
+import { calculateDependencyMetrics as calculateMetrics } from "../engines/dependency-analysis";
 
 export async function calculateDependencyUseCase(organizationId: string, periodDays: number = 30) {
   const org = await storage.getOrganization(organizationId);

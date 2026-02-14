@@ -1,5 +1,5 @@
-import { storage } from "../storage";
-import { runDecisionEngine as executeEngine } from "../services/decision-engine";
+import { storage } from "../../storage";
+import { runDecisionEngine as executeEngine } from "../engines/decision-engine";
 
 export async function runDecisionEngineUseCase(organizationId: string) {
   const org = await storage.getOrganization(organizationId);

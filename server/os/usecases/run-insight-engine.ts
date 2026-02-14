@@ -1,5 +1,5 @@
-import { storage } from "../storage";
-import { runInsightEngine as executeEngine, collectDailyInventoryData as collectData } from "../services/decision-engine-v2";
+import { storage } from "../../storage";
+import { runInsightEngine as executeEngine, collectDailyInventoryData as collectData } from "../engines/insight-engine";
 
 export async function runInsightEngineUseCase(organizationId: string) {
   const org = await storage.getOrganization(organizationId);

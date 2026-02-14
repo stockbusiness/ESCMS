@@ -238,7 +238,7 @@ router.get("/profit-analysis", requireAuth, async (req, res) => {
     }
 
     const { dateFrom, dateTo } = req.query;
-    const { getProfitAnalysisUseCase } = await import("../usecases/get-profit-analysis");
+    const { getProfitAnalysisUseCase } = await import("../os/usecases/get-profit-analysis");
     const analysis = await getProfitAnalysisUseCase(
       orgId,
       dateFrom as string | undefined,

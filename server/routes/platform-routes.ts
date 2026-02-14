@@ -845,7 +845,7 @@ router.post("/inventory/snapshots/generate", isAuthenticated, async (req, res) =
     const orgId = memberships[0]?.organizationId;
     if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
 
-    const { generateInventorySnapshots } = await import("../services/inventory-history");
+    const { generateInventorySnapshots } = await import("../os/engines/inventory-history");
     const count = await generateInventorySnapshots(orgId);
     res.json({ generated: count });
   } catch (error) {
@@ -860,7 +860,7 @@ router.get("/inventory/trend/:productId", isAuthenticated, async (req, res) => {
     const orgId = memberships[0]?.organizationId;
     if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
 
-    const { getInventoryTrend } = await import("../services/inventory-history");
+    const { getInventoryTrend } = await import("../os/engines/inventory-history");
     const days = Number(req.query.days) || 30;
     const trend = await getInventoryTrend(orgId, req.params.productId, days);
     res.json(trend);

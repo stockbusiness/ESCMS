@@ -1,6 +1,6 @@
-import { storage } from "../storage";
+import { storage } from "../../storage";
 import { type InsertInventorySnapshot, type InsertInventoryStockout } from "@shared/schema";
-import { db } from "../db";
+import { db } from "../../db";
 import { sql } from "drizzle-orm";
 import { inventory, products, orders, orderItems } from "@shared/schema";
 

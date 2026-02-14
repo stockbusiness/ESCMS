@@ -1,6 +1,6 @@
-import { storage } from "../storage";
+import { storage } from "../../storage";
 import { type InsertAlert, type AlertSeverity } from "@shared/schema";
-import { db } from "../db";
+import { db } from "../../db";
 import { sql } from "drizzle-orm";
 
 interface DetectionResult {
