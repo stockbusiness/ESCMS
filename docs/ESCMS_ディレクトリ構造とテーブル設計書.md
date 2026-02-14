@@ -220,13 +220,108 @@ ESCMS/
 | `client/src/hooks/` | カスタムフック | 4ファイル |
 | `server/services/` | ビジネスロジック・EC API連携 | 27ファイル |
 | `shared/` | フロント・バックエンド共有型定義 | 2ファイル |
-| `docs/` | ドキュメント | 8ファイル |
+| `docs/` | ドキュメント | 9ファイル |
+
+---
+
+### 1.2 移行後ディレクトリ構造（計画）
+
+Phase 1 で `routes/`・`usecases/` を導入し、Phase 2 以降で `os/` を新設する計画。
+以下は **現状構成 → 移行後構成** の対比。
+
+#### 現状構成
+
+```
+server/
+├── routes.ts               ← 全APIルート（3,400行超・全機能混在）
+├── storage.ts              ← 全テーブルのデータアクセス（2,500行超）
+├── api-v1.ts
+├── auth.ts
+├── db.ts
+├── encryption.ts
+├── seed.ts
+├── static.ts
+├── vite.ts
+│
+└── services/               ← OS系ロジックとEC連携が並列配置
+    ├── decision-engine.ts
+    ├── decision-engine-v2.ts
+    ├── dependency-analysis.ts
+    ├── inventory-history.ts
+    ├── engine-config.ts
+    ├── automation-engine.ts
+    ├── sync-service.ts
+    ├── scheduler.ts
+    ├── shipment-service.ts
+    ├── webhook-service.ts
+    ├── stripe-service.ts
+    └── （EC API連携 16ファイル）
+```
+
+#### 移行後構成（Phase 1 → Phase 3）
+
+```
+server/
+├── routes.ts               ← 薄いエントリー（各routes/*.tsへ委譲）
+│
+├── routes/                 ← 【Phase 1 新設】機能別ルート定義
+│   ├── os-routes.ts            # OS系API（アラート・インサイト・分析）
+│   ├── order-routes.ts         # 注文CRUD・検索
+│   ├── store-routes.ts         # 店舗・接続管理
+│   ├── product-routes.ts       # 商品・在庫
+│   ├── customer-routes.ts      # 顧客管理
+│   ├── plan-routes.ts          # プラン・課金
+│   ├── admin-routes.ts         # 管理者・設定
+│   └── support-routes.ts       # サポート
+│
+├── usecases/               ← 【Phase 1 新設】ユースケース層（サービス間調整）
+│   ├── run-decision-engine.ts     # v1/v2エンジン実行 → 結果保存 → 通知
+│   ├── get-profit-analysis.ts     # 事前集計読取 + 当日差分計算
+│   ├── calculate-dependency.ts    # 依存度計算 → 結果保存
+│   ├── manage-automation.ts       # ルール評価・実行管理
+│   ├── export-csv.ts             # CSVエクスポート（プラン制限含む）
+│   └── sync-store.ts            # EC同期（接続→取得→保存の調整）
+│
+├── os/                     ← 【Phase 2-3 新設】OS境界モジュール
+│   ├── interfaces/
+│   │   ├── os-data-provider.ts     # OS側がフロントデータを取得するIF
+│   │   └── os-result-consumer.ts   # フロント側がOS結果を取得するIF
+│   ├── services/               # OS専用ロジック（既存servicesから移動）
+│   │   ├── decision-engine.ts
+│   │   ├── decision-engine-v2.ts
+│   │   ├── dependency-analysis.ts
+│   │   ├── inventory-history.ts
+│   │   ├── engine-config.ts
+│   │   └── automation-engine.ts
+│   └── storage/                # OS専用データアクセス
+│       └── os-storage.ts
+│
+├── storage.ts              ← フロント側データアクセスに縮小
+├── api-v1.ts
+├── auth.ts, db.ts, encryption.ts, seed.ts, static.ts, vite.ts
+│
+└── services/               ← フロント側サービスのみ残留
+    ├── sync-service.ts
+    ├── scheduler.ts
+    ├── shipment-service.ts
+    ├── webhook-service.ts
+    ├── stripe-service.ts
+    └── （EC API連携 16ファイル）
+```
+
+#### 移行方針
+
+| フェーズ | 対象 | 方針 |
+|---|---|---|
+| Phase 1 | `routes/`, `usecases/` | `routes.ts`を残しつつ内部で`routes/*.ts`に委譲する段階移行。一括移設はしない |
+| Phase 2 | `server/os/services/` | 既存`services/`からOS系ファイルを移動。import先の変更のみ |
+| Phase 3 | `server/os/interfaces/`, `server/os/storage/` | インターフェース定義を追加し、実装を差し替え可能にする |
 
 ---
 
 ## 2. テーブル一覧
 
-全38テーブル。機能区分ごとに分類。
+全38テーブル（現存）＋ 4テーブル（OS基盤・計画中）。機能区分ごとに分類。
 
 ### 2.1 分類別テーブル一覧
 
@@ -268,20 +363,24 @@ ESCMS/
 | `inventory` | 在庫（現在値） |
 | `product_performance` | 商品パフォーマンス |
 
-#### 分析エンジン（OS系）（10テーブル）
+#### 分析エンジン（OS系）（10テーブル現存 ＋ 4テーブル計画中）
 
-| テーブル名 | 用途 |
-|---|---|
-| `daily_summaries` | 日次売上集計 |
-| `alerts` | Decision Engine v1 アラート |
-| `insights` | Decision Engine v2 インサイト |
-| `dependency_metrics` | 依存度分析結果 |
-| `inventory_snapshots` | 在庫スナップショット |
-| `inventory_stockouts` | 欠品検知 |
-| `daily_inventory_data` | 日次在庫データ |
-| `mad_cache` | MAD計算キャッシュ |
-| `engine_config` | エンジン設定パラメータ |
-| `automation_rules` | 自動化ルール |
+| テーブル名 | 用途 | 状態 |
+|---|---|---|
+| `daily_summaries` | 日次売上集計 | 現存 |
+| `alerts` | Decision Engine v1 アラート | 現存 |
+| `insights` | Decision Engine v2 インサイト | 現存 |
+| `dependency_metrics` | 依存度分析結果 | 現存 |
+| `inventory_snapshots` | 在庫スナップショット | 現存 |
+| `inventory_stockouts` | 欠品検知 | 現存 |
+| `daily_inventory_data` | 日次在庫データ | 現存 |
+| `mad_cache` | MAD計算キャッシュ | 現存 |
+| `engine_config` | エンジン設定パラメータ | 現存 |
+| `automation_rules` | 自動化ルール | 現存 |
+| `os_profit_summaries` | 利益事前集計（日次/月次） | **Phase 1 計画** |
+| `os_score_runs` | OS系エンジン実行履歴 | **Phase 2 計画** |
+| `os_benchmarks` | 業界ベンチマーク基準値 | **Phase 2 計画** |
+| `os_opportunity_events` | 改善余地イベント（汎用） | **Phase 2 計画** |
 
 #### 課金・プラン（5テーブル）
 
@@ -752,7 +851,124 @@ ESCMS/
 
 ---
 
-### 3.22 subscriptions（サブスクリプション）
+### 3.22 os_profit_summaries（利益事前集計）【Phase 1 計画】
+
+`daily_summaries`を補完する利益特化の事前集計テーブル。リクエスト毎のordersフルスキャンを排除する。
+
+| カラム名 | 型 | NULL | デフォルト | 説明 |
+|---|---|---|---|---|
+| id | varchar | NO | gen_random_uuid() | PK |
+| organization_id | varchar | NO | - | 組織ID → organizations.id |
+| period_type | text | NO | - | 集計期間種別（daily / monthly） |
+| period_date | date | NO | - | 対象日（月次の場合は月初日） |
+| platform | text | YES | - | プラットフォーム（NULLは全体合計） |
+| total_revenue | numeric | NO | 0 | 売上合計 |
+| total_profit | numeric | NO | 0 | 利益合計 |
+| total_cost | numeric | NO | 0 | 原価合計 |
+| platform_fees | numeric | NO | 0 | プラットフォーム手数料合計 |
+| shipping_cost | numeric | NO | 0 | 配送料合計 |
+| order_count | integer | NO | 0 | 注文件数 |
+| profit_margin | numeric | YES | - | 利益率（%） |
+| is_finalized | boolean | NO | false | 確定フラグ（月次締め後にtrue） |
+| calculated_at | timestamp | NO | now() | 計算実行日時 |
+| created_at | timestamp | NO | now() | 作成日時 |
+
+**FK**: organization_id → organizations.id
+**UNIQUE制約（推奨）**: (organization_id, period_type, period_date, platform)
+
+**`daily_summaries`との関係**:
+- `daily_summaries`: 注文件数・売上・新規/リピート顧客数など**概況データ**を保持（ダッシュボード表示用）
+- `os_profit_summaries`: 利益・原価・手数料・利益率など**利益分析特化データ**を保持（OS分析エンジン用）
+- 両テーブルは**併存**。`daily_summaries`はUI側の集計表示、`os_profit_summaries`はOS側の利益分析に使用
+
+**当日差分仕様**:
+- 前日以前: 日次バッチ（`scheduler.ts`）で確定値を計算・保存
+- 当日分: UIリクエスト時に`orders`テーブルから差分計算し、事前集計値に加算して返す
+- 月次確定: 月初に前月分の`is_finalized=true`を設定。確定後は再計算対象外
+
+---
+
+### 3.23 os_score_runs（スコア実行履歴）【Phase 2 計画】
+
+OS系エンジンの実行履歴・状態を管理。監査対応・トラブルシュート・再実行の基盤。
+
+| カラム名 | 型 | NULL | デフォルト | 説明 |
+|---|---|---|---|---|
+| id | varchar | NO | gen_random_uuid() | PK |
+| organization_id | varchar | NO | - | 組織ID → organizations.id |
+| engine_type | text | NO | - | エンジン種別（v1_decision / v2_insight / dependency / automation） |
+| score_version | varchar | NO | - | スコアアルゴリズムバージョン（"v1.0", "v2.2"等） |
+| started_at | timestamp | NO | now() | 実行開始日時 |
+| completed_at | timestamp | YES | - | 実行完了日時 |
+| status | text | NO | 'running' | 状態（running / completed / failed） |
+| result_summary | jsonb | YES | - | 結果サマリ（新規/解決件数等） |
+| error_message | text | YES | - | エラーメッセージ（失敗時） |
+| triggered_by | text | NO | 'manual' | トリガー（manual / scheduler / webhook） |
+| idempotency_key | varchar | YES | - | 冪等性キー（同一キーの再実行防止） |
+| created_at | timestamp | NO | now() | 作成日時 |
+
+**FK**: organization_id → organizations.id
+**INDEX（推奨）**: (organization_id, engine_type, started_at)
+
+---
+
+### 3.24 os_benchmarks（業界ベンチマーク）【Phase 2 計画】
+
+業界/カテゴリ別の基準値を保持し、相対評価を可能にする。
+
+| カラム名 | 型 | NULL | デフォルト | 説明 |
+|---|---|---|---|---|
+| id | varchar | NO | gen_random_uuid() | PK |
+| category | text | NO | - | カテゴリ（ec_general / fashion / electronics等） |
+| metric_type | text | NO | - | 指標種別（profit_margin / turnover_rate / dependency_ratio等） |
+| p50 | numeric | NO | - | パーセンタイル50（中央値） |
+| p75 | numeric | NO | - | パーセンタイル75 |
+| p90 | numeric | NO | - | パーセンタイル90 |
+| sample_count | integer | NO | 0 | サンプル数 |
+| period | text | NO | - | 対象期間（"2026-01"等、月次更新） |
+| source | text | YES | - | データソース説明 |
+| updated_at | timestamp | NO | now() | 更新日時 |
+| created_at | timestamp | NO | now() | 作成日時 |
+
+**UNIQUE制約（推奨）**: (category, metric_type, period)
+**テナント非依存**: `organization_id`なし（全テナント共通の基準値）
+
+---
+
+### 3.25 os_opportunity_events（改善余地イベント）【Phase 2 計画】
+
+v1/v2/依存度分析等の出力を統一的に扱う汎用イベントテーブル。
+
+| カラム名 | 型 | NULL | デフォルト | 説明 |
+|---|---|---|---|---|
+| id | varchar | NO | gen_random_uuid() | PK |
+| organization_id | varchar | NO | - | 組織ID → organizations.id |
+| source_engine | text | NO | - | 発生元エンジン（v1 / v2 / dependency / custom） |
+| source_alert_id | varchar | YES | - | 元alertsレコードID（v1経由時） |
+| source_insight_id | varchar | YES | - | 元insightsレコードID（v2経由時） |
+| event_type | text | NO | - | イベント種別（profit_decline / stockout_risk / dependency_warning等） |
+| severity | text | NO | 'warning' | 深刻度（info / warning / critical） |
+| title | text | NO | - | タイトル |
+| description | text | YES | - | 説明文 |
+| estimated_impact | jsonb | YES | - | 推定影響額（金額・割合等） |
+| recommended_actions | jsonb | YES | - | 推奨アクションリスト |
+| status | text | NO | 'open' | 状態（open / acknowledged / resolved / dismissed） |
+| notified_at | timestamp | YES | - | 通知送信日時 |
+| resolved_at | timestamp | YES | - | 解決日時 |
+| created_at | timestamp | NO | now() | 作成日時 |
+
+**FK**: organization_id → organizations.id, source_alert_id → alerts.id, source_insight_id → insights.id
+**INDEX（推奨）**: (organization_id, status, created_at)
+
+**既存テーブルとの関係**:
+- `alerts`（v1）: 利益率低下・売上急落・依存リスクの**検知結果**を保存（正本）
+- `insights`（v2）: 統計的異常（MAD/robust_z）の**検知結果**を保存（正本）
+- `os_opportunity_events`: 上記の検知結果を**統合・加工**し、改善アクションとして提示するレイヤー
+- **二重登録の回避方針**: `alerts`/`insights`が正本。`os_opportunity_events`は`source_alert_id`/`source_insight_id`で元データを参照し、付加情報（推定影響額・推奨アクション）を加えた上位レイヤー
+
+---
+
+### 3.26 subscriptions（サブスクリプション）
 
 | カラム名 | 型 | NULL | デフォルト | 説明 |
 |---|---|---|---|---|
@@ -771,7 +987,7 @@ ESCMS/
 
 ---
 
-### 3.23 api_keys（公開APIキー）
+### 3.27 api_keys（公開APIキー）
 
 | カラム名 | 型 | NULL | デフォルト | 説明 |
 |---|---|---|---|---|
@@ -793,7 +1009,7 @@ ESCMS/
 
 ---
 
-### 3.24 webhook_subscriptions（Webhook登録）
+### 3.28 webhook_subscriptions（Webhook登録）
 
 | カラム名 | 型 | NULL | デフォルト | 説明 |
 |---|---|---|---|---|
@@ -811,7 +1027,7 @@ ESCMS/
 
 ---
 
-### 3.25 その他テーブル（簡略）
+### 3.29 その他テーブル（簡略）
 
 | テーブル | PK | 主要FK | 概要 |
 |---|---|---|---|
@@ -840,6 +1056,8 @@ ESCMS/
 ---
 
 ## 4. テーブル関連図（ER概要）
+
+### 4.1 テーブル間リレーション
 
 ```
                     ┌──────────────────┐
@@ -886,16 +1104,22 @@ ESCMS/
 ┌───▼───┐ ┌▼──────────┐ ┌───▼────┐ ┌───▼────────────┐
 │daily  │ │ alerts     │ │insights│ │dependency      │
 │summ.  │ │(Engine v1) │ │(Eng.v2)│ │metrics         │
-└───────┘ └────────────┘ └────────┘ └────────────────┘
-    │
-    │      ┌────────────────────────────────┐
-    │      │ inventory_snapshots            │
-    │      │ inventory_stockouts            │
-    │      │ daily_inventory_data           │
-    │      │ mad_cache                      │
-    │      │ engine_config                  │
-    │      │ automation_rules               │
-    │      └────────────────────────────────┘
+└───────┘ └─────┬──────┘ └───┬────┘ └────────────────┘
+                │             │
+                └──────┬──────┘   source_alert_id /
+                       │          source_insight_id
+              ┌────────▼─────────────┐
+              │ os_opportunity_events │  【Phase 2】
+              └──────────────────────┘
+
+    ┌───────────────────────────────────────┐
+    │ os_profit_summaries  【Phase 1】      │
+    │ os_score_runs        【Phase 2】      │
+    │ os_benchmarks        【Phase 2】      │
+    │ inventory_snapshots / stockouts       │
+    │ daily_inventory_data / mad_cache      │
+    │ engine_config / automation_rules      │
+    └───────────────────────────────────────┘
 
   ── 公開API / Webhook ─────────────────────────────
         organizations
@@ -912,6 +1136,108 @@ ESCMS/
                         │deliveries   │
                         └─────────────┘
 ```
+
+### 4.2 OSエンジン データフロー図
+
+OS分析エンジンにおけるデータの流れ：どこで生成し、どこに保存し、どこで表示するかを明示。
+
+**凡例**: `【現存】`= 現在実装済み、`【Phase N】`= 計画中（該当Phaseで実装予定）
+
+```
+╔══════════════════════════════════════════════════════════════════════════╗
+║  データ取込層（EC同期）【現存】                                          ║
+║                                                                        ║
+║  EC Platform APIs ──→ sync-service.ts ──→ orders / order_items         ║
+║                                           products / inventory         ║
+║                                           stores / connections         ║
+╚══════════════════════════════════════════════╦═══════════════════════════╝
+                                              ║ 入力データ
+                                              ▼
+╔══════════════════════════════════════════════════════════════════════════╗
+║  日次集計層（バッチ処理）                                                ║
+║                                                                        ║
+║  scheduler.ts（日次バッチ）                                             ║
+║    ├─→ orders + order_items ──集計──→ daily_summaries  【現存】         ║
+║    ├─→ orders + stores ──利益集計──→ os_profit_summaries【Phase 1】     ║
+║    └─→ inventory ──スナップショット──→ inventory_snapshots 【現存】     ║
+║                                         daily_inventory_data 【現存】  ║
+╚══════════════════════════════════════════════╦═══════════════════════════╝
+                                              ║ 集計済データ
+                                              ▼
+╔══════════════════════════════════════════════════════════════════════════╗
+║  分析エンジン層（OSコア）【現存】※os_score_runsのみ Phase 2               ║
+║                                                                        ║
+║  ┌─ Decision Engine v1 【現存】─────────────────────────┐              ║
+║  │  decision-engine.ts                                   │              ║
+║  │  入力: daily_summaries + os_profit_summaries【Ph1】   │              ║
+║  │        + dependency_metrics                           │              ║
+║  │  処理: 利益率低下/売上急落/依存リスク検知              │              ║
+║  │  出力: alerts テーブル（正本）                         │              ║
+║  └───────────────────────────────────────────────────────┘              ║
+║                                                                        ║
+║  ┌─ Decision Engine v2（INSIGHT）【現存】───────────────┐              ║
+║  │  decision-engine-v2.ts                                │              ║
+║  │  入力: daily_inventory_data + inventory_snapshots     │              ║
+║  │  処理: MAD/robust_z統計的異常検知                     │              ║
+║  │  中間: mad_cache テーブル（計算キャッシュ）            │              ║
+║  │  出力: insights テーブル（正本）                       │              ║
+║  └───────────────────────────────────────────────────────┘              ║
+║                                                                        ║
+║  ┌─ 依存度分析 【現存】─────────────────────────────────┐              ║
+║  │  dependency-analysis.ts                               │              ║
+║  │  入力: orders + stores（クロス集計）                   │              ║
+║  │  処理: HHI/集中度/モール依存度計算                    │              ║
+║  │  出力: dependency_metrics テーブル（正本）             │              ║
+║  └───────────────────────────────────────────────────────┘              ║
+║                                                                        ║
+║  ┌─ 在庫分析 【現存】──────────────────────────────────┐              ║
+║  │  inventory-history.ts                                 │              ║
+║  │  入力: inventory_snapshots + daily_inventory_data     │              ║
+║  │  処理: 回転率/消化率計算、欠品検知                    │              ║
+║  │  出力: inventory_stockouts テーブル                    │              ║
+║  └───────────────────────────────────────────────────────┘              ║
+║                                                                        ║
+║  【Phase 2】os_score_runs: 上記各エンジン実行のログ                     ║
+╚══════════════════════════════════════════════╦═══════════════════════════╝
+                                              ║ 分析結果
+                                              ▼
+╔══════════════════════════════════════════════════════════════════════════╗
+║  統合・表示層                                                           ║
+║                                                                        ║
+║  【Phase 2】os_opportunity_events                                      ║
+║    ← alerts（source_alert_id）                                         ║
+║    ← insights（source_insight_id）                                     ║
+║    付加情報: 推定影響額 + 推奨アクション                                ║
+║                                                                        ║
+║  UI表示先:                                                              ║
+║    alerts ──→ pages/alerts.tsx（アラート画面）                          ║
+║    insights ──→ pages/insights.tsx（インサイト画面）                    ║
+║    dependency_metrics ──→ pages/dependency-analysis.tsx                 ║
+║    os_profit_summaries ──→ pages/analytics.tsx（利益分析画面）          ║
+║    daily_summaries ──→ pages/dashboard.tsx（ダッシュボード）            ║
+║    inventory_snapshots ──→ pages/inventory.tsx（在庫画面）              ║
+║                                                                        ║
+║  【Phase 2】os_benchmarks: 各画面で業界比較表示に使用                   ║
+╚══════════════════════════════════════════════════════════════════════════╝
+```
+
+### 4.3 既存テーブルと新規OSテーブルの役割分担
+
+| テーブル | 区分 | 役割 | 正本/補助 |
+|---|---|---|---|
+| `alerts` | 現存（OS出力） | v1エンジンの検知結果を保存 | **正本** |
+| `insights` | 現存（OS出力） | v2エンジンの検知結果を保存 | **正本** |
+| `dependency_metrics` | 現存（OS出力） | 依存度分析の結果を保存 | **正本** |
+| `daily_summaries` | 現存（集計） | ダッシュボード表示用の概況データ | **正本**（UI側） |
+| `os_profit_summaries` | Phase 1（集計） | 利益分析エンジン用の利益特化データ | **正本**（OS側） |
+| `os_score_runs` | Phase 2（監査） | エンジン実行の履歴・状態管理 | 監査ログ |
+| `os_benchmarks` | Phase 2（基準） | 業界別ベンチマーク（テナント非依存） | 参照マスタ |
+| `os_opportunity_events` | Phase 2（統合） | alerts/insightsを統合した改善アクション提示 | 補助（正本を参照） |
+
+**二重登録の回避ルール**:
+- 検知結果の正本は `alerts` / `insights` / `dependency_metrics` に1回のみ保存
+- `os_opportunity_events` は正本テーブルの `id` を `source_alert_id` / `source_insight_id` で参照し、付加価値（推定影響額・推奨アクション）を加えるレイヤー
+- 正本テーブルのレコードを削除・変更しても `os_opportunity_events` は独立して存続（参照切れ許容）
 
 ---
 
@@ -939,6 +1265,10 @@ ESCMS/
 | `mad_cache` | (organization_id, product_id, metric_type) | MADキャッシュ検索 |
 | `api_key_usage` | (api_key_id, timestamp) | API利用ログ検索 |
 | `sync_logs` | (store_id, created_at) | 同期ログ検索 |
+| `os_profit_summaries` | (organization_id, period_type, period_date, platform) | UNIQUE + 集計検索 |
+| `os_score_runs` | (organization_id, engine_type, started_at) | 実行履歴検索 |
+| `os_benchmarks` | (category, metric_type, period) | UNIQUE + 基準値検索 |
+| `os_opportunity_events` | (organization_id, status, created_at) | アクティブイベント検索 |
 
 ---
 

@@ -14,6 +14,7 @@
 4. [課題一覧と優先度](#4-課題一覧と優先度)
 5. [段階的改善計画（ロードマップ）](#5-段階的改善計画ロードマップ)
 6. [将来の物理分離判断基準](#6-将来の物理分離判断基準)
+7. [開発者確認チェックリスト](#7-開発者確認チェックリスト)
 
 ---
 
@@ -172,7 +173,7 @@ ESCMS（モノリス）
 | C-06 | スコア実行履歴テーブルの不在 | **P2** | 監査・冪等性 | Phase 2 |
 | C-07 | 月次確定値/暫定値の区別なし | **P2** | データ品質 | Phase 2 |
 | C-08 | 通知パイプライン未整備 | **P2** | 拡張性 | Phase 2 |
-| C-09 | 汎用イベントテーブル未実装 | **P3** | 拡張性 | Phase 3 |
+| C-09 | 汎用イベントテーブル未実装 | **P2** | 拡張性 | Phase 2 |
 | C-10 | OS専用データアクセスインターフェース | **P3** | 物理分離 | Phase 3 |
 | C-11 | ワーカープロセス分離 | **P3** | 物理分離 | Phase 3 |
 
@@ -194,7 +195,7 @@ ESCMS（モノリス）
 ├── organization_id
 ├── period_type (daily / monthly)
 ├── period_date
-├── platform
+├── platform (NULL = 全プラットフォーム合計)
 ├── total_revenue, total_profit, total_cost
 ├── platform_fees, shipping_cost
 ├── order_count
@@ -206,6 +207,43 @@ ESCMS（モノリス）
 - 日次バッチで前日分を集計・保存
 - UI表示時は事前集計テーブルから読み取り
 - 当日分のみリアルタイム集計（差分計算）
+
+**`daily_summaries`との関係（併存方式）**:
+- `daily_summaries`: 注文件数・売上・新規/リピート顧客数など概況データ → ダッシュボード表示用
+- `os_profit_summaries`: 利益・原価・手数料・利益率など利益分析特化 → OSエンジン分析用
+- 両テーブルは**置換せず併存**する。集計バッチは同一タイミングで両方を更新
+
+**当日差分仕様**:
+```
+┌─────────────────────────────────────────────────────┐
+│ 日次集計フロー                                       │
+│                                                     │
+│ 前日以前:                                            │
+│   scheduler.ts 日次バッチ（毎日 AM 3:00 想定）      │
+│   └→ orders WHERE order_date = 前日                  │
+│       └→ INSERT/UPSERT os_profit_summaries           │
+│          (period_type='daily', is_finalized=false)   │
+│                                                     │
+│ 当日分:                                              │
+│   UIリクエスト時（get-profit-analysis ユースケース） │
+│   └→ os_profit_summaries から事前集計値を読取        │
+│   └→ orders WHERE order_date = 当日 を差分SUM        │
+│   └→ 事前集計値 + 当日差分 = 画面表示値              │
+│                                                     │
+│ 月次確定:                                            │
+│   月初バッチ（1日 AM 4:00 想定）                    │
+│   └→ 前月分の daily レコードを月次に集約             │
+│   └→ INSERT os_profit_summaries                      │
+│      (period_type='monthly', is_finalized=true)      │
+│   └→ 確定後は再計算対象外                            │
+└─────────────────────────────────────────────────────┘
+```
+
+**確定（finalization）ポリシー**:
+- `is_finalized=false`: 再計算可能。日次バッチ再実行で上書きされる
+- `is_finalized=true`: 確定済。再計算しない（監査対応）
+- 手動再計算: 管理画面から特定期間の`is_finalized`をfalseに戻し、バッチ再実行を可能にする（将来機能）
+- 確定タイミング: 月初の翌月1日に前月分を確定。日次レコードの確定は月次確定と同時
 
 #### 1-2. UseCase層の導入（C-02）
 
@@ -363,6 +401,28 @@ interface IOSResultConsumer {
 - Node.js Worker Threads または別プロセスとして実行
 - ジョブキュー（BullMQ等）で実行管理
 
+**ジョブキュー設計要件**:
+
+| 要件 | 仕様 | 備考 |
+|---|---|---|
+| 冪等性キー | `{org_id}:{engine_type}:{date}` | 同一キーの重複実行を防止。`os_score_runs.idempotency_key`に保存 |
+| リトライ戦略 | 最大3回、指数バックオフ（1s→4s→16s） | 失敗時は`os_score_runs.status='failed'`に更新 |
+| タイムアウト | エンジン種別ごとに設定（v1: 60s, v2: 120s, dependency: 90s） | `engine_config`で調整可能にする |
+| 実行並列数 | org単位で排他（同一orgの同一engine_typeは直列） | 異なるorgは並列実行可能 |
+| ジョブ優先度 | manual > scheduler > webhook | 手動実行を最優先 |
+| デッドレター | 3回失敗したジョブはDLQに移動し、管理画面で確認可能にする | 将来機能 |
+
+**ワーカーのDB書き込み範囲**:
+
+| プロセス | 書込可能テーブル | 読取テーブル |
+|---|---|---|
+| メイン（API） | orders, products, stores, customers, 等（フロント系全般） | os_*テーブル（読取専用） |
+| ワーカー | os_score_runs, alerts, insights, dependency_metrics, os_profit_summaries, os_opportunity_events, mad_cache, inventory_snapshots, inventory_stockouts, daily_inventory_data, daily_summaries | orders, products, stores, inventory（読取専用） |
+
+**トランザクション境界**:
+- ワーカーは「結果書き込み」を1トランザクションで実行し、`os_score_runs.status='completed'`の更新を同一トランザクション内で行う
+- メインプロセスがOS結果を読む際は`os_score_runs.status='completed'`のデータのみを対象とし、running中の中間データは参照しない
+
 #### 3-3. OS専用API Gateway（物理分離時）
 
 ```
@@ -419,6 +479,50 @@ APIルート（routes.ts）─────── 全機能混在（3,400行超�
 ```
 
 **注**: 一部のOS系サービスが`storage.ts`経由ではなく`db`オブジェクトを直接使用してSQLを実行している点は、分離時に統一が必要。
+
+---
+
+## 7. 開発者確認チェックリスト
+
+Phase実行前に開発チームで合意すべき論点。
+
+### 7.1 Phase 1 着手前
+
+| # | 確認事項 | 選択肢 | 推奨 |
+|---|---|---|---|
+| D-01 | Phase 1 の着手順 | A: routes分割＋UseCase導入を先 / B: profit事前集計を先 | **A**（保守性改善が先。profit集計はUseCase層の上に構築するため） |
+| D-02 | `os_profit_summaries`と`daily_summaries`の関係 | A: 置換（daily_summaries廃止） / B: 併存（用途別） | **B**（daily_summariesはダッシュボード概況、os_profit_summariesはOS分析用） |
+| D-03 | 当日差分の集計方式 | A: UIリクエスト時に毎回SUM / B: 短周期バッチ（5分等）でos_profit_summariesを更新 | **A**（当日分のデータ量は限定的。バッチ遅延によるデータ不整合を避ける） |
+
+### 7.2 Phase 2 着手前
+
+| # | 確認事項 | 選択肢 | 推奨 |
+|---|---|---|---|
+| D-04 | OS結果の正本テーブル | A: alerts/insights/dependency_metrics（現行のまま） / B: os_opportunity_eventsに統一 | **A**（現行テーブルが正本。os_opportunity_eventsは統合レイヤーとして参照のみ） |
+| D-05 | 既存テーブルの`os_`プレフィックス移行方式 | A: ビュー方式（段階移行） / B: テーブルリネーム（一括移行） | **A**（ビュー方式でコード変更を最小化） |
+| D-06 | `os_benchmarks`のデータソース | A: 手動入力（管理画面） / B: 外部データ連携 / C: 自社テナントの集計値 | **A**→**C**（初期は手動、テナント数増加後に自社集計へ段階移行） |
+
+### 7.3 Phase 3 着手前
+
+| # | 確認事項 | 選択肢 | 推奨 |
+|---|---|---|---|
+| D-07 | ワーカー分離方式 | A: Node Worker Threads / B: 別プロセス（child_process） / C: コンテナ分離 | **A**（最小構成。B/CはPhysical分離時に検討） |
+| D-08 | ジョブキュー採用 | A: BullMQ（Redis依存） / B: pg-boss（PostgreSQL依存） / C: 自前実装 | **B**（追加インフラ不要。PostgreSQLのみで完結） |
+| D-09 | インターフェース導入範囲 | A: OS全サービスに適用 / B: データアクセス層のみ / C: 外部公開APIのみ | **B**（最小限のインターフェースで効果が高い） |
+| D-10 | 再実行UIの要否 | A: 管理画面に再実行ボタンを追加 / B: API経由のみ（CLIツール） | **A**（運用者がUI操作で再実行できることが望ましい） |
+
+---
+
+## 付録B: 無料/有料プランとOS設計の関係
+
+OS分離設計と課金（Freemium）設計が誤結合しないための設計指針。
+
+| 設計要素 | 指針 | 理由 |
+|---|---|---|
+| `usage_counters` | "制限"ではなく"監視/将来の根拠データ"として扱う | 無料プランでの「接続先無制限」「SKU無制限」を維持するため |
+| `organization_plugins` | 機能フラグ（ON/OFF）の管理に限定 | プラン変更時に個別テーブル修正が不要な疎結合設計 |
+| `engine_config` | プラン情報を直接参照しない | エンジンパラメータとプラン制限は別レイヤーで管理 |
+| プラン判定 | UseCaseレイヤーで`organizations.plan`を参照し、OS呼び出し前にゲートする | OSエンジン自体はプランを意識しない（呼ばれたら計算する） |
 
 ---
 
