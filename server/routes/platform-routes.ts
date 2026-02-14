@@ -6,6 +6,8 @@ import { isAuthenticated } from "../auth";
 import { insertPluginSchema, insertInquirySchema, planLimits, planDisplayInfo, type PlanType } from "@shared/schema";
 import { z } from "zod";
 import { createApiV1Router, generateApiKey } from "../api-v1";
+import { importCustomersUseCase, importOrdersUseCase, exportOrdersCsv, exportCustomersCsv, exportShipmentsCsv } from "../usecases/import-export-usecases";
+import { handleUseCaseError } from "../usecases/helpers/error-handler";
 
 const router = Router();
 
@@ -59,163 +61,22 @@ router.post("/stripe/webhook", express.raw({ type: "application/json" }), async 
 router.post("/import/customers", requireOrgAdmin, async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
-    if (!orgId) {
-      return res.status(403).json({ error: "組織に所属していません" });
-    }
-    const { rows } = req.body as {
-      rows: Array<{
-        name: string;
-        email?: string;
-        phone?: string;
-        address?: string;
-        postalCode?: string;
-        city?: string;
-        country?: string;
-      }>;
-    };
-
-    let imported = 0;
-    let skipped = 0;
-    const errors: string[] = [];
-
-    for (let i = 0; i < rows.length; i++) {
-      const row = rows[i];
-      try {
-        if (!row.name || row.name.trim() === "") {
-          skipped++;
-          continue;
-        }
-        await storage.findOrCreateCustomer(
-          row.name,
-          row.email || null,
-          row.phone || null,
-          row.address || null,
-          row.postalCode || null,
-          row.city || null,
-          row.country || null,
-          orgId,
-        );
-        imported++;
-      } catch (err) {
-        errors.push(`行${i + 1}: ${err instanceof Error ? err.message : String(err)}`);
-      }
-    }
-
-    res.json({ imported, skipped, errors });
+    const { rows } = req.body;
+    const result = await importCustomersUseCase(orgId, rows);
+    res.json(result);
   } catch (error) {
-    console.error("Failed to import customers:", error);
-    res.status(500).json({ error: "顧客のインポートに失敗しました" });
+    handleUseCaseError(res, error, "顧客のインポートに失敗しました");
   }
 });
 
 router.post("/import/orders", requireOrgAdmin, async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
-    if (!orgId) {
-      return res.status(403).json({ error: "組織に所属していません" });
-    }
-    const { rows } = req.body as {
-      rows: Array<{
-        externalOrderId: string;
-        platform: string;
-        customerName: string;
-        customerEmail?: string;
-        totalAmount: number;
-        currency?: string;
-        status?: string;
-        orderDate?: string;
-        items?: Array<{ productName: string; quantity: number; unitPrice: number }>;
-      }>;
-    };
-
-    let imported = 0;
-    let skipped = 0;
-    const errors: string[] = [];
-
-    const allStores = await storage.getStores(orgId);
-
-    for (let i = 0; i < rows.length; i++) {
-      const row = rows[i];
-      try {
-        if (!row.externalOrderId || !row.platform || !row.customerName) {
-          errors.push(`行${i + 1}: 注文ID、プラットフォーム、顧客名は必須です`);
-          continue;
-        }
-
-        const existingOrders = await storage.getOrders({
-          search: row.externalOrderId,
-          limit: 1,
-          organizationId: orgId,
-        });
-        const duplicate = existingOrders.data.find(
-          (o) => o.externalOrderId === row.externalOrderId && o.platform === row.platform
-        );
-        if (duplicate) {
-          skipped++;
-          continue;
-        }
-
-        const customer = await storage.findOrCreateCustomer(
-          row.customerName,
-          row.customerEmail || null,
-          null,
-          undefined,
-          undefined,
-          undefined,
-          undefined,
-          orgId,
-        );
-
-        let storeId: string;
-        const matchingStore = allStores.find((s) => s.platform === row.platform);
-        if (matchingStore) {
-          storeId = matchingStore.id;
-        } else {
-          const newStore = await storage.createStore({
-            name: `${row.platform} (CSVインポート)`,
-            platform: row.platform as any,
-            isActive: true,
-            organizationId: orgId,
-          });
-          allStores.push(newStore as any);
-          storeId = newStore.id;
-        }
-
-        const order = await storage.createOrder({
-          storeId,
-          customerId: customer.id,
-          externalOrderId: row.externalOrderId,
-          platform: row.platform as any,
-          status: (row.status as any) || "pending",
-          customerName: row.customerName,
-          customerEmail: row.customerEmail || null,
-          totalAmount: String(row.totalAmount),
-          currency: row.currency || "JPY",
-          orderDate: row.orderDate ? new Date(row.orderDate) : new Date(),
-        });
-
-        if (row.items && row.items.length > 0) {
-          await storage.createOrderItems(
-            row.items.map((item) => ({
-              orderId: order.id,
-              productName: item.productName,
-              quantity: item.quantity,
-              unitPrice: String(item.unitPrice),
-              totalPrice: String(item.quantity * item.unitPrice),
-            }))
-          );
-        }
-
-        imported++;
-      } catch (err) {
-        errors.push(`行${i + 1}: ${err instanceof Error ? err.message : String(err)}`);
-      }
-    }
-
-    res.json({ imported, skipped, errors });
+    const { rows } = req.body;
+    const result = await importOrdersUseCase(orgId, rows);
+    res.json(result);
   } catch (error) {
-    console.error("Failed to import orders:", error);
-    res.status(500).json({ error: "注文のインポートに失敗しました" });
+    handleUseCaseError(res, error, "注文のインポートに失敗しました");
   }
 });
 
@@ -247,7 +108,7 @@ router.get("/export/orders", async (req, res) => {
     }
 
     const { platform, search, dateFrom, dateTo, minAmount, maxAmount, status } = req.query;
-    const ordersResult = await storage.getOrders({
+    const filters = {
       platform: platform as string,
       search: search as string,
       dateFrom: dateFrom as string,
@@ -255,76 +116,17 @@ router.get("/export/orders", async (req, res) => {
       minAmount: minAmount ? Number(minAmount) : undefined,
       maxAmount: maxAmount ? Number(maxAmount) : undefined,
       status: status as string,
-      limit: 10000,
-      organizationId: orgId,
-    });
-    const ordersData = ordersResult.data;
-
-    const shipmentsData = await storage.getShipments(orgId);
-    const shipmentsByOrderId = new Map(shipmentsData.map((s) => [s.orderId, s]));
-
-    const headers = [
-      "注文ID",
-      "外部注文ID",
-      "プラットフォーム",
-      "ステータス",
-      "顧客名",
-      "顧客メール",
-      "顧客電話",
-      "配送先住所",
-      "郵便番号",
-      "市区町村",
-      "国",
-      "合計金額",
-      "通貨",
-      "注文日",
-      "出荷済み",
-    ];
-
-    const platformLabels: Record<string, string> = {
-      amazon_jp: "Amazon JP",
-      amazon_us: "Amazon US",
-      shopify: "Shopify",
-      wix: "WIX",
     };
 
-    const statusLabels: Record<string, string> = {
-      pending: "保留中",
-      processing: "処理中",
-      shipped: "発送済み",
-      cancelled: "キャンセル",
-    };
-
-    let exportOrders = ordersData;
+    let csvRowLimit = -1;
     if (orgId) {
       const orgPlan = await getUserOrgPlan(req);
       if (orgPlan && orgPlan.limits.csvRowLimit !== -1) {
-        exportOrders = ordersData.slice(0, orgPlan.limits.csvRowLimit);
+        csvRowLimit = orgPlan.limits.csvRowLimit;
       }
     }
 
-    const rows = exportOrders.map((order) => [
-      order.id,
-      order.externalOrderId,
-      platformLabels[order.platform] || order.platform,
-      statusLabels[order.status] || order.status,
-      order.customerName,
-      order.customerEmail || "",
-      order.customerPhone || "",
-      order.shippingAddress || "",
-      order.shippingPostalCode || "",
-      order.shippingCity || "",
-      order.shippingCountry || "",
-      order.totalAmount,
-      order.currency,
-      new Date(order.orderDate).toISOString().split("T")[0],
-      shipmentsByOrderId.has(order.id) ? "はい" : "いいえ",
-    ]);
-
-    const csvContent = [
-      headers.join(","),
-      ...rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")),
-    ].join("\n");
+    const csvContent = await exportOrdersCsv(orgId, filters, csvRowLimit);
 
     const bom = "\uFEFF";
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
@@ -339,59 +141,16 @@ router.get("/export/orders", async (req, res) => {
 router.get("/export/customers", async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
-    const customersResult = await storage.getCustomers({ limit: 10000, organizationId: orgId });
-    const customersData = customersResult.data;
 
-    const headers = [
-      "顧客ID",
-      "氏名",
-      "メールアドレス",
-      "電話番号",
-      "住所",
-      "郵便番号",
-      "市区町村",
-      "国",
-      "注文回数",
-      "累計購入金額",
-      "累計利益",
-      "平均注文額",
-      "LTV",
-      "初回注文日",
-      "最終注文日",
-      "備考",
-    ];
-
-    let exportCustomers = customersData;
+    let csvRowLimit = -1;
     if (orgId) {
       const orgPlan = await getUserOrgPlan(req);
       if (orgPlan && orgPlan.limits.csvRowLimit !== -1) {
-        exportCustomers = customersData.slice(0, orgPlan.limits.csvRowLimit);
+        csvRowLimit = orgPlan.limits.csvRowLimit;
       }
     }
 
-    const rows = exportCustomers.map((c) => [
-      c.id,
-      c.canonicalName,
-      c.email || "",
-      c.phone || "",
-      c.address || "",
-      c.postalCode || "",
-      c.city || "",
-      c.country || "",
-      c.totalOrders,
-      c.totalSpent,
-      c.totalProfit || "0",
-      c.avgOrderValue || "0",
-      c.ltv || "0",
-      c.firstOrderDate ? new Date(c.firstOrderDate).toISOString().split("T")[0] : "",
-      c.lastOrderDate ? new Date(c.lastOrderDate).toISOString().split("T")[0] : "",
-      c.note || "",
-    ]);
-
-    const csvContent = [
-      headers.join(","),
-      ...rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")),
-    ].join("\n");
+    const csvContent = await exportCustomersCsv(orgId, csvRowLimit);
 
     const bom = "\uFEFF";
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
@@ -406,43 +165,7 @@ router.get("/export/customers", async (req, res) => {
 router.get("/export/shipments", async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
-    const shipments = await storage.getShipments(orgId);
-
-    const headers = [
-      "出荷ID",
-      "注文ID",
-      "外部注文ID",
-      "運送業者",
-      "追跡番号",
-      "出荷日",
-      "外部連携済み",
-      "顧客名",
-      "プラットフォーム",
-    ];
-
-    const platformLabels: Record<string, string> = {
-      amazon_jp: "Amazon JP",
-      amazon_us: "Amazon US",
-      shopify: "Shopify",
-      wix: "WIX",
-    };
-
-    const rows = shipments.map((shipment) => [
-      shipment.id,
-      shipment.orderId,
-      shipment.order?.externalOrderId || "",
-      shipment.carrier,
-      shipment.trackingNumber,
-      new Date(shipment.shippedAt).toISOString().split("T")[0],
-      shipment.syncedToExternal ? "はい" : "いいえ",
-      shipment.order?.customerName || "",
-      shipment.order ? (platformLabels[shipment.order.platform] || shipment.order.platform) : "",
-    ]);
-
-    const csvContent = [
-      headers.join(","),
-      ...rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")),
-    ].join("\n");
+    const csvContent = await exportShipmentsCsv(orgId);
 
     const bom = "\uFEFF";
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
