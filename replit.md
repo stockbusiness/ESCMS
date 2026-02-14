@@ -38,10 +38,15 @@ Communication language: Japanese preferred.
 
 ### OS Engine Separation (Phase 1 - Feb 2026)
 - **Profit Pre-Aggregation**: `os_profit_summaries` table stores daily/monthly aggregated profit data per organization and platform. Daily batch runs at JST 03:00, monthly finalization on 1st of month sets `is_finalized=true`.
-- **Route Splitting**: `server/routes/` directory contains domain-separated routers (os-routes.ts, admin-routes.ts, support-routes.ts) mounted via `registerSplitRoutes()` in index.ts. Main routes.ts retains store/order/customer/analytics/product routes.
 - **Middleware Extraction**: `server/middleware.ts` contains shared auth/org middleware (getUserOrgId, getUserOrgRole, getUserOrgPlan, requireOrgAdmin, requireAuth, requireSystemAdmin).
 - **UseCase Layer**: `server/usecases/` isolates OS service orchestration from route handlers. Contains run-decision-engine.ts, run-insight-engine.ts, calculate-dependency.ts, get-profit-analysis.ts. UseCases validate organization existence before delegating to services.
 - **Profit Analysis Differential Strategy**: `getProfitAnalysisUseCase` uses pre-aggregated data for historical days (excluding today) + live SUM query for today's orders. Falls back to full live calculation when no pre-aggregated data exists. Today's diff is included in both totals and per-platform breakdown.
+
+### Route Splitting (Phase 2 - Feb 2026)
+- **Complete Route Modularization**: All routes extracted from monolithic routes.ts (3071→42 lines) into 10 domain-specific route files under `server/routes/`.
+- **Route Files**: store-routes.ts (dashboard/stores/sync), order-routes.ts (orders/shipments/sync-logs), customer-routes.ts (customers/merge/backfill), analytics-routes.ts (all analytics endpoints), product-routes.ts (products/inventory/SKU-mappings/customer-identifiers/change-history/order-profit), automation-routes.ts (rules/email-templates), platform-routes.ts (stripe/import-export/user-org/plugins/API-keys/webhooks/inventory-history/plan), os-routes.ts (decision-engine/insight/dependency/profit-summaries), admin-routes.ts (organizations/system-admin), support-routes.ts (tickets).
+- **Mount Configuration**: `server/routes/index.ts` registers all routers via `registerSplitRoutes()`. Analytics router mounted at `/api/analytics`, admin at `/api/admin`, support at `/api/support`, all others at `/api`.
+- **routes.ts**: Now contains only auth setup, global API auth middleware (publicSubPaths), and `registerSplitRoutes()` call (~42 lines).
 
 ### Key Features
 - **Inventory Management**: Product CRUD, stock tracking per store, low-stock alerts.

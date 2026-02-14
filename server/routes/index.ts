@@ -2,9 +2,23 @@ import type { Express } from "express";
 import osRouter from "./os-routes";
 import adminRouter from "./admin-routes";
 import { supportRouter, adminSupportRouter } from "./support-routes";
+import productRouter from "./product-routes";
+import platformRouter from "./platform-routes";
+import storeRouter from "./store-routes";
+import orderRouter from "./order-routes";
+import customerRouter from "./customer-routes";
+import analyticsRouter from "./analytics-routes";
+import automationRouter from "./automation-routes";
 
 export function registerSplitRoutes(app: Express) {
   app.use("/api", osRouter);
+  app.use("/api", productRouter);
+  app.use("/api", platformRouter);
+  app.use("/api", storeRouter);
+  app.use("/api", orderRouter);
+  app.use("/api", customerRouter);
+  app.use("/api/analytics", analyticsRouter);
+  app.use("/api", automationRouter);
   app.use("/api/admin", adminRouter);
   app.use("/api/support", supportRouter);
   app.use("/api/admin", adminSupportRouter);

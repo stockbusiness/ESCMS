@@ -1,0 +1,300 @@
+import { Router, type Request, type Response } from "express";
+import { storage } from "../storage";
+import { requireAuth, requireOrgAdmin, getUserOrgId, getUserOrgPlan } from "../middleware";
+import { insertProductSchema, insertSkuMappingSchema, insertCustomerIdentifierSchema } from "@shared/schema";
+import { z } from "zod";
+
+const router = Router();
+
+// Products & Inventory
+router.get("/products", requireAuth, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const { search, category, lowStock } = req.query;
+    const products = await storage.getProducts({
+      search: search as string,
+      category: category as string,
+      lowStock: lowStock === "true",
+      organizationId: orgId,
+    });
+    res.json(products);
+  } catch (error) {
+    console.error("Failed to get products:", error);
+    res.status(500).json({ error: "商品情報の取得に失敗しました" });
+  }
+});
+
+router.get("/products/stats", requireAuth, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const stats = await storage.getInventoryStats(orgId);
+    res.json(stats);
+  } catch (error) {
+    console.error("Failed to get inventory stats:", error);
+    res.status(500).json({ error: "在庫統計の取得に失敗しました" });
+  }
+});
+
+router.get("/products/:id", requireAuth, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const product = await storage.getProduct(req.params.id);
+    if (!product) {
+      return res.status(404).json({ error: "商品が見つかりません" });
+    }
+    if (orgId && product.organizationId !== orgId) {
+      return res.status(404).json({ error: "商品が見つかりません" });
+    }
+    res.json(product);
+  } catch (error) {
+    console.error("Failed to get product:", error);
+    res.status(500).json({ error: "商品情報の取得に失敗しました" });
+  }
+});
+
+router.post("/products", requireAuth, requireOrgAdmin, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) {
+      return res.status(403).json({ error: "組織に所属していません" });
+    }
+    const planInfo = await getUserOrgPlan(req);
+    if (planInfo) {
+      const usage = await storage.recalculateUsageCounts(orgId);
+      if (planInfo.limits.skuLimit !== -1 && usage.currentSkuCount >= planInfo.limits.skuLimit) {
+        return res.status(403).json({ error: "SKU登録数の上限に達しました。プランをアップグレードしてください。", limitReached: true, limitType: "sku" });
+      }
+    }
+    const validated = insertProductSchema.parse(req.body);
+    (validated as any).organizationId = orgId;
+    const product = await storage.createProduct(validated);
+    await storage.incrementSkuCount(orgId);
+    res.status(201).json(product);
+  } catch (error) {
+    console.error("Failed to create product:", error);
+    res.status(400).json({ error: "商品の作成に失敗しました" });
+  }
+});
+
+router.patch("/products/:id", requireAuth, requireOrgAdmin, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const existing = await storage.getProduct(req.params.id);
+    if (!existing) {
+      return res.status(404).json({ error: "商品が見つかりません" });
+    }
+    if (orgId && existing.organizationId !== orgId) {
+      return res.status(404).json({ error: "商品が見つかりません" });
+    }
+    const updated = await storage.updateProduct(req.params.id, req.body);
+    if (!updated) {
+      return res.status(404).json({ error: "商品が見つかりません" });
+    }
+    res.json(updated);
+  } catch (error) {
+    console.error("Failed to update product:", error);
+    res.status(400).json({ error: "商品の更新に失敗しました" });
+  }
+});
+
+router.delete("/products/:id", requireAuth, requireOrgAdmin, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const existing = await storage.getProduct(req.params.id);
+    if (!existing) {
+      return res.status(404).json({ error: "商品が見つかりません" });
+    }
+    if (orgId && existing.organizationId !== orgId) {
+      return res.status(404).json({ error: "商品が見つかりません" });
+    }
+    const deleted = await storage.deleteProduct(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ error: "商品が見つかりません" });
+    }
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to delete product:", error);
+    res.status(500).json({ error: "商品の削除に失敗しました" });
+  }
+});
+
+router.put("/products/:productId/inventory", requireAuth, requireOrgAdmin, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const product = await storage.getProduct(req.params.productId);
+    if (!product) {
+      return res.status(404).json({ error: "商品が見つかりません" });
+    }
+    if (orgId && product.organizationId !== orgId) {
+      return res.status(404).json({ error: "商品が見つかりません" });
+    }
+    const { storeId, quantity } = req.body;
+    const inv = await storage.updateInventory(req.params.productId, storeId || null, quantity);
+    res.json(inv);
+  } catch (error) {
+    console.error("Failed to update inventory:", error);
+    res.status(400).json({ error: "在庫の更新に失敗しました" });
+  }
+});
+
+// SKU Mappings - Get by productId
+router.get("/sku-mappings", requireAuth, async (req, res) => {
+  try {
+    const { productId } = req.query;
+    if (!productId || typeof productId !== "string") {
+      return res.status(400).json({ error: "productIdは必須です" });
+    }
+    const mappings = await storage.getSkuMappings(productId);
+    res.json(mappings);
+  } catch (error) {
+    console.error("Failed to get SKU mappings:", error);
+    res.status(500).json({ error: "SKUマッピングの取得に失敗しました" });
+  }
+});
+
+// SKU Mappings - Get all for user's organization
+router.get("/sku-mappings/org", requireAuth, async (req, res) => {
+  try {
+    const user = req.user as { id: string };
+    const memberships = await storage.getMembershipsByUser(user.id);
+    if (memberships.length === 0) {
+      return res.json([]);
+    }
+    const orgId = memberships[0].organizationId;
+    const mappings = await storage.getSkuMappingsByOrg(orgId);
+    res.json(mappings);
+  } catch (error) {
+    console.error("Failed to get org SKU mappings:", error);
+    res.status(500).json({ error: "組織のSKUマッピング取得に失敗しました" });
+  }
+});
+
+// SKU Mappings - Create
+router.post("/sku-mappings", requireAuth, requireOrgAdmin, async (req, res) => {
+  try {
+    const parsed = insertSkuMappingSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: "入力データが不正です", details: parsed.error.errors });
+    }
+    const mapping = await storage.createSkuMapping(parsed.data);
+    res.status(201).json(mapping);
+  } catch (error) {
+    console.error("Failed to create SKU mapping:", error);
+    res.status(500).json({ error: "SKUマッピングの作成に失敗しました" });
+  }
+});
+
+// SKU Mappings - Update
+router.patch("/sku-mappings/:id", requireAuth, requireOrgAdmin, async (req, res) => {
+  try {
+    const updated = await storage.updateSkuMapping(req.params.id, req.body);
+    if (!updated) {
+      return res.status(404).json({ error: "SKUマッピングが見つかりません" });
+    }
+    res.json(updated);
+  } catch (error) {
+    console.error("Failed to update SKU mapping:", error);
+    res.status(500).json({ error: "SKUマッピングの更新に失敗しました" });
+  }
+});
+
+// SKU Mappings - Delete
+router.delete("/sku-mappings/:id", requireAuth, requireOrgAdmin, async (req, res) => {
+  try {
+    const deleted = await storage.deleteSkuMapping(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ error: "SKUマッピングが見つかりません" });
+    }
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to delete SKU mapping:", error);
+    res.status(500).json({ error: "SKUマッピングの削除に失敗しました" });
+  }
+});
+
+// Customer Identifiers - Get for a customer
+router.get("/customers/:customerId/identifiers", requireAuth, async (req, res) => {
+  try {
+    const identifiers = await storage.getCustomerIdentifiers(req.params.customerId);
+    res.json(identifiers);
+  } catch (error) {
+    console.error("Failed to get customer identifiers:", error);
+    res.status(500).json({ error: "顧客識別子の取得に失敗しました" });
+  }
+});
+
+// Customer Identifiers - Create
+router.post("/customers/:customerId/identifiers", requireAuth, requireOrgAdmin, async (req, res) => {
+  try {
+    const parsed = insertCustomerIdentifierSchema.safeParse({
+      ...req.body,
+      customerId: req.params.customerId,
+    });
+    if (!parsed.success) {
+      return res.status(400).json({ error: "入力データが不正です", details: parsed.error.errors });
+    }
+    const identifier = await storage.createCustomerIdentifier(parsed.data);
+    res.status(201).json(identifier);
+  } catch (error) {
+    console.error("Failed to create customer identifier:", error);
+    res.status(500).json({ error: "顧客識別子の作成に失敗しました" });
+  }
+});
+
+// Customer Identifiers - Delete
+router.delete("/customer-identifiers/:id", requireAuth, requireOrgAdmin, async (req, res) => {
+  try {
+    const deleted = await storage.deleteCustomerIdentifier(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ error: "顧客識別子が見つかりません" });
+    }
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to delete customer identifier:", error);
+    res.status(500).json({ error: "顧客識別子の削除に失敗しました" });
+  }
+});
+
+// Change History - Get for an entity
+router.get("/change-history/:entityType/:entityId", requireAuth, async (req, res) => {
+  try {
+    const history = await storage.getChangeHistory(req.params.entityType, req.params.entityId);
+    res.json(history);
+  } catch (error) {
+    console.error("Failed to get change history:", error);
+    res.status(500).json({ error: "変更履歴の取得に失敗しました" });
+  }
+});
+
+// Order Profit - Update profit fields
+router.patch("/orders/:id/profit", requireAuth, requireOrgAdmin, async (req, res) => {
+  try {
+    const profitSchema = z.object({
+      platformFee: z.string().nullable().optional(),
+      shippingCost: z.string().nullable().optional(),
+      costTotal: z.string().nullable().optional(),
+      profit: z.string().nullable().optional(),
+    });
+
+    const parsed = profitSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: "入力データが不正です", details: parsed.error.errors });
+    }
+
+    const cleanData: Record<string, string | null> = {};
+    for (const [key, value] of Object.entries(parsed.data)) {
+      cleanData[key] = value === "" ? null : (value ?? null);
+    }
+
+    const updated = await storage.updateOrderProfit(req.params.id, cleanData as any);
+    if (!updated) {
+      return res.status(404).json({ error: "注文が見つかりません" });
+    }
+    res.json(updated);
+  } catch (error) {
+    console.error("Failed to update order profit:", error);
+    res.status(500).json({ error: "利益情報の更新に失敗しました" });
+  }
+});
+
+export default router;
