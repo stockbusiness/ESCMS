@@ -64,6 +64,8 @@ import {
   type UsageCounter, type InsertUsageCounter,
   type BillingEvent, type InsertBillingEvent,
   type PlanType,
+  osProfitSummaries,
+  type OsProfitSummary, type InsertOsProfitSummary,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, sql, gte, lte, count, sum, avg, inArray, isNull, or, ilike } from "drizzle-orm";
@@ -374,6 +376,12 @@ export interface IStorage {
   createSupportPurchase(purchase: InsertSupportPurchase & { stripeCheckoutSessionId?: string }): Promise<SupportPurchase>;
   getSupportPurchaseByCheckoutSession(sessionId: string): Promise<SupportPurchase | undefined>;
   updateSupportPurchaseStatus(id: string, status: "pending" | "completed" | "failed" | "refunded", paymentIntentId?: string): Promise<SupportPurchase | undefined>;
+
+  // OS Profit Summaries
+  getOsProfitSummaries(organizationId: string, periodType?: string, dateFrom?: string, dateTo?: string, platform?: string | null): Promise<OsProfitSummary[]>;
+  upsertOsProfitSummary(data: InsertOsProfitSummary): Promise<OsProfitSummary>;
+  bulkUpsertOsProfitSummaries(data: InsertOsProfitSummary[]): Promise<number>;
+  finalizeOsProfitSummaries(organizationId: string, periodType: string, dateFrom: Date, dateTo: Date): Promise<number>;
 
   // Plan & Usage Management
   getUsageCounters(organizationId: string): Promise<UsageCounter | undefined>;
@@ -3134,6 +3142,86 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(billingEvents)
       .where(eq(billingEvents.organizationId, organizationId))
       .orderBy(desc(billingEvents.triggeredAt));
+  }
+
+  // OS Profit Summaries
+  async getOsProfitSummaries(organizationId: string, periodType?: string, dateFrom?: string, dateTo?: string, platform?: string | null): Promise<OsProfitSummary[]> {
+    const conditions: any[] = [eq(osProfitSummaries.organizationId, organizationId)];
+    if (periodType) conditions.push(eq(osProfitSummaries.periodType, periodType));
+    if (dateFrom) conditions.push(gte(osProfitSummaries.periodDate, new Date(dateFrom)));
+    if (dateTo) {
+      const endDate = new Date(dateTo);
+      endDate.setHours(23, 59, 59, 999);
+      conditions.push(lte(osProfitSummaries.periodDate, endDate));
+    }
+    if (platform !== undefined) {
+      if (platform === null) {
+        conditions.push(isNull(osProfitSummaries.platform));
+      } else {
+        conditions.push(eq(osProfitSummaries.platform, platform));
+      }
+    }
+    return db.select().from(osProfitSummaries).where(and(...conditions)).orderBy(desc(osProfitSummaries.periodDate));
+  }
+
+  async upsertOsProfitSummary(data: InsertOsProfitSummary): Promise<OsProfitSummary> {
+    const existing = await db.select().from(osProfitSummaries).where(
+      and(
+        eq(osProfitSummaries.organizationId, data.organizationId),
+        eq(osProfitSummaries.periodType, data.periodType || "daily"),
+        eq(osProfitSummaries.periodDate, data.periodDate),
+        data.platform ? eq(osProfitSummaries.platform, data.platform) : isNull(osProfitSummaries.platform),
+      )
+    );
+
+    if (existing.length > 0 && existing[0].isFinalized) {
+      return existing[0];
+    }
+
+    if (existing.length > 0) {
+      const [updated] = await db.update(osProfitSummaries)
+        .set({
+          totalRevenue: data.totalRevenue,
+          totalProfit: data.totalProfit,
+          totalCost: data.totalCost,
+          platformFees: data.platformFees,
+          shippingCost: data.shippingCost,
+          orderCount: data.orderCount,
+          profitMargin: data.profitMargin,
+          calculatedAt: new Date(),
+        })
+        .where(eq(osProfitSummaries.id, existing[0].id))
+        .returning();
+      return updated;
+    }
+
+    const [created] = await db.insert(osProfitSummaries).values(data).returning();
+    return created;
+  }
+
+  async bulkUpsertOsProfitSummaries(data: InsertOsProfitSummary[]): Promise<number> {
+    let count = 0;
+    for (const item of data) {
+      await this.upsertOsProfitSummary(item);
+      count++;
+    }
+    return count;
+  }
+
+  async finalizeOsProfitSummaries(organizationId: string, periodType: string, dateFrom: Date, dateTo: Date): Promise<number> {
+    const result = await db.update(osProfitSummaries)
+      .set({ isFinalized: true, calculatedAt: new Date() })
+      .where(
+        and(
+          eq(osProfitSummaries.organizationId, organizationId),
+          eq(osProfitSummaries.periodType, periodType),
+          gte(osProfitSummaries.periodDate, dateFrom),
+          lte(osProfitSummaries.periodDate, dateTo),
+          eq(osProfitSummaries.isFinalized, false),
+        )
+      )
+      .returning();
+    return result.length;
   }
 }
 

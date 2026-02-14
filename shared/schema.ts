@@ -1158,6 +1158,33 @@ export type InsertSupportMenu = z.infer<typeof insertSupportMenuSchema>;
 export type SupportPurchase = typeof supportPurchases.$inferSelect;
 export type InsertSupportPurchase = z.infer<typeof insertSupportPurchaseSchema>;
 
+// ===== OS基盤テーブル（Phase 1） =====
+
+export const periodTypes = ["daily", "monthly"] as const;
+export type PeriodType = typeof periodTypes[number];
+
+export const osProfitSummaries = pgTable("os_profit_summaries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  periodType: text("period_type").notNull().$type<PeriodType>().default("daily"),
+  periodDate: timestamp("period_date").notNull(),
+  platform: text("platform").$type<PlatformType | null>(),
+  totalRevenue: decimal("total_revenue", { precision: 14, scale: 2 }).notNull().default("0"),
+  totalProfit: decimal("total_profit", { precision: 14, scale: 2 }).notNull().default("0"),
+  totalCost: decimal("total_cost", { precision: 14, scale: 2 }).notNull().default("0"),
+  platformFees: decimal("platform_fees", { precision: 14, scale: 2 }).notNull().default("0"),
+  shippingCost: decimal("shipping_cost", { precision: 14, scale: 2 }).notNull().default("0"),
+  orderCount: integer("order_count").notNull().default(0),
+  profitMargin: decimal("profit_margin", { precision: 8, scale: 4 }).default("0"),
+  isFinalized: boolean("is_finalized").notNull().default(false),
+  calculatedAt: timestamp("calculated_at").notNull().defaultNow(),
+});
+
+export const insertOsProfitSummarySchema = createInsertSchema(osProfitSummaries).omit({ id: true, calculatedAt: true });
+
+export type OsProfitSummary = typeof osProfitSummaries.$inferSelect;
+export type InsertOsProfitSummary = z.infer<typeof insertOsProfitSummarySchema>;
+
 // Extended types for frontend
 export type OrderWithItems = Order & {
   items: OrderItem[];

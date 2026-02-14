@@ -36,6 +36,13 @@ Communication language: Japanese preferred.
 - **Database**: PostgreSQL
 - **ORM**: Drizzle ORM with `drizzle-zod` for schema definition and migrations.
 
+### OS Engine Separation (Phase 1 - Feb 2026)
+- **Profit Pre-Aggregation**: `os_profit_summaries` table stores daily/monthly aggregated profit data per organization and platform. Daily batch runs at JST 03:00, monthly finalization on 1st of month sets `is_finalized=true`.
+- **Route Splitting**: `server/routes/` directory contains domain-separated routers (os-routes.ts, admin-routes.ts, support-routes.ts) mounted via `registerSplitRoutes()` in index.ts. Main routes.ts retains store/order/customer/analytics/product routes.
+- **Middleware Extraction**: `server/middleware.ts` contains shared auth/org middleware (getUserOrgId, getUserOrgRole, getUserOrgPlan, requireOrgAdmin, requireAuth, requireSystemAdmin).
+- **UseCase Layer**: `server/usecases/` isolates OS service orchestration from route handlers. Contains run-decision-engine.ts, run-insight-engine.ts, calculate-dependency.ts, get-profit-analysis.ts. UseCases validate organization existence before delegating to services.
+- **Profit Analysis Differential Strategy**: `getProfitAnalysisUseCase` uses pre-aggregated data for historical days (excluding today) + live SUM query for today's orders. Falls back to full live calculation when no pre-aggregated data exists. Today's diff is included in both totals and per-platform breakdown.
+
 ### Key Features
 - **Inventory Management**: Product CRUD, stock tracking per store, low-stock alerts.
 - **Automation Rules**: No-code rule builder for order processing.

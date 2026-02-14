@@ -1,0 +1,254 @@
+import { Router } from "express";
+import { storage } from "../storage";
+import { isAuthenticated } from "../auth";
+import { requireOrgAdmin } from "../middleware";
+import { runDecisionEngineUseCase } from "../usecases/run-decision-engine";
+import { runInsightEngineUseCase, collectInventoryDataUseCase } from "../usecases/run-insight-engine";
+import { calculateDependencyUseCase } from "../usecases/calculate-dependency";
+
+const router = Router();
+
+router.get("/alerts", isAuthenticated, async (req, res) => {
+  try {
+    const user = req.user as any;
+    const memberships = await storage.getMembershipsByUser(user.id);
+    const orgId = memberships[0]?.organizationId;
+    if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+    const filters: any = {};
+    if (req.query.severity) filters.severity = req.query.severity as string;
+    if (req.query.status) filters.status = req.query.status as string;
+    if (req.query.type) filters.type = req.query.type as string;
+
+    const alertList = await storage.getAlerts(orgId, filters);
+    res.json(alertList);
+  } catch (error) {
+    res.status(500).json({ error: "アラートの取得に失敗しました" });
+  }
+});
+
+router.get("/alerts/stats", isAuthenticated, async (req, res) => {
+  try {
+    const user = req.user as any;
+    const memberships = await storage.getMembershipsByUser(user.id);
+    const orgId = memberships[0]?.organizationId;
+    if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+    const stats = await storage.getAlertStats(orgId);
+    res.json(stats);
+  } catch (error) {
+    res.status(500).json({ error: "アラート統計の取得に失敗しました" });
+  }
+});
+
+router.patch("/alerts/:id/status", isAuthenticated, async (req, res) => {
+  try {
+    const user = req.user as any;
+    const { status } = req.body;
+    if (!['active', 'acknowledged', 'resolved'].includes(status)) {
+      return res.status(400).json({ error: "無効なステータスです" });
+    }
+    const updated = await storage.updateAlertStatus(req.params.id, status, user.id);
+    if (!updated) return res.status(404).json({ error: "アラートが見つかりません" });
+    res.json(updated);
+  } catch (error) {
+    res.status(500).json({ error: "アラートステータスの更新に失敗しました" });
+  }
+});
+
+router.post("/alerts/run-detection", isAuthenticated, async (req, res) => {
+  try {
+    const user = req.user as any;
+    const memberships = await storage.getMembershipsByUser(user.id);
+    const orgId = memberships[0]?.organizationId;
+    if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+    const result = await runDecisionEngineUseCase(orgId);
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({ error: "判断エンジン実行に失敗しました" });
+  }
+});
+
+router.get("/dependency-analysis", isAuthenticated, async (req, res) => {
+  try {
+    const user = req.user as any;
+    const memberships = await storage.getMembershipsByUser(user.id);
+    const orgId = memberships[0]?.organizationId;
+    if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+    const latest = await storage.getLatestDependencyMetrics(orgId);
+    res.json(latest || null);
+  } catch (error) {
+    res.status(500).json({ error: "依存度分析の取得に失敗しました" });
+  }
+});
+
+router.get("/dependency-analysis/history", isAuthenticated, async (req, res) => {
+  try {
+    const user = req.user as any;
+    const memberships = await storage.getMembershipsByUser(user.id);
+    const orgId = memberships[0]?.organizationId;
+    if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+    const limit = Number(req.query.limit) || 30;
+    const history = await storage.getDependencyMetrics(orgId, limit);
+    res.json(history);
+  } catch (error) {
+    res.status(500).json({ error: "依存度分析履歴の取得に失敗しました" });
+  }
+});
+
+router.post("/dependency-analysis/calculate", isAuthenticated, async (req, res) => {
+  try {
+    const user = req.user as any;
+    const memberships = await storage.getMembershipsByUser(user.id);
+    const orgId = memberships[0]?.organizationId;
+    if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+    const periodDays = Number(req.query.periodDays) || 30;
+    const result = await calculateDependencyUseCase(orgId, periodDays);
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({ error: "依存度分析の計算に失敗しました" });
+  }
+});
+
+router.get("/insights", isAuthenticated, async (req, res) => {
+  try {
+    const user = req.user as any;
+    const memberships = await storage.getMembershipsByUser(user.id);
+    const orgId = memberships[0]?.organizationId;
+    if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+    const filters = {
+      severity: req.query.severity as string | undefined,
+      status: req.query.status as string | undefined,
+      ruleType: req.query.ruleType as string | undefined,
+      productId: req.query.productId as string | undefined,
+    };
+    const insights = await storage.getInsights(orgId, filters);
+    res.json(insights);
+  } catch (error) {
+    res.status(500).json({ error: "INSIGHTの取得に失敗しました" });
+  }
+});
+
+router.get("/insights/stats", isAuthenticated, async (req, res) => {
+  try {
+    const user = req.user as any;
+    const memberships = await storage.getMembershipsByUser(user.id);
+    const orgId = memberships[0]?.organizationId;
+    if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+    const stats = await storage.getInsightStats(orgId);
+    res.json(stats);
+  } catch (error) {
+    res.status(500).json({ error: "統計の取得に失敗しました" });
+  }
+});
+
+router.patch("/insights/:id/status", isAuthenticated, async (req, res) => {
+  try {
+    const user = req.user as any;
+    const memberships = await storage.getMembershipsByUser(user.id);
+    const orgId = memberships[0]?.organizationId;
+    if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+    const existing = await storage.getInsight(req.params.id);
+    if (!existing || existing.organizationId !== orgId) {
+      return res.status(404).json({ error: "INSIGHTが見つかりません" });
+    }
+
+    const { status } = req.body;
+    const updated = await storage.updateInsightStatus(req.params.id, status, user.id);
+    res.json(updated);
+  } catch (error) {
+    res.status(500).json({ error: "ステータスの更新に失敗しました" });
+  }
+});
+
+router.post("/insights/:id/suppress", isAuthenticated, async (req, res) => {
+  try {
+    const user = req.user as any;
+    const memberships = await storage.getMembershipsByUser(user.id);
+    const orgId = memberships[0]?.organizationId;
+    if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+    const existing = await storage.getInsight(req.params.id);
+    if (!existing || existing.organizationId !== orgId) {
+      return res.status(404).json({ error: "INSIGHTが見つかりません" });
+    }
+
+    const hours = Number(req.body.hours) || 24;
+    const until = new Date();
+    until.setHours(until.getHours() + hours);
+    const updated = await storage.suppressInsight(req.params.id, until);
+    res.json(updated);
+  } catch (error) {
+    res.status(500).json({ error: "抑制に失敗しました" });
+  }
+});
+
+router.post("/insights/run-detection", isAuthenticated, async (req, res) => {
+  try {
+    const user = req.user as any;
+    const memberships = await storage.getMembershipsByUser(user.id);
+    const orgId = memberships[0]?.organizationId;
+    if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+    const result = await runInsightEngineUseCase(orgId);
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({ error: "検出の実行に失敗しました" });
+  }
+});
+
+router.post("/insights/collect-data", isAuthenticated, async (req, res) => {
+  try {
+    const user = req.user as any;
+    const memberships = await storage.getMembershipsByUser(user.id);
+    const orgId = memberships[0]?.organizationId;
+    if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+    const result = await collectInventoryDataUseCase(orgId);
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({ error: "データ収集に失敗しました" });
+  }
+});
+
+router.get("/engine-config", isAuthenticated, async (req, res) => {
+  try {
+    const user = req.user as any;
+    const memberships = await storage.getMembershipsByUser(user.id);
+    const orgId = memberships[0]?.organizationId;
+    if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+    const { getEngineParams, getParamMeta } = await import("../services/engine-config");
+    const params = await getEngineParams(orgId);
+    const meta = getParamMeta();
+    const configs = await storage.getEngineConfig(orgId);
+    res.json({ params, meta, configs });
+  } catch (error) {
+    res.status(500).json({ error: "設定の取得に失敗しました" });
+  }
+});
+
+router.put("/engine-config/:key", isAuthenticated, requireOrgAdmin, async (req, res) => {
+  try {
+    const user = req.user as any;
+    const memberships = await storage.getMembershipsByUser(user.id);
+    const orgId = memberships[0]?.organizationId;
+    if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+    const { paramKey } = req.params as any;
+    const { value, description } = req.body;
+    const result = await storage.setEngineConfig(orgId, req.params.key, String(value), description);
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({ error: "設定の更新に失敗しました" });
+  }
+});
+
+export default router;
