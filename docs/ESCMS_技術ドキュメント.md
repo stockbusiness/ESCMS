@@ -73,30 +73,40 @@ ESCMS/
 │   │   ├── product-routes.ts
 │   │   ├── automation-routes.ts
 │   │   ├── platform-routes.ts
-│   │   ├── os-routes.ts
+│   │   ├── os-routes.ts       # → /api/os/v1/* にマウント
 │   │   ├── admin-routes.ts
 │   │   └── support-routes.ts
-│   ├── usecases/              # ビジネスロジック層
+│   ├── os/                    # OS Engine（分析・検知・集計）
+│   │   ├── engines/           # 分析・検知エンジン
+│   │   │   ├── decision-engine.ts     # 決定エンジンv1
+│   │   │   ├── insight-engine.ts      # INSIGHTエンジンv2.2
+│   │   │   ├── dependency-analysis.ts # 依存度分析
+│   │   │   ├── engine-config.ts       # エンジン設定管理
+│   │   │   └── inventory-history.ts   # 在庫スナップショット
+│   │   ├── usecases/          # OSビジネスロジック
+│   │   │   ├── run-decision-engine.ts
+│   │   │   ├── run-insight-engine.ts
+│   │   │   ├── calculate-dependency.ts
+│   │   │   └── get-profit-analysis.ts
+│   │   ├── jobs/              # バッチジョブ
+│   │   │   └── profit-aggregation.ts  # 日次/月次利益集計
+│   │   └── logger.ts          # 構造化ロガー
+│   ├── usecases/              # Front SaaS ビジネスロジック層
 │   │   ├── store-usecases.ts
 │   │   ├── order-usecases.ts
 │   │   ├── import-export-usecases.ts
-│   │   ├── get-profit-analysis.ts
-│   │   ├── run-decision-engine.ts
-│   │   ├── run-insight-engine.ts
-│   │   ├── calculate-dependency.ts
 │   │   └── helpers/           # 共有ヘルパー
 │   │       ├── credential-helpers.ts
 │   │       ├── ownership-guards.ts
 │   │       ├── connection-dispatch.ts
 │   │       └── error-handler.ts
-│   ├── services/              # 外部API・サービス層（29ファイル）
+│   ├── services/              # 外部API・サービス層
 │   │   ├── amazon-sp-api.ts
 │   │   ├── shopify-api.ts
 │   │   ├── rakuten-api.ts
 │   │   ├── sync-service.ts
-│   │   ├── decision-engine.ts
-│   │   ├── decision-engine-v2.ts
-│   │   └── ...
+│   │   ├── scheduler.ts       # 同期オーケストレーター
+│   │   └── ...（EC API連携 16ファイル）
 │   ├── middleware.ts          # 認証・組織ミドルウェア
 │   ├── storage.ts             # データアクセス層
 │   ├── api-v1.ts              # 公開API v1
@@ -119,8 +129,11 @@ ESCMS/
 | レイヤー | 責務 | ファイル例 |
 |---------|------|-----------|
 | ルート | リクエスト検証 + UseCase呼び出し + レスポンス | `server/routes/*.ts` |
-| UseCase | ビジネスロジック（所有権検証・暗号化・エラー分類） | `server/usecases/*.ts` |
-| サービス | 外部API連携・同期処理・エンジン実行 | `server/services/*.ts` |
+| Front SaaS UseCase | テナント向けビジネスロジック（所有権検証・暗号化・エラー分類） | `server/usecases/*.ts` |
+| OS Engine UseCase | 分析・検知のオーケストレーション | `server/os/usecases/*.ts` |
+| OS Engine | データ分析・異常検知・集計ロジック | `server/os/engines/*.ts` |
+| OS Jobs | バッチジョブ（日次/月次集計） | `server/os/jobs/*.ts` |
+| サービス | 外部API連携・同期処理 | `server/services/*.ts` |
 | ストレージ | DB操作（CRUD） | `server/storage.ts` |
 | ミドルウェア | 認証・組織ID取得・プラン確認・権限制御 | `server/middleware.ts` |
 
@@ -279,7 +292,7 @@ organizations ─┬── organization_members ── users
 | `/api` | product-routes | 商品、在庫、SKUマッピング |
 | `/api` | automation-routes | 自動化ルール、メールテンプレート |
 | `/api` | platform-routes | インポート/エクスポート、Stripe、プラン |
-| `/api` | os-routes | 決定エンジン、インサイト、依存度分析 |
+| `/api/os/v1` | os-routes | 決定エンジン、インサイト、依存度分析、エンジン設定 |
 | `/api/analytics` | analytics-routes | 分析エンドポイント |
 | `/api/admin` | admin-routes | システム管理 |
 | `/api/support` | support-routes | サポート機能 |
