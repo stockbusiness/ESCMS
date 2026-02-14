@@ -46,16 +46,16 @@ export default function DependencyAnalysis() {
   const { toast } = useToast();
 
   const { data: metric, isLoading } = useQuery<DependencyMetric | null>({
-    queryKey: ["/api/dependency-analysis"],
+    queryKey: ["/api/os/v1/dependency-analysis"],
   });
 
   const calculate = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/dependency-analysis/calculate");
+      const res = await apiRequest("POST", "/api/os/v1/dependency-analysis/calculate");
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/dependency-analysis"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/os/v1/dependency-analysis"] });
       toast({ title: "分析完了", description: "依存度分析が完了しました" });
     },
     onError: () => {

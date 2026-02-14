@@ -39,13 +39,13 @@ Communication language: Japanese preferred.
 ### OS Engine Separation (Phase 1 - Feb 2026)
 - **Profit Pre-Aggregation**: `os_profit_summaries` table stores daily/monthly aggregated profit data per organization and platform. Daily batch runs at JST 03:00, monthly finalization on 1st of month sets `is_finalized=true`.
 - **Middleware Extraction**: `server/middleware.ts` contains shared auth/org middleware (getUserOrgId, getUserOrgRole, getUserOrgPlan, requireOrgAdmin, requireAuth, requireSystemAdmin).
-- **UseCase Layer**: `server/usecases/` isolates business logic from route handlers. Contains run-decision-engine.ts, run-insight-engine.ts, calculate-dependency.ts, get-profit-analysis.ts, store-usecases.ts, order-usecases.ts, import-export-usecases.ts. Helpers in `server/usecases/helpers/`: credential-helpers.ts (encrypt/decrypt credentials), ownership-guards.ts (org ownership checks with typed errors), connection-dispatch.ts (16-platform connection test dispatch), error-handler.ts (UseCase error → HTTP response mapping). UseCases validate organization existence before delegating to services.
+- **UseCase Layer**: `server/usecases/` isolates business logic from route handlers. Contains store-usecases.ts, order-usecases.ts, import-export-usecases.ts. Helpers in `server/usecases/helpers/`: credential-helpers.ts (encrypt/decrypt credentials), ownership-guards.ts (org ownership checks with typed errors), connection-dispatch.ts (16-platform connection test dispatch), error-handler.ts (UseCase error → HTTP response mapping). UseCases validate organization existence before delegating to services.
 - **Profit Analysis Differential Strategy**: `getProfitAnalysisUseCase` uses pre-aggregated data for historical days (excluding today) + live SUM query for today's orders. Falls back to full live calculation when no pre-aggregated data exists. Today's diff is included in both totals and per-platform breakdown.
 
 ### Route Splitting (Phase 2 - Feb 2026)
 - **Complete Route Modularization**: All routes extracted from monolithic routes.ts (3071→42 lines) into 10 domain-specific route files under `server/routes/`.
 - **Route Files**: store-routes.ts (dashboard/stores/sync), order-routes.ts (orders/shipments/sync-logs), customer-routes.ts (customers/merge/backfill), analytics-routes.ts (all analytics endpoints), product-routes.ts (products/inventory/SKU-mappings/customer-identifiers/change-history/order-profit), automation-routes.ts (rules/email-templates), platform-routes.ts (stripe/import-export/user-org/plugins/API-keys/webhooks/inventory-history/plan), os-routes.ts (decision-engine/insight/dependency/profit-summaries), admin-routes.ts (organizations/system-admin), support-routes.ts (tickets).
-- **Mount Configuration**: `server/routes/index.ts` registers all routers via `registerSplitRoutes()`. Analytics router mounted at `/api/analytics`, admin at `/api/admin`, support at `/api/support`, all others at `/api`.
+- **Mount Configuration**: `server/routes/index.ts` registers all routers via `registerSplitRoutes()`. OS router mounted at `/api/os/v1`, Analytics at `/api/analytics`, admin at `/api/admin`, support at `/api/support`, all others at `/api`.
 - **routes.ts**: Now contains only auth setup, global API auth middleware (publicSubPaths), and `registerSplitRoutes()` call (~42 lines).
 
 ### Service Layer Refactoring (Phase 3 - Feb 2026)
@@ -55,14 +55,18 @@ Communication language: Japanese preferred.
 - **Import/Export UseCases**: `import-export-usecases.ts` - importCustomersUseCase, importOrdersUseCase, exportOrdersCsv, exportCustomersCsv, exportShipmentsCsv. platform-routes.ts reduced from 1339→1062 lines.
 - **Shared Helpers**: credential-helpers.ts (encrypt/decrypt credential maps), ownership-guards.ts (typed error classes + reusable store/order/customer ownership checks), connection-dispatch.ts (16-platform test dispatch table), error-handler.ts (UseCase error → HTTP response mapping).
 
-### OS Engine Folder Separation (Phase 4 - Feb 2026)
-- **Logical Separation**: OS Engine files physically separated into `server/os/` directory with `engines/` and `usecases/` subdirectories.
+### OS Engine Folder Separation (Phase 4 - Feb 2026) ✓ COMPLETED
+- **Logical Separation**: OS Engine files physically separated into `server/os/` directory with `engines/`, `usecases/`, and `jobs/` subdirectories.
 - **OS Engines** (`server/os/engines/`): decision-engine.ts, insight-engine.ts, dependency-analysis.ts, engine-config.ts, inventory-history.ts. These contain data analysis, anomaly detection, and computation logic.
 - **OS UseCases** (`server/os/usecases/`): run-decision-engine.ts, run-insight-engine.ts, calculate-dependency.ts, get-profit-analysis.ts. These orchestrate OS Engine calls with storage access.
+- **OS Jobs** (`server/os/jobs/`): profit-aggregation.ts (daily/monthly profit batch, extracted from scheduler.ts).
 - **Front SaaS UseCases** (`server/usecases/`): store-usecases.ts, order-usecases.ts, import-export-usecases.ts + helpers/. These handle tenant-facing business operations.
 - **Dependency Rule**: Front SaaS → OS Engine (allowed via route handlers importing from `../os/`), OS Engine → Front SaaS (forbidden). OS Engine depends only on storage and shared/schema.
-- **Boundary Documentation**: `docs/OS_責務境界定義.md` defines clear separation rules and migration candidates.
-- **Remaining Phase 4 Tasks**: OS API versioning (/os/v1/*), data responsibility table, observability standardization, sync/aggregation job strategy.
+- **OS API Versioning**: OS routes mounted at `/api/os/v1/*` (alerts, insights, dependency-analysis, engine-config). Frontend references updated accordingly.
+- **Data Responsibility Table**: All 40+ tables classified as OS Engine or Front SaaS ownership in `docs/OS_責務境界定義.md` section 6.
+- **Observability**: Structured logger (`server/os/logger.ts`) with `[os-engine][module]` and `[front-saas][module]` prefixes. Applied to OS UseCases and scheduler.
+- **Job Strategy**: Profit aggregation batch extracted to `server/os/jobs/profit-aggregation.ts`. scheduler.ts reduced to sync-only orchestrator. Future migration path documented (Phase 5: sync-service to OS, Phase 6: independent workers).
+- **Boundary Documentation**: `docs/OS_責務境界定義.md` defines clear separation rules, data ownership, job strategy, and migration candidates.
 
 ### Key Features
 - **Inventory Management**: Product CRUD, stock tracking per store, low-stock alerts.

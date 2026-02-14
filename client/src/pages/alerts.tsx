@@ -71,26 +71,26 @@ export default function Alerts() {
   if (type !== "all") queryParams.set("type", type);
 
   const { data: alerts, isLoading: isAlertsLoading } = useQuery<Alert[]>({
-    queryKey: ["/api/alerts", severity, status, type],
+    queryKey: ["/api/os/v1/alerts", severity, status, type],
     queryFn: async () => {
-      const res = await fetch(`/api/alerts?${queryParams}`, { credentials: "include" });
+      const res = await fetch(`/api/os/v1/alerts?${queryParams}`, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch alerts");
       return res.json();
     },
   });
 
   const { data: stats, isLoading: isStatsLoading } = useQuery<AlertStats>({
-    queryKey: ["/api/alerts/stats"],
+    queryKey: ["/api/os/v1/alerts/stats"],
   });
 
   const runDetection = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/alerts/run-detection");
+      const res = await apiRequest("POST", "/api/os/v1/alerts/run-detection");
       return res.json();
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/alerts"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/alerts/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/os/v1/alerts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/os/v1/alerts/stats"] });
       toast({ title: "検知完了", description: `新規: ${data.newAlerts}件, 解決: ${data.resolvedAlerts}件` });
     },
     onError: () => {
@@ -100,11 +100,11 @@ export default function Alerts() {
 
   const updateStatus = useMutation({
     mutationFn: async ({ id, newStatus }: { id: number; newStatus: string }) => {
-      await apiRequest("PATCH", `/api/alerts/${id}/status`, { status: newStatus });
+      await apiRequest("PATCH", `/api/os/v1/alerts/${id}/status`, { status: newStatus });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/alerts"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/alerts/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/os/v1/alerts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/os/v1/alerts/stats"] });
       toast({ title: "更新完了", description: "ステータスを更新しました" });
     },
     onError: () => {

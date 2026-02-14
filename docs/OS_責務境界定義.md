@@ -115,7 +115,119 @@ OS Engine のコードは storage（DBアクセス）と shared/schema（型定�
 
 ---
 
-## 6. 影響を受けるインポートパス
+## 6. データ責務テーブル（テーブル所属定義）
+
+各テーブルのOS Engine / Front SaaS所属を定義する。
+共有層（storage/schema）はどちらからも参照可。
+
+### 6.1 OS Engine 所属テーブル
+
+OS Engine が生成・更新・参照する分析・集計データ。
+
+| テーブル | 用途 | 書き込み元 |
+|---------|------|-----------|
+| `os_profit_summaries` | 日次/月次利益集計（事前計算） | scheduler バッチ |
+| `alerts` | 決定エンジンv1 アラート | decision-engine |
+| `insights` | INSIGHTエンジンv2.2 異常検知結果 | insight-engine |
+| `dependency_metrics` | 依存度分析（HHI、集中度） | dependency-analysis |
+| `daily_inventory_data` | 日次在庫データ（INSIGHTエンジン用） | insight-engine |
+| `mad_cache` | MADキャッシュ（異常検知高速化） | insight-engine |
+| `engine_config` | エンジンパラメータ設定 | ユーザー操作（os-routes経由） |
+| `inventory_snapshots` | 在庫日次スナップショット | inventory-history |
+| `inventory_stockouts` | 欠品検出レコード | inventory-history |
+| `daily_summaries` | 日次売上サマリ | scheduler バッチ |
+| `product_performance` | 商品パフォーマンス集計 | scheduler バッチ |
+
+### 6.2 Front SaaS 所属テーブル
+
+テナント管理・ワークフロー・ユーザー操作に関するデータ。
+
+| テーブル | 用途 | 書き込み元 |
+|---------|------|-----------|
+| `users` | ユーザーアカウント | auth |
+| `organizations` | テナント組織 | admin-routes |
+| `organization_members` | 組織メンバーシップ | admin-routes |
+| `stores` | EC店舗設定 | store-routes |
+| `connections` | 店舗接続情報（暗号化クレデンシャル） | store-routes |
+| `orders` | 注文データ | sync-service, import |
+| `order_items` | 注文明細 | sync-service, import |
+| `customers` | 顧客データ | sync-service, import |
+| `shipments` | 出荷データ | order-routes |
+| `sync_logs` | 同期ログ | sync-service, scheduler |
+| `products` | 商品マスタ | product-routes |
+| `inventory` | 在庫データ（店舗別現在庫数） | product-routes |
+| `plugins` | プラグインマスタ | platform-routes |
+| `organization_plugins` | 組織別プラグイン有効化 | platform-routes |
+| `automation_rules` | 自動化ルール | automation-routes |
+| `email_templates` | メールテンプレート | automation-routes |
+| `system_settings` | システム設定 | admin-routes |
+| `subscriptions` | サブスクリプション（課金） | platform-routes (Stripe) |
+| `sku_mappings` | SKUマッピング | product-routes |
+| `customer_identifiers` | 顧客識別子（クロスモール） | product-routes |
+| `change_history` | 変更履歴 | product-routes |
+| `inquiries` | 問い合わせ | platform-routes |
+| `usage_counters` | 利用カウンタ（CSV行数等） | platform-routes |
+| `billing_events` | 課金イベント | platform-routes |
+| `api_keys` | APIキー | platform-routes |
+| `api_key_usage` | APIキー使用ログ | middleware |
+| `webhook_subscriptions` | Webhook登録 | platform-routes |
+| `webhook_deliveries` | Webhook配信ログ | webhook-service |
+| `support_tickets` | サポートチケット | support-routes |
+| `ticket_replies` | チケット返信 | support-routes |
+| `ticket_credits` | チケットクレジット | support-routes |
+
+### 6.3 境界を跨ぐデータフロー
+
+| データ | 書き込み側 | 読み取り側 | 方向 |
+|--------|-----------|-----------|------|
+| `orders` | Front SaaS (sync/import) | OS Engine (利益計算、依存度分析) | Front→OS (読み取りのみ) |
+| `order_items` | Front SaaS (sync/import) | OS Engine (SKU分析) | Front→OS (読み取りのみ) |
+| `stores` | Front SaaS | OS Engine (プラットフォーム判定) | Front→OS (読み取りのみ) |
+| `products` / `inventory` | Front SaaS | OS Engine (在庫スナップショット) | Front→OS (読み取りのみ) |
+| `alerts` / `insights` | OS Engine | Front SaaS (UI表示、ステータス更新) | OS→Front (表示+ステータス更新) |
+| `engine_config` | Front SaaS (UI設定) | OS Engine (閾値参照) | Front→OS (読み取りのみ) |
+
+---
+
+## 7. Sync/Aggregation ジョブ戦略
+
+### 7.1 現在のジョブ構成
+
+| ジョブ | 所属 | ファイル | 実行間隔 |
+|--------|------|---------|---------|
+| 店舗同期（sync） | Front SaaS | `server/services/scheduler.ts` | 15分間隔 |
+| 日次利益集計（batch） | OS Engine | `server/os/jobs/profit-aggregation.ts` | JST 03:00 |
+| 月次確定 | OS Engine | `server/os/jobs/profit-aggregation.ts` | 毎月1日 JST 03:00 |
+
+### 7.2 責務分離
+
+- **scheduler.ts**（Front SaaS）: 同期オーケストレーション専用。sync-serviceを呼び出し、sync_logsに記録。
+- **profit-aggregation.ts**（OS Engine）: 日次/月次の利益集計バッチ。os_profit_summariesに書き込み。scheduler.tsから `scheduleDailyBatch()` として起動される。
+
+### 7.3 将来のOS移行方針
+
+```
+現状: scheduler.ts → profit-aggregation.ts（関数呼び出し）
+目標: [独立ジョブプロセス] → profit-aggregation.ts（独立実行可能）
+```
+
+移行ステップ:
+1. **Phase 4（現在）**: 集計ロジックを `server/os/jobs/` に分離完了。scheduler.tsはオーケストレーターとして薄く維持。
+2. **Phase 5（将来）**: sync-service を `server/os/sync/` に移動。同期ロジックもOS Engine側に集約。
+3. **Phase 6（将来）**: scheduler.ts を完全に解体。各ジョブを独立したワーカーとして起動。ジョブキュー基盤（BullMQ等）の導入を検討。
+
+### 7.4 Observability 標準
+
+| レイヤー | ログプレフィックス | 例 |
+|---------|-------------------|-----|
+| OS Engine | `[os-engine][module]` | `[os-engine][profit-aggregation] Running daily...` |
+| Front SaaS | `[front-saas][module]` | `[front-saas][scheduler-sync] Syncing store...` |
+
+ロガー実装: `server/os/logger.ts`（`osLogger()`, `saasLogger()`）
+
+---
+
+## 8. 影響を受けるインポートパス
 
 | ファイル | 変更内容 |
 |---------|---------|

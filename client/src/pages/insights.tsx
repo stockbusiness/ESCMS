@@ -79,9 +79,9 @@ export default function Insights() {
   if (status !== "all") queryParams.set("status", status);
   if (ruleType !== "all") queryParams.set("ruleType", ruleType);
 
-  const insightsUrl = `/api/insights?${queryParams.toString()}`;
+  const insightsUrl = `/api/os/v1/insights?${queryParams.toString()}`;
   const { data: insights, isLoading: isInsightsLoading } = useQuery<Insight[]>({
-    queryKey: ["/api/insights", severity, status, ruleType],
+    queryKey: ["/api/os/v1/insights", severity, status, ruleType],
     queryFn: async () => {
       const res = await apiRequest("GET", insightsUrl);
       return res.json();
@@ -89,17 +89,17 @@ export default function Insights() {
   });
 
   const { data: stats, isLoading: isStatsLoading } = useQuery<InsightStats>({
-    queryKey: ["/api/insights/stats"],
+    queryKey: ["/api/os/v1/insights/stats"],
   });
 
   const runDetection = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/insights/run-detection");
+      const res = await apiRequest("POST", "/api/os/v1/insights/run-detection");
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/insights"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/insights/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/os/v1/insights"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/os/v1/insights/stats"] });
       toast({ title: "検出完了", description: "INSIGHTエンジンの検出が完了しました" });
     },
     onError: () => {
@@ -109,7 +109,7 @@ export default function Insights() {
 
   const collectData = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/insights/collect-data");
+      const res = await apiRequest("POST", "/api/os/v1/insights/collect-data");
       return res.json();
     },
     onSuccess: () => {
@@ -122,11 +122,11 @@ export default function Insights() {
 
   const updateStatus = useMutation({
     mutationFn: async ({ id, newStatus }: { id: string; newStatus: string }) => {
-      await apiRequest("PATCH", `/api/insights/${id}/status`, { status: newStatus });
+      await apiRequest("PATCH", `/api/os/v1/insights/${id}/status`, { status: newStatus });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/insights"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/insights/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/os/v1/insights"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/os/v1/insights/stats"] });
       toast({ title: "更新完了", description: "ステータスを更新しました" });
     },
     onError: () => {
@@ -136,11 +136,11 @@ export default function Insights() {
 
   const suppressInsight = useMutation({
     mutationFn: async ({ id, hours }: { id: string; hours: number }) => {
-      await apiRequest("POST", `/api/insights/${id}/suppress`, { hours });
+      await apiRequest("POST", `/api/os/v1/insights/${id}/suppress`, { hours });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/insights"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/insights/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/os/v1/insights"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/os/v1/insights/stats"] });
       toast({ title: "抑制完了", description: "インサイトを抑制しました" });
     },
     onError: () => {

@@ -11,7 +11,7 @@ import analyticsRouter from "./analytics-routes";
 import automationRouter from "./automation-routes";
 
 export function registerSplitRoutes(app: Express) {
-  app.use("/api", osRouter);
+  app.use("/api/os/v1", osRouter);
   app.use("/api", productRouter);
   app.use("/api", platformRouter);
   app.use("/api", storeRouter);

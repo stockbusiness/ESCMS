@@ -32,15 +32,15 @@ export default function EngineConfig() {
   const { toast } = useToast();
 
   const { data, isLoading } = useQuery<EngineConfigData>({
-    queryKey: ["/api/engine-config"],
+    queryKey: ["/api/os/v1/engine-config"],
   });
 
   const updateParam = useMutation({
     mutationFn: async ({ key, value }: { key: string; value: string }) => {
-      await apiRequest("PUT", `/api/engine-config/${key}`, { value });
+      await apiRequest("PUT", `/api/os/v1/engine-config/${key}`, { value });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/engine-config"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/os/v1/engine-config"] });
       setEditingKey(null);
       setEditValue("");
       toast({ title: "保存完了", description: "パラメータを更新しました" });
@@ -52,10 +52,10 @@ export default function EngineConfig() {
 
   const resetParam = useMutation({
     mutationFn: async ({ key, defaultValue }: { key: string; defaultValue: number }) => {
-      await apiRequest("PUT", `/api/engine-config/${key}`, { value: String(defaultValue) });
+      await apiRequest("PUT", `/api/os/v1/engine-config/${key}`, { value: String(defaultValue) });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/engine-config"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/os/v1/engine-config"] });
       toast({ title: "リセット完了", description: "デフォルト値に戻しました" });
     },
     onError: (error: Error) => {
