@@ -1242,6 +1242,155 @@ export const insertOsOpportunityEventSchema = createInsertSchema(osOpportunityEv
 export type OsOpportunityEvent = typeof osOpportunityEvents.$inferSelect;
 export type InsertOsOpportunityEvent = z.infer<typeof insertOsOpportunityEventSchema>;
 
+// ===== EC判断OS テーブル =====
+
+// 機会損失算出結果
+export const osOpportunityLosses = pgTable("os_opportunity_losses", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  calculatedDate: timestamp("calculated_date").notNull(),
+  inventoryHoldingLoss: decimal("inventory_holding_loss", { precision: 14, scale: 2 }).notNull().default("0"),
+  unprofitableSkuLoss: decimal("unprofitable_sku_loss", { precision: 14, scale: 2 }).notNull().default("0"),
+  adWasteLoss: decimal("ad_waste_loss", { precision: 14, scale: 2 }).notNull().default("0"),
+  dependencyRiskLoss: decimal("dependency_risk_loss", { precision: 14, scale: 2 }).notNull().default("0"),
+  totalLoss: decimal("total_loss", { precision: 14, scale: 2 }).notNull().default("0"),
+  details: jsonb("details").$type<{
+    inventoryItems?: { productName: string; sku: string | null; holdingCost: number; daysHeld: number; stockValue: number }[];
+    unprofitableSkus?: { productName: string; sku: string | null; revenue: number; cost: number; adCost: number; loss: number }[];
+    adWasteItems?: { campaignName: string; platform: string; adCost: number; contributionProfit: number; waste: number }[];
+    dependencyRisk?: { platform: string; dependencyRatio: number; estimatedRiskLoss: number }[];
+  }>(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertOsOpportunityLossSchema = createInsertSchema(osOpportunityLosses).omit({ id: true, createdAt: true });
+export type OsOpportunityLoss = typeof osOpportunityLosses.$inferSelect;
+export type InsertOsOpportunityLoss = z.infer<typeof insertOsOpportunityLossSchema>;
+
+// キャッシュ健全度スコア
+export const osCashHealthScores = pgTable("os_cash_health_scores", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  calculatedDate: timestamp("calculated_date").notNull(),
+  overallScore: integer("overall_score").notNull().default(0),
+  inventoryTiedUpDays: decimal("inventory_tied_up_days", { precision: 8, scale: 2 }).notNull().default("0"),
+  inventoryTiedUpScore: integer("inventory_tied_up_score").notNull().default(0),
+  grossProfitCashEstimate: decimal("gross_profit_cash_estimate", { precision: 14, scale: 2 }).notNull().default("0"),
+  grossProfitScore: integer("gross_profit_score").notNull().default(0),
+  adPrepaymentImpact: decimal("ad_prepayment_impact", { precision: 14, scale: 2 }).notNull().default("0"),
+  adPrepaymentScore: integer("ad_prepayment_score").notNull().default(0),
+  details: jsonb("details").$type<{
+    inventoryValue?: number;
+    monthlyRevenue?: number;
+    monthlyProfit?: number;
+    monthlyAdCost?: number;
+    cashFlowEstimate?: number;
+  }>(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertOsCashHealthScoreSchema = createInsertSchema(osCashHealthScores).omit({ id: true, createdAt: true });
+export type OsCashHealthScore = typeof osCashHealthScores.$inferSelect;
+export type InsertOsCashHealthScore = z.infer<typeof insertOsCashHealthScoreSchema>;
+
+// 判断アクション（実行管理）
+export const osDecisionActionStatuses = ["pending", "executed", "measured", "cancelled"] as const;
+export type OsDecisionActionStatus = typeof osDecisionActionStatuses[number];
+
+export const osDecisionActionTypes = ["sku_stop", "customer_unprofitable", "ad_stop", "mall_dependency"] as const;
+export type OsDecisionActionType = typeof osDecisionActionTypes[number];
+
+export const osDecisionRecommendationLevels = ["strong", "moderate", "watch"] as const;
+export type OsDecisionRecommendationLevel = typeof osDecisionRecommendationLevels[number];
+
+export const osDecisionActions = pgTable("os_decision_actions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  actionType: text("action_type").notNull().$type<OsDecisionActionType>(),
+  targetName: text("target_name").notNull(),
+  targetId: varchar("target_id"),
+  recommendation: text("recommendation").notNull().$type<OsDecisionRecommendationLevel>(),
+  confidenceScore: integer("confidence_score").notNull().default(0),
+  estimatedImprovement: decimal("estimated_improvement", { precision: 14, scale: 2 }).notNull().default("0"),
+  status: text("status").notNull().$type<OsDecisionActionStatus>().default("pending"),
+  executedAt: timestamp("executed_at"),
+  executedBy: varchar("executed_by"),
+  measurementDueAt: timestamp("measurement_due_at"),
+  beforeMetrics: jsonb("before_metrics").$type<{
+    revenue?: number;
+    profit?: number;
+    cost?: number;
+    adCost?: number;
+    margin?: number;
+  }>(),
+  afterMetrics: jsonb("after_metrics").$type<{
+    revenue?: number;
+    profit?: number;
+    cost?: number;
+    adCost?: number;
+    margin?: number;
+  }>(),
+  accuracyScore: integer("accuracy_score"),
+  details: jsonb("details").$type<{
+    reason?: string;
+    currentMetrics?: Record<string, number>;
+    improvementBreakdown?: Record<string, number>;
+  }>(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertOsDecisionActionSchema = createInsertSchema(osDecisionActions).omit({ id: true, createdAt: true, updatedAt: true, executedAt: true, measurementDueAt: true, afterMetrics: true, accuracyScore: true });
+export type OsDecisionAction = typeof osDecisionActions.$inferSelect;
+export type InsertOsDecisionAction = z.infer<typeof insertOsDecisionActionSchema>;
+
+// 悪化トレンド検知結果
+export const osTrendDetections = pgTable("os_trend_detections", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  metricType: text("metric_type").notNull(),
+  currentValue: decimal("current_value", { precision: 14, scale: 4 }).notNull(),
+  previousValue: decimal("previous_value", { precision: 14, scale: 4 }).notNull(),
+  changeRate: decimal("change_rate", { precision: 8, scale: 4 }).notNull(),
+  trendDirection: text("trend_direction").notNull().$type<"improving" | "stable" | "declining" | "critical">(),
+  periodDays: integer("period_days").notNull().default(30),
+  details: jsonb("details").$type<{
+    dataPoints?: { date: string; value: number }[];
+    regressionSlope?: number;
+    description?: string;
+  }>(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertOsTrendDetectionSchema = createInsertSchema(osTrendDetections).omit({ id: true, createdAt: true });
+export type OsTrendDetection = typeof osTrendDetections.$inferSelect;
+export type InsertOsTrendDetection = z.infer<typeof insertOsTrendDetectionSchema>;
+
+// 優先順位ランキング
+export const osPriorityRankings = pgTable("os_priority_rankings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  calculatedDate: timestamp("calculated_date").notNull(),
+  rankings: jsonb("rankings").notNull().$type<{
+    rank: number;
+    title: string;
+    type: string;
+    impactScore: number;
+    urgencyScore: number;
+    cashImpactFactor: number;
+    priorityScore: number;
+    estimatedImprovement: number;
+    description: string;
+    actionType?: string;
+    targetId?: string;
+  }[]>(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertOsPriorityRankingSchema = createInsertSchema(osPriorityRankings).omit({ id: true, createdAt: true });
+export type OsPriorityRanking = typeof osPriorityRankings.$inferSelect;
+export type InsertOsPriorityRanking = z.infer<typeof insertOsPriorityRankingSchema>;
+
 // 広告費テーブル（Standard+プラン機能）
 export const adCosts = pgTable("ad_costs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

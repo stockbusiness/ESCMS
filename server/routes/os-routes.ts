@@ -4,6 +4,14 @@ import { isAuthenticated } from "../auth";
 import { requireOrgAdmin, getUserOrgId, getUserOrgPlan } from "../middleware";
 import { enqueueAndExecute, getJobStatus, getLatestJobRun, getJobHistory } from "../os/jobs/job-runner";
 import { getInventoryOptimizationUseCase } from "../os/usecases/inventory-optimization";
+import {
+  runFullDecisionOsUseCase,
+  getLatestDecisionOsResultsUseCase,
+  executeDecisionActionUseCase,
+  measureDecisionActionUseCase,
+  getDecisionActionsHistoryUseCase,
+  cancelDecisionActionUseCase,
+} from "../os/usecases/run-decision-os";
 
 const router = Router();
 
@@ -312,6 +320,121 @@ router.get("/inventory-optimization", isAuthenticated, async (req, res) => {
   } catch (error) {
     console.error("Failed to get inventory optimization:", error);
     res.status(500).json({ error: "在庫最適化データの取得に失敗しました" });
+  }
+});
+
+// ===== EC判断OS エンドポイント =====
+
+router.post("/decision-os/run", isAuthenticated, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(401).json({ error: "組織が見つかりません" });
+    const orgPlan = await getUserOrgPlan(req);
+    if (!orgPlan?.limits.inventoryOptimization) {
+      return res.status(403).json({ error: "判断OSはProプランで利用できます", requirePlan: "pro" });
+    }
+    const result = await runFullDecisionOsUseCase(orgId);
+    res.json(result);
+  } catch (error) {
+    console.error("Failed to run decision OS:", error);
+    res.status(500).json({ error: "判断OS実行に失敗しました" });
+  }
+});
+
+router.get("/decision-os/latest", isAuthenticated, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(401).json({ error: "組織が見つかりません" });
+    const orgPlan = await getUserOrgPlan(req);
+    if (!orgPlan?.limits.inventoryOptimization) {
+      return res.status(403).json({ error: "判断OSはProプランで利用できます", requirePlan: "pro" });
+    }
+    const result = await getLatestDecisionOsResultsUseCase(orgId);
+    res.json(result);
+  } catch (error) {
+    console.error("Failed to get decision OS results:", error);
+    res.status(500).json({ error: "判断OS結果の取得に失敗しました" });
+  }
+});
+
+router.post("/decision-os/actions/:id/execute", isAuthenticated, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(401).json({ error: "組織が見つかりません" });
+    const orgPlan = await getUserOrgPlan(req);
+    if (!orgPlan?.limits.inventoryOptimization) {
+      return res.status(403).json({ error: "判断OSはProプランで利用できます", requirePlan: "pro" });
+    }
+    const user = req.user as any;
+    const result = await executeDecisionActionUseCase(req.params.id, user.id, orgId);
+    res.json(result);
+  } catch (error: any) {
+    if (error.message === "ACTION_NOT_FOUND") {
+      return res.status(404).json({ error: "アクションが見つかりません" });
+    }
+    console.error("Failed to execute action:", error);
+    res.status(500).json({ error: "アクション実行に失敗しました" });
+  }
+});
+
+router.post("/decision-os/actions/:id/measure", isAuthenticated, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(401).json({ error: "組織が見つかりません" });
+    const orgPlan = await getUserOrgPlan(req);
+    if (!orgPlan?.limits.inventoryOptimization) {
+      return res.status(403).json({ error: "判断OSはProプランで利用できます", requirePlan: "pro" });
+    }
+    const result = await measureDecisionActionUseCase(req.params.id, orgId);
+    res.json(result);
+  } catch (error: any) {
+    if (error.message === "ACTION_NOT_FOUND") {
+      return res.status(404).json({ error: "アクションが見つかりません" });
+    }
+    if (error.message === "ACTION_NOT_EXECUTED") {
+      return res.status(400).json({ error: "未実行のアクションは測定できません" });
+    }
+    console.error("Failed to measure action:", error);
+    res.status(500).json({ error: "アクション測定に失敗しました" });
+  }
+});
+
+router.post("/decision-os/actions/:id/cancel", isAuthenticated, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(401).json({ error: "組織が見つかりません" });
+    const orgPlan = await getUserOrgPlan(req);
+    if (!orgPlan?.limits.inventoryOptimization) {
+      return res.status(403).json({ error: "判断OSはProプランで利用できます", requirePlan: "pro" });
+    }
+    const result = await cancelDecisionActionUseCase(req.params.id, orgId);
+    res.json(result);
+  } catch (error: any) {
+    if (error.message === "ACTION_NOT_FOUND") {
+      return res.status(404).json({ error: "アクションが見つかりません" });
+    }
+    if (error.message === "ONLY_PENDING_CAN_CANCEL") {
+      return res.status(400).json({ error: "保留中のアクションのみキャンセルできます" });
+    }
+    console.error("Failed to cancel action:", error);
+    res.status(500).json({ error: "アクションキャンセルに失敗しました" });
+  }
+});
+
+router.get("/decision-os/actions/history", isAuthenticated, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(401).json({ error: "組織が見つかりません" });
+    const orgPlan = await getUserOrgPlan(req);
+    if (!orgPlan?.limits.inventoryOptimization) {
+      return res.status(403).json({ error: "判断OSはProプランで利用できます", requirePlan: "pro" });
+    }
+    const limit = Number(req.query.limit) || 20;
+    const result = await getDecisionActionsHistoryUseCase(orgId, limit);
+    res.json(result);
+  } catch (error) {
+    console.error("Failed to get action history:", error);
+    res.status(500).json({ error: "アクション履歴の取得に失敗しました" });
   }
 });
 

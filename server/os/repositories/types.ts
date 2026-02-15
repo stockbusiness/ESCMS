@@ -100,4 +100,8 @@ export interface IOsAnalyticsQueryRepository {
   getPlatformOrderAggregation(storeIds: string[], dateFrom: Date, dateTo: Date): Promise<any[]>;
   getOrderSummary(storeIds: string[], dateFrom?: string, dateTo?: string): Promise<any>;
   getOrderPlatformBreakdown(storeIds: string[], dateFrom?: string, dateTo?: string): Promise<any[]>;
+  getAdCostsByCampaign(organizationId: string, dateFrom: Date): Promise<{ campaignName: string; platform: string; totalCost: number }[]>;
+  getTotalAdCost(organizationId: string, dateFrom: Date): Promise<number>;
+  getRevenueAndProfitByStores(storeIds: string[], dateFrom: Date): Promise<{ monthlyRevenue: number; monthlyProfit: number }>;
+  getUnprofitableCustomers(storeIds: string[], periodStart: Date, periodEnd: Date, limit: number): Promise<{ customerName: string; customerId: string | null; orderCount: number; totalRevenue: number; totalProfit: number }[]>;
 }

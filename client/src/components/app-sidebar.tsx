@@ -30,6 +30,7 @@ import {
   UserCog,
   PackageSearch,
   Sparkles,
+  ShieldAlert,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -69,6 +70,7 @@ const mainMenuItems: { title: string; url: string; icon: any; pluginId: string |
   { title: "Webhook管理", url: "/webhooks", icon: Webhook, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "INSIGHT", url: "/insights", icon: Brain, pluginId: null, adminOnly: false, staffPageKey: "insights" },
   { title: "AI分析・予測", url: "/ai-analysis", icon: Sparkles, pluginId: null, adminOnly: false, staffPageKey: "analytics" },
+  { title: "経営判断OS", url: "/decision-os", icon: ShieldAlert, pluginId: null, adminOnly: false, staffPageKey: "analytics" },
   { title: "サポート", url: "/support", icon: HeadphonesIcon, pluginId: null, adminOnly: false, staffPageKey: "support" },
 ];
 

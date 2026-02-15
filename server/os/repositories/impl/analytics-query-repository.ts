@@ -227,4 +227,75 @@ export class OsAnalyticsQueryRepository implements IOsAnalyticsQueryRepository {
       .where(and(...conditions))
       .groupBy(orders.platform);
   }
+
+  async getAdCostsByCampaign(organizationId: string, dateFrom: Date): Promise<{ campaignName: string; platform: string; totalCost: number }[]> {
+    const result = await db.execute(sql`
+      SELECT "campaignName", platform, COALESCE(SUM(CAST("costAmount" AS numeric)), 0) as total_cost
+      FROM ad_costs
+      WHERE "organizationId" = ${organizationId}
+      AND "periodStart" >= ${dateFrom}
+      GROUP BY "campaignName", platform
+    `);
+    return (result.rows as any[]).map(r => ({
+      campaignName: r.campaignName || '',
+      platform: r.platform || '',
+      totalCost: parseFloat(r.total_cost || '0'),
+    }));
+  }
+
+  async getTotalAdCost(organizationId: string, dateFrom: Date): Promise<number> {
+    const result = await db.execute(sql`
+      SELECT COALESCE(SUM(CAST("costAmount" AS numeric)), 0) as total
+      FROM ad_costs
+      WHERE "organizationId" = ${organizationId}
+      AND "periodStart" >= ${dateFrom}
+    `);
+    return parseFloat((result.rows[0] as any)?.total || '0');
+  }
+
+  async getRevenueAndProfitByStores(storeIds: string[], dateFrom: Date): Promise<{ monthlyRevenue: number; monthlyProfit: number }> {
+    if (storeIds.length === 0) {
+      return { monthlyRevenue: 0, monthlyProfit: 0 };
+    }
+    const result = await db.execute(sql`
+      SELECT
+        COALESCE(SUM(CAST("totalAmount" AS numeric)), 0) as revenue,
+        COALESCE(SUM(CAST(COALESCE(profit, '0') AS numeric)), 0) as profit
+      FROM orders
+      WHERE "storeId" = ANY(${storeIds})
+      AND "orderDate" >= ${dateFrom}
+    `);
+    const row = result.rows[0] as any;
+    return {
+      monthlyRevenue: parseFloat(row?.revenue || '0'),
+      monthlyProfit: parseFloat(row?.profit || '0'),
+    };
+  }
+
+  async getUnprofitableCustomers(storeIds: string[], periodStart: Date, periodEnd: Date, limit: number): Promise<{ customerName: string; customerId: string | null; orderCount: number; totalRevenue: number; totalProfit: number }[]> {
+    if (storeIds.length === 0) return [];
+    const result = await db.execute(sql`
+      SELECT
+        "customerName",
+        "customerId",
+        COUNT(*)::integer as order_count,
+        COALESCE(SUM(CAST("totalAmount" AS numeric)), 0) as total_revenue,
+        COALESCE(SUM(CAST(COALESCE(profit, '0') AS numeric)), 0) as total_profit
+      FROM orders
+      WHERE "storeId" = ANY(${storeIds})
+      AND "orderDate" >= ${periodStart}
+      AND "orderDate" <= ${periodEnd}
+      GROUP BY "customerName", "customerId"
+      HAVING COALESCE(SUM(CAST(COALESCE(profit, '0') AS numeric)), 0) < 0
+      ORDER BY total_profit ASC
+      LIMIT ${limit}
+    `);
+    return (result.rows as any[]).map(r => ({
+      customerName: r.customerName || '',
+      customerId: r.customerId || null,
+      orderCount: parseInt(r.order_count),
+      totalRevenue: parseFloat(r.total_revenue || '0'),
+      totalProfit: parseFloat(r.total_profit || '0'),
+    }));
+  }
 }

@@ -55,6 +55,7 @@ import AdCosts from "@/pages/ad-costs";
 import InventoryOptimization from "@/pages/inventory-optimization";
 import Reports from "@/pages/reports";
 import AiAnalysis from "@/pages/ai-analysis";
+import DecisionOs from "@/pages/decision-os";
 import NotFound from "@/pages/not-found";
 
 function AccessDenied() {
@@ -127,6 +128,7 @@ function Router() {
       <Route path="/engine-config">{() => <AdminOnlyGuard><EngineConfig /></AdminOnlyGuard>}</Route>
       <Route path="/inventory-optimization">{() => <AdminOnlyGuard><InventoryOptimization /></AdminOnlyGuard>}</Route>
       <Route path="/ai-analysis">{() => <StaffGuard pageKey="analytics"><AiAnalysis /></StaffGuard>}</Route>
+      <Route path="/decision-os">{() => <StaffGuard pageKey="analytics"><DecisionOs /></StaffGuard>}</Route>
       <Route path="/members">{() => <AdminOnlyGuard><Members /></AdminOnlyGuard>}</Route>
       <Route path="/plan" component={Plan} />
       <Route path="/support">{() => <StaffGuard pageKey="support"><Support /></StaffGuard>}</Route>

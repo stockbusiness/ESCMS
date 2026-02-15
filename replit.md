@@ -88,6 +88,7 @@ Communication language: Japanese preferred.
 - **Ad Cost Management (Standard+)**: CRUD for advertising costs with period filtering and platform breakdown. Schema, API, and UI for managing ad spend data.
 - **Inventory Optimization (Pro)**: ABC analysis engine, reorder point calculations, summary dashboard with analysis and reorder recommendation tabs.
 - **Monthly Auto Reports (Pro)**: Automated monthly report generation job, scheduler integration (runs 1st of month), report list/detail UI.
+- **EC判断OS (Pro)**: 経営判断OS with 6 core engines: opportunity loss calculation (inventory holding, unprofitable SKU, ad waste, dependency risk), cash health score (0-100), pullback decision engine (TOP5 stop recommendations with confidence/improvement), deterioration trend detection (profit margin, inventory turnover, dependency HHI), priority ranking algorithm (impact × urgency × cash impact TOP10), decision execution management (execute → 30-day measure → accuracy score). Engines at `server/os/engines/opportunity-loss.ts`, `cash-health.ts`, `pullback-decision.ts`, `trend-detection.ts`, `priority-ranking.ts`. UseCase at `server/os/usecases/run-decision-os.ts`. API at `os-routes.ts` under `/api/os/v1/decision-os/*`. Frontend at `client/src/pages/decision-os.tsx`.
 
 ## External Dependencies
 
