@@ -455,6 +455,36 @@ router.get("/admin/settings/stripe", requireAuth, requireSystemAdmin, async (req
   }
 });
 
+router.put("/admin/settings/openai", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const { apiKey } = req.body;
+
+    if (apiKey !== undefined) {
+      const { encryptToken } = await import("../encryption");
+      const encrypted = apiKey ? encryptToken(apiKey) : null;
+      await storage.setSystemSetting("openai_api_key", encrypted, true);
+    }
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to update OpenAI settings:", error);
+    res.status(500).json({ error: "OpenAI設定の更新に失敗しました" });
+  }
+});
+
+router.get("/admin/settings/openai", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const apiKeySetting = await storage.getSystemSetting("openai_api_key");
+    res.json({
+      hasApiKey: !!apiKeySetting?.value,
+      apiKeyPreview: apiKeySetting?.value ? "sk-...(" + "設定済み" + ")" : null,
+    });
+  } catch (error) {
+    console.error("Failed to get OpenAI settings:", error);
+    res.status(500).json({ error: "OpenAI設定の取得に失敗しました" });
+  }
+});
+
 router.get("/organizations/:orgId/plugins", requireAuth, requireOrgMembership, async (req, res) => {
   try {
     const orgPlugins = await storage.getOrganizationPlugins(req.params.orgId);

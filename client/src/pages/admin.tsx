@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check, MessageSquare } from "lucide-react";
+import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check, MessageSquare, Brain } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { format } from "date-fns";
@@ -63,6 +63,7 @@ function AdminPage() {
   const [stripePublishableKey, setStripePublishableKey] = useState("");
   const [stripeSecretKey, setStripeSecretKey] = useState("");
   const [stripeWebhookSecret, setStripeWebhookSecret] = useState("");
+  const [openaiApiKey, setOpenaiApiKey] = useState("");
 
   const { data: isAdminData, isLoading: adminCheckLoading } = useQuery<{ isSystemAdmin: boolean }>({
     queryKey: ["/api/user/is-admin"],
@@ -110,6 +111,11 @@ function AdminPage() {
 
   const { data: stripeSettings } = useQuery<{ hasPublishableKey: boolean; hasSecretKey: boolean; hasWebhookSecret: boolean; publishableKeyPreview: string | null }>({
     queryKey: ["/api/admin/settings/stripe"],
+    enabled: isSystemAdmin,
+  });
+
+  const { data: openaiSettings } = useQuery<{ hasApiKey: boolean; apiKeyPreview: string | null }>({
+    queryKey: ["/api/admin/settings/openai"],
     enabled: isSystemAdmin,
   });
 
@@ -302,6 +308,20 @@ function AdminPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/settings/stripe"] });
       toast({ title: "Stripe設定を保存しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "設定の保存に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const saveOpenaiSettingsMutation = useMutation({
+    mutationFn: async (data: { apiKey: string }) => {
+      const res = await apiRequest("PUT", "/api/admin/settings/openai", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/settings/openai"] });
+      toast({ title: "OpenAI設定を保存しました" });
     },
     onError: () => {
       toast({ title: "エラー", description: "設定の保存に失敗しました", variant: "destructive" });
@@ -1073,6 +1093,55 @@ function AdminPage() {
                 >
                   <Save className="w-4 h-4 mr-2" />
                   {saveStripeSettingsMutation.isPending ? "保存中..." : "設定を保存"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Brain className="w-5 h-5" />
+                OpenAI API設定
+              </CardTitle>
+              <CardDescription>
+                AI分析・予測機能にOpenAI APIを利用します。OpenAIのダッシュボードからAPIキーを取得して設定してください。Proプランの組織がAI機能を利用できます。
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex flex-wrap gap-3 mb-4">
+                <Badge variant={openaiSettings?.hasApiKey ? "default" : "secondary"} data-testid="badge-openai-status">
+                  {openaiSettings?.hasApiKey ? <Check className="w-3 h-3 mr-1" /> : null}
+                  APIキー: {openaiSettings?.hasApiKey ? "設定済み" : "未設定"}
+                </Badge>
+              </div>
+
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="openai-key">OpenAI API Key</Label>
+                  <Input
+                    id="openai-key"
+                    type="password"
+                    placeholder={openaiSettings?.hasApiKey ? "設定済み（変更する場合のみ入力）" : "sk- で始まるAPIキー"}
+                    value={openaiApiKey}
+                    onChange={(e) => setOpenaiApiKey(e.target.value)}
+                    data-testid="input-openai-api-key"
+                  />
+                </div>
+                <Button
+                  onClick={() => {
+                    if (!openaiApiKey) {
+                      toast({ title: "変更がありません", variant: "destructive" });
+                      return;
+                    }
+                    saveOpenaiSettingsMutation.mutate({ apiKey: openaiApiKey });
+                    setOpenaiApiKey("");
+                  }}
+                  disabled={saveOpenaiSettingsMutation.isPending || !openaiApiKey}
+                  data-testid="button-save-openai-settings"
+                >
+                  <Save className="w-4 h-4 mr-2" />
+                  {saveOpenaiSettingsMutation.isPending ? "保存中..." : "設定を保存"}
                 </Button>
               </div>
             </CardContent>

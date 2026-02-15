@@ -84,6 +84,10 @@ Communication language: Japanese preferred.
 - **Inventory History Layer**: Daily snapshots for turnover/sell-through rate calculation and stockout detection.
 - **Dependency Analysis**: Calculates mall dependency ratios, SKU concentration, customer dependency, and profit concentration using HHI.
 - **Webhook Infrastructure**: HMAC-signed event delivery with retry logic and delivery logging.
+- **AI Analysis (Pro)**: OpenAI GPT-4o powered analysis with 5 types (general, sales_trend, profit_optimization, platform_strategy, product_recommendation). API key managed by system admin via encrypted systemSettings. Engine at `server/os/engines/ai-analysis.ts`, endpoints at `analytics-routes.ts`, page at `client/src/pages/ai-analysis.tsx`.
+- **Ad Cost Management (Standard+)**: CRUD for advertising costs with period filtering and platform breakdown. Schema, API, and UI for managing ad spend data.
+- **Inventory Optimization (Pro)**: ABC analysis engine, reorder point calculations, summary dashboard with analysis and reorder recommendation tabs.
+- **Monthly Auto Reports (Pro)**: Automated monthly report generation job, scheduler integration (runs 1st of month), report list/detail UI.
 
 ## External Dependencies
 

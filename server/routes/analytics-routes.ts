@@ -350,4 +350,50 @@ router.post("/reports/generate", requireAuth, async (req, res) => {
   }
 });
 
+router.post("/ai-analysis", requireAuth, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(401).json({ error: "組織が見つかりません" });
+    const planData = await getUserOrgPlan(req);
+    if (!planData || planData.planType !== "pro") {
+      return res.status(403).json({ error: "AI分析機能はProプラン限定です" });
+    }
+
+    const { analysisType, dateFrom, dateTo, customPrompt } = req.body;
+    const validTypes = ["sales_trend", "profit_optimization", "platform_strategy", "product_recommendation", "general"];
+    if (!analysisType || !validTypes.includes(analysisType)) {
+      return res.status(400).json({ error: "有効な分析タイプを指定してください" });
+    }
+
+    const { runAiAnalysis } = await import("../os/engines/ai-analysis");
+    const { getOsRepositories } = await import("../os/repositories");
+    const repos = getOsRepositories();
+
+    const result = await runAiAnalysis(
+      { organizationId: orgId, analysisType, dateFrom, dateTo, customPrompt },
+      repos.analyticsQuery,
+    );
+    res.json(result);
+  } catch (error: any) {
+    console.error("Failed to run AI analysis:", error);
+    res.status(500).json({ error: error.message || "AI分析の実行に失敗しました" });
+  }
+});
+
+router.get("/ai-analysis/status", requireAuth, async (req, res) => {
+  try {
+    const planData = await getUserOrgPlan(req);
+    const setting = await storage.getSystemSetting("openai_api_key");
+    const isPro = planData?.planType === "pro";
+    res.json({
+      available: isPro && !!setting?.value,
+      isPro,
+      hasApiKey: !!setting?.value,
+    });
+  } catch (error) {
+    console.error("Failed to check AI analysis status:", error);
+    res.status(500).json({ error: "AI分析ステータスの取得に失敗しました" });
+  }
+});
+
 export default router;
