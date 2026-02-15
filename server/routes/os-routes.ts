@@ -11,6 +11,9 @@ import {
   measureDecisionActionUseCase,
   getDecisionActionsHistoryUseCase,
   cancelDecisionActionUseCase,
+  getDecisionExplanationsUseCase,
+  simulateDecisionActionUseCase,
+  getGrowthAlertPreviewUseCase,
 } from "../os/usecases/run-decision-os";
 
 const router = Router();
@@ -435,6 +438,54 @@ router.get("/decision-os/actions/history", isAuthenticated, async (req, res) => 
   } catch (error) {
     console.error("Failed to get action history:", error);
     res.status(500).json({ error: "アクション履歴の取得に失敗しました" });
+  }
+});
+
+router.get("/decision-os/explanations", isAuthenticated, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(401).json({ error: "組織が見つかりません" });
+    const orgPlan = await getUserOrgPlan(req);
+    if (!orgPlan?.limits.inventoryOptimization) {
+      return res.status(403).json({ error: "判断OSはProプランで利用できます", requirePlan: "pro" });
+    }
+    const result = await getDecisionExplanationsUseCase(orgId);
+    res.json(result);
+  } catch (error) {
+    console.error("Failed to get decision explanations:", error);
+    res.status(500).json({ error: "判断理由の取得に失敗しました" });
+  }
+});
+
+router.post("/decision-os/simulate", isAuthenticated, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(401).json({ error: "組織が見つかりません" });
+    const orgPlan = await getUserOrgPlan(req);
+    if (!orgPlan?.limits.inventoryOptimization) {
+      return res.status(403).json({ error: "判断OSはProプランで利用できます", requirePlan: "pro" });
+    }
+    const { actionType, targetId, targetName } = req.body;
+    if (!actionType || !targetName) {
+      return res.status(400).json({ error: "actionTypeとtargetNameは必須です" });
+    }
+    const result = await simulateDecisionActionUseCase(orgId, { actionType, targetId, targetName });
+    res.json(result);
+  } catch (error) {
+    console.error("Failed to simulate action:", error);
+    res.status(500).json({ error: "シミュレーションに失敗しました" });
+  }
+});
+
+router.get("/decision-os/growth-alert", isAuthenticated, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(401).json({ error: "組織が見つかりません" });
+    const result = await getGrowthAlertPreviewUseCase(orgId);
+    res.json(result);
+  } catch (error) {
+    console.error("Failed to get growth alert:", error);
+    res.status(500).json({ error: "成長アラートの取得に失敗しました" });
   }
 });
 

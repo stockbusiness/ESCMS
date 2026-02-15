@@ -32,6 +32,9 @@ import {
   ArrowUp,
   Minus,
   Sparkles,
+  MessageSquareText,
+  FlaskConical,
+  ArrowRight,
 } from "lucide-react";
 
 interface OpportunityLoss {
@@ -136,6 +139,37 @@ interface ActionHistoryItem {
   recommendation: string;
 }
 
+interface ExplanationFactor {
+  label: string;
+  value: string;
+  impact: "positive" | "negative" | "neutral";
+}
+
+interface ExplanationBlock {
+  title: string;
+  summary: string;
+  factors: ExplanationFactor[];
+  recommendation?: string;
+}
+
+interface DecisionExplanations {
+  opportunityLoss: ExplanationBlock;
+  cashHealth: ExplanationBlock;
+  pullbackDecisions: ExplanationBlock[];
+  trendSummary: ExplanationBlock;
+  prioritySummary: ExplanationBlock;
+}
+
+interface SimulationResult {
+  actionType: string;
+  targetName: string;
+  before: { opportunityLoss: number; cashHealthScore: number; monthlyProfit: number };
+  after: { opportunityLoss: number; cashHealthScore: number; monthlyProfit: number };
+  delta: { opportunityLoss: number; cashHealthScore: number; monthlyProfit: number };
+  projectedDays: number;
+  narrative: string;
+}
+
 function formatJPY(value: string | number): string {
   const num = typeof value === "string" ? parseFloat(value) : value;
   if (isNaN(num)) return "¥0";
@@ -208,16 +242,139 @@ function getMetricLabel(metricType: string) {
   }
 }
 
+function ExplanationPanel({ block, defaultOpen }: { block: ExplanationBlock; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen ?? false);
+  return (
+    <Collapsible open={open} onOpenChange={setOpen}>
+      <CollapsibleTrigger asChild>
+        <div className="flex items-center gap-2 cursor-pointer py-2 group" data-testid={`explanation-trigger-${block.title}`}>
+          <MessageSquareText className="w-4 h-4 text-muted-foreground" />
+          <span className="text-sm font-medium">判断理由を見る</span>
+          {open ? <ChevronDown className="w-3 h-3 text-muted-foreground" /> : <ChevronRight className="w-3 h-3 text-muted-foreground" />}
+        </div>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <div className="rounded-md border p-4 mt-1 space-y-3 bg-muted/30" data-testid={`explanation-content-${block.title}`}>
+          <p className="text-sm">{block.summary}</p>
+          <div className="space-y-1.5">
+            {block.factors.map((f, i) => (
+              <div key={i} className="flex items-start gap-2 text-sm">
+                <span className={`mt-0.5 w-2 h-2 rounded-full shrink-0 ${
+                  f.impact === "positive" ? "bg-green-500" :
+                  f.impact === "negative" ? "bg-red-500" : "bg-yellow-500"
+                }`} />
+                <div className="flex flex-wrap gap-1">
+                  <span className="text-muted-foreground">{f.label}:</span>
+                  <span className="font-medium">{f.value}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+          {block.recommendation && (
+            <div className="text-sm text-muted-foreground border-t pt-2 mt-2">
+              {block.recommendation}
+            </div>
+          )}
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+function SimulationCard({ decision, onSimulate, simulationResult, isSimulating }: {
+  decision: PullbackDecision;
+  onSimulate: (d: PullbackDecision) => void;
+  simulationResult?: SimulationResult | null;
+  isSimulating: boolean;
+}) {
+  if (!simulationResult) {
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => onSimulate(decision)}
+        disabled={isSimulating}
+        data-testid={`button-simulate-${decision.id}`}
+      >
+        {isSimulating ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <FlaskConical className="w-3 h-3 mr-1" />}
+        シミュレーション
+      </Button>
+    );
+  }
+
+  const r = simulationResult;
+  return (
+    <div className="rounded-md border p-4 mt-2 space-y-3" data-testid={`simulation-result-${decision.id}`}>
+      <div className="flex items-center gap-2">
+        <FlaskConical className="w-4 h-4 text-muted-foreground" />
+        <span className="text-sm font-medium">
+          {r.projectedDays}日後のシミュレーション結果
+        </span>
+      </div>
+      <div className="grid grid-cols-3 gap-3 text-sm">
+        <div>
+          <p className="text-muted-foreground text-xs">機会損失</p>
+          <div className="flex items-center gap-1.5 mt-0.5">
+            <span className="text-muted-foreground">{formatJPY(r.before.opportunityLoss)}</span>
+            <ArrowRight className="w-3 h-3 text-muted-foreground" />
+            <span className="font-medium">{formatJPY(r.after.opportunityLoss)}</span>
+          </div>
+          {r.delta.opportunityLoss !== 0 && (
+            <span className={`text-xs ${r.delta.opportunityLoss < 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+              {r.delta.opportunityLoss < 0 ? "" : "+"}{formatJPY(r.delta.opportunityLoss)}
+            </span>
+          )}
+        </div>
+        <div>
+          <p className="text-muted-foreground text-xs">キャッシュ健全度</p>
+          <div className="flex items-center gap-1.5 mt-0.5">
+            <span className="text-muted-foreground">{r.before.cashHealthScore}点</span>
+            <ArrowRight className="w-3 h-3 text-muted-foreground" />
+            <span className="font-medium">{r.after.cashHealthScore}点</span>
+          </div>
+          {r.delta.cashHealthScore !== 0 && (
+            <span className={`text-xs ${r.delta.cashHealthScore > 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+              {r.delta.cashHealthScore > 0 ? "+" : ""}{r.delta.cashHealthScore}点
+            </span>
+          )}
+        </div>
+        <div>
+          <p className="text-muted-foreground text-xs">月次利益</p>
+          <div className="flex items-center gap-1.5 mt-0.5">
+            <span className="text-muted-foreground">{formatJPY(r.before.monthlyProfit)}</span>
+            <ArrowRight className="w-3 h-3 text-muted-foreground" />
+            <span className="font-medium">{formatJPY(r.after.monthlyProfit)}</span>
+          </div>
+          {r.delta.monthlyProfit !== 0 && (
+            <span className={`text-xs ${r.delta.monthlyProfit > 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+              {r.delta.monthlyProfit > 0 ? "+" : ""}{formatJPY(r.delta.monthlyProfit)}
+            </span>
+          )}
+        </div>
+      </div>
+      <p className="text-sm text-muted-foreground">{r.narrative}</p>
+    </div>
+  );
+}
+
 export default function DecisionOs() {
   const { isPro, planType, isLoading: planLoading } = usePlan();
   const { toast } = useToast();
   const [showUpsell, setShowUpsell] = useState(false);
   const [expandedLoss, setExpandedLoss] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [simResults, setSimResults] = useState<Record<string, SimulationResult>>({});
+  const [simulatingId, setSimulatingId] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery<DecisionOsData>({
     queryKey: ["/api/os/v1/decision-os/latest"],
     enabled: isPro,
+    retry: false,
+  });
+
+  const { data: explanationData } = useQuery<{ explanations: DecisionExplanations | null }>({
+    queryKey: ["/api/os/v1/decision-os/explanations"],
+    enabled: isPro && !!data,
     retry: false,
   });
 
@@ -227,6 +384,8 @@ export default function DecisionOs() {
     retry: false,
   });
 
+  const explanations = explanationData?.explanations;
+
   const runMutation = useMutation({
     mutationFn: async () => {
       const res = await apiRequest("POST", "/api/os/v1/decision-os/run");
@@ -234,6 +393,8 @@ export default function DecisionOs() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/os/v1/decision-os/latest"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/os/v1/decision-os/explanations"] });
+      setSimResults({});
       toast({ title: "分析が完了しました" });
     },
     onError: (error: Error) => {
@@ -285,6 +446,23 @@ export default function DecisionOs() {
       toast({ title: "キャンセルに失敗しました", description: error.message, variant: "destructive" });
     },
   });
+
+  const handleSimulate = async (decision: PullbackDecision) => {
+    setSimulatingId(decision.id);
+    try {
+      const res = await apiRequest("POST", "/api/os/v1/decision-os/simulate", {
+        actionType: decision.actionType,
+        targetId: (decision as any).targetId || undefined,
+        targetName: decision.targetName,
+      });
+      const result = await res.json();
+      setSimResults((prev) => ({ ...prev, [decision.id]: result }));
+    } catch (error: any) {
+      toast({ title: "シミュレーション失敗", description: error.message, variant: "destructive" });
+    } finally {
+      setSimulatingId(null);
+    }
+  };
 
   if (planLoading) {
     return (
@@ -493,6 +671,9 @@ export default function DecisionOs() {
             </TabsList>
 
             <TabsContent value="opportunity-loss" className="mt-4 space-y-4">
+              {explanations?.opportunityLoss && (
+                <ExplanationPanel block={explanations.opportunityLoss} />
+              )}
               {[
                 { key: "inventory", label: "在庫滞留損失", amount: opportunityLoss?.inventoryHoldingLoss || "0", items: opportunityLoss?.details?.inventoryItems },
                 { key: "unprofitable", label: "不採算SKU損失", amount: opportunityLoss?.unprofitableSkuLoss || "0", items: opportunityLoss?.details?.unprofitableSkus },
@@ -605,6 +786,9 @@ export default function DecisionOs() {
             </TabsContent>
 
             <TabsContent value="cash-health" className="mt-4 space-y-4">
+              {explanations?.cashHealth && (
+                <ExplanationPanel block={explanations.cashHealth} />
+              )}
               <Card>
                 <CardContent className="flex flex-col items-center justify-center py-8 gap-2">
                   <p className="text-sm text-muted-foreground">総合スコア</p>
@@ -753,6 +937,10 @@ export default function DecisionOs() {
                         </div>
                       )}
 
+                      {explanations?.pullbackDecisions?.[pullbackDecisions.slice(0, 5).indexOf(decision)] && (
+                        <ExplanationPanel block={explanations.pullbackDecisions[pullbackDecisions.slice(0, 5).indexOf(decision)]} />
+                      )}
+
                       <div className="flex items-center gap-2 flex-wrap">
                         {decision.status === "pending" && (
                           <>
@@ -777,6 +965,14 @@ export default function DecisionOs() {
                             </Button>
                           </>
                         )}
+                        {decision.status === "pending" && !simResults[decision.id] && (
+                          <SimulationCard
+                            decision={decision}
+                            onSimulate={handleSimulate}
+                            simulationResult={null}
+                            isSimulating={simulatingId === decision.id}
+                          />
+                        )}
                         {decision.status === "executed" && (
                           <Button
                             size="sm"
@@ -790,13 +986,25 @@ export default function DecisionOs() {
                           </Button>
                         )}
                       </div>
+
+                      {simResults[decision.id] && (
+                        <SimulationCard
+                          decision={decision}
+                          onSimulate={handleSimulate}
+                          simulationResult={simResults[decision.id]}
+                          isSimulating={false}
+                        />
+                      )}
                     </CardContent>
                   </Card>
                 ))
               )}
             </TabsContent>
 
-            <TabsContent value="trends" className="mt-4">
+            <TabsContent value="trends" className="mt-4 space-y-4">
+              {explanations?.trendSummary && (
+                <ExplanationPanel block={explanations.trendSummary} />
+              )}
               {trendDetections.length === 0 ? (
                 <Card>
                   <CardContent className="py-12 text-center text-muted-foreground" data-testid="text-no-trends">
@@ -842,7 +1050,10 @@ export default function DecisionOs() {
               )}
             </TabsContent>
 
-            <TabsContent value="priority" className="mt-4">
+            <TabsContent value="priority" className="mt-4 space-y-4">
+              {explanations?.prioritySummary && (
+                <ExplanationPanel block={explanations.prioritySummary} />
+              )}
               {!priorityRankings || priorityRankings.rankings.length === 0 ? (
                 <Card>
                   <CardContent className="py-12 text-center text-muted-foreground" data-testid="text-no-priority">

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ShoppingCart, Truck, AlertCircle, CheckCircle, Package, TrendingUp, BarChart3 } from "lucide-react";
+import { ShoppingCart, Truck, AlertCircle, CheckCircle, Package, TrendingUp, BarChart3, Brain, Sparkles } from "lucide-react";
 import { PlatformBadge, StatusBadge } from "@/components/status-badge";
 import { formatCurrency } from "@/lib/format";
 import { Link } from "wouter";
@@ -11,6 +11,15 @@ import type { Order, Store, SyncLog } from "@shared/schema";
 import { usePlan } from "@/hooks/use-plan";
 import { Badge } from "@/components/ui/badge";
 import { Crown } from "lucide-react";
+
+interface GrowthAlertTeaser {
+  hasData: boolean;
+  teaser: {
+    estimatedLoss: number;
+    alertCount: number;
+    message: string;
+  };
+}
 
 interface DashboardStats {
   totalOrders: number;
@@ -30,13 +39,18 @@ interface ChartDataPoint {
 }
 
 export default function Dashboard() {
-  const { planType, isFree, displayInfo } = usePlan();
+  const { planType, isFree, isPro, displayInfo } = usePlan();
   const { data: stats, isLoading } = useQuery<DashboardStats>({
     queryKey: ["/api/dashboard/stats"],
   });
 
   const { data: chartData, isLoading: isChartLoading } = useQuery<ChartDataPoint[]>({
     queryKey: ["/api/dashboard/chart"],
+  });
+
+  const { data: growthAlert } = useQuery<GrowthAlertTeaser>({
+    queryKey: ["/api/os/v1/decision-os/growth-alert"],
+    enabled: !isPro,
   });
 
   if (isLoading) {
@@ -140,6 +154,44 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {!isPro && growthAlert && (
+        <Card className="border-dashed" data-testid="card-growth-alert-teaser">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Brain className="h-5 w-5 text-muted-foreground" />
+              <CardTitle className="text-base">経営判断OSプレビュー</CardTitle>
+              <Badge variant="secondary">Pro</Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {growthAlert.teaser.estimatedLoss > 0 && (
+              <div className="flex items-baseline gap-2" data-testid="text-growth-estimated-loss">
+                <span className="text-2xl font-bold text-destructive">
+                  ¥{growthAlert.teaser.estimatedLoss.toLocaleString()}
+                </span>
+                <span className="text-sm text-muted-foreground">の改善余地を検出</span>
+              </div>
+            )}
+            <p className="text-sm text-muted-foreground" data-testid="text-growth-message">
+              {growthAlert.teaser.message}
+            </p>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Link href="/plan">
+                <Button size="sm" data-testid="button-growth-upgrade">
+                  <Sparkles className="w-3 h-3 mr-1" />
+                  Proで詳細を確認
+                </Button>
+              </Link>
+              <Link href="/decision-os">
+                <Button variant="outline" size="sm" data-testid="button-growth-learn-more">
+                  判断OSについて
+                </Button>
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>

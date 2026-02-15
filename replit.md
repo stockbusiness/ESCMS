@@ -57,6 +57,9 @@ Communication language: Japanese preferred.
 - **Inventory Optimization (Pro)**: ABC analysis, reorder point calculations, and recommendations.
 - **Monthly Auto Reports (Pro)**: Automated monthly report generation.
 - **EC判断OS (Pro)**: A comprehensive business decision OS with 6 core engines for Opportunity Loss, Cash Health Score, Pullback Decision, Trend Detection, Priority Ranking, and Decision Execution.
+- **Explainable AI (Pro)**: Template-based natural language explanation generator (`server/os/engines/explanation-generator.ts`) for all Decision OS results, showing factor-by-factor judgment rationale in Japanese. API: `GET /api/os/v1/decision-os/explanations`.
+- **Decision Simulator (Pro)**: Before/After projection engine (`server/os/engines/simulation.ts`) for SKU stop, ad stop, and mall diversification actions. Calculates 30-day impact on opportunity loss, cash health, and monthly profit. API: `POST /api/os/v1/decision-os/simulate`.
+- **Growth Alert Teaser (Free/Standard)**: Dashboard teaser card showing estimated improvement potential for non-Pro users, driving Pro conversion. API: `GET /api/os/v1/decision-os/growth-alert`.
 
 ## External Dependencies
 
