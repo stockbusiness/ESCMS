@@ -66,6 +66,10 @@ import {
   type PlanType,
   osProfitSummaries,
   type OsProfitSummary, type InsertOsProfitSummary,
+  adCosts,
+  type AdCost, type InsertAdCost,
+  monthlyReports,
+  type MonthlyReport, type InsertMonthlyReport,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, sql, gte, lte, count, sum, avg, inArray, isNull, or, ilike } from "drizzle-orm";
@@ -396,6 +400,21 @@ export interface IStorage {
   updateOrganizationPlan(organizationId: string, planType: PlanType): Promise<Organization | undefined>;
   createBillingEvent(event: InsertBillingEvent): Promise<BillingEvent>;
   getBillingEvents(organizationId: string): Promise<BillingEvent[]>;
+
+  // Ad Costs
+  getAdCosts(organizationId: string, options?: { platform?: string; dateFrom?: string; dateTo?: string }): Promise<AdCost[]>;
+  getAdCost(id: string): Promise<AdCost | undefined>;
+  createAdCost(data: InsertAdCost): Promise<AdCost>;
+  updateAdCost(id: string, data: Partial<InsertAdCost>): Promise<AdCost>;
+  deleteAdCost(id: string): Promise<void>;
+  getAdCostSummary(organizationId: string, dateFrom?: string, dateTo?: string): Promise<{ totalAdCost: number; platformBreakdown: { platform: string; total: number }[] }>;
+
+  // Monthly Reports
+  getMonthlyReports(organizationId: string): Promise<MonthlyReport[]>;
+  getMonthlyReport(id: string): Promise<MonthlyReport | undefined>;
+  getMonthlyReportByPeriod(organizationId: string, year: number, month: number): Promise<MonthlyReport | undefined>;
+  createMonthlyReport(data: InsertMonthlyReport): Promise<MonthlyReport>;
+  updateMonthlyReport(id: string, data: Partial<any>): Promise<MonthlyReport>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3222,6 +3241,106 @@ export class DatabaseStorage implements IStorage {
       )
       .returning();
     return result.length;
+  }
+
+  // Ad Costs
+  async getAdCosts(organizationId: string, options?: { platform?: string; dateFrom?: string; dateTo?: string }): Promise<AdCost[]> {
+    const conditions = [eq(adCosts.organizationId, organizationId)];
+    if (options?.platform) {
+      conditions.push(eq(adCosts.platform, options.platform));
+    }
+    if (options?.dateFrom) {
+      conditions.push(gte(adCosts.periodStart, new Date(options.dateFrom)));
+    }
+    if (options?.dateTo) {
+      conditions.push(lte(adCosts.periodEnd, new Date(options.dateTo)));
+    }
+    return db.select().from(adCosts).where(and(...conditions)).orderBy(desc(adCosts.periodStart));
+  }
+
+  async getAdCost(id: string): Promise<AdCost | undefined> {
+    const [result] = await db.select().from(adCosts).where(eq(adCosts.id, id));
+    return result || undefined;
+  }
+
+  async createAdCost(data: InsertAdCost): Promise<AdCost> {
+    const [created] = await db.insert(adCosts).values(data).returning();
+    return created;
+  }
+
+  async updateAdCost(id: string, data: Partial<InsertAdCost>): Promise<AdCost> {
+    const [updated] = await db.update(adCosts)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(adCosts.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteAdCost(id: string): Promise<void> {
+    await db.delete(adCosts).where(eq(adCosts.id, id));
+  }
+
+  async getAdCostSummary(organizationId: string, dateFrom?: string, dateTo?: string): Promise<{ totalAdCost: number; platformBreakdown: { platform: string; total: number }[] }> {
+    const conditions = [eq(adCosts.organizationId, organizationId)];
+    if (dateFrom) {
+      conditions.push(gte(adCosts.periodStart, new Date(dateFrom)));
+    }
+    if (dateTo) {
+      conditions.push(lte(adCosts.periodEnd, new Date(dateTo)));
+    }
+
+    const totalResult = await db.select({
+      total: sum(adCosts.costAmount),
+    }).from(adCosts).where(and(...conditions));
+
+    const breakdownResult = await db.select({
+      platform: adCosts.platform,
+      total: sum(adCosts.costAmount),
+    }).from(adCosts).where(and(...conditions)).groupBy(adCosts.platform);
+
+    return {
+      totalAdCost: parseFloat(totalResult[0]?.total || "0"),
+      platformBreakdown: breakdownResult.map(r => ({
+        platform: r.platform || "unknown",
+        total: parseFloat(r.total || "0"),
+      })),
+    };
+  }
+
+  // Monthly Reports
+  async getMonthlyReports(organizationId: string): Promise<MonthlyReport[]> {
+    return db.select().from(monthlyReports)
+      .where(eq(monthlyReports.organizationId, organizationId))
+      .orderBy(desc(monthlyReports.year), desc(monthlyReports.month));
+  }
+
+  async getMonthlyReport(id: string): Promise<MonthlyReport | undefined> {
+    const [result] = await db.select().from(monthlyReports).where(eq(monthlyReports.id, id));
+    return result || undefined;
+  }
+
+  async getMonthlyReportByPeriod(organizationId: string, year: number, month: number): Promise<MonthlyReport | undefined> {
+    const [result] = await db.select().from(monthlyReports).where(
+      and(
+        eq(monthlyReports.organizationId, organizationId),
+        eq(monthlyReports.year, year),
+        eq(monthlyReports.month, month),
+      )
+    );
+    return result || undefined;
+  }
+
+  async createMonthlyReport(data: InsertMonthlyReport): Promise<MonthlyReport> {
+    const [created] = await db.insert(monthlyReports).values(data).returning();
+    return created;
+  }
+
+  async updateMonthlyReport(id: string, data: Partial<any>): Promise<MonthlyReport> {
+    const [updated] = await db.update(monthlyReports)
+      .set(data)
+      .where(eq(monthlyReports.id, id))
+      .returning();
+    return updated;
   }
 }
 

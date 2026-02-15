@@ -51,6 +51,9 @@ import CustomerMerge from "@/pages/customer-merge";
 import Members from "@/pages/members";
 import ResetPassword from "@/pages/reset-password";
 import Plan from "@/pages/plan";
+import AdCosts from "@/pages/ad-costs";
+import InventoryOptimization from "@/pages/inventory-optimization";
+import Reports from "@/pages/reports";
 import NotFound from "@/pages/not-found";
 
 function AccessDenied() {
@@ -111,6 +114,8 @@ function Router() {
       <Route path="/automation-rules">{() => <AdminOnlyGuard><AutomationRules /></AdminOnlyGuard>}</Route>
       <Route path="/email-templates">{() => <AdminOnlyGuard><EmailTemplates /></AdminOnlyGuard>}</Route>
       <Route path="/analytics">{() => <StaffGuard pageKey="analytics"><Analytics /></StaffGuard>}</Route>
+      <Route path="/ad-costs">{() => <StaffGuard pageKey="analytics"><AdCosts /></StaffGuard>}</Route>
+      <Route path="/reports">{() => <StaffGuard pageKey="analytics"><Reports /></StaffGuard>}</Route>
       <Route path="/api-keys">{() => <AdminOnlyGuard><ApiKeys /></AdminOnlyGuard>}</Route>
       <Route path="/api-docs">{() => <StaffGuard pageKey="api_docs"><ApiDocs /></StaffGuard>}</Route>
       <Route path="/settings">{() => <StaffGuard pageKey="settings"><Settings /></StaffGuard>}</Route>
@@ -119,6 +124,7 @@ function Router() {
       <Route path="/webhooks">{() => <AdminOnlyGuard><Webhooks /></AdminOnlyGuard>}</Route>
       <Route path="/insights">{() => <StaffGuard pageKey="insights"><Insights /></StaffGuard>}</Route>
       <Route path="/engine-config">{() => <AdminOnlyGuard><EngineConfig /></AdminOnlyGuard>}</Route>
+      <Route path="/inventory-optimization">{() => <AdminOnlyGuard><InventoryOptimization /></AdminOnlyGuard>}</Route>
       <Route path="/members">{() => <AdminOnlyGuard><Members /></AdminOnlyGuard>}</Route>
       <Route path="/plan" component={Plan} />
       <Route path="/support">{() => <StaffGuard pageKey="support"><Support /></StaffGuard>}</Route>

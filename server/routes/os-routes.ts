@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { storage } from "../storage";
 import { isAuthenticated } from "../auth";
-import { requireOrgAdmin } from "../middleware";
+import { requireOrgAdmin, getUserOrgId, getUserOrgPlan } from "../middleware";
 import { enqueueAndExecute, getJobStatus, getLatestJobRun, getJobHistory } from "../os/jobs/job-runner";
+import { getInventoryOptimizationUseCase } from "../os/usecases/inventory-optimization";
 
 const router = Router();
 
@@ -294,6 +295,23 @@ router.get("/jobs/:jobId", isAuthenticated, async (req, res) => {
     res.json(job);
   } catch (error) {
     res.status(500).json({ error: "ジョブステータスの取得に失敗しました" });
+  }
+});
+
+router.get("/inventory-optimization", isAuthenticated, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(401).json({ error: "組織が見つかりません" });
+    const orgPlan = await getUserOrgPlan(req);
+    if (!orgPlan?.limits.inventoryOptimization) {
+      return res.status(403).json({ error: "在庫最適化はProプランで利用できます", requirePlan: "pro" });
+    }
+    const leadTimeDays = req.query.leadTimeDays ? Number(req.query.leadTimeDays) : undefined;
+    const result = await getInventoryOptimizationUseCase(orgId, leadTimeDays);
+    res.json(result);
+  } catch (error) {
+    console.error("Failed to get inventory optimization:", error);
+    res.status(500).json({ error: "在庫最適化データの取得に失敗しました" });
   }
 });
 

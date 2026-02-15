@@ -22,10 +22,13 @@ import {
   Brain,
   Settings2,
   HeadphonesIcon,
+  Megaphone,
+  FileBarChart,
   Ticket,
   CreditCard,
   Merge,
   UserCog,
+  PackageSearch,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -54,9 +57,12 @@ const mainMenuItems: { title: string; url: string; icon: any; pluginId: string |
   { title: "名寄せ管理", url: "/customers/merge", icon: Merge, pluginId: null, adminOnly: false, staffPageKey: "customer_merge" },
   { title: "在庫・商品管理", url: "/products", icon: Package, pluginId: "inventory_management", adminOnly: false, staffPageKey: "products" },
   { title: "SKUマッピング", url: "/sku-mappings", icon: Link2, pluginId: "inventory_management", adminOnly: false, staffPageKey: "sku_mappings" },
+  { title: "在庫最適化", url: "/inventory-optimization", icon: PackageSearch, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "自動処理ルール", url: "/automation-rules", icon: Zap, pluginId: "automation_rules", adminOnly: true, staffPageKey: null },
   { title: "メール通知", url: "/email-templates", icon: Mail, pluginId: "email_automation", adminOnly: true, staffPageKey: null },
   { title: "売上分析", url: "/analytics", icon: BarChart3, pluginId: "advanced_analytics", adminOnly: false, staffPageKey: "analytics" },
+  { title: "広告費管理", url: "/ad-costs", icon: Megaphone, pluginId: null, adminOnly: false, staffPageKey: "analytics" },
+  { title: "月次レポート", url: "/reports", icon: FileBarChart, pluginId: null, adminOnly: false, staffPageKey: "analytics" },
   { title: "アラート", url: "/alerts", icon: Bell, pluginId: null, adminOnly: false, staffPageKey: "alerts" },
   { title: "依存度分析", url: "/dependency-analysis", icon: GitBranch, pluginId: "advanced_analytics", adminOnly: false, staffPageKey: "dependency_analysis" },
   { title: "Webhook管理", url: "/webhooks", icon: Webhook, pluginId: null, adminOnly: true, staffPageKey: null },

@@ -1,5 +1,7 @@
 import { Router } from "express";
 import { requireAuth, getUserOrgId, getUserOrgPlan } from "../middleware";
+import { storage } from "../storage";
+import { insertAdCostSchema } from "@shared/schema";
 import {
   getPlatformComparisonUseCase,
   getRevenueTrendUseCase,
@@ -196,6 +198,155 @@ router.get("/product-profit-ranking", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Failed to get product profit ranking:", error);
     res.status(500).json({ error: "商品利益順位の取得に失敗しました" });
+  }
+});
+
+// 広告費管理API
+router.get("/ad-costs", requireAuth, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(401).json({ error: "組織が見つかりません" });
+    const orgPlan = await getUserOrgPlan(req);
+    if (!orgPlan?.limits.adCostAllocation) {
+      return res.status(403).json({ error: "広告費管理はStandard以上のプランで利用できます", requirePlan: "standard" });
+    }
+    const { platform, dateFrom, dateTo } = req.query;
+    const costs = await storage.getAdCosts(orgId, { platform: platform as string, dateFrom: dateFrom as string, dateTo: dateTo as string });
+    res.json(costs);
+  } catch (error) {
+    console.error("Failed to get ad costs:", error);
+    res.status(500).json({ error: "広告費一覧の取得に失敗しました" });
+  }
+});
+
+router.post("/ad-costs", requireAuth, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(401).json({ error: "組織が見つかりません" });
+    const orgPlan = await getUserOrgPlan(req);
+    if (!orgPlan?.limits.adCostAllocation) {
+      return res.status(403).json({ error: "広告費管理はStandard以上のプランで利用できます", requirePlan: "standard" });
+    }
+    const parsed = insertAdCostSchema.parse({ ...req.body, organizationId: orgId });
+    const created = await storage.createAdCost(parsed);
+    res.status(201).json(created);
+  } catch (error) {
+    console.error("Failed to create ad cost:", error);
+    res.status(500).json({ error: "広告費の作成に失敗しました" });
+  }
+});
+
+router.patch("/ad-costs/:id", requireAuth, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(401).json({ error: "組織が見つかりません" });
+    const orgPlan = await getUserOrgPlan(req);
+    if (!orgPlan?.limits.adCostAllocation) {
+      return res.status(403).json({ error: "広告費管理はStandard以上のプランで利用できます", requirePlan: "standard" });
+    }
+    const existing = await storage.getAdCost(req.params.id);
+    if (!existing || existing.organizationId !== orgId) {
+      return res.status(404).json({ error: "広告費が見つかりません" });
+    }
+    const updated = await storage.updateAdCost(req.params.id, req.body);
+    res.json(updated);
+  } catch (error) {
+    console.error("Failed to update ad cost:", error);
+    res.status(500).json({ error: "広告費の更新に失敗しました" });
+  }
+});
+
+router.delete("/ad-costs/:id", requireAuth, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(401).json({ error: "組織が見つかりません" });
+    const orgPlan = await getUserOrgPlan(req);
+    if (!orgPlan?.limits.adCostAllocation) {
+      return res.status(403).json({ error: "広告費管理はStandard以上のプランで利用できます", requirePlan: "standard" });
+    }
+    const existing = await storage.getAdCost(req.params.id);
+    if (!existing || existing.organizationId !== orgId) {
+      return res.status(404).json({ error: "広告費が見つかりません" });
+    }
+    await storage.deleteAdCost(req.params.id);
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to delete ad cost:", error);
+    res.status(500).json({ error: "広告費の削除に失敗しました" });
+  }
+});
+
+router.get("/ad-cost-summary", requireAuth, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(401).json({ error: "組織が見つかりません" });
+    const orgPlan = await getUserOrgPlan(req);
+    if (!orgPlan?.limits.adCostAllocation) {
+      return res.status(403).json({ error: "広告費管理はStandard以上のプランで利用できます", requirePlan: "standard" });
+    }
+    const { dateFrom, dateTo } = req.query;
+    const summary = await storage.getAdCostSummary(orgId, dateFrom as string, dateTo as string);
+    res.json(summary);
+  } catch (error) {
+    console.error("Failed to get ad cost summary:", error);
+    res.status(500).json({ error: "広告費サマリーの取得に失敗しました" });
+  }
+});
+
+// 月次レポートAPI（Pro）
+router.get("/reports", requireAuth, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(401).json({ error: "組織が見つかりません" });
+    const orgPlan = await getUserOrgPlan(req);
+    if (!orgPlan?.limits.autoReports) {
+      return res.status(403).json({ error: "月次レポートはProプランで利用できます", requirePlan: "pro" });
+    }
+    const reports = await storage.getMonthlyReports(orgId);
+    res.json(reports);
+  } catch (error) {
+    console.error("Failed to get monthly reports:", error);
+    res.status(500).json({ error: "月次レポートの取得に失敗しました" });
+  }
+});
+
+router.get("/reports/:id", requireAuth, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(401).json({ error: "組織が見つかりません" });
+    const orgPlan = await getUserOrgPlan(req);
+    if (!orgPlan?.limits.autoReports) {
+      return res.status(403).json({ error: "月次レポートはProプランで利用できます", requirePlan: "pro" });
+    }
+    const report = await storage.getMonthlyReport(req.params.id);
+    if (!report || report.organizationId !== orgId) {
+      return res.status(404).json({ error: "レポートが見つかりません" });
+    }
+    res.json(report);
+  } catch (error) {
+    console.error("Failed to get monthly report:", error);
+    res.status(500).json({ error: "月次レポートの取得に失敗しました" });
+  }
+});
+
+router.post("/reports/generate", requireAuth, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(401).json({ error: "組織が見つかりません" });
+    const orgPlan = await getUserOrgPlan(req);
+    if (!orgPlan?.limits.autoReports) {
+      return res.status(403).json({ error: "月次レポートはProプランで利用できます", requirePlan: "pro" });
+    }
+    const { year, month } = req.body;
+    if (!year || !month || month < 1 || month > 12) {
+      return res.status(400).json({ error: "年月を正しく指定してください" });
+    }
+    const { generateMonthlyReport } = await import("../os/jobs/report-generation");
+    const report = await generateMonthlyReport(orgId, year, month);
+    res.json(report);
+  } catch (error) {
+    console.error("Failed to generate monthly report:", error);
+    res.status(500).json({ error: "月次レポートの生成に失敗しました" });
   }
 });
 

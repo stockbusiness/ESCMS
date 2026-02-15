@@ -1242,6 +1242,66 @@ export const insertOsOpportunityEventSchema = createInsertSchema(osOpportunityEv
 export type OsOpportunityEvent = typeof osOpportunityEvents.$inferSelect;
 export type InsertOsOpportunityEvent = z.infer<typeof insertOsOpportunityEventSchema>;
 
+// 広告費テーブル（Standard+プラン機能）
+export const adCosts = pgTable("ad_costs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  platform: text("platform").$type<PlatformType>(),
+  campaignName: text("campaign_name").notNull(),
+  costAmount: decimal("cost_amount", { precision: 14, scale: 2 }).notNull(),
+  currency: text("currency").notNull().default("JPY"),
+  periodStart: timestamp("period_start").notNull(),
+  periodEnd: timestamp("period_end").notNull(),
+  note: text("note"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const adCostsRelations = relations(adCosts, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [adCosts.organizationId],
+    references: [organizations.id],
+  }),
+}));
+
+export const insertAdCostSchema = createInsertSchema(adCosts).omit({ id: true, createdAt: true, updatedAt: true });
+export type AdCost = typeof adCosts.$inferSelect;
+export type InsertAdCost = z.infer<typeof insertAdCostSchema>;
+
+// 月次レポートテーブル（Proプラン機能）
+export const monthlyReports = pgTable("monthly_reports", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  year: integer("year").notNull(),
+  month: integer("month").notNull(),
+  totalRevenue: decimal("total_revenue", { precision: 14, scale: 2 }).notNull().default("0"),
+  totalProfit: decimal("total_profit", { precision: 14, scale: 2 }).notNull().default("0"),
+  totalCost: decimal("total_cost", { precision: 14, scale: 2 }).notNull().default("0"),
+  totalOrders: integer("total_orders").notNull().default(0),
+  totalPlatformFees: decimal("total_platform_fees", { precision: 14, scale: 2 }).notNull().default("0"),
+  totalShippingCost: decimal("total_shipping_cost", { precision: 14, scale: 2 }).notNull().default("0"),
+  totalAdCost: decimal("total_ad_cost", { precision: 14, scale: 2 }).notNull().default("0"),
+  avgOrderValue: decimal("avg_order_value", { precision: 14, scale: 2 }).default("0"),
+  profitMargin: decimal("profit_margin", { precision: 8, scale: 4 }).default("0"),
+  platformBreakdown: jsonb("platform_breakdown").$type<{ platform: string; revenue: number; profit: number; orders: number; adCost: number }[]>(),
+  topProducts: jsonb("top_products").$type<{ productName: string; revenue: number; quantity: number }[]>(),
+  previousMonthComparison: jsonb("previous_month_comparison").$type<{ revenueChange: number; profitChange: number; orderChange: number }>(),
+  status: text("status").notNull().$type<"generating" | "completed" | "failed">().default("generating"),
+  generatedAt: timestamp("generated_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const monthlyReportsRelations = relations(monthlyReports, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [monthlyReports.organizationId],
+    references: [organizations.id],
+  }),
+}));
+
+export const insertMonthlyReportSchema = createInsertSchema(monthlyReports).omit({ id: true, createdAt: true });
+export type MonthlyReport = typeof monthlyReports.$inferSelect;
+export type InsertMonthlyReport = z.infer<typeof insertMonthlyReportSchema>;
+
 // Extended types for frontend
 export type OrderWithItems = Order & {
   items: OrderItem[];

@@ -73,6 +73,7 @@ export async function runDailyProfitAggregation(targetDate?: Date): Promise<void
     const now = new Date();
     if (now.getDate() === 1) {
       await runMonthlyFinalization();
+      await runMonthlyReportGeneration();
     }
 
     log.info("Daily profit aggregation completed");
@@ -196,6 +197,33 @@ async function runMonthlyFinalization(): Promise<void> {
     log.info("Monthly finalization completed");
   } catch (error) {
     log.error(`Monthly finalization error: ${error}`);
+  }
+}
+
+async function runMonthlyReportGeneration(): Promise<void> {
+  const repos = getOsRepositories();
+
+  const now = new Date();
+  const prevMonth = now.getMonth() === 0 ? 12 : now.getMonth();
+  const prevYear = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
+
+  log.info(`Running monthly report generation for ${prevYear}-${prevMonth}`);
+
+  try {
+    const { generateMonthlyReport } = await import("./report-generation");
+    const allOrgs = await repos.organization.getOrganizations();
+
+    for (const org of allOrgs) {
+      try {
+        await generateMonthlyReport(org.id, prevYear, prevMonth);
+      } catch (error: any) {
+        log.warn(`Monthly report generation failed`, org.id, { error: error?.message || String(error) });
+      }
+    }
+
+    log.info("Monthly report generation completed");
+  } catch (error) {
+    log.error(`Monthly report generation error: ${error}`);
   }
 }
 
