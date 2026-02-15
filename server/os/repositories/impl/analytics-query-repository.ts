@@ -272,6 +272,39 @@ export class OsAnalyticsQueryRepository implements IOsAnalyticsQueryRepository {
     };
   }
 
+  async getDailyRevenue(storeIds: string[], dateFrom: Date, dateTo: Date): Promise<{ date: string; revenue: number; profit: number }[]> {
+    if (storeIds.length === 0) return [];
+    const result = await db.execute(sql`
+      SELECT
+        DATE("orderDate") as date,
+        COALESCE(SUM(CAST("totalAmount" AS numeric)), 0) as revenue,
+        COALESCE(SUM(CAST(COALESCE(profit, '0') AS numeric)), 0) as profit
+      FROM orders
+      WHERE "storeId" = ANY(${storeIds})
+      AND "orderDate" >= ${dateFrom}
+      AND "orderDate" <= ${dateTo}
+      GROUP BY DATE("orderDate")
+      ORDER BY date
+    `);
+    return (result.rows as any[]).map(r => ({
+      date: String(r.date),
+      revenue: parseFloat(r.revenue || '0'),
+      profit: parseFloat(r.profit || '0'),
+    }));
+  }
+
+  async getOrderCountByPeriod(storeIds: string[], dateFrom: Date, dateTo: Date): Promise<number> {
+    if (storeIds.length === 0) return 0;
+    const result = await db.execute(sql`
+      SELECT COUNT(*)::integer as cnt
+      FROM orders
+      WHERE "storeId" = ANY(${storeIds})
+      AND "orderDate" >= ${dateFrom}
+      AND "orderDate" <= ${dateTo}
+    `);
+    return parseInt((result.rows[0] as any)?.cnt || '0');
+  }
+
   async getUnprofitableCustomers(storeIds: string[], periodStart: Date, periodEnd: Date, limit: number): Promise<{ customerName: string; customerId: string | null; orderCount: number; totalRevenue: number; totalProfit: number }[]> {
     if (storeIds.length === 0) return [];
     const result = await db.execute(sql`

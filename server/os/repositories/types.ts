@@ -104,4 +104,6 @@ export interface IOsAnalyticsQueryRepository {
   getTotalAdCost(organizationId: string, dateFrom: Date): Promise<number>;
   getRevenueAndProfitByStores(storeIds: string[], dateFrom: Date): Promise<{ monthlyRevenue: number; monthlyProfit: number }>;
   getUnprofitableCustomers(storeIds: string[], periodStart: Date, periodEnd: Date, limit: number): Promise<{ customerName: string; customerId: string | null; orderCount: number; totalRevenue: number; totalProfit: number }[]>;
+  getDailyRevenue(storeIds: string[], dateFrom: Date, dateTo: Date): Promise<{ date: string; revenue: number; profit: number }[]>;
+  getOrderCountByPeriod(storeIds: string[], dateFrom: Date, dateTo: Date): Promise<number>;
 }

@@ -1,10 +1,10 @@
 import type { IOsAnalyticsQueryRepository, IOsProductRepository, IOsDependencyRepository } from "../repositories/types";
+import { PARAMS } from "./constants";
 
 export interface PullbackCandidate {
   actionType: "sku_stop" | "customer_unprofitable" | "ad_stop" | "mall_dependency";
   targetName: string;
   targetId?: string;
-  recommendation: "strong" | "moderate" | "watch";
   confidenceScore: number;
   estimatedImprovement: number;
   reason: string;
@@ -29,10 +29,83 @@ export async function generatePullbackDecisions(
   ]);
 
   candidates.push(...skuCandidates, ...customerCandidates, ...adCandidates, ...depCandidates);
-
   candidates.sort((a, b) => b.estimatedImprovement - a.estimatedImprovement);
-
   return candidates.slice(0, 5);
+}
+
+export function calcConfidenceScore(
+  validDays: number,
+  orderCount: number,
+  missingDays: number,
+  robustCv: number,
+): number {
+  let daysScore: number;
+  if (validDays >= 28) daysScore = 100;
+  else if (validDays >= 21) daysScore = 70 + (validDays - 21) * (30 / 7);
+  else if (validDays >= 14) daysScore = 40 + (validDays - 14) * (30 / 7);
+  else daysScore = 0;
+
+  let nScore: number;
+  if (orderCount >= 200) nScore = 100;
+  else if (orderCount >= 50) nScore = 40 + (orderCount - 50) * (60 / 150);
+  else if (orderCount >= 10) nScore = 10 + (orderCount - 10) * (30 / 40);
+  else nScore = 0;
+
+  const missRate = missingDays / 28;
+  let missScore: number;
+  if (missRate <= 0.05) missScore = 100;
+  else if (missRate <= 0.30) missScore = 100 - (missRate - 0.05) * (100 / 0.25);
+  else missScore = 0;
+
+  let stabilityScore: number;
+  if (robustCv <= 0.20) stabilityScore = 100;
+  else if (robustCv <= 0.60) stabilityScore = 100 - (robustCv - 0.20) * (100 / 0.40);
+  else stabilityScore = 0;
+
+  return Math.round(
+    PARAMS.w_days * daysScore +
+    PARAMS.w_n * nScore +
+    PARAMS.w_miss * missScore +
+    PARAMS.w_stab * stabilityScore,
+  );
+}
+
+function median(arr: number[]): number {
+  if (arr.length === 0) return 0;
+  const sorted = [...arr].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function mad(arr: number[]): number {
+  const med = median(arr);
+  const deviations = arr.map(v => Math.abs(v - med));
+  return median(deviations);
+}
+
+async function getDataQualityParams(
+  repos: { analyticsQuery: IOsAnalyticsQueryRepository },
+  storeIds: string[],
+  dateFrom: Date,
+  dateTo: Date,
+): Promise<{ validDays: number; orderCount: number; missingDays: number; robustCv: number }> {
+  if (storeIds.length === 0) {
+    return { validDays: 0, orderCount: 0, missingDays: 28, robustCv: 0 };
+  }
+
+  const [dailyRevenue, orderCount] = await Promise.all([
+    repos.analyticsQuery.getDailyRevenue(storeIds, dateFrom, dateTo),
+    repos.analyticsQuery.getOrderCountByPeriod(storeIds, dateFrom, dateTo),
+  ]);
+
+  const dailyValues = dailyRevenue.map(d => d.revenue);
+  const validDays = dailyValues.length;
+  const missingDays = Math.max(0, 28 - validDays);
+  const robustCv = dailyValues.length > 1
+    ? mad(dailyValues) / Math.max(PARAMS.epsilon, median(dailyValues))
+    : 0;
+
+  return { validDays, orderCount, missingDays, robustCv };
 }
 
 async function detectSkuStopCandidates(
@@ -46,9 +119,12 @@ async function detectSkuStopCandidates(
   if (products.length === 0 || storeIds.length === 0) return candidates;
 
   const dateFrom = new Date();
-  dateFrom.setDate(dateFrom.getDate() - 30);
+  dateFrom.setDate(dateFrom.getDate() - 28);
+  const dateTo = new Date();
 
-  const productData: { product: any; revenue: number; cost: number; totalSold: number; turnoverRate: number }[] = [];
+  const dq = await getDataQualityParams(repos, storeIds, dateFrom, dateTo);
+
+  const productData: { product: any; revenue: number; cost: number; totalSold: number }[] = [];
   let grandTotalRevenue = 0;
 
   for (const product of products) {
@@ -57,16 +133,8 @@ async function detectSkuStopCandidates(
     const totalSold = await repos.analyticsQuery.getSalesTotal(storeIds, product.name, dateFrom);
     const revenue = totalSold * unitPrice;
     const cost = totalSold * costPrice;
-
-    const currentStock = (product.inventory || []).reduce(
-      (sum: number, inv: any) => sum + (inv.quantity || 0),
-      0,
-    );
-    const avgInventory = currentStock > 0 ? (currentStock + (currentStock + totalSold)) / 2 : 0;
-    const turnoverRate = avgInventory > 0 ? totalSold / avgInventory : 0;
-
     grandTotalRevenue += revenue;
-    productData.push({ product, revenue, cost, totalSold, turnoverRate });
+    productData.push({ product, revenue, cost, totalSold });
   }
 
   productData.sort((a, b) => b.revenue - a.revenue);
@@ -76,36 +144,25 @@ async function detectSkuStopCandidates(
     const revenueShare = grandTotalRevenue > 0 ? (pd.revenue / grandTotalRevenue) * 100 : 0;
     cumulativeShare += revenueShare;
 
-    if (cumulativeShare > 90) {
+    if (cumulativeShare > 95) {
       const margin = pd.revenue > 0 ? ((pd.revenue - pd.cost) / pd.revenue) * 100 : 0;
       const loss = pd.cost - pd.revenue;
 
-      if (margin < 0 || (margin < 5 && pd.turnoverRate < 0.5)) {
+      if (margin < 0 || margin < 5) {
         const estimatedImprovement = loss > 0 ? loss : pd.cost * 0.1;
-        let recommendation: "strong" | "moderate" | "watch" = "watch";
-        let confidenceScore = 50;
-
-        if (margin < -10) {
-          recommendation = "strong";
-          confidenceScore = 85;
-        } else if (margin < 0) {
-          recommendation = "moderate";
-          confidenceScore = 70;
-        }
+        const confidence = calcConfidenceScore(dq.validDays, dq.orderCount, dq.missingDays, dq.robustCv);
 
         candidates.push({
           actionType: "sku_stop",
           targetName: pd.product.name,
           targetId: pd.product.id,
-          recommendation,
-          confidenceScore,
+          confidenceScore: confidence,
           estimatedImprovement: parseFloat(estimatedImprovement.toFixed(2)),
-          reason: `C-rank SKU: 利益率${margin.toFixed(1)}%, 回転率${pd.turnoverRate.toFixed(2)}`,
+          reason: `C-rank SKU: 利益率${margin.toFixed(1)}%`,
           currentMetrics: {
             revenue: parseFloat(pd.revenue.toFixed(2)),
             cost: parseFloat(pd.cost.toFixed(2)),
             margin: parseFloat(margin.toFixed(2)),
-            turnoverRate: parseFloat(pd.turnoverRate.toFixed(4)),
           },
         });
       }
@@ -127,35 +184,28 @@ async function detectUnprofitableCustomers(
   const periodStart = new Date();
   periodStart.setDate(periodStart.getDate() - 90);
 
-  const rows = await repos.analyticsQuery.getUnprofitableCustomers(storeIds, periodStart, periodEnd, 10);
+  const dateFrom28 = new Date();
+  dateFrom28.setDate(dateFrom28.getDate() - 28);
+
+  const [rows, dq] = await Promise.all([
+    repos.analyticsQuery.getUnprofitableCustomers(storeIds, periodStart, periodEnd, 10),
+    getDataQualityParams(repos, storeIds, dateFrom28, periodEnd),
+  ]);
 
   for (const row of rows) {
-    const totalProfit = row.totalProfit;
-    const totalRevenue = row.totalRevenue;
-    const loss = Math.abs(totalProfit);
-
-    let recommendation: "strong" | "moderate" | "watch" = "watch";
-    let confidenceScore = 40;
-
-    if (totalProfit < -10000 && row.orderCount >= 3) {
-      recommendation = "strong";
-      confidenceScore = 80;
-    } else if (totalProfit < -5000) {
-      recommendation = "moderate";
-      confidenceScore = 65;
-    }
+    const loss = Math.abs(row.totalProfit);
+    const confidence = calcConfidenceScore(dq.validDays, dq.orderCount, dq.missingDays, dq.robustCv);
 
     candidates.push({
       actionType: "customer_unprofitable",
       targetName: row.customerName || '不明',
       targetId: row.customerId || undefined,
-      recommendation,
-      confidenceScore,
+      confidenceScore: confidence,
       estimatedImprovement: parseFloat(loss.toFixed(2)),
-      reason: `顧客利益: ¥${totalProfit.toFixed(0)} (${row.orderCount}件の注文)`,
+      reason: `顧客利益: ¥${row.totalProfit.toFixed(0)} (${row.orderCount}件の注文)`,
       currentMetrics: {
-        revenue: parseFloat(totalRevenue.toFixed(2)),
-        profit: parseFloat(totalProfit.toFixed(2)),
+        revenue: parseFloat(row.totalRevenue.toFixed(2)),
+        profit: parseFloat(row.totalProfit.toFixed(2)),
         orderCount: row.orderCount,
       },
     });
@@ -172,25 +222,23 @@ async function detectAdStopCandidates(
   const storeIds = await repos.analyticsQuery.getStoreIdsForOrg(organizationId);
 
   const dateFrom = new Date();
-  dateFrom.setDate(dateFrom.getDate() - 30);
+  dateFrom.setDate(dateFrom.getDate() - 28);
+  const dateTo = new Date();
 
   const adCostRows = await repos.analyticsQuery.getAdCostsByCampaign(organizationId, dateFrom);
-
   if (adCostRows.length === 0) return candidates;
+
+  const dq = await getDataQualityParams(repos, storeIds, dateFrom, dateTo);
 
   let totalProfit = 0;
   if (storeIds.length > 0) {
-    const periodEnd = new Date();
-    const platformData = await repos.analyticsQuery.getPlatformRevenue(storeIds, dateFrom, periodEnd);
+    const platformData = await repos.analyticsQuery.getPlatformRevenue(storeIds, dateFrom, dateTo);
     for (const row of platformData) {
       totalProfit += parseFloat(row.profit || '0');
     }
   }
 
-  const totalAdSpend = adCostRows.reduce(
-    (sum: number, r) => sum + r.totalCost,
-    0,
-  );
+  const totalAdSpend = adCostRows.reduce((sum: number, r) => sum + r.totalCost, 0);
 
   for (const row of adCostRows) {
     const adCost = row.totalCost;
@@ -200,23 +248,12 @@ async function detectAdStopCandidates(
     if (adCost > contributionProfit) {
       const waste = adCost - contributionProfit;
       const roas = adCost > 0 ? contributionProfit / adCost : 0;
-
-      let recommendation: "strong" | "moderate" | "watch" = "watch";
-      let confidenceScore = 50;
-
-      if (roas < 0.5) {
-        recommendation = "strong";
-        confidenceScore = 80;
-      } else if (roas < 1.0) {
-        recommendation = "moderate";
-        confidenceScore = 65;
-      }
+      const confidence = calcConfidenceScore(dq.validDays, dq.orderCount, dq.missingDays, dq.robustCv);
 
       candidates.push({
         actionType: "ad_stop",
         targetName: row.campaignName || '',
-        recommendation,
-        confidenceScore,
+        confidenceScore: confidence,
         estimatedImprovement: parseFloat(waste.toFixed(2)),
         reason: `ROAS: ${(roas * 100).toFixed(1)}%, 広告費: ¥${adCost.toFixed(0)}, 貢献利益: ¥${contributionProfit.toFixed(0)}`,
         currentMetrics: {
@@ -237,47 +274,40 @@ async function detectMallDependencyRisk(
   repos: { dependency: IOsDependencyRepository; analyticsQuery: IOsAnalyticsQueryRepository },
 ): Promise<PullbackCandidate[]> {
   const candidates: PullbackCandidate[] = [];
-
-  const latest = await repos.dependency.getLatestDependencyMetrics(organizationId);
-  if (!latest) return candidates;
-
-  const mallDep = parseFloat(latest.mallDependencyRatio || '0');
-  if (mallDep <= 60) return candidates;
-
   const storeIds = await repos.analyticsQuery.getStoreIdsForOrg(organizationId);
   if (storeIds.length === 0) return candidates;
 
   const periodEnd = new Date();
   const periodStart = new Date();
-  periodStart.setDate(periodStart.getDate() - 30);
-  const platformData = await repos.analyticsQuery.getPlatformRevenue(storeIds, periodStart, periodEnd);
+  periodStart.setDate(periodStart.getDate() - 28);
+
+  const [platformData, dq] = await Promise.all([
+    repos.analyticsQuery.getPlatformRevenue(storeIds, periodStart, periodEnd),
+    getDataQualityParams(repos, storeIds, periodStart, periodEnd),
+  ]);
 
   const totalRevenue = platformData.reduce((sum: number, r: any) => sum + parseFloat(r.revenue || '0'), 0);
+  if (totalRevenue <= 0) return candidates;
 
-  for (const row of platformData) {
+  const shares = platformData.map(r => parseFloat(r.revenue || '0') / totalRevenue);
+  const topShare = Math.max(...shares, 0);
+
+  if (topShare < PARAMS.top_share_hi) return candidates;
+
+  for (let i = 0; i < platformData.length; i++) {
+    const row = platformData[i];
     const revenue = parseFloat(row.revenue || '0');
     const depRatio = totalRevenue > 0 ? (revenue / totalRevenue) * 100 : 0;
 
-    if (depRatio > 60) {
+    if (depRatio >= PARAMS.top_share_hi * 100) {
       const riskFactor = depRatio > 80 ? 0.2 : 0.1;
       const estimatedRisk = revenue * riskFactor;
-
-      let recommendation: "strong" | "moderate" | "watch" = "watch";
-      let confidenceScore = 60;
-
-      if (depRatio > 80) {
-        recommendation = "strong";
-        confidenceScore = 85;
-      } else if (depRatio > 70) {
-        recommendation = "moderate";
-        confidenceScore = 70;
-      }
+      const confidence = calcConfidenceScore(dq.validDays, dq.orderCount, dq.missingDays, dq.robustCv);
 
       candidates.push({
         actionType: "mall_dependency",
         targetName: row.platform || '',
-        recommendation,
-        confidenceScore,
+        confidenceScore: confidence,
         estimatedImprovement: parseFloat(estimatedRisk.toFixed(2)),
         reason: `売上依存度: ${depRatio.toFixed(1)}% (${row.platform})`,
         currentMetrics: {

@@ -104,7 +104,7 @@ interface PriorityRanking {
   type: string;
   impactScore: number;
   urgencyScore: number;
-  cashImpactFactor: number;
+  cashImpactScore: number;
   priorityScore: number;
   estimatedImprovement: string;
   description: string;
@@ -883,7 +883,7 @@ export default function DecisionOs() {
                           </TableCell>
                           <TableCell className="text-right" data-testid={`text-impact-${item.rank}`}>{item.impactScore}</TableCell>
                           <TableCell className="text-right" data-testid={`text-urgency-${item.rank}`}>{item.urgencyScore}</TableCell>
-                          <TableCell className="text-right" data-testid={`text-cash-impact-${item.rank}`}>{item.cashImpactFactor}</TableCell>
+                          <TableCell className="text-right" data-testid={`text-cash-impact-${item.rank}`}>{item.cashImpactScore}</TableCell>
                           <TableCell className="text-right font-medium" data-testid={`text-estimated-improvement-${item.rank}`}>{formatJPY(item.estimatedImprovement)}</TableCell>
                         </TableRow>
                       ))}

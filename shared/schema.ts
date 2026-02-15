@@ -1377,7 +1377,7 @@ export const osPriorityRankings = pgTable("os_priority_rankings", {
     type: string;
     impactScore: number;
     urgencyScore: number;
-    cashImpactFactor: number;
+    cashImpactScore: number;
     priorityScore: number;
     estimatedImprovement: number;
     description: string;

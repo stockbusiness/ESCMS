@@ -1,5 +1,5 @@
-import { type InsertOsOpportunityLoss } from "@shared/schema";
 import type { IOsAnalyticsQueryRepository, IOsProductRepository, IOsDependencyRepository } from "../repositories/types";
+import { PARAMS } from "./constants";
 
 export interface OpportunityLossResult {
   organizationId: string;
@@ -17,8 +17,7 @@ export interface OpportunityLossResult {
   };
 }
 
-const ANNUAL_CAPITAL_COST_RATE = 0.05;
-const DAILY_CAPITAL_COST_RATE = ANNUAL_CAPITAL_COST_RATE / 365;
+const r_daily = PARAMS.r_carry / 365;
 
 export async function calculateOpportunityLosses(
   organizationId: string,
@@ -29,13 +28,13 @@ export async function calculateOpportunityLosses(
   },
 ): Promise<OpportunityLossResult> {
   const now = new Date();
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+  const twentyEightDaysAgo = new Date();
+  twentyEightDaysAgo.setDate(twentyEightDaysAgo.getDate() - 28);
 
   const [inventoryResult, skuResult, adResult, depResult] = await Promise.all([
-    calculateInventoryHoldingLoss(organizationId, repos),
-    calculateUnprofitableSkuLoss(organizationId, repos, thirtyDaysAgo),
-    calculateAdWasteLoss(organizationId, repos, thirtyDaysAgo),
+    calculateInventoryHoldingLoss(organizationId, repos, twentyEightDaysAgo),
+    calculateUnprofitableSkuLoss(organizationId, repos, twentyEightDaysAgo),
+    calculateAdWasteLoss(organizationId, repos, twentyEightDaysAgo),
     calculateDependencyRiskLoss(organizationId, repos),
   ]);
 
@@ -65,44 +64,44 @@ export async function calculateOpportunityLosses(
 async function calculateInventoryHoldingLoss(
   organizationId: string,
   repos: { product: IOsProductRepository; analyticsQuery: IOsAnalyticsQueryRepository },
+  dateFrom: Date,
 ) {
   const products = await repos.product.getProducts({ organizationId });
   const storeIds = await repos.analyticsQuery.getStoreIdsForOrg(organizationId);
   const items: { productName: string; sku: string | null; holdingCost: number; daysHeld: number; stockValue: number }[] = [];
   let totalLoss = 0;
 
-  const dateFrom = new Date();
-  dateFrom.setDate(dateFrom.getDate() - 30);
-
   for (const product of products) {
-    const unitPrice = product.unitPrice ? parseFloat(product.unitPrice) : 0;
+    const unitCost = product.costPrice ? parseFloat(product.costPrice) : 0;
     const currentStock = (product.inventory || []).reduce(
       (sum: number, inv: any) => sum + (inv.quantity || 0),
       0,
     );
 
-    if (currentStock <= 0 || unitPrice <= 0) continue;
+    if (currentStock <= 0 || unitCost <= 0) continue;
 
-    const stockValue = unitPrice * currentStock;
+    const inventoryValue = unitCost * currentStock;
 
     let totalSold = 0;
     if (storeIds.length > 0) {
       totalSold = await repos.analyticsQuery.getSalesTotal(storeIds, product.name, dateFrom);
     }
 
-    const avgInventory = currentStock > 0 ? (currentStock + (currentStock + totalSold)) / 2 : 0;
-    const turnoverRate = avgInventory > 0 ? totalSold / avgInventory : 0;
-    const daysHeld = turnoverRate > 0 ? Math.round(30 / turnoverRate) : 90;
+    const avgDailyQty28d = totalSold / 28;
+    const doi = avgDailyQty28d > PARAMS.epsilon ? currentStock / avgDailyQty28d : 9999;
+    const staleDays = Math.max(0, doi - PARAMS.D_stale);
 
-    const holdingCost = stockValue * DAILY_CAPITAL_COST_RATE * daysHeld;
+    if (staleDays <= 0) continue;
+
+    const holdingCost = inventoryValue * r_daily * Math.min(30, staleDays);
 
     if (holdingCost > 0) {
       items.push({
         productName: product.name,
         sku: product.sku || null,
         holdingCost: parseFloat(holdingCost.toFixed(2)),
-        daysHeld,
-        stockValue: parseFloat(stockValue.toFixed(2)),
+        daysHeld: Math.round(doi),
+        stockValue: parseFloat(inventoryValue.toFixed(2)),
       });
       totalLoss += holdingCost;
     }
@@ -121,13 +120,10 @@ async function calculateUnprofitableSkuLoss(
   const items: { productName: string; sku: string | null; revenue: number; cost: number; adCost: number; loss: number }[] = [];
   let totalLoss = 0;
 
-  const adCostRows = await repos.analyticsQuery.getAdCostsByCampaign(organizationId, dateFrom);
-  const adCostMap = new Map<string, number>();
-  for (const row of adCostRows) {
-    adCostMap.set(row.campaignName, row.totalCost);
-  }
-
   const totalAdCost = await repos.analyticsQuery.getTotalAdCost(organizationId, dateFrom);
+
+  let grandTotalRevenue = 0;
+  const productSalesData: { product: any; totalSold: number; revenue: number; variableCost: number }[] = [];
 
   for (const product of products) {
     const unitPrice = product.unitPrice ? parseFloat(product.unitPrice) : 0;
@@ -140,21 +136,21 @@ async function calculateUnprofitableSkuLoss(
 
     const revenue = totalSold * unitPrice;
     const variableCost = totalSold * costPrice;
+    grandTotalRevenue += revenue;
+    productSalesData.push({ product, totalSold, revenue, variableCost });
+  }
 
-    const totalRevenue = products.reduce((sum, p) => {
-      const price = p.unitPrice ? parseFloat(p.unitPrice) : 0;
-      return sum + price;
-    }, 0);
-    const adCostShare = totalRevenue > 0 ? (revenue / totalRevenue) * totalAdCost : 0;
+  for (const pd of productSalesData) {
+    const adCostShare = grandTotalRevenue > 0 ? (pd.revenue / grandTotalRevenue) * totalAdCost : 0;
+    const contribProfit = pd.revenue - pd.variableCost - adCostShare;
 
-    const profit = revenue - variableCost - adCostShare;
-    if (profit < 0) {
-      const loss = Math.abs(profit);
+    if (contribProfit < 0) {
+      const loss = Math.abs(contribProfit);
       items.push({
-        productName: product.name,
-        sku: product.sku || null,
-        revenue: parseFloat(revenue.toFixed(2)),
-        cost: parseFloat(variableCost.toFixed(2)),
+        productName: pd.product.name,
+        sku: pd.product.sku || null,
+        revenue: parseFloat(pd.revenue.toFixed(2)),
+        cost: parseFloat(pd.variableCost.toFixed(2)),
         adCost: parseFloat(adCostShare.toFixed(2)),
         loss: parseFloat(loss.toFixed(2)),
       });
@@ -176,29 +172,24 @@ async function calculateAdWasteLoss(
 
   const adCostRows = await repos.analyticsQuery.getAdCostsByCampaign(organizationId, dateFrom);
 
-  let totalRevenue = 0;
   let totalProfit = 0;
   if (storeIds.length > 0) {
     const periodEnd = new Date();
     const platformData = await repos.analyticsQuery.getPlatformRevenue(storeIds, dateFrom, periodEnd);
     for (const row of platformData) {
-      totalRevenue += parseFloat(row.revenue || '0');
       totalProfit += parseFloat(row.profit || '0');
     }
   }
 
-  const totalAdSpend = adCostRows.reduce(
-    (sum: number, r) => sum + r.totalCost,
-    0,
-  );
+  const totalAdSpend = adCostRows.reduce((sum: number, r) => sum + r.totalCost, 0);
 
   for (const row of adCostRows) {
     const adCost = row.totalCost;
     const costShare = totalAdSpend > 0 ? adCost / totalAdSpend : 0;
-    const contributionProfit = totalProfit * costShare;
+    const contributionProfit = Math.max(0, totalProfit * costShare);
+    const waste = Math.max(0, adCost - contributionProfit);
 
-    if (adCost > contributionProfit) {
-      const waste = adCost - contributionProfit;
+    if (waste > 0) {
       items.push({
         campaignName: row.campaignName,
         platform: row.platform,
@@ -220,12 +211,6 @@ async function calculateDependencyRiskLoss(
   const items: { platform: string; dependencyRatio: number; estimatedRiskLoss: number }[] = [];
   let totalLoss = 0;
 
-  const latest = await repos.dependency.getLatestDependencyMetrics(organizationId);
-  if (!latest) return { totalLoss: 0, items };
-
-  const hhi = parseFloat(latest.hhi || '0');
-  if (hhi <= 2500) return { totalLoss: 0, items };
-
   const storeIds = await repos.analyticsQuery.getStoreIdsForOrg(organizationId);
   if (storeIds.length === 0) return { totalLoss: 0, items };
 
@@ -237,22 +222,31 @@ async function calculateDependencyRiskLoss(
   const totalRevenue = platformData.reduce((sum: number, r: any) => sum + parseFloat(r.revenue || '0'), 0);
   if (totalRevenue <= 0) return { totalLoss: 0, items };
 
-  const riskFactor = hhi > 4000 ? 0.2 : 0.1;
+  const shares = platformData.map(r => {
+    const rev = parseFloat(r.revenue || '0');
+    return rev / totalRevenue;
+  });
+  const hhi = shares.reduce((sum, s) => sum + s * s, 0);
+
+  const riskFactor = Math.max(0, Math.min(1, (hhi - PARAMS.dep_risk_hhi_low) / (PARAMS.dep_risk_hhi_high - PARAMS.dep_risk_hhi_low)));
+
+  if (riskFactor <= 0) return { totalLoss: 0, items };
+
+  const dependencyRiskLoss30d = totalRevenue * PARAMS.dep_risk_coefficient * riskFactor;
 
   for (const row of platformData) {
     const revenue = parseFloat(row.revenue || '0');
-    const dependencyRatio = (revenue / totalRevenue) * 100;
-
-    if (dependencyRatio > 40) {
-      const riskLoss = revenue * (dependencyRatio / 100) * riskFactor;
+    const share = revenue / totalRevenue;
+    if (share > 0.3) {
+      const platformRisk = revenue * PARAMS.dep_risk_coefficient * riskFactor;
       items.push({
         platform: row.platform || '',
-        dependencyRatio: parseFloat(dependencyRatio.toFixed(2)),
-        estimatedRiskLoss: parseFloat(riskLoss.toFixed(2)),
+        dependencyRatio: parseFloat((share * 100).toFixed(2)),
+        estimatedRiskLoss: parseFloat(platformRisk.toFixed(2)),
       });
-      totalLoss += riskLoss;
     }
   }
 
-  return { totalLoss: parseFloat(totalLoss.toFixed(2)), items };
+  totalLoss = parseFloat(dependencyRiskLoss30d.toFixed(2));
+  return { totalLoss, items };
 }

@@ -26,7 +26,7 @@ export async function runFullDecisionOsUseCase(organizationId: string) {
     detectDeteriorationTrends(organizationId, repos),
   ]);
 
-  const priorityRankings = calculatePriorityRankings(opportunityResult, pullbackResult, trendResult);
+  const priorityRankings = calculatePriorityRankings(opportunityResult, pullbackResult, trendResult, cashHealthResult.overallScore);
 
   return await db.transaction(async (tx) => {
     const [savedLoss] = await tx.insert(osOpportunityLosses).values({
@@ -68,12 +68,20 @@ export async function runFullDecisionOsUseCase(organizationId: string) {
 
     const savedActions: any[] = [];
     for (const candidate of pullbackResult.slice(0, 5)) {
+      const candidatePriority = priorityRankings.find(r => r.targetId === candidate.targetId)?.priorityScore ?? 0;
+      let recommendation: "strong" | "moderate" | "watch" = "watch";
+      if (candidate.confidenceScore >= 75 && candidatePriority >= 70) {
+        recommendation = "strong";
+      } else if (candidate.confidenceScore >= 50 && candidatePriority >= 50) {
+        recommendation = "moderate";
+      }
+
       const [action] = await tx.insert(osDecisionActions).values({
         organizationId,
         actionType: candidate.actionType,
         targetName: candidate.targetName,
         targetId: candidate.targetId || null,
-        recommendation: candidate.recommendation,
+        recommendation,
         confidenceScore: candidate.confidenceScore,
         estimatedImprovement: candidate.estimatedImprovement.toFixed(2),
         status: "pending",
