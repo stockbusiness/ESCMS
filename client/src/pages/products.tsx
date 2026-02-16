@@ -39,10 +39,12 @@ import {
   Trash2,
   PackagePlus,
   Archive,
+  Upload,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 import { ManualHelpButton } from "@/components/manual-help-button";
 import { useUserRole } from "@/hooks/use-user-role";
+import { ProductCsvImportDialog } from "@/components/product-csv-import-dialog";
 import type { ProductWithInventory, Store } from "@shared/schema";
 
 interface InventoryStats {
@@ -125,6 +127,7 @@ export default function Products() {
   const [formData, setFormData] = useState<ProductFormData>(emptyFormData);
   const [inventoryStoreId, setInventoryStoreId] = useState("");
   const [inventoryQuantity, setInventoryQuantity] = useState("");
+  const [csvImportOpen, setCsvImportOpen] = useState(false);
   const { toast } = useToast();
   const { isOrgAdmin } = useUserRole();
 
@@ -291,6 +294,14 @@ export default function Products() {
         </div>
         <div className="flex gap-2">
           <Button
+            variant="outline"
+            onClick={() => setCsvImportOpen(true)}
+            data-testid="button-csv-import-products"
+          >
+            <Upload className="mr-2 h-4 w-4" />
+            CSVインポート
+          </Button>
+          <Button
             onClick={() => {
               setFormData(emptyFormData);
               setAddDialogOpen(true);
@@ -388,7 +399,7 @@ export default function Products() {
                 商品データがありません
               </h3>
               <p className="text-sm text-muted-foreground mt-1">
-                「商品追加」ボタンから商品を登録してください
+                「商品追加」または「CSVインポート」から商品を登録してください
               </p>
             </div>
           ) : (
@@ -558,6 +569,11 @@ export default function Products() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <ProductCsvImportDialog
+        open={csvImportOpen}
+        onOpenChange={setCsvImportOpen}
+      />
     </div>
   );
 }

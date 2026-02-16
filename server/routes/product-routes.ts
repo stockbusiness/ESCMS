@@ -52,6 +52,85 @@ router.get("/products/:id", requireAuth, async (req, res) => {
   }
 });
 
+router.post("/products/import-csv", requireAuth, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) {
+      return res.status(403).json({ error: "組織に所属していません" });
+    }
+
+    const { products: rows } = req.body;
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return res.status(400).json({ error: "インポートデータがありません" });
+    }
+
+    if (rows.length > 5000) {
+      return res.status(400).json({ error: "一度にインポートできるのは5000件までです" });
+    }
+
+    let imported = 0;
+    let updated = 0;
+    let skipped = 0;
+    const errors: string[] = [];
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      try {
+        if (!row.name || String(row.name).trim() === "") {
+          skipped++;
+          continue;
+        }
+
+        const productData: any = {
+          name: String(row.name).trim(),
+          organizationId: orgId,
+        };
+        if (row.sku) productData.sku = String(row.sku).trim();
+        if (row.janCode) productData.janCode = String(row.janCode).trim();
+        if (row.category) productData.category = String(row.category).trim();
+        if (row.description) productData.description = String(row.description).trim();
+
+        if (row.unitPrice) {
+          const price = String(row.unitPrice).replace(/[¥￥,、]/g, "").trim();
+          const parsed = parseFloat(price);
+          if (!isNaN(parsed)) productData.unitPrice = String(parsed);
+        }
+        if (row.costPrice) {
+          const cost = String(row.costPrice).replace(/[¥￥,、]/g, "").trim();
+          const parsed = parseFloat(cost);
+          if (!isNaN(parsed)) productData.costPrice = String(parsed);
+        }
+
+        if (productData.sku) {
+          const match = await storage.getProductBySkuAndOrg(productData.sku, orgId);
+          if (match) {
+            const { organizationId, ...updateData } = productData;
+            await storage.updateProduct(match.id, updateData);
+            updated++;
+            continue;
+          }
+        }
+
+        await storage.createProduct(productData);
+        imported++;
+      } catch (err) {
+        errors.push(`行${i + 1}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+
+    if (imported > 0) {
+      try {
+        await storage.recalculateUsageCounts(orgId);
+      } catch {}
+    }
+
+    res.json({ imported, updated, skipped, errors });
+  } catch (error) {
+    console.error("Failed to import products via CSV:", error);
+    res.status(500).json({ error: "商品CSVインポートに失敗しました" });
+  }
+});
+
 router.post("/products", requireAuth, async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);

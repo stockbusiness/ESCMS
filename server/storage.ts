@@ -206,6 +206,7 @@ export interface IStorage {
   // Products & Inventory
   getProducts(filters?: { search?: string; category?: string; lowStock?: boolean; organizationId?: string }): Promise<ProductWithInventory[]>;
   getProduct(id: string): Promise<ProductWithInventory | undefined>;
+  getProductBySkuAndOrg(sku: string, organizationId: string): Promise<Product | undefined>;
   createProduct(product: InsertProduct): Promise<Product>;
   updateProduct(id: string, data: Partial<InsertProduct>): Promise<Product | undefined>;
   deleteProduct(id: string): Promise<boolean>;
@@ -1765,6 +1766,13 @@ export class DatabaseStorage implements IStorage {
       totalReserved,
       availableStock: totalStock - totalReserved,
     };
+  }
+
+  async getProductBySkuAndOrg(sku: string, organizationId: string): Promise<Product | undefined> {
+    const result = await db.query.products.findFirst({
+      where: and(eq(products.sku, sku), eq(products.organizationId, organizationId)),
+    });
+    return result || undefined;
   }
 
   async createProduct(product: InsertProduct): Promise<Product> {

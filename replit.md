@@ -44,7 +44,7 @@ Communication language: Japanese preferred.
 - **Dependency Rule**: Front SaaS can call OS Engine, but OS Engine cannot call Front SaaS.
 
 ### Key Features
-- **Inventory Management**: Product CRUD, stock tracking, low-stock alerts.
+- **Inventory Management**: Product CRUD, stock tracking, low-stock alerts, CSV import with flexible column mapping (supports Rakuten, Yahoo!, Amazon, Shopify, BASE, ColorMe, Qoo10, MakeShop presets + generic auto-detection).
 - **Automation Rules**: No-code rule builder for order processing.
 - **Advanced Analytics**: Platform comparison, revenue trends, product performance, with CSV export.
 - **Decision Engine**: Rule-based alerts for profit decline, revenue drops, and dependency risk, including statistical anomaly detection (MAD, robust_z scoring) for demand and stockouts.
