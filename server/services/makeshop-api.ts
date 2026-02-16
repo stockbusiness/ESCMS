@@ -38,6 +38,17 @@ interface MakeShopApiErrorResponse {
   error_description?: string;
 }
 
+export interface PlatformProduct {
+  name: string;
+  sku: string | null;
+  janCode: string | null;
+  category: string | null;
+  unitPrice: string | null;
+  costPrice: string | null;
+  description: string | null;
+  imageUrl: string | null;
+}
+
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 1000;
 
@@ -149,6 +160,27 @@ export class MakeShopApiClient {
     return response.orders || [];
   }
 
+  async getProducts(options: { limit?: number } = {}): Promise<PlatformProduct[]> {
+    const limit = options.limit || 50;
+
+    const params = new URLSearchParams({
+      limit: String(limit),
+      offset: "0",
+    });
+
+    const response = await this.makeRequest<{
+      products: Array<{
+        name?: string;
+        code?: string;
+        category?: string;
+        price?: number;
+        description?: string;
+      }>;
+    }>("GET", `/shops/${this.credentials.shopId}/products?${params.toString()}`);
+
+    return (response.products || []).map(product => mapMakeShopProductToInternal(product));
+  }
+
   async createShipment(params: {
     orderId: string;
     trackingNumber: string;
@@ -178,6 +210,25 @@ export class MakeShopApiError extends Error {
 
 export function createMakeShopClient(credentials: MakeShopCredentials): MakeShopApiClient {
   return new MakeShopApiClient(credentials);
+}
+
+export function mapMakeShopProductToInternal(product: {
+  name?: string;
+  code?: string;
+  category?: string;
+  price?: number;
+  description?: string;
+}): PlatformProduct {
+  return {
+    name: product.name || "",
+    sku: product.code || null,
+    janCode: null,
+    category: product.category || null,
+    unitPrice: product.price != null ? String(product.price) : null,
+    costPrice: null,
+    description: product.description || null,
+    imageUrl: null,
+  };
 }
 
 export function mapMakeShopOrderToInternal(

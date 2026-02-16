@@ -67,6 +67,17 @@ interface AmazonApiError {
   details?: string;
 }
 
+export interface PlatformProduct {
+  name: string;
+  sku: string | null;
+  janCode: string | null;
+  category: string | null;
+  unitPrice: string | null;
+  costPrice: string | null;
+  description: string | null;
+  imageUrl: string | null;
+}
+
 const AMAZON_ENDPOINTS = {
   "us-east-1": "https://sellingpartnerapi-na.amazon.com",
   "eu-west-1": "https://sellingpartnerapi-eu.amazon.com",
@@ -356,6 +367,41 @@ export class AmazonSpApiClient {
     return response.payload.OrderItems;
   }
 
+  async getProducts(options: { limit?: number } = {}): Promise<PlatformProduct[]> {
+    const limit = options.limit || 20;
+    const queryParams: Record<string, string> = {
+      marketplaceIds: this.credentials.marketplaceId,
+      sellerId: this.credentials.sellerId,
+      pageSize: String(limit),
+      includedData: "summaries,identifiers,images",
+    };
+
+    const response = await this.makeRequest<{
+      items: Array<{
+        asin: string;
+        summaries?: Array<{
+          itemName?: string;
+          marketplaceId?: string;
+          browseClassification?: { displayName?: string };
+        }>;
+        identifiers?: Array<{
+          identifiers?: Array<{
+            identifier: string;
+            identifierType: string;
+          }>;
+        }>;
+        images?: Array<{
+          images?: Array<{
+            link?: string;
+            variant?: string;
+          }>;
+        }>;
+      }>;
+    }>("GET", "/catalog/2022-04-01/items", queryParams);
+
+    return (response.items || []).map(item => mapAmazonProductToInternal(item));
+  }
+
   async confirmShipment(params: {
     orderId: string;
     packageDetails: {
@@ -441,6 +487,42 @@ export class AmazonSpApiError extends Error {
       (this.statusCode !== undefined && retryableStatuses.includes(this.statusCode))
     );
   }
+}
+
+export function mapAmazonProductToInternal(item: {
+  asin: string;
+  summaries?: Array<{
+    itemName?: string;
+    browseClassification?: { displayName?: string };
+  }>;
+  identifiers?: Array<{
+    identifiers?: Array<{
+      identifier: string;
+      identifierType: string;
+    }>;
+  }>;
+  images?: Array<{
+    images?: Array<{
+      link?: string;
+      variant?: string;
+    }>;
+  }>;
+}): PlatformProduct {
+  const summary = item.summaries?.[0];
+  const identifiers = item.identifiers?.[0]?.identifiers || [];
+  const asinId = identifiers.find(id => id.identifierType === "ASIN");
+  const mainImage = item.images?.[0]?.images?.find(img => img.variant === "MAIN");
+
+  return {
+    name: summary?.itemName || "",
+    sku: item.asin || null,
+    janCode: asinId?.identifier || item.asin || null,
+    category: summary?.browseClassification?.displayName || null,
+    unitPrice: null,
+    costPrice: null,
+    description: null,
+    imageUrl: mainImage?.link || item.images?.[0]?.images?.[0]?.link || null,
+  };
 }
 
 export function createAmazonClient(

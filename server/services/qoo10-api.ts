@@ -35,6 +35,17 @@ interface Qoo10ApiResponse<T> {
   ResultObject: T;
 }
 
+export interface PlatformProduct {
+  name: string;
+  sku: string | null;
+  janCode: string | null;
+  category: string | null;
+  unitPrice: string | null;
+  costPrice: string | null;
+  description: string | null;
+  imageUrl: string | null;
+}
+
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 1000;
 
@@ -146,6 +157,29 @@ export class Qoo10ApiClient {
     return [];
   }
 
+  async getProducts(options: { limit?: number } = {}): Promise<PlatformProduct[]> {
+    const result = await this.makeRequest<Array<{
+      ItemTitle?: string;
+      SellerCode?: string;
+      SellingPrice?: number;
+      ItemDetail?: string;
+    }> | string>({
+      method: "ItemsLookup",
+      ItemStatus: "S2",
+    });
+
+    if (!result || typeof result === "string") {
+      return [];
+    }
+
+    if (Array.isArray(result)) {
+      const items = options.limit ? result.slice(0, options.limit) : result;
+      return items.map(item => mapQoo10ProductToInternal(item));
+    }
+
+    return [];
+  }
+
   async createShipment(params: {
     orderNo: string;
     shippingComp: string;
@@ -177,6 +211,24 @@ export class Qoo10ApiError extends Error {
 
 export function createQoo10Client(credentials: Qoo10Credentials): Qoo10ApiClient {
   return new Qoo10ApiClient(credentials);
+}
+
+export function mapQoo10ProductToInternal(item: {
+  ItemTitle?: string;
+  SellerCode?: string;
+  SellingPrice?: number;
+  ItemDetail?: string;
+}): PlatformProduct {
+  return {
+    name: item.ItemTitle || "",
+    sku: item.SellerCode || null,
+    janCode: null,
+    category: null,
+    unitPrice: item.SellingPrice != null ? String(item.SellingPrice) : null,
+    costPrice: null,
+    description: item.ItemDetail || null,
+    imageUrl: null,
+  };
 }
 
 export function mapQoo10OrderToInternal(

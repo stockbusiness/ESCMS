@@ -48,6 +48,17 @@ interface BaseTokenResponse {
   expires_in: number;
 }
 
+export interface PlatformProduct {
+  name: string;
+  sku: string | null;
+  janCode: string | null;
+  category: string | null;
+  unitPrice: string | null;
+  costPrice: string | null;
+  description: string | null;
+  imageUrl: string | null;
+}
+
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 1000;
 
@@ -212,6 +223,24 @@ export class BaseApiClient {
     return response.orders || [];
   }
 
+  async getProducts(options: { limit?: number } = {}): Promise<PlatformProduct[]> {
+    const limit = options.limit || 20;
+
+    const response = await this.makeRequest<{
+      items: Array<{
+        title?: string;
+        identifier?: string;
+        category?: string;
+        price?: number;
+        detail?: string;
+        img1?: string;
+      }>;
+      meta?: { total: number };
+    }>("GET", `/items?limit=${limit}&offset=0`);
+
+    return (response.items || []).map(item => mapBaseProductToInternal(item));
+  }
+
   async createShipment(params: {
     orderItemId: string;
     addComment?: string;
@@ -240,6 +269,26 @@ export class BaseApiError extends Error {
 
 export function createBaseClient(credentials: BaseCredentials): BaseApiClient {
   return new BaseApiClient(credentials);
+}
+
+export function mapBaseProductToInternal(item: {
+  title?: string;
+  identifier?: string;
+  category?: string;
+  price?: number;
+  detail?: string;
+  img1?: string;
+}): PlatformProduct {
+  return {
+    name: item.title || "",
+    sku: item.identifier || null,
+    janCode: null,
+    category: item.category || null,
+    unitPrice: item.price != null ? String(item.price) : null,
+    costPrice: null,
+    description: item.detail || null,
+    imageUrl: item.img1 || null,
+  };
 }
 
 export function mapBaseOrderToInternal(

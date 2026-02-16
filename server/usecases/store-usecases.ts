@@ -3,7 +3,7 @@ import { insertStoreSchema, type PlanType } from "@shared/schema";
 import { encryptCredentials, decryptCredentials } from "./helpers/credential-helpers";
 import { getStoreWithOwnershipCheck, NotFoundError, ValidationError, PlanLimitError } from "./helpers/ownership-guards";
 import { testPlatformConnection } from "./helpers/connection-dispatch";
-import { syncStoreOrders } from "../services/sync-service";
+import { syncStoreOrders, syncStoreProducts } from "../services/sync-service";
 import { WixApiError } from "../services/wix-api";
 import { AmazonSpApiError } from "../services/amazon-sp-api";
 import { ShopifyApiError } from "../services/shopify-api";
@@ -215,6 +215,34 @@ export async function syncStoreUseCase(
     newOrdersCount: result.newOrdersCount,
     errors: result.errors,
   };
+}
+
+export async function syncProductsUseCase(
+  storeId: string,
+  orgId: string | null | undefined,
+) {
+  const store = await getStoreWithOwnershipCheck(storeId, orgId);
+  const startTime = Date.now();
+  const result = await syncStoreProducts(store);
+  const duration = Date.now() - startTime;
+
+  await storage.createSyncLog({
+    storeId: store.id,
+    action: "products_sync",
+    status: result.success ? "success" : "partial",
+    message: result.success
+      ? `${result.newCount}件の新規商品を取得、${result.updatedCount}件を更新しました（全${result.totalCount}件）`
+      : `同期に一部失敗しました: ${result.errors.length}件のエラー`,
+    details: {
+      totalCount: result.totalCount,
+      newCount: result.newCount,
+      updatedCount: result.updatedCount,
+      errors: result.errors,
+    },
+    duration,
+  });
+
+  return result;
 }
 
 export async function deleteStoreUseCase(

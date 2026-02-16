@@ -38,6 +38,7 @@ import {
   Trash2,
   ExternalLink,
   Store,
+  Package,
 } from "lucide-react";
 import { SiAmazon, SiShopify } from "react-icons/si";
 import { useToast } from "@/hooks/use-toast";
@@ -254,6 +255,33 @@ export default function Connections() {
     },
   });
 
+  const syncProductsMutation = useMutation({
+    mutationFn: async (storeId: string) => {
+      const response = await apiRequest("POST", `/api/stores/${storeId}/sync-products`);
+      const data = await response.json();
+      if (!data.success) {
+        const errorMessage = data.errors?.join(", ") || "商品同期に失敗しました";
+        throw new Error(errorMessage);
+      }
+      return data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/products"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+      toast({
+        title: "商品同期完了",
+        description: `${data.newCount || 0}件の新規商品を取得、${data.updatedCount || 0}件を更新しました`,
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "商品同期エラー",
+        description: error?.message || "商品同期に失敗しました",
+        variant: "destructive",
+      });
+    },
+  });
+
   const testConnectionMutation = useMutation({
     mutationFn: async (storeId: string) => {
       return apiRequest("POST", `/api/stores/${storeId}/test-connection`);
@@ -381,7 +409,17 @@ export default function Connections() {
                           data-testid={`button-sync-${store.id}`}
                         >
                           <RefreshCw className={`mr-2 h-3 w-3 ${syncStoreMutation.isPending ? "animate-spin" : ""}`} />
-                          同期
+                          注文同期
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => syncProductsMutation.mutate(store.id)}
+                          disabled={syncProductsMutation.isPending}
+                          data-testid={`button-sync-products-${store.id}`}
+                        >
+                          <Package className={`mr-2 h-3 w-3 ${syncProductsMutation.isPending ? "animate-spin" : ""}`} />
+                          商品同期
                         </Button>
                         <Button
                           variant="outline"

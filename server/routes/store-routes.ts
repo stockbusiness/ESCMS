@@ -7,6 +7,7 @@ import {
   testConnectionUseCase,
   debugRawOrdersUseCase,
   syncStoreUseCase,
+  syncProductsUseCase,
   deleteStoreUseCase,
 } from "../usecases/store-usecases";
 import { handleUseCaseError } from "../usecases/helpers/error-handler";
@@ -121,6 +122,16 @@ router.post("/stores/:id/sync", async (req, res) => {
     res.json(result);
   } catch (error) {
     handleUseCaseError(res, error, "同期に失敗しました");
+  }
+});
+
+router.post("/stores/:id/sync-products", async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const result = await syncProductsUseCase(req.params.id, orgId);
+    res.json(result);
+  } catch (error) {
+    handleUseCaseError(res, error, "商品同期に失敗しました");
   }
 });
 

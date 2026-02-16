@@ -80,6 +80,17 @@ interface EbayShippingFulfillment {
   fulfillmentId: string;
 }
 
+export interface PlatformProduct {
+  name: string;
+  sku: string | null;
+  janCode: string | null;
+  category: string | null;
+  unitPrice: string | null;
+  costPrice: string | null;
+  description: string | null;
+  imageUrl: string | null;
+}
+
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 1000;
 
@@ -249,6 +260,36 @@ export class EbayApiClient {
     return response.orders || [];
   }
 
+  async getProducts(options: { limit?: number } = {}): Promise<PlatformProduct[]> {
+    const limit = options.limit || 25;
+
+    const params = new URLSearchParams();
+    params.set("limit", limit.toString());
+    params.set("offset", "0");
+
+    const response = await this.makeRequest<{
+      inventoryItems?: Array<{
+        sku?: string;
+        product?: {
+          title?: string;
+          description?: string;
+          upc?: string[];
+          aspects?: Record<string, string[]>;
+          imageUrls?: string[];
+        };
+        offers?: Array<{
+          price?: {
+            value?: string;
+            currency?: string;
+          };
+        }>;
+      }>;
+      total?: number;
+    }>("GET", `/sell/inventory/v1/inventory_item?${params.toString()}`);
+
+    return (response.inventoryItems || []).map(item => mapEbayProductToInternal(item));
+  }
+
   async createShipment(params: {
     orderId: string;
     trackingNumber: string;
@@ -301,6 +342,35 @@ export class EbayApiError extends Error {
 
 export function createEbayClient(credentials: EbayCredentials): EbayApiClient {
   return new EbayApiClient(credentials);
+}
+
+export function mapEbayProductToInternal(item: {
+  sku?: string;
+  product?: {
+    title?: string;
+    description?: string;
+    upc?: string[];
+    aspects?: Record<string, string[]>;
+    imageUrls?: string[];
+  };
+  offers?: Array<{
+    price?: {
+      value?: string;
+      currency?: string;
+    };
+  }>;
+}): PlatformProduct {
+  const categoryAspect = item.product?.aspects?.["Category"];
+  return {
+    name: item.product?.title || "",
+    sku: item.sku || null,
+    janCode: item.product?.upc?.[0] || null,
+    category: categoryAspect?.[0] || null,
+    unitPrice: item.offers?.[0]?.price?.value || null,
+    costPrice: null,
+    description: item.product?.description || null,
+    imageUrl: item.product?.imageUrls?.[0] || null,
+  };
 }
 
 export function mapEbayOrderToInternal(

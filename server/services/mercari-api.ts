@@ -40,6 +40,17 @@ interface MercariApiErrorResponse {
   message?: string;
 }
 
+export interface PlatformProduct {
+  name: string;
+  sku: string | null;
+  janCode: string | null;
+  category: string | null;
+  unitPrice: string | null;
+  costPrice: string | null;
+  description: string | null;
+  imageUrl: string | null;
+}
+
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 1000;
 
@@ -158,6 +169,28 @@ export class MercariApiClient {
     return response.orders || [];
   }
 
+  async getProducts(options: { limit?: number } = {}): Promise<PlatformProduct[]> {
+    const limit = options.limit || 50;
+
+    const params = new URLSearchParams({
+      limit: String(limit),
+      offset: "0",
+    });
+
+    const response = await this.makeRequest<{
+      items: Array<{
+        name?: string;
+        sku?: string;
+        category?: string;
+        price?: number;
+        description?: string;
+        photos?: string[];
+      }>;
+    }>("GET", `/shops/${this.credentials.shopId}/items?${params.toString()}`);
+
+    return (response.items || []).map(item => mapMercariProductToInternal(item));
+  }
+
   async createShipment(params: {
     orderId: string;
     trackingNumber: string;
@@ -186,6 +219,26 @@ export class MercariApiError extends Error {
 
 export function createMercariClient(credentials: MercariCredentials): MercariApiClient {
   return new MercariApiClient(credentials);
+}
+
+export function mapMercariProductToInternal(item: {
+  name?: string;
+  sku?: string;
+  category?: string;
+  price?: number;
+  description?: string;
+  photos?: string[];
+}): PlatformProduct {
+  return {
+    name: item.name || "",
+    sku: item.sku || null,
+    janCode: null,
+    category: item.category || null,
+    unitPrice: item.price != null ? String(item.price) : null,
+    costPrice: null,
+    description: item.description || null,
+    imageUrl: item.photos?.[0] || null,
+  };
 }
 
 export function mapMercariOrderToInternal(

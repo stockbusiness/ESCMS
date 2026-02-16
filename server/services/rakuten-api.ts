@@ -61,6 +61,17 @@ interface RakutenApiErrorResponse {
   message?: string;
 }
 
+export interface PlatformProduct {
+  name: string;
+  sku: string | null;
+  janCode: string | null;
+  category: string | null;
+  unitPrice: string | null;
+  costPrice: string | null;
+  description: string | null;
+  imageUrl: string | null;
+}
+
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 1000;
 
@@ -138,6 +149,67 @@ export class RakutenApiClient {
 
   private sleep(ms: number): Promise<void> {
     return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  async getProducts(options: { limit?: number } = {}): Promise<PlatformProduct[]> {
+    const limit = options.limit || 30;
+
+    const itemsBaseUrl = "https://api.rms.rakuten.co.jp/es/2.0/items";
+    const url = `${itemsBaseUrl}/search?hits=${limit}`;
+
+    let lastError: Error | null = null;
+
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      try {
+        const response = await fetch(url, {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": this.getAuthHeader(),
+          },
+        });
+
+        if (response.status === 429) {
+          const retryAfter = parseInt(response.headers.get("Retry-After") || "2", 10);
+          await this.sleep(retryAfter * 1000);
+          continue;
+        }
+
+        if (!response.ok) {
+          const errorBody = await response.text();
+          let errorMessage = errorBody;
+          try {
+            const errorData = JSON.parse(errorBody) as RakutenApiErrorResponse;
+            errorMessage = errorData.message || errorData.error_description || errorData.error || errorBody;
+          } catch {
+          }
+          throw new RakutenApiError(response.status, `Rakuten API Error (${response.status}): ${errorMessage}`);
+        }
+
+        const data = await response.json() as {
+          items?: Array<{
+            itemName?: string;
+            itemNumber?: string;
+            genreName?: string;
+            price?: number;
+            itemCaption?: string;
+            itemUrl?: string;
+          }>;
+        };
+
+        return (data.items || []).map(item => mapRakutenProductToInternal(item));
+      } catch (error) {
+        lastError = error as Error;
+        if (error instanceof RakutenApiError) {
+          throw error;
+        }
+        if (attempt < MAX_RETRIES - 1) {
+          await this.sleep(INITIAL_BACKOFF_MS * Math.pow(2, attempt));
+        }
+      }
+    }
+
+    throw lastError || new Error("Rakuten API request failed after retries");
   }
 
   async testConnection(): Promise<boolean> {
@@ -260,6 +332,26 @@ export class RakutenApiError extends Error {
 
 export function createRakutenClient(credentials: RakutenCredentials): RakutenApiClient {
   return new RakutenApiClient(credentials);
+}
+
+export function mapRakutenProductToInternal(item: {
+  itemName?: string;
+  itemNumber?: string;
+  genreName?: string;
+  price?: number;
+  itemCaption?: string;
+  itemUrl?: string;
+}): PlatformProduct {
+  return {
+    name: item.itemName || "",
+    sku: item.itemNumber || null,
+    janCode: null,
+    category: item.genreName || null,
+    unitPrice: item.price != null ? String(item.price) : null,
+    costPrice: null,
+    description: item.itemCaption || null,
+    imageUrl: null,
+  };
 }
 
 export function mapRakutenOrderToInternal(

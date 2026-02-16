@@ -128,6 +128,17 @@ interface WixApiErrorResponse {
   };
 }
 
+export interface PlatformProduct {
+  name: string;
+  sku: string | null;
+  janCode: string | null;
+  category: string | null;
+  unitPrice: string | null;
+  costPrice: string | null;
+  description: string | null;
+  imageUrl: string | null;
+}
+
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 1000;
 
@@ -268,6 +279,31 @@ export class WixApiClient {
     return response.fulfillment;
   }
 
+  async getProducts(options: { limit?: number } = {}): Promise<PlatformProduct[]> {
+    const limit = options.limit || 50;
+
+    const response = await this.makeRequest<{
+      products: Array<{
+        name?: string;
+        sku?: string;
+        productType?: string;
+        price?: { amount?: string };
+        description?: string;
+        media?: {
+          mainMedia?: {
+            image?: { url?: string };
+          };
+        };
+      }>;
+    }>("POST", "/stores/v1/products/query", {
+      query: {
+        paging: { limit },
+      },
+    });
+
+    return (response.products || []).map(product => mapWixProductToInternal(product));
+  }
+
   async testConnection(): Promise<boolean> {
     try {
       await this.getOrders({ limit: 1 });
@@ -290,6 +326,30 @@ export class WixApiError extends Error {
 
 export function createWixClient(credentials: WixCredentials): WixApiClient {
   return new WixApiClient(credentials);
+}
+
+export function mapWixProductToInternal(product: {
+  name?: string;
+  sku?: string;
+  productType?: string;
+  price?: { amount?: string };
+  description?: string;
+  media?: {
+    mainMedia?: {
+      image?: { url?: string };
+    };
+  };
+}): PlatformProduct {
+  return {
+    name: product.name || "",
+    sku: product.sku || null,
+    janCode: null,
+    category: product.productType || null,
+    unitPrice: product.price?.amount || null,
+    costPrice: null,
+    description: product.description || null,
+    imageUrl: product.media?.mainMedia?.image?.url || null,
+  };
 }
 
 export function mapWixOrderToInternal(

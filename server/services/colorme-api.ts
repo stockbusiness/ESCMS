@@ -46,6 +46,17 @@ interface ColorMeApiErrorResponse {
   message?: string;
 }
 
+export interface PlatformProduct {
+  name: string;
+  sku: string | null;
+  janCode: string | null;
+  category: string | null;
+  unitPrice: string | null;
+  costPrice: string | null;
+  description: string | null;
+  imageUrl: string | null;
+}
+
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 1000;
 
@@ -155,6 +166,27 @@ export class ColorMeApiClient {
     return response.sales || [];
   }
 
+  async getProducts(options: { limit?: number } = {}): Promise<PlatformProduct[]> {
+    const limit = options.limit || 50;
+
+    const params = new URLSearchParams();
+    params.set("limit", String(limit));
+    params.set("offset", "0");
+
+    const response = await this.makeRequest<{
+      products: Array<{
+        name?: string;
+        model_number?: string;
+        category?: { name?: string };
+        sell_price?: number;
+        expl?: string;
+      }>;
+      meta?: { total: number };
+    }>("GET", `/products.json?${params.toString()}`);
+
+    return (response.products || []).map(product => mapColorMeProductToInternal(product));
+  }
+
   async createShipment(params: {
     saleId: number;
     trackingNumber: string;
@@ -180,6 +212,25 @@ export class ColorMeApiError extends Error {
 
 export function createColorMeClient(credentials: ColorMeCredentials): ColorMeApiClient {
   return new ColorMeApiClient(credentials);
+}
+
+export function mapColorMeProductToInternal(product: {
+  name?: string;
+  model_number?: string;
+  category?: { name?: string };
+  sell_price?: number;
+  expl?: string;
+}): PlatformProduct {
+  return {
+    name: product.name || "",
+    sku: product.model_number || null,
+    janCode: null,
+    category: product.category?.name || null,
+    unitPrice: product.sell_price != null ? String(product.sell_price) : null,
+    costPrice: null,
+    description: product.expl || null,
+    imageUrl: null,
+  };
 }
 
 export function mapColorMeOrderToInternal(

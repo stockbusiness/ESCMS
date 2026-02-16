@@ -34,6 +34,17 @@ interface FutureshopApiErrorResponse {
   message?: string;
 }
 
+export interface PlatformProduct {
+  name: string;
+  sku: string | null;
+  janCode: string | null;
+  category: string | null;
+  unitPrice: string | null;
+  costPrice: string | null;
+  description: string | null;
+  imageUrl: string | null;
+}
+
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 1000;
 
@@ -143,6 +154,24 @@ export class FutureshopApiClient {
     return response.orders || [];
   }
 
+  async getProducts(options: { limit?: number } = {}): Promise<PlatformProduct[]> {
+    const limit = options.limit || 50;
+
+    const response = await this.makeRequest<{
+      products: Array<{
+        name?: string;
+        code?: string;
+        category?: string;
+        price?: number;
+        description?: string;
+        imageUrl?: string;
+      }>;
+      total_count?: number;
+    }>("GET", `/products?limit=${limit}&offset=0`);
+
+    return (response.products || []).map(product => mapFutureshopProductToInternal(product));
+  }
+
   async createShipment(params: {
     orderId: string;
     trackingNumber: string;
@@ -170,6 +199,26 @@ export class FutureshopApiError extends Error {
 
 export function createFutureshopClient(credentials: FutureshopCredentials): FutureshopApiClient {
   return new FutureshopApiClient(credentials);
+}
+
+export function mapFutureshopProductToInternal(product: {
+  name?: string;
+  code?: string;
+  category?: string;
+  price?: number;
+  description?: string;
+  imageUrl?: string;
+}): PlatformProduct {
+  return {
+    name: product.name || "",
+    sku: product.code || null,
+    janCode: null,
+    category: product.category || null,
+    unitPrice: product.price != null ? String(product.price) : null,
+    costPrice: null,
+    description: product.description || null,
+    imageUrl: product.imageUrl || null,
+  };
 }
 
 export function mapFutureshopOrderToInternal(

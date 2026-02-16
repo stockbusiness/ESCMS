@@ -49,6 +49,17 @@ interface EtsyApiErrorResponse {
   error_description?: string;
 }
 
+export interface PlatformProduct {
+  name: string;
+  sku: string | null;
+  janCode: string | null;
+  category: string | null;
+  unitPrice: string | null;
+  costPrice: string | null;
+  description: string | null;
+  imageUrl: string | null;
+}
+
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 1000;
 
@@ -161,6 +172,33 @@ export class EtsyApiClient {
     return response.results || [];
   }
 
+  async getProducts(options: { limit?: number } = {}): Promise<PlatformProduct[]> {
+    const limit = options.limit || 25;
+
+    const params = new URLSearchParams();
+    params.set("limit", String(limit));
+
+    const response = await this.makeRequest<{
+      count: number;
+      results: Array<{
+        title?: string;
+        sku?: string[];
+        taxonomy_path?: string[];
+        price?: {
+          amount: number;
+          divisor: number;
+          currency_code: string;
+        };
+        description?: string;
+        images?: Array<{
+          url_570xN?: string;
+        }>;
+      }>;
+    }>("GET", `/shops/${this.credentials.shopId}/listings/active?${params.toString()}`);
+
+    return (response.results || []).map(listing => mapEtsyProductToInternal(listing));
+  }
+
   async createShipment(params: {
     receiptId: number;
     trackingCode: string;
@@ -189,6 +227,36 @@ export class EtsyApiError extends Error {
 
 export function createEtsyClient(credentials: EtsyCredentials): EtsyApiClient {
   return new EtsyApiClient(credentials);
+}
+
+export function mapEtsyProductToInternal(listing: {
+  title?: string;
+  sku?: string[];
+  taxonomy_path?: string[];
+  price?: {
+    amount: number;
+    divisor: number;
+    currency_code: string;
+  };
+  description?: string;
+  images?: Array<{
+    url_570xN?: string;
+  }>;
+}): PlatformProduct {
+  const unitPrice = listing.price
+    ? String(listing.price.amount / listing.price.divisor)
+    : null;
+
+  return {
+    name: listing.title || "",
+    sku: listing.sku?.[0] || null,
+    janCode: null,
+    category: listing.taxonomy_path?.join(" > ") || null,
+    unitPrice,
+    costPrice: null,
+    description: listing.description || null,
+    imageUrl: listing.images?.[0]?.url_570xN || null,
+  };
 }
 
 export function mapEtsyOrderToInternal(

@@ -58,6 +58,17 @@ interface YahooShoppingOrderListResponse {
   };
 }
 
+export interface PlatformProduct {
+  name: string;
+  sku: string | null;
+  janCode: string | null;
+  category: string | null;
+  unitPrice: string | null;
+  costPrice: string | null;
+  description: string | null;
+  imageUrl: string | null;
+}
+
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 1000;
 
@@ -193,6 +204,39 @@ export class YahooShoppingApiClient {
     return orderInfos;
   }
 
+  async getProducts(options: { limit?: number } = {}): Promise<PlatformProduct[]> {
+    const limit = options.limit || 30;
+
+    const params = new URLSearchParams({
+      sellerId: this.credentials.sellerId,
+      results: String(limit),
+      output: "json",
+    });
+
+    const response = await this.makeRequest<{
+      ResultSet?: {
+        "0"?: {
+          Result?: Record<string, {
+            Name?: string;
+            Code?: string;
+            JanCode?: string;
+            Path?: string;
+            Price?: string;
+            Description?: string;
+            Image?: {
+              Medium?: string;
+            };
+          }>;
+        };
+      };
+    }>("GET", `https://shopping.yahooapis.jp/ShoppingWebService/V3/itemSearch?${params.toString()}`);
+
+    const results = response.ResultSet?.["0"]?.Result || {};
+    const items = Object.values(results).filter(item => item && typeof item === "object" && item.Name);
+
+    return items.map(item => mapYahooShoppingProductToInternal(item));
+  }
+
   async createShipment(params: {
     orderId: string;
     carrier: string;
@@ -229,6 +273,29 @@ export class YahooShoppingApiError extends Error {
 
 export function createYahooShoppingClient(credentials: YahooShoppingCredentials): YahooShoppingApiClient {
   return new YahooShoppingApiClient(credentials);
+}
+
+export function mapYahooShoppingProductToInternal(item: {
+  Name?: string;
+  Code?: string;
+  JanCode?: string;
+  Path?: string;
+  Price?: string;
+  Description?: string;
+  Image?: {
+    Medium?: string;
+  };
+}): PlatformProduct {
+  return {
+    name: item.Name || "",
+    sku: item.Code || null,
+    janCode: item.JanCode || null,
+    category: item.Path || null,
+    unitPrice: item.Price || null,
+    costPrice: null,
+    description: item.Description || null,
+    imageUrl: item.Image?.Medium || null,
+  };
 }
 
 export function mapYahooShoppingOrderToInternal(

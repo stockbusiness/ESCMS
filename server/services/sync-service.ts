@@ -17,6 +17,7 @@ import { createAuPayClient, mapAuPayOrderToInternal } from "./aupay-api";
 import { createMercariClient, mapMercariOrderToInternal } from "./mercari-api";
 import { createStoresClient, mapStoresOrderToInternal } from "./stores-api";
 import { createFutureshopClient, mapFutureshopOrderToInternal } from "./futureshop-api";
+import type { PlatformProduct } from "./amazon-sp-api";
 
 async function linkOrderToCustomer(
   orderId: string,
@@ -612,4 +613,176 @@ async function syncGenericOrders(
     newOrdersCount,
     errors,
   };
+}
+
+interface ProductSyncResult {
+  success: boolean;
+  totalCount: number;
+  newCount: number;
+  updatedCount: number;
+  errors: string[];
+}
+
+export async function syncStoreProducts(store: StoreWithConnection): Promise<ProductSyncResult> {
+  const credentials = store.connection?.additionalData as Record<string, string> | null;
+
+  if (!credentials || Object.keys(credentials).length === 0) {
+    return {
+      success: false,
+      totalCount: 0,
+      newCount: 0,
+      updatedCount: 0,
+      errors: ["認証情報が設定されていません。店舗設定からAPI認証情報を入力してください。"],
+    };
+  }
+
+  if (!hasValidCredentials(store.platform as PlatformType, credentials)) {
+    return {
+      success: false,
+      totalCount: 0,
+      newCount: 0,
+      updatedCount: 0,
+      errors: ["認証情報が不完全です。必要なすべての項目を入力してください。"],
+    };
+  }
+
+  const decryptedCreds = decryptCredentials(credentials);
+
+  try {
+    const products = await fetchPlatformProducts(store.platform as string, decryptedCreds);
+
+    let newCount = 0;
+    let updatedCount = 0;
+    const errors: string[] = [];
+    const orgId = store.organizationId;
+
+    if (!orgId) {
+      return { success: false, totalCount: 0, newCount: 0, updatedCount: 0, errors: ["店舗に組織が紐づいていません"] };
+    }
+
+    for (let i = 0; i < products.length; i++) {
+      const p = products[i];
+      try {
+        if (!p.name || p.name.trim() === "") continue;
+
+        const productData: any = {
+          name: p.name.trim(),
+          organizationId: orgId,
+        };
+        if (p.sku) productData.sku = p.sku.trim();
+        if (p.janCode) productData.janCode = p.janCode.trim();
+        if (p.category) productData.category = p.category.trim();
+        if (p.unitPrice) productData.unitPrice = p.unitPrice;
+        if (p.costPrice) productData.costPrice = p.costPrice;
+        if (p.description) productData.description = p.description.substring(0, 2000);
+        if (p.imageUrl) productData.imageUrl = p.imageUrl;
+
+        if (productData.sku) {
+          const existing = await storage.getProductBySkuAndOrg(productData.sku, orgId);
+          if (existing) {
+            const { organizationId, ...updateData } = productData;
+            await storage.updateProduct(existing.id, updateData);
+            updatedCount++;
+            continue;
+          }
+        }
+
+        await storage.createProduct(productData);
+        newCount++;
+      } catch (err) {
+        errors.push(`商品${i + 1} (${p.name || "不明"}): ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+
+    if (newCount > 0) {
+      try { await storage.recalculateUsageCounts(orgId); } catch {}
+    }
+
+    return {
+      success: errors.length === 0,
+      totalCount: products.length,
+      newCount,
+      updatedCount,
+      errors,
+    };
+  } catch (error: any) {
+    const errMsg = error?.message || String(error);
+    console.warn(`Product sync failed for "${store.name}" (${store.platform}): ${errMsg}`);
+    return {
+      success: false,
+      totalCount: 0,
+      newCount: 0,
+      updatedCount: 0,
+      errors: [error instanceof Error ? error.message : String(error)],
+    };
+  }
+}
+
+async function fetchPlatformProducts(platform: string, credentials: Record<string, string>): Promise<PlatformProduct[]> {
+  const limit = 100;
+
+  if (platform === "amazon_jp" || platform === "amazon_us") {
+    const client = createAmazonClient(platform as "amazon_jp" | "amazon_us", {
+      clientId: credentials.clientId,
+      clientSecret: credentials.clientSecret,
+      refreshToken: credentials.refreshToken,
+      awsAccessKeyId: credentials.awsAccessKeyId,
+      awsSecretAccessKey: credentials.awsSecretAccessKey,
+      sellerId: credentials.sellerId,
+    });
+    return client.getProducts({ limit });
+  } else if (platform === "shopify") {
+    const client = createShopifyClient({
+      shopDomain: credentials.shopDomain,
+      clientId: credentials.clientId,
+      clientSecret: credentials.clientSecret,
+    });
+    return client.getProducts({ limit });
+  } else if (platform === "wix") {
+    const { createWixClient } = await import("./wix-api");
+    const client = createWixClient({
+      siteId: credentials.siteId,
+      accessToken: credentials.accessToken,
+    });
+    return client.getProducts({ limit });
+  } else if (platform === "rakuten") {
+    const client = createRakutenClient({ serviceSecret: credentials.serviceSecret, licenseKey: credentials.licenseKey });
+    return client.getProducts({ limit });
+  } else if (platform === "yahoo_shopping") {
+    const client = createYahooShoppingClient({ accessToken: credentials.accessToken, sellerId: credentials.sellerId });
+    return client.getProducts({ limit });
+  } else if (platform === "base") {
+    const client = createBaseClient({ clientId: credentials.clientId, clientSecret: credentials.clientSecret, accessToken: credentials.accessToken, refreshToken: credentials.refreshToken || "" });
+    return client.getProducts({ limit });
+  } else if (platform === "color_me") {
+    const client = createColorMeClient({ accessToken: credentials.accessToken, clientId: credentials.clientId || "", clientSecret: credentials.clientSecret || "" });
+    return client.getProducts({ limit });
+  } else if (platform === "qoo10") {
+    const client = createQoo10Client({ apiKey: credentials.apiKey, userInfo: credentials.userInfo || "" });
+    return client.getProducts({ limit });
+  } else if (platform === "ebay") {
+    const client = createEbayClient({ clientId: credentials.clientId, clientSecret: credentials.clientSecret, refreshToken: credentials.refreshToken });
+    return client.getProducts({ limit });
+  } else if (platform === "etsy") {
+    const client = createEtsyClient({ apiKey: credentials.apiKey, accessToken: credentials.accessToken, shopId: credentials.shopId });
+    return client.getProducts({ limit });
+  } else if (platform === "makeshop") {
+    const client = createMakeShopClient({ shopId: credentials.shopId, authToken: credentials.authToken });
+    return client.getProducts({ limit });
+  } else if (platform === "au_pay") {
+    const client = createAuPayClient({ shopId: credentials.shopId, accessToken: credentials.accessToken, apiKey: credentials.apiKey || "" });
+    return client.getProducts({ limit });
+  } else if (platform === "mercari_shops") {
+    const client = createMercariClient({ shopId: credentials.shopId, accessToken: credentials.accessToken });
+    return client.getProducts({ limit });
+  } else if (platform === "stores_jp") {
+    const client = createStoresClient({ accessToken: credentials.accessToken, storeId: credentials.storeId });
+    return client.getProducts({ limit });
+  } else if (platform === "futureshop") {
+    const { createFutureshopClient } = await import("./futureshop-api");
+    const client = createFutureshopClient({ shopId: credentials.shopId, apiKey: credentials.apiKey });
+    return client.getProducts({ limit });
+  }
+
+  return [];
 }

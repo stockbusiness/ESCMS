@@ -75,6 +75,17 @@ interface TokenResponse {
   expires_in?: number;
 }
 
+export interface PlatformProduct {
+  name: string;
+  sku: string | null;
+  janCode: string | null;
+  category: string | null;
+  unitPrice: string | null;
+  costPrice: string | null;
+  description: string | null;
+  imageUrl: string | null;
+}
+
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 1000;
 
@@ -348,6 +359,31 @@ export class ShopifyApiClient {
     return primaryLocation.id;
   }
 
+  async getProducts(options: { limit?: number } = {}): Promise<PlatformProduct[]> {
+    const limit = options.limit || 50;
+    const params = new URLSearchParams();
+    params.set("limit", limit.toString());
+
+    const response = await this.makeRequest<{
+      products: Array<{
+        title: string;
+        product_type?: string;
+        body_html?: string;
+        variants?: Array<{
+          sku?: string;
+          barcode?: string;
+          price?: string;
+          cost?: string;
+        }>;
+        images?: Array<{
+          src?: string;
+        }>;
+      }>;
+    }>("GET", `/products.json?${params.toString()}`);
+
+    return (response.products || []).map(product => mapShopifyProductToInternal(product));
+  }
+
   static getTrackingCompany(carrierName: string): string {
     const companyMap: Record<string, string> = {
       yamato: "Yamato Transport",
@@ -376,6 +412,33 @@ export class ShopifyApiError extends Error {
     const retryableStatuses = [429, 500, 502, 503, 504];
     return this.statusCode !== undefined && retryableStatuses.includes(this.statusCode);
   }
+}
+
+export function mapShopifyProductToInternal(product: {
+  title: string;
+  product_type?: string;
+  body_html?: string;
+  variants?: Array<{
+    sku?: string;
+    barcode?: string;
+    price?: string;
+    cost?: string;
+  }>;
+  images?: Array<{
+    src?: string;
+  }>;
+}): PlatformProduct {
+  const variant = product.variants?.[0];
+  return {
+    name: product.title || "",
+    sku: variant?.sku || null,
+    janCode: variant?.barcode || null,
+    category: product.product_type || null,
+    unitPrice: variant?.price || null,
+    costPrice: variant?.cost || null,
+    description: product.body_html || null,
+    imageUrl: product.images?.[0]?.src || null,
+  };
 }
 
 export function createShopifyClient(credentials: {

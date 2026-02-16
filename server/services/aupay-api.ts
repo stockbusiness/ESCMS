@@ -35,6 +35,17 @@ interface AuPayApiErrorResponse {
   message?: string;
 }
 
+export interface PlatformProduct {
+  name: string;
+  sku: string | null;
+  janCode: string | null;
+  category: string | null;
+  unitPrice: string | null;
+  costPrice: string | null;
+  description: string | null;
+  imageUrl: string | null;
+}
+
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 1000;
 
@@ -152,6 +163,23 @@ export class AuPayApiClient {
     return response.orderList || [];
   }
 
+  async getProducts(options: { limit?: number } = {}): Promise<PlatformProduct[]> {
+    const limit = options.limit || 50;
+
+    const response = await this.makeRequest<{
+      items: Array<{
+        name?: string;
+        code?: string;
+        category?: string;
+        price?: number;
+        description?: string;
+        imageUrl?: string;
+      }>;
+    }>("GET", `/items?shopId=${this.credentials.shopId}&limit=${limit}&offset=0`);
+
+    return (response.items || []).map(item => mapAuPayProductToInternal(item));
+  }
+
   async createShipment(params: {
     orderId: string;
     shippingCompany: string;
@@ -181,6 +209,26 @@ export class AuPayApiError extends Error {
 
 export function createAuPayClient(credentials: AuPayCredentials): AuPayApiClient {
   return new AuPayApiClient(credentials);
+}
+
+export function mapAuPayProductToInternal(item: {
+  name?: string;
+  code?: string;
+  category?: string;
+  price?: number;
+  description?: string;
+  imageUrl?: string;
+}): PlatformProduct {
+  return {
+    name: item.name || "",
+    sku: item.code || null,
+    janCode: null,
+    category: item.category || null,
+    unitPrice: item.price != null ? String(item.price) : null,
+    costPrice: null,
+    description: item.description || null,
+    imageUrl: item.imageUrl || null,
+  };
 }
 
 export function mapAuPayOrderToInternal(
