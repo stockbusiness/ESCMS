@@ -1463,6 +1463,55 @@ export const insertMonthlyReportSchema = createInsertSchema(monthlyReports).omit
 export type MonthlyReport = typeof monthlyReports.$inferSelect;
 export type InsertMonthlyReport = z.infer<typeof insertMonthlyReportSchema>;
 
+// CommitRev連携設定テーブル（組織ごと）
+export const commitrevConfigs = pgTable("commitrev_configs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  endpointUrl: text("endpoint_url").notNull(),
+  tenantId: text("tenant_id").notNull(),
+  hmacSecret: text("hmac_secret").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const commitrevConfigsRelations = relations(commitrevConfigs, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [commitrevConfigs.organizationId],
+    references: [organizations.id],
+  }),
+}));
+
+export const insertCommitrevConfigSchema = createInsertSchema(commitrevConfigs).omit({ id: true, createdAt: true, updatedAt: true });
+export type CommitrevConfig = typeof commitrevConfigs.$inferSelect;
+export type InsertCommitrevConfig = z.infer<typeof insertCommitrevConfigSchema>;
+
+// CommitRevイベント送信ログテーブル
+export const commitrevEventLogs = pgTable("commitrev_event_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  eventType: text("event_type").notNull(),
+  endpoint: text("endpoint").notNull(),
+  requestBody: jsonb("request_body"),
+  responseStatus: integer("response_status"),
+  responseBody: text("response_body"),
+  status: text("status").notNull().$type<"success" | "failed" | "pending">().default("pending"),
+  errorMessage: text("error_message"),
+  duration: integer("duration"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const commitrevEventLogsRelations = relations(commitrevEventLogs, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [commitrevEventLogs.organizationId],
+    references: [organizations.id],
+  }),
+}));
+
+export const insertCommitrevEventLogSchema = createInsertSchema(commitrevEventLogs).omit({ id: true, createdAt: true });
+export type CommitrevEventLog = typeof commitrevEventLogs.$inferSelect;
+export type InsertCommitrevEventLog = z.infer<typeof insertCommitrevEventLogSchema>;
+
 // Extended types for frontend
 export type OrderWithItems = Order & {
   items: OrderItem[];

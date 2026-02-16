@@ -70,6 +70,9 @@ import {
   type AdCost, type InsertAdCost,
   monthlyReports,
   type MonthlyReport, type InsertMonthlyReport,
+  commitrevConfigs, commitrevEventLogs,
+  type CommitrevConfig, type InsertCommitrevConfig,
+  type CommitrevEventLog, type InsertCommitrevEventLog,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, sql, gte, lte, count, sum, avg, inArray, isNull, or, ilike } from "drizzle-orm";
@@ -417,6 +420,13 @@ export interface IStorage {
   getMonthlyReportByPeriod(organizationId: string, year: number, month: number): Promise<MonthlyReport | undefined>;
   createMonthlyReport(data: InsertMonthlyReport): Promise<MonthlyReport>;
   updateMonthlyReport(id: string, data: Partial<any>): Promise<MonthlyReport>;
+
+  // CommitRev
+  getCommitrevConfig(organizationId: string): Promise<CommitrevConfig | undefined>;
+  upsertCommitrevConfig(data: InsertCommitrevConfig): Promise<CommitrevConfig>;
+  deleteCommitrevConfig(organizationId: string): Promise<boolean>;
+  getCommitrevEventLogs(organizationId: string, limit?: number): Promise<CommitrevEventLog[]>;
+  createCommitrevEventLog(data: InsertCommitrevEventLog): Promise<CommitrevEventLog>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3386,6 +3396,47 @@ export class DatabaseStorage implements IStorage {
       .where(eq(monthlyReports.id, id))
       .returning();
     return updated;
+  }
+
+  // CommitRev
+  async getCommitrevConfig(organizationId: string): Promise<CommitrevConfig | undefined> {
+    const result = await db.query.commitrevConfigs.findFirst({
+      where: eq(commitrevConfigs.organizationId, organizationId),
+    });
+    return result || undefined;
+  }
+
+  async upsertCommitrevConfig(data: InsertCommitrevConfig): Promise<CommitrevConfig> {
+    const existing = await this.getCommitrevConfig(data.organizationId);
+    if (existing) {
+      const [updated] = await db.update(commitrevConfigs)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(commitrevConfigs.id, existing.id))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(commitrevConfigs).values(data).returning();
+    return created;
+  }
+
+  async deleteCommitrevConfig(organizationId: string): Promise<boolean> {
+    const result = await db.delete(commitrevConfigs)
+      .where(eq(commitrevConfigs.organizationId, organizationId))
+      .returning();
+    return result.length > 0;
+  }
+
+  async getCommitrevEventLogs(organizationId: string, limit: number = 50): Promise<CommitrevEventLog[]> {
+    return await db.query.commitrevEventLogs.findMany({
+      where: eq(commitrevEventLogs.organizationId, organizationId),
+      orderBy: [desc(commitrevEventLogs.createdAt)],
+      limit,
+    });
+  }
+
+  async createCommitrevEventLog(data: InsertCommitrevEventLog): Promise<CommitrevEventLog> {
+    const [created] = await db.insert(commitrevEventLogs).values(data).returning();
+    return created;
   }
 }
 

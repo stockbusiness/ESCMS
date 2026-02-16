@@ -9,6 +9,7 @@ import orderRouter from "./order-routes";
 import customerRouter from "./customer-routes";
 import analyticsRouter from "./analytics-routes";
 import automationRouter from "./automation-routes";
+import commitrevRouter from "./commitrev-routes";
 
 export function registerSplitRoutes(app: Express) {
   app.use("/api/os/v1", osRouter);
@@ -19,6 +20,7 @@ export function registerSplitRoutes(app: Express) {
   app.use("/api", customerRouter);
   app.use("/api/analytics", analyticsRouter);
   app.use("/api", automationRouter);
+  app.use("/api", commitrevRouter);
   app.use("/api/admin", adminRouter);
   app.use("/api/support", supportRouter);
   app.use("/api/admin", adminSupportRouter);

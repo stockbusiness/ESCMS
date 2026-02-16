@@ -1,0 +1,454 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Separator } from "@/components/ui/separator";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+  FormDescription,
+} from "@/components/ui/form";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Loader2,
+  Settings,
+  Send,
+  CheckCircle,
+  XCircle,
+  Clock,
+  Eye,
+  EyeOff,
+  Trash2,
+  Zap,
+  ExternalLink,
+} from "lucide-react";
+
+const configSchema = z.object({
+  endpointUrl: z.string().url("有効なURLを入力してください").min(1, "エンドポイントURLは必須です"),
+  tenantId: z.string().min(1, "テナントIDは必須です"),
+  hmacSecret: z.string(),
+  isActive: z.boolean(),
+});
+
+type ConfigFormValues = z.infer<typeof configSchema>;
+
+interface CommitrevConfig {
+  configured: boolean;
+  endpointUrl?: string;
+  tenantId?: string;
+  isActive?: boolean;
+  hasHmacSecret?: boolean;
+  updatedAt?: string;
+}
+
+interface CommitrevEventLog {
+  id: string;
+  eventType: string;
+  endpoint: string;
+  requestBody: any;
+  responseStatus: number | null;
+  responseBody: string | null;
+  status: "success" | "failed" | "pending";
+  errorMessage: string | null;
+  duration: number | null;
+  createdAt: string;
+}
+
+export default function CommitRevSettings() {
+  const { toast } = useToast();
+  const [showSecret, setShowSecret] = useState(false);
+  const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
+
+  const { data: config, isLoading: configLoading } = useQuery<CommitrevConfig>({
+    queryKey: ["/api/commitrev/config"],
+  });
+
+  const { data: logs, isLoading: logsLoading } = useQuery<CommitrevEventLog[]>({
+    queryKey: ["/api/commitrev/logs"],
+  });
+
+  const form = useForm<ConfigFormValues>({
+    resolver: zodResolver(configSchema),
+    defaultValues: {
+      endpointUrl: "",
+      tenantId: "",
+      hmacSecret: "",
+      isActive: true,
+    },
+    values: config?.configured
+      ? {
+          endpointUrl: config.endpointUrl || "",
+          tenantId: config.tenantId || "",
+          hmacSecret: config.hasHmacSecret ? "••••••••••••••••" : "",
+          isActive: config.isActive ?? true,
+        }
+      : undefined,
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: async (data: ConfigFormValues) => {
+      const response = await apiRequest("PUT", "/api/commitrev/config", data);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/commitrev/config"] });
+      toast({ title: "保存完了", description: "CommitRev連携設定を保存しました" });
+    },
+    onError: (error: any) => {
+      toast({ title: "保存エラー", description: error?.message || "設定の保存に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest("DELETE", "/api/commitrev/config");
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/commitrev/config"] });
+      form.reset({ endpointUrl: "", tenantId: "", hmacSecret: "", isActive: true });
+      toast({ title: "削除完了", description: "CommitRev連携設定を削除しました" });
+    },
+    onError: (error: any) => {
+      toast({ title: "削除エラー", description: error?.message || "設定の削除に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const testMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest("POST", "/api/commitrev/test");
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/commitrev/logs"] });
+      if (data.success) {
+        toast({ title: "接続成功", description: "CommitRevへの接続テストが成功しました" });
+      } else {
+        toast({ title: "接続失敗", description: data.error || "CommitRevへの接続テストに失敗しました", variant: "destructive" });
+      }
+    },
+    onError: (error: any) => {
+      toast({ title: "テストエラー", description: error?.message || "接続テストに失敗しました", variant: "destructive" });
+    },
+  });
+
+  const onSubmit = (data: ConfigFormValues) => {
+    const payload: any = {
+      endpointUrl: data.endpointUrl,
+      tenantId: data.tenantId,
+      isActive: data.isActive,
+    };
+    if (data.hmacSecret && !data.hmacSecret.startsWith("••")) {
+      payload.hmacSecret = data.hmacSecret;
+    }
+    saveMutation.mutate(payload);
+  };
+
+  if (configLoading) {
+    return (
+      <div className="flex items-center justify-center h-64" data-testid="commitrev-loading">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6 p-6" data-testid="commitrev-settings-page">
+      <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex items-center gap-2">
+          <Zap className="h-6 w-6 text-muted-foreground" />
+          <h1 className="text-2xl font-bold" data-testid="text-page-title">CommitRev連携</h1>
+        </div>
+        {config?.configured && (
+          <Badge variant={config.isActive ? "default" : "secondary"} data-testid="badge-connection-status">
+            {config.isActive ? "有効" : "無効"}
+          </Badge>
+        )}
+      </div>
+      <p className="text-sm text-muted-foreground">
+        CommitRevパートナー紹介トラッキングシステムとの連携設定を管理します。
+      </p>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card data-testid="card-config">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Settings className="h-5 w-5" />
+              接続設定
+            </CardTitle>
+            <CardDescription>
+              CommitRevのエンドポイントURL、テナントID、HMAC秘密鍵を設定します
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                <FormField
+                  control={form.control}
+                  name="endpointUrl"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>エンドポイントURL</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="https://commitrev.com"
+                          data-testid="input-endpoint-url"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>CommitRevのベースURL</FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="tenantId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>テナントID</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="12345"
+                          data-testid="input-tenant-id"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>CommitRev管理画面で確認できるテナントID</FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="hmacSecret"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>HMAC秘密鍵</FormLabel>
+                      <div className="flex gap-2">
+                        <FormControl>
+                          <Input
+                            type={showSecret ? "text" : "password"}
+                            placeholder="HMAC秘密鍵を入力"
+                            data-testid="input-hmac-secret"
+                            {...field}
+                          />
+                        </FormControl>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          onClick={() => setShowSecret(!showSecret)}
+                          data-testid="button-toggle-secret"
+                        >
+                          {showSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </Button>
+                      </div>
+                      <FormDescription>CommitRev APIキー管理画面から取得</FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="isActive"
+                  render={({ field }) => (
+                    <FormItem className="flex items-center justify-between gap-2 rounded-md border p-3">
+                      <div>
+                        <FormLabel className="cursor-pointer">連携を有効にする</FormLabel>
+                        <FormDescription>無効にすると、イベント送信が停止されます</FormDescription>
+                      </div>
+                      <FormControl>
+                        <Switch
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          data-testid="switch-is-active"
+                        />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+
+                <div className="flex items-center gap-2 flex-wrap pt-2">
+                  <Button type="submit" disabled={saveMutation.isPending} data-testid="button-save-config">
+                    {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    保存
+                  </Button>
+                  {config?.configured && (
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={testMutation.isPending}
+                        onClick={() => testMutation.mutate()}
+                        data-testid="button-test-connection"
+                      >
+                        {testMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        <Send className="mr-2 h-4 w-4" />
+                        接続テスト
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        disabled={deleteMutation.isPending}
+                        onClick={() => {
+                          if (confirm("CommitRev連携設定を削除しますか？")) {
+                            deleteMutation.mutate();
+                          }
+                        }}
+                        data-testid="button-delete-config"
+                      >
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        削除
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </form>
+            </Form>
+          </CardContent>
+        </Card>
+
+        <Card data-testid="card-guide">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <ExternalLink className="h-5 w-5" />
+              設定ガイド
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm text-muted-foreground">
+            <div>
+              <p className="font-medium text-foreground mb-1">1. CommitRevにログイン</p>
+              <p>CommitRevのテナント管理画面にアクセスします</p>
+            </div>
+            <Separator />
+            <div>
+              <p className="font-medium text-foreground mb-1">2. APIキーを確認</p>
+              <p>サイドバーの「APIキー管理」からHMAC秘密鍵をコピーします</p>
+            </div>
+            <Separator />
+            <div>
+              <p className="font-medium text-foreground mb-1">3. テナントIDを確認</p>
+              <p>ダッシュボードまたはURL内のテナントIDを確認します</p>
+            </div>
+            <Separator />
+            <div>
+              <p className="font-medium text-foreground mb-1">4. 接続テスト</p>
+              <p>設定保存後、「接続テスト」ボタンでCommitRevとの通信を確認します</p>
+            </div>
+            <Separator />
+            <div>
+              <p className="font-medium text-foreground mb-1">対応イベント</p>
+              <div className="flex flex-wrap gap-1 mt-1">
+                <Badge variant="outline">click_recorded</Badge>
+                <Badge variant="outline">lead_created</Badge>
+                <Badge variant="outline">contract_signed</Badge>
+                <Badge variant="outline">payment_received</Badge>
+                <Badge variant="outline">refund_issued</Badge>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card data-testid="card-logs">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Clock className="h-5 w-5" />
+            送信ログ
+          </CardTitle>
+          <CardDescription>CommitRevへのイベント送信履歴</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {logsLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            </div>
+          ) : !logs || logs.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground" data-testid="text-no-logs">
+              送信ログはまだありません
+            </div>
+          ) : (
+            <div className="rounded-md border overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>ステータス</TableHead>
+                    <TableHead>イベント種別</TableHead>
+                    <TableHead>エンドポイント</TableHead>
+                    <TableHead>レスポンス</TableHead>
+                    <TableHead>時間</TableHead>
+                    <TableHead>日時</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {logs.map((log) => (
+                    <TableRow
+                      key={log.id}
+                      className="cursor-pointer hover-elevate"
+                      onClick={() => setExpandedLogId(expandedLogId === log.id ? null : log.id)}
+                      data-testid={`row-log-${log.id}`}
+                    >
+                      <TableCell>
+                        {log.status === "success" ? (
+                          <CheckCircle className="h-4 w-4 text-green-500" />
+                        ) : log.status === "failed" ? (
+                          <XCircle className="h-4 w-4 text-red-500" />
+                        ) : (
+                          <Clock className="h-4 w-4 text-yellow-500" />
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline">{log.eventType}</Badge>
+                      </TableCell>
+                      <TableCell className="max-w-[200px] truncate text-xs text-muted-foreground">
+                        {log.endpoint}
+                      </TableCell>
+                      <TableCell>
+                        {log.responseStatus ? (
+                          <Badge variant={log.responseStatus < 400 ? "default" : "destructive"}>
+                            {log.responseStatus}
+                          </Badge>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">-</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">
+                        {log.duration ? `${log.duration}ms` : "-"}
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                        {new Date(log.createdAt).toLocaleString("ja-JP")}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
