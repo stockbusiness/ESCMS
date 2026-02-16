@@ -3,7 +3,7 @@ import { insertStoreSchema, type PlanType } from "@shared/schema";
 import { encryptCredentials, decryptCredentials } from "./helpers/credential-helpers";
 import { getStoreWithOwnershipCheck, NotFoundError, ValidationError, PlanLimitError } from "./helpers/ownership-guards";
 import { testPlatformConnection } from "./helpers/connection-dispatch";
-import { syncStoreOrders, syncStoreProducts } from "../services/sync-service";
+import { syncStoreOrders, syncStoreProducts, syncStoreCustomers, syncStoreInventory, syncStoreShipments, syncStoreAdCosts } from "../services/sync-service";
 import { WixApiError } from "../services/wix-api";
 import { AmazonSpApiError } from "../services/amazon-sp-api";
 import { ShopifyApiError } from "../services/shopify-api";
@@ -243,6 +243,110 @@ export async function syncProductsUseCase(
   });
 
   return result;
+}
+
+export async function syncCustomersUseCase(
+  storeId: string,
+  orgId: string | null | undefined,
+) {
+  const store = await getStoreWithOwnershipCheck(storeId, orgId);
+  const startTime = Date.now();
+  const result = await syncStoreCustomers(store);
+  const duration = Date.now() - startTime;
+
+  const noData = result.totalCount === 0 && result.errors.length === 0;
+  await storage.createSyncLog({
+    storeId: store.id,
+    action: "customers_sync",
+    status: result.success ? "success" : "partial",
+    message: noData
+      ? "このプラットフォームの顧客API連携は現在対応していません"
+      : result.success
+        ? `${result.newCount}件の新規顧客を取得、${result.updatedCount}件は既存データ（全${result.totalCount}件）`
+        : `同期に一部失敗しました: ${result.errors.length}件のエラー`,
+    details: { totalCount: result.totalCount, newCount: result.newCount, updatedCount: result.updatedCount, errors: result.errors },
+    duration,
+  });
+
+  return { ...result, unsupported: noData };
+}
+
+export async function syncInventoryUseCase(
+  storeId: string,
+  orgId: string | null | undefined,
+) {
+  const store = await getStoreWithOwnershipCheck(storeId, orgId);
+  const startTime = Date.now();
+  const result = await syncStoreInventory(store);
+  const duration = Date.now() - startTime;
+
+  const noData = result.totalCount === 0 && result.errors.length === 0;
+  await storage.createSyncLog({
+    storeId: store.id,
+    action: "inventory_sync",
+    status: result.success ? "success" : "partial",
+    message: noData
+      ? "在庫データが見つかりませんでした（商品を先に同期してください）"
+      : result.success
+        ? `${result.updatedCount}件の在庫を更新しました（全${result.totalCount}件、${result.skippedCount}件スキップ）`
+        : `同期に一部失敗しました: ${result.errors.length}件のエラー`,
+    details: { totalCount: result.totalCount, updatedCount: result.updatedCount, skippedCount: result.skippedCount, errors: result.errors },
+    duration,
+  });
+
+  return { ...result, unsupported: noData };
+}
+
+export async function syncShipmentsUseCase(
+  storeId: string,
+  orgId: string | null | undefined,
+) {
+  const store = await getStoreWithOwnershipCheck(storeId, orgId);
+  const startTime = Date.now();
+  const result = await syncStoreShipments(store);
+  const duration = Date.now() - startTime;
+
+  const noData = result.totalCount === 0 && result.errors.length === 0;
+  await storage.createSyncLog({
+    storeId: store.id,
+    action: "shipments_sync",
+    status: result.success ? "success" : "partial",
+    message: noData
+      ? "このプラットフォームの出荷API連携は現在対応していません"
+      : result.success
+        ? `${result.newCount}件の新規出荷データを取得しました（全${result.totalCount}件、${result.skippedCount}件スキップ）`
+        : `同期に一部失敗しました: ${result.errors.length}件のエラー`,
+    details: { totalCount: result.totalCount, newCount: result.newCount, skippedCount: result.skippedCount, errors: result.errors },
+    duration,
+  });
+
+  return { ...result, unsupported: noData };
+}
+
+export async function syncAdCostsUseCase(
+  storeId: string,
+  orgId: string | null | undefined,
+) {
+  const store = await getStoreWithOwnershipCheck(storeId, orgId);
+  const startTime = Date.now();
+  const result = await syncStoreAdCosts(store);
+  const duration = Date.now() - startTime;
+
+  const noData = result.totalCount === 0 && result.errors.length === 0;
+  await storage.createSyncLog({
+    storeId: store.id,
+    action: "ad_costs_sync",
+    status: result.success ? "success" : "partial",
+    message: noData
+      ? "このプラットフォームの広告費API連携は現在対応していません（手動入力をご利用ください）"
+      : result.success
+        ? `${result.newCount}件の新規広告費データを取得しました（全${result.totalCount}件、${result.skippedCount}件スキップ）`
+        : `同期に一部失敗しました: ${result.errors.length}件のエラー`,
+    details: { totalCount: result.totalCount, newCount: result.newCount, skippedCount: result.skippedCount, errors: result.errors },
+    duration,
+  });
+
+  return { ...result, unsupported: noData };
 }
 
 export async function deleteStoreUseCase(

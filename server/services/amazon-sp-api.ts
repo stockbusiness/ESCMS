@@ -78,6 +78,39 @@ export interface PlatformProduct {
   imageUrl: string | null;
 }
 
+export interface PlatformCustomer {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  postalCode: string | null;
+  city: string | null;
+  country: string | null;
+}
+
+export interface PlatformInventoryItem {
+  sku: string;
+  quantity: number;
+  reservedQuantity: number;
+  productName: string | null;
+}
+
+export interface PlatformShipment {
+  externalOrderId: string;
+  carrier: string;
+  trackingNumber: string;
+  shippedAt: string | null;
+  externalFulfillmentId: string | null;
+}
+
+export interface PlatformAdCost {
+  campaignName: string;
+  costAmount: string;
+  currency: string;
+  periodStart: string;
+  periodEnd: string;
+}
+
 const AMAZON_ENDPOINTS = {
   "us-east-1": "https://sellingpartnerapi-na.amazon.com",
   "eu-west-1": "https://sellingpartnerapi-eu.amazon.com",
@@ -400,6 +433,47 @@ export class AmazonSpApiClient {
     }>("GET", "/catalog/2022-04-01/items", queryParams);
 
     return (response.items || []).map(item => mapAmazonProductToInternal(item));
+  }
+
+  async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
+    return [];
+  }
+
+  async getCustomers(options?: { limit?: number }): Promise<PlatformCustomer[]> {
+    return [];
+  }
+
+  async getShipments(options?: { limit?: number }): Promise<PlatformShipment[]> {
+    return [];
+  }
+
+  async getInventory(options: { limit?: number } = {}): Promise<PlatformInventoryItem[]> {
+    const limit = options.limit || 50;
+    const queryParams: Record<string, string> = {
+      details: "true",
+      granularityType: "Marketplace",
+      granularityId: this.credentials.marketplaceId,
+      marketplaceIds: this.credentials.marketplaceId,
+    };
+
+    const response = await this.makeRequest<{
+      payload: {
+        inventorySummaries: Array<{
+          sellerSku?: string;
+          totalQuantity?: number;
+          reservedQuantity?: { totalReservedQuantity?: number };
+          productName?: string;
+        }>;
+      };
+    }>("GET", "/fba/inventory/v1/summaries", queryParams);
+
+    const summaries = response.payload?.inventorySummaries || [];
+    return summaries.slice(0, limit).map(item => ({
+      sku: item.sellerSku || "",
+      quantity: item.totalQuantity || 0,
+      reservedQuantity: item.reservedQuantity?.totalReservedQuantity || 0,
+      productName: item.productName || null,
+    }));
   }
 
   async confirmShipment(params: {

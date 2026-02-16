@@ -8,6 +8,10 @@ import {
   debugRawOrdersUseCase,
   syncStoreUseCase,
   syncProductsUseCase,
+  syncCustomersUseCase,
+  syncInventoryUseCase,
+  syncShipmentsUseCase,
+  syncAdCostsUseCase,
   deleteStoreUseCase,
 } from "../usecases/store-usecases";
 import { handleUseCaseError } from "../usecases/helpers/error-handler";
@@ -132,6 +136,46 @@ router.post("/stores/:id/sync-products", async (req, res) => {
     res.json(result);
   } catch (error) {
     handleUseCaseError(res, error, "商品同期に失敗しました");
+  }
+});
+
+router.post("/stores/:id/sync-customers", async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const result = await syncCustomersUseCase(req.params.id, orgId);
+    res.json(result);
+  } catch (error) {
+    handleUseCaseError(res, error, "顧客同期に失敗しました");
+  }
+});
+
+router.post("/stores/:id/sync-inventory", async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const result = await syncInventoryUseCase(req.params.id, orgId);
+    res.json(result);
+  } catch (error) {
+    handleUseCaseError(res, error, "在庫同期に失敗しました");
+  }
+});
+
+router.post("/stores/:id/sync-shipments", async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const result = await syncShipmentsUseCase(req.params.id, orgId);
+    res.json(result);
+  } catch (error) {
+    handleUseCaseError(res, error, "出荷同期に失敗しました");
+  }
+});
+
+router.post("/stores/:id/sync-adcosts", async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const result = await syncAdCostsUseCase(req.params.id, orgId);
+    res.json(result);
+  } catch (error) {
+    handleUseCaseError(res, error, "広告費同期に失敗しました");
   }
 });
 

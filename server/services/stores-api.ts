@@ -61,6 +61,39 @@ export interface PlatformProduct {
   imageUrl: string | null;
 }
 
+export interface PlatformCustomer {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  postalCode: string | null;
+  city: string | null;
+  country: string | null;
+}
+
+export interface PlatformInventoryItem {
+  sku: string;
+  quantity: number;
+  reservedQuantity: number;
+  productName: string | null;
+}
+
+export interface PlatformShipment {
+  externalOrderId: string;
+  carrier: string;
+  trackingNumber: string;
+  shippedAt: string | null;
+  externalFulfillmentId: string | null;
+}
+
+export interface PlatformAdCost {
+  campaignName: string;
+  costAmount: string;
+  currency: string;
+  periodStart: string;
+  periodEnd: string;
+}
+
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 1000;
 
@@ -199,6 +232,42 @@ export class StoresApiClient {
     }>("GET", `/stores/${this.credentials.storeId}/products?${params.toString()}`);
 
     return (response.products || []).map(product => mapStoresProductToInternal(product));
+  }
+
+  async getInventory(options: { limit?: number } = {}): Promise<PlatformInventoryItem[]> {
+    const limit = options.limit || 50;
+
+    const params = new URLSearchParams({
+      per_page: String(limit),
+      page: "1",
+    });
+
+    const response = await this.makeRequest<{
+      products: Array<{
+        name?: string;
+        code?: string;
+        stock?: number;
+      }>;
+    }>("GET", `/stores/${this.credentials.storeId}/products?${params.toString()}`);
+
+    return (response.products || []).map(product => ({
+      sku: product.code || "",
+      quantity: product.stock || 0,
+      reservedQuantity: 0,
+      productName: product.name || null,
+    }));
+  }
+
+  async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
+    return [];
+  }
+
+  async getShipments(options?: { limit?: number }): Promise<PlatformShipment[]> {
+    return [];
+  }
+
+  async getCustomers(options?: { limit?: number }): Promise<PlatformCustomer[]> {
+    return [];
   }
 
   async createShipment(params: {

@@ -91,6 +91,39 @@ export interface PlatformProduct {
   imageUrl: string | null;
 }
 
+export interface PlatformCustomer {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  postalCode: string | null;
+  city: string | null;
+  country: string | null;
+}
+
+export interface PlatformInventoryItem {
+  sku: string;
+  quantity: number;
+  reservedQuantity: number;
+  productName: string | null;
+}
+
+export interface PlatformShipment {
+  externalOrderId: string;
+  carrier: string;
+  trackingNumber: string;
+  shippedAt: string | null;
+  externalFulfillmentId: string | null;
+}
+
+export interface PlatformAdCost {
+  campaignName: string;
+  costAmount: string;
+  currency: string;
+  periodStart: string;
+  periodEnd: string;
+}
+
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 1000;
 
@@ -288,6 +321,48 @@ export class EbayApiClient {
     }>("GET", `/sell/inventory/v1/inventory_item?${params.toString()}`);
 
     return (response.inventoryItems || []).map(item => mapEbayProductToInternal(item));
+  }
+
+  async getInventory(options: { limit?: number } = {}): Promise<PlatformInventoryItem[]> {
+    const limit = options.limit || 25;
+
+    const params = new URLSearchParams();
+    params.set("limit", limit.toString());
+    params.set("offset", "0");
+
+    const response = await this.makeRequest<{
+      inventoryItems?: Array<{
+        sku?: string;
+        product?: {
+          title?: string;
+        };
+        availability?: {
+          shipToLocationAvailability?: {
+            quantity?: number;
+          };
+        };
+      }>;
+      total?: number;
+    }>("GET", `/sell/inventory/v1/inventory_item?${params.toString()}`);
+
+    return (response.inventoryItems || []).map(item => ({
+      sku: item.sku || "",
+      quantity: item.availability?.shipToLocationAvailability?.quantity || 0,
+      reservedQuantity: 0,
+      productName: item.product?.title || null,
+    }));
+  }
+
+  async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
+    return [];
+  }
+
+  async getShipments(options?: { limit?: number }): Promise<PlatformShipment[]> {
+    return [];
+  }
+
+  async getCustomers(options?: { limit?: number }): Promise<PlatformCustomer[]> {
+    return [];
   }
 
   async createShipment(params: {

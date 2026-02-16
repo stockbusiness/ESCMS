@@ -57,6 +57,39 @@ export interface PlatformProduct {
   imageUrl: string | null;
 }
 
+export interface PlatformCustomer {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  postalCode: string | null;
+  city: string | null;
+  country: string | null;
+}
+
+export interface PlatformInventoryItem {
+  sku: string;
+  quantity: number;
+  reservedQuantity: number;
+  productName: string | null;
+}
+
+export interface PlatformShipment {
+  externalOrderId: string;
+  carrier: string;
+  trackingNumber: string;
+  shippedAt: string | null;
+  externalFulfillmentId: string | null;
+}
+
+export interface PlatformAdCost {
+  campaignName: string;
+  costAmount: string;
+  currency: string;
+  periodStart: string;
+  periodEnd: string;
+}
+
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 1000;
 
@@ -185,6 +218,65 @@ export class ColorMeApiClient {
     }>("GET", `/products.json?${params.toString()}`);
 
     return (response.products || []).map(product => mapColorMeProductToInternal(product));
+  }
+
+  async getInventory(options: { limit?: number } = {}): Promise<PlatformInventoryItem[]> {
+    const limit = options.limit || 50;
+
+    const params = new URLSearchParams();
+    params.set("limit", String(limit));
+    params.set("offset", "0");
+
+    const response = await this.makeRequest<{
+      products: Array<{
+        name?: string;
+        model_number?: string;
+        stocks?: number;
+      }>;
+      meta?: { total: number };
+    }>("GET", `/products.json?${params.toString()}`);
+
+    return (response.products || []).map(product => ({
+      sku: product.model_number || "",
+      quantity: product.stocks || 0,
+      reservedQuantity: 0,
+      productName: product.name || null,
+    }));
+  }
+
+  async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
+    return [];
+  }
+
+  async getCustomers(options?: { limit?: number }): Promise<PlatformCustomer[]> {
+    const limit = options?.limit || 50;
+
+    const params = new URLSearchParams();
+    params.set("limit", String(limit));
+    params.set("offset", "0");
+
+    const response = await this.makeRequest<{
+      customers: Array<{
+        name?: string;
+        mail?: string;
+        tel?: string;
+        address?: string;
+      }>;
+    }>("GET", `/customers.json?${params.toString()}`);
+
+    return (response.customers || []).map(c => ({
+      name: c.name || "",
+      email: c.mail || null,
+      phone: c.tel || null,
+      address: c.address || null,
+      postalCode: null,
+      city: null,
+      country: null,
+    }));
+  }
+
+  async getShipments(options?: { limit?: number }): Promise<PlatformShipment[]> {
+    return [];
   }
 
   async createShipment(params: {

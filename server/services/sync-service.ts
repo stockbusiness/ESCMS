@@ -17,7 +17,7 @@ import { createAuPayClient, mapAuPayOrderToInternal } from "./aupay-api";
 import { createMercariClient, mapMercariOrderToInternal } from "./mercari-api";
 import { createStoresClient, mapStoresOrderToInternal } from "./stores-api";
 import { createFutureshopClient, mapFutureshopOrderToInternal } from "./futureshop-api";
-import type { PlatformProduct } from "./amazon-sp-api";
+import type { PlatformProduct, PlatformCustomer, PlatformInventoryItem, PlatformShipment, PlatformAdCost } from "./amazon-sp-api";
 
 async function linkOrderToCustomer(
   orderId: string,
@@ -785,4 +785,307 @@ async function fetchPlatformProducts(platform: string, credentials: Record<strin
   }
 
   return [];
+}
+
+function createPlatformClient(platform: string, credentials: Record<string, string>): any {
+  if (platform === "amazon_jp" || platform === "amazon_us") {
+    return createAmazonClient(platform as "amazon_jp" | "amazon_us", {
+      clientId: credentials.clientId, clientSecret: credentials.clientSecret,
+      refreshToken: credentials.refreshToken, awsAccessKeyId: credentials.awsAccessKeyId,
+      awsSecretAccessKey: credentials.awsSecretAccessKey, sellerId: credentials.sellerId,
+    });
+  } else if (platform === "shopify") {
+    return createShopifyClient({ shopDomain: credentials.shopDomain, clientId: credentials.clientId, clientSecret: credentials.clientSecret });
+  } else if (platform === "wix") {
+    const { createWixClient: cw } = require("./wix-api");
+    return cw({ siteId: credentials.siteId, accessToken: credentials.accessToken });
+  } else if (platform === "rakuten") {
+    return createRakutenClient({ serviceSecret: credentials.serviceSecret, licenseKey: credentials.licenseKey });
+  } else if (platform === "yahoo_shopping") {
+    return createYahooShoppingClient({ accessToken: credentials.accessToken, sellerId: credentials.sellerId });
+  } else if (platform === "base") {
+    return createBaseClient({ clientId: credentials.clientId, clientSecret: credentials.clientSecret, accessToken: credentials.accessToken, refreshToken: credentials.refreshToken || "" });
+  } else if (platform === "color_me") {
+    return createColorMeClient({ accessToken: credentials.accessToken, clientId: credentials.clientId || "", clientSecret: credentials.clientSecret || "" });
+  } else if (platform === "qoo10") {
+    return createQoo10Client({ apiKey: credentials.apiKey, userInfo: credentials.userInfo || "" });
+  } else if (platform === "ebay") {
+    return createEbayClient({ clientId: credentials.clientId, clientSecret: credentials.clientSecret, refreshToken: credentials.refreshToken });
+  } else if (platform === "etsy") {
+    return createEtsyClient({ apiKey: credentials.apiKey, accessToken: credentials.accessToken, shopId: credentials.shopId });
+  } else if (platform === "makeshop") {
+    return createMakeShopClient({ shopId: credentials.shopId, authToken: credentials.authToken });
+  } else if (platform === "au_pay") {
+    return createAuPayClient({ shopId: credentials.shopId, accessToken: credentials.accessToken, apiKey: credentials.apiKey || "" });
+  } else if (platform === "mercari_shops") {
+    return createMercariClient({ shopId: credentials.shopId, accessToken: credentials.accessToken });
+  } else if (platform === "stores_jp") {
+    return createStoresClient({ accessToken: credentials.accessToken, storeId: credentials.storeId });
+  } else if (platform === "futureshop") {
+    const { createFutureshopClient: cf } = require("./futureshop-api");
+    return cf({ shopId: credentials.shopId, apiKey: credentials.apiKey });
+  }
+  return null;
+}
+
+interface CustomerSyncResult {
+  success: boolean;
+  totalCount: number;
+  newCount: number;
+  updatedCount: number;
+  errors: string[];
+}
+
+export async function syncStoreCustomers(store: StoreWithConnection): Promise<CustomerSyncResult> {
+  const credentials = store.connection?.additionalData as Record<string, string> | null;
+  if (!credentials || Object.keys(credentials).length === 0) {
+    return { success: false, totalCount: 0, newCount: 0, updatedCount: 0, errors: ["認証情報が設定されていません"] };
+  }
+  if (!hasValidCredentials(store.platform as PlatformType, credentials)) {
+    return { success: false, totalCount: 0, newCount: 0, updatedCount: 0, errors: ["認証情報が不完全です"] };
+  }
+  const orgId = store.organizationId;
+  if (!orgId) {
+    return { success: false, totalCount: 0, newCount: 0, updatedCount: 0, errors: ["店舗に組織が紐づいていません"] };
+  }
+
+  const customerSupportedPlatforms = ["shopify", "wix", "color_me", "makeshop", "futureshop"];
+  if (!customerSupportedPlatforms.includes(store.platform as string)) {
+    return { success: true, totalCount: 0, newCount: 0, updatedCount: 0, errors: [] };
+  }
+
+  const decryptedCreds = decryptCredentials(credentials);
+  try {
+    const client = createPlatformClient(store.platform as string, decryptedCreds);
+    if (!client) return { success: true, totalCount: 0, newCount: 0, updatedCount: 0, errors: [] };
+    const customers: PlatformCustomer[] = await client.getCustomers({ limit: 200 });
+
+    let newCount = 0;
+    let updatedCount = 0;
+    const errors: string[] = [];
+
+    for (const c of customers) {
+      try {
+        if (!c.name || c.name.trim() === "") continue;
+
+        if (c.email) {
+          const existing = await storage.getCustomers({ organizationId: orgId, search: c.email, limit: 1 });
+          if (existing.data.length > 0) {
+            updatedCount++;
+            continue;
+          }
+        }
+
+        await storage.createCustomer({
+          organizationId: orgId,
+          canonicalName: c.name.trim(),
+          email: c.email || null,
+          phone: c.phone || null,
+          address: c.address || null,
+          postalCode: c.postalCode || null,
+          city: c.city || null,
+          country: c.country || null,
+          note: `${store.name}から同期`,
+        });
+        newCount++;
+      } catch (err) {
+        errors.push(`顧客 ${c.name || "不明"}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+
+    return { success: errors.length === 0, totalCount: customers.length, newCount, updatedCount, errors };
+  } catch (error: any) {
+    console.warn(`Customer sync failed for "${store.name}" (${store.platform}): ${error?.message}`);
+    return { success: false, totalCount: 0, newCount: 0, updatedCount: 0, errors: [error instanceof Error ? error.message : String(error)] };
+  }
+}
+
+interface InventorySyncResult {
+  success: boolean;
+  totalCount: number;
+  updatedCount: number;
+  skippedCount: number;
+  errors: string[];
+}
+
+export async function syncStoreInventory(store: StoreWithConnection): Promise<InventorySyncResult> {
+  const credentials = store.connection?.additionalData as Record<string, string> | null;
+  if (!credentials || Object.keys(credentials).length === 0) {
+    return { success: false, totalCount: 0, updatedCount: 0, skippedCount: 0, errors: ["認証情報が設定されていません"] };
+  }
+  if (!hasValidCredentials(store.platform as PlatformType, credentials)) {
+    return { success: false, totalCount: 0, updatedCount: 0, skippedCount: 0, errors: ["認証情報が不完全です"] };
+  }
+  const orgId = store.organizationId;
+  if (!orgId) {
+    return { success: false, totalCount: 0, updatedCount: 0, skippedCount: 0, errors: ["店舗に組織が紐づいていません"] };
+  }
+
+  const decryptedCreds = decryptCredentials(credentials);
+  try {
+    const client = createPlatformClient(store.platform as string, decryptedCreds);
+    if (!client) return { success: true, totalCount: 0, updatedCount: 0, skippedCount: 0, errors: [] };
+    const inventoryItems: PlatformInventoryItem[] = await client.getInventory({ limit: 200 });
+
+    let updatedCount = 0;
+    let skippedCount = 0;
+    const errors: string[] = [];
+
+    for (const item of inventoryItems) {
+      try {
+        if (!item.sku || item.sku.trim() === "") { skippedCount++; continue; }
+        const product = await storage.getProductBySkuAndOrg(item.sku.trim(), orgId);
+        if (!product) { skippedCount++; continue; }
+
+        await storage.updateInventory(product.id, store.id, item.quantity);
+        updatedCount++;
+      } catch (err) {
+        errors.push(`在庫 ${item.sku || "不明"}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+
+    return { success: errors.length === 0, totalCount: inventoryItems.length, updatedCount, skippedCount, errors };
+  } catch (error: any) {
+    console.warn(`Inventory sync failed for "${store.name}" (${store.platform}): ${error?.message}`);
+    return { success: false, totalCount: 0, updatedCount: 0, skippedCount: 0, errors: [error instanceof Error ? error.message : String(error)] };
+  }
+}
+
+interface ShipmentSyncResult {
+  success: boolean;
+  totalCount: number;
+  newCount: number;
+  skippedCount: number;
+  errors: string[];
+}
+
+export async function syncStoreShipments(store: StoreWithConnection): Promise<ShipmentSyncResult> {
+  const shipmentSupportedPlatforms = ["shopify", "wix", "qoo10"];
+  if (!shipmentSupportedPlatforms.includes(store.platform as string)) {
+    return { success: true, totalCount: 0, newCount: 0, skippedCount: 0, errors: [] };
+  }
+
+  const credentials = store.connection?.additionalData as Record<string, string> | null;
+  if (!credentials || Object.keys(credentials).length === 0) {
+    return { success: false, totalCount: 0, newCount: 0, skippedCount: 0, errors: ["認証情報が設定されていません"] };
+  }
+  if (!hasValidCredentials(store.platform as PlatformType, credentials)) {
+    return { success: false, totalCount: 0, newCount: 0, skippedCount: 0, errors: ["認証情報が不完全です"] };
+  }
+  const orgId = store.organizationId;
+  if (!orgId) {
+    return { success: false, totalCount: 0, newCount: 0, skippedCount: 0, errors: ["店舗に組織が紐づいていません"] };
+  }
+
+  const decryptedCreds = decryptCredentials(credentials);
+  try {
+    const client = createPlatformClient(store.platform as string, decryptedCreds);
+    if (!client) return { success: true, totalCount: 0, newCount: 0, skippedCount: 0, errors: [] };
+    const shipments: PlatformShipment[] = await client.getShipments({ limit: 100 });
+
+    let newCount = 0;
+    let skippedCount = 0;
+    const errors: string[] = [];
+
+    for (const s of shipments) {
+      try {
+        if (!s.trackingNumber || s.trackingNumber.trim() === "") { skippedCount++; continue; }
+
+        const orders = await storage.getOrders({ organizationId: orgId });
+        const matchingOrder = orders.data.find(o => o.externalOrderId === s.externalOrderId && o.storeId === store.id);
+        if (!matchingOrder) { skippedCount++; continue; }
+
+        const existingShipments = await storage.getShipments(orgId);
+        const alreadyExists = existingShipments.some(
+          es => es.trackingNumber === s.trackingNumber && es.orderId === matchingOrder.id
+        );
+        if (alreadyExists) { skippedCount++; continue; }
+
+        await storage.createShipment({
+          orderId: matchingOrder.id,
+          carrier: s.carrier || "不明",
+          trackingNumber: s.trackingNumber.trim(),
+          shippedAt: s.shippedAt ? new Date(s.shippedAt) : new Date(),
+          syncedToExternal: true,
+          externalFulfillmentId: s.externalFulfillmentId || null,
+        });
+        newCount++;
+      } catch (err) {
+        errors.push(`出荷 ${s.trackingNumber || "不明"}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+
+    return { success: errors.length === 0, totalCount: shipments.length, newCount, skippedCount, errors };
+  } catch (error: any) {
+    console.warn(`Shipment sync failed for "${store.name}" (${store.platform}): ${error?.message}`);
+    return { success: false, totalCount: 0, newCount: 0, skippedCount: 0, errors: [error instanceof Error ? error.message : String(error)] };
+  }
+}
+
+interface AdCostSyncResult {
+  success: boolean;
+  totalCount: number;
+  newCount: number;
+  skippedCount: number;
+  errors: string[];
+}
+
+export async function syncStoreAdCosts(store: StoreWithConnection): Promise<AdCostSyncResult> {
+  const credentials = store.connection?.additionalData as Record<string, string> | null;
+  if (!credentials || Object.keys(credentials).length === 0) {
+    return { success: false, totalCount: 0, newCount: 0, skippedCount: 0, errors: ["認証情報が設定されていません"] };
+  }
+  if (!hasValidCredentials(store.platform as PlatformType, credentials)) {
+    return { success: false, totalCount: 0, newCount: 0, skippedCount: 0, errors: ["認証情報が不完全です"] };
+  }
+  const orgId = store.organizationId;
+  if (!orgId) {
+    return { success: false, totalCount: 0, newCount: 0, skippedCount: 0, errors: ["店舗に組織が紐づいていません"] };
+  }
+
+  const decryptedCreds = decryptCredentials(credentials);
+  try {
+    const client = createPlatformClient(store.platform as string, decryptedCreds);
+    if (!client) return { success: true, totalCount: 0, newCount: 0, skippedCount: 0, errors: [] };
+    const adCosts: PlatformAdCost[] = await client.getAdCosts({ limit: 100 });
+
+    let newCount = 0;
+    let skippedCount = 0;
+    const errors: string[] = [];
+
+    for (const ac of adCosts) {
+      try {
+        if (!ac.campaignName || !ac.costAmount) { skippedCount++; continue; }
+
+        const existingAdCosts = await storage.getAdCosts(orgId, {
+          platform: store.platform,
+          dateFrom: ac.periodStart,
+          dateTo: ac.periodEnd,
+        });
+        const alreadyExists = existingAdCosts.some(
+          e => e.campaignName === ac.campaignName && e.costAmount === ac.costAmount
+        );
+        if (alreadyExists) { skippedCount++; continue; }
+
+        await storage.createAdCost({
+          organizationId: orgId,
+          platform: store.platform as PlatformType,
+          campaignName: ac.campaignName,
+          costAmount: ac.costAmount,
+          currency: ac.currency || "JPY",
+          periodStart: new Date(ac.periodStart),
+          periodEnd: new Date(ac.periodEnd),
+          note: `${store.name}から自動取得`,
+        });
+        newCount++;
+      } catch (err) {
+        errors.push(`広告費 ${ac.campaignName || "不明"}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+
+    return { success: errors.length === 0, totalCount: adCosts.length, newCount, skippedCount, errors };
+  } catch (error: any) {
+    console.warn(`Ad cost sync failed for "${store.name}" (${store.platform}): ${error?.message}`);
+    return { success: false, totalCount: 0, newCount: 0, skippedCount: 0, errors: [error instanceof Error ? error.message : String(error)] };
+  }
 }

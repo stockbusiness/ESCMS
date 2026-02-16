@@ -51,6 +51,39 @@ export interface PlatformProduct {
   imageUrl: string | null;
 }
 
+export interface PlatformCustomer {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  postalCode: string | null;
+  city: string | null;
+  country: string | null;
+}
+
+export interface PlatformInventoryItem {
+  sku: string;
+  quantity: number;
+  reservedQuantity: number;
+  productName: string | null;
+}
+
+export interface PlatformShipment {
+  externalOrderId: string;
+  carrier: string;
+  trackingNumber: string;
+  shippedAt: string | null;
+  externalFulfillmentId: string | null;
+}
+
+export interface PlatformAdCost {
+  campaignName: string;
+  costAmount: string;
+  currency: string;
+  periodStart: string;
+  periodEnd: string;
+}
+
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 1000;
 
@@ -189,6 +222,42 @@ export class MercariApiClient {
     }>("GET", `/shops/${this.credentials.shopId}/items?${params.toString()}`);
 
     return (response.items || []).map(item => mapMercariProductToInternal(item));
+  }
+
+  async getInventory(options: { limit?: number } = {}): Promise<PlatformInventoryItem[]> {
+    const limit = options.limit || 50;
+
+    const params = new URLSearchParams({
+      limit: String(limit),
+      offset: "0",
+    });
+
+    const response = await this.makeRequest<{
+      items: Array<{
+        name?: string;
+        sku?: string;
+        stock?: number;
+      }>;
+    }>("GET", `/shops/${this.credentials.shopId}/items?${params.toString()}`);
+
+    return (response.items || []).map(item => ({
+      sku: item.sku || "",
+      quantity: item.stock || 0,
+      reservedQuantity: 0,
+      productName: item.name || null,
+    }));
+  }
+
+  async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
+    return [];
+  }
+
+  async getShipments(options?: { limit?: number }): Promise<PlatformShipment[]> {
+    return [];
+  }
+
+  async getCustomers(options?: { limit?: number }): Promise<PlatformCustomer[]> {
+    return [];
   }
 
   async createShipment(params: {

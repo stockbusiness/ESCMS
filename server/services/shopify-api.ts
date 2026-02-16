@@ -86,6 +86,39 @@ export interface PlatformProduct {
   imageUrl: string | null;
 }
 
+export interface PlatformCustomer {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  postalCode: string | null;
+  city: string | null;
+  country: string | null;
+}
+
+export interface PlatformInventoryItem {
+  sku: string;
+  quantity: number;
+  reservedQuantity: number;
+  productName: string | null;
+}
+
+export interface PlatformShipment {
+  externalOrderId: string;
+  carrier: string;
+  trackingNumber: string;
+  shippedAt: string | null;
+  externalFulfillmentId: string | null;
+}
+
+export interface PlatformAdCost {
+  campaignName: string;
+  costAmount: string;
+  currency: string;
+  periodStart: string;
+  periodEnd: string;
+}
+
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 1000;
 
@@ -382,6 +415,100 @@ export class ShopifyApiClient {
     }>("GET", `/products.json?${params.toString()}`);
 
     return (response.products || []).map(product => mapShopifyProductToInternal(product));
+  }
+
+  async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
+    return [];
+  }
+
+  async getCustomers(options?: { limit?: number }): Promise<PlatformCustomer[]> {
+    const limit = options?.limit || 50;
+    const params = new URLSearchParams();
+    params.set("limit", limit.toString());
+
+    const response = await this.makeRequest<{
+      customers: Array<{
+        first_name?: string;
+        last_name?: string;
+        email?: string;
+        phone?: string;
+        default_address?: {
+          address1?: string;
+          address2?: string;
+          city?: string;
+          zip?: string;
+          country?: string;
+        };
+      }>;
+    }>("GET", `/customers.json?${params.toString()}`);
+
+    return (response.customers || []).map(c => ({
+      name: [c.first_name, c.last_name].filter(Boolean).join(" ") || "",
+      email: c.email || null,
+      phone: c.phone || null,
+      address: [c.default_address?.address1, c.default_address?.address2].filter(Boolean).join(", ") || null,
+      postalCode: c.default_address?.zip || null,
+      city: c.default_address?.city || null,
+      country: c.default_address?.country || null,
+    }));
+  }
+
+  async getShipments(options?: { limit?: number }): Promise<PlatformShipment[]> {
+    const limit = options?.limit || 50;
+    const params = new URLSearchParams();
+    params.set("fulfillment_status", "shipped");
+    params.set("limit", limit.toString());
+    params.set("status", "any");
+
+    const response = await this.makeRequest<{
+      orders: Array<{
+        id: number;
+        fulfillments?: Array<{
+          id: number;
+          tracking_company: string;
+          tracking_number: string;
+          created_at: string;
+        }>;
+      }>;
+    }>("GET", `/orders.json?${params.toString()}`);
+
+    const shipments: PlatformShipment[] = [];
+    for (const order of response.orders || []) {
+      for (const fulfillment of order.fulfillments || []) {
+        shipments.push({
+          externalOrderId: String(order.id),
+          carrier: fulfillment.tracking_company || "",
+          trackingNumber: fulfillment.tracking_number || "",
+          shippedAt: fulfillment.created_at || null,
+          externalFulfillmentId: String(fulfillment.id),
+        });
+      }
+    }
+
+    return shipments;
+  }
+
+  async getInventory(options: { limit?: number } = {}): Promise<PlatformInventoryItem[]> {
+    const limit = options.limit || 50;
+    const locationId = await this.getPrimaryLocationId();
+
+    const params = new URLSearchParams();
+    params.set("location_ids", locationId.toString());
+    params.set("limit", limit.toString());
+
+    const response = await this.makeRequest<{
+      inventory_levels: Array<{
+        inventory_item_id: number;
+        available: number | null;
+      }>;
+    }>("GET", `/inventory_levels.json?${params.toString()}`);
+
+    return (response.inventory_levels || []).map(level => ({
+      sku: String(level.inventory_item_id),
+      quantity: level.available || 0,
+      reservedQuantity: 0,
+      productName: null,
+    }));
   }
 
   static getTrackingCompany(carrierName: string): string {

@@ -72,6 +72,39 @@ export interface PlatformProduct {
   imageUrl: string | null;
 }
 
+export interface PlatformCustomer {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  postalCode: string | null;
+  city: string | null;
+  country: string | null;
+}
+
+export interface PlatformInventoryItem {
+  sku: string;
+  quantity: number;
+  reservedQuantity: number;
+  productName: string | null;
+}
+
+export interface PlatformShipment {
+  externalOrderId: string;
+  carrier: string;
+  trackingNumber: string;
+  shippedAt: string | null;
+  externalFulfillmentId: string | null;
+}
+
+export interface PlatformAdCost {
+  campaignName: string;
+  costAmount: string;
+  currency: string;
+  periodStart: string;
+  periodEnd: string;
+}
+
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 1000;
 
@@ -210,6 +243,81 @@ export class RakutenApiClient {
     }
 
     throw lastError || new Error("Rakuten API request failed after retries");
+  }
+
+  async getInventory(options: { limit?: number } = {}): Promise<PlatformInventoryItem[]> {
+    const limit = options.limit || 30;
+
+    const itemsBaseUrl = "https://api.rms.rakuten.co.jp/es/2.0/items";
+    const url = `${itemsBaseUrl}/search?hits=${limit}`;
+
+    let lastError: Error | null = null;
+
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      try {
+        const response = await fetch(url, {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": this.getAuthHeader(),
+          },
+        });
+
+        if (response.status === 429) {
+          const retryAfter = parseInt(response.headers.get("Retry-After") || "2", 10);
+          await this.sleep(retryAfter * 1000);
+          continue;
+        }
+
+        if (!response.ok) {
+          const errorBody = await response.text();
+          let errorMessage = errorBody;
+          try {
+            const errorData = JSON.parse(errorBody) as RakutenApiErrorResponse;
+            errorMessage = errorData.message || errorData.error_description || errorData.error || errorBody;
+          } catch {
+          }
+          throw new RakutenApiError(response.status, `Rakuten API Error (${response.status}): ${errorMessage}`);
+        }
+
+        const data = await response.json() as {
+          items?: Array<{
+            itemNumber?: string;
+            itemName?: string;
+            stock?: number;
+          }>;
+        };
+
+        return (data.items || []).map(item => ({
+          sku: item.itemNumber || "",
+          quantity: item.stock || 0,
+          reservedQuantity: 0,
+          productName: item.itemName || null,
+        }));
+      } catch (error) {
+        lastError = error as Error;
+        if (error instanceof RakutenApiError) {
+          throw error;
+        }
+        if (attempt < MAX_RETRIES - 1) {
+          await this.sleep(INITIAL_BACKOFF_MS * Math.pow(2, attempt));
+        }
+      }
+    }
+
+    throw lastError || new Error("Rakuten API request failed after retries");
+  }
+
+  async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
+    return [];
+  }
+
+  async getShipments(options?: { limit?: number }): Promise<PlatformShipment[]> {
+    return [];
+  }
+
+  async getCustomers(options?: { limit?: number }): Promise<PlatformCustomer[]> {
+    return [];
   }
 
   async testConnection(): Promise<boolean> {

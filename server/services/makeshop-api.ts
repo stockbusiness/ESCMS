@@ -49,6 +49,39 @@ export interface PlatformProduct {
   imageUrl: string | null;
 }
 
+export interface PlatformCustomer {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  postalCode: string | null;
+  city: string | null;
+  country: string | null;
+}
+
+export interface PlatformInventoryItem {
+  sku: string;
+  quantity: number;
+  reservedQuantity: number;
+  productName: string | null;
+}
+
+export interface PlatformShipment {
+  externalOrderId: string;
+  carrier: string;
+  trackingNumber: string;
+  shippedAt: string | null;
+  externalFulfillmentId: string | null;
+}
+
+export interface PlatformAdCost {
+  campaignName: string;
+  costAmount: string;
+  currency: string;
+  periodStart: string;
+  periodEnd: string;
+}
+
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 1000;
 
@@ -179,6 +212,67 @@ export class MakeShopApiClient {
     }>("GET", `/shops/${this.credentials.shopId}/products?${params.toString()}`);
 
     return (response.products || []).map(product => mapMakeShopProductToInternal(product));
+  }
+
+  async getInventory(options: { limit?: number } = {}): Promise<PlatformInventoryItem[]> {
+    const limit = options.limit || 50;
+
+    const params = new URLSearchParams({
+      limit: String(limit),
+      offset: "0",
+    });
+
+    const response = await this.makeRequest<{
+      products: Array<{
+        name?: string;
+        code?: string;
+        stock?: number;
+      }>;
+    }>("GET", `/shops/${this.credentials.shopId}/products?${params.toString()}`);
+
+    return (response.products || []).map(product => ({
+      sku: product.code || "",
+      quantity: product.stock || 0,
+      reservedQuantity: 0,
+      productName: product.name || null,
+    }));
+  }
+
+  async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
+    return [];
+  }
+
+  async getCustomers(options?: { limit?: number }): Promise<PlatformCustomer[]> {
+    const limit = options?.limit || 50;
+
+    const params = new URLSearchParams({
+      limit: String(limit),
+      offset: "0",
+    });
+
+    const response = await this.makeRequest<{
+      members: Array<{
+        name?: string;
+        email?: string;
+        tel?: string;
+        address?: string;
+        zip?: string;
+      }>;
+    }>("GET", `/shops/${this.credentials.shopId}/members?${params.toString()}`);
+
+    return (response.members || []).map(m => ({
+      name: m.name || "",
+      email: m.email || null,
+      phone: m.tel || null,
+      address: m.address || null,
+      postalCode: m.zip || null,
+      city: null,
+      country: null,
+    }));
+  }
+
+  async getShipments(options?: { limit?: number }): Promise<PlatformShipment[]> {
+    return [];
   }
 
   async createShipment(params: {

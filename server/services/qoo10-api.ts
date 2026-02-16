@@ -46,6 +46,39 @@ export interface PlatformProduct {
   imageUrl: string | null;
 }
 
+export interface PlatformCustomer {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  postalCode: string | null;
+  city: string | null;
+  country: string | null;
+}
+
+export interface PlatformInventoryItem {
+  sku: string;
+  quantity: number;
+  reservedQuantity: number;
+  productName: string | null;
+}
+
+export interface PlatformShipment {
+  externalOrderId: string;
+  carrier: string;
+  trackingNumber: string;
+  shippedAt: string | null;
+  externalFulfillmentId: string | null;
+}
+
+export interface PlatformAdCost {
+  campaignName: string;
+  costAmount: string;
+  currency: string;
+  periodStart: string;
+  periodEnd: string;
+}
+
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 1000;
 
@@ -177,6 +210,75 @@ export class Qoo10ApiClient {
       return items.map(item => mapQoo10ProductToInternal(item));
     }
 
+    return [];
+  }
+
+  async getInventory(options: { limit?: number } = {}): Promise<PlatformInventoryItem[]> {
+    const result = await this.makeRequest<Array<{
+      ItemTitle?: string;
+      SellerCode?: string;
+      ItemQty?: number;
+    }> | string>({
+      method: "ItemsLookup",
+      ItemStatus: "S2",
+    });
+
+    if (!result || typeof result === "string") {
+      return [];
+    }
+
+    if (Array.isArray(result)) {
+      const items = options.limit ? result.slice(0, options.limit) : result;
+      return items.map(item => ({
+        sku: item.SellerCode || "",
+        quantity: item.ItemQty || 0,
+        reservedQuantity: 0,
+        productName: item.ItemTitle || null,
+      }));
+    }
+
+    return [];
+  }
+
+  async getShipments(options?: { limit?: number }): Promise<PlatformShipment[]> {
+    const now = new Date();
+    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+    const result = await this.makeRequest<Array<{
+      orderNo?: string;
+      shippingComp?: string;
+      trackingNo?: string;
+      shippingDate?: string;
+    }> | string>({
+      method: "ShippingBasic.GetShippingInfo_v2",
+      ShippingStat: "3",
+      search_Sdate: this.formatDate(thirtyDaysAgo),
+      search_Edate: this.formatDate(now),
+    });
+
+    if (!result || typeof result === "string") {
+      return [];
+    }
+
+    if (Array.isArray(result)) {
+      const items = options?.limit ? result.slice(0, options.limit) : result;
+      return items.map(item => ({
+        externalOrderId: item.orderNo || "",
+        carrier: item.shippingComp || "",
+        trackingNumber: item.trackingNo || "",
+        shippedAt: item.shippingDate || null,
+        externalFulfillmentId: null,
+      }));
+    }
+
+    return [];
+  }
+
+  async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
+    return [];
+  }
+
+  async getCustomers(options?: { limit?: number }): Promise<PlatformCustomer[]> {
     return [];
   }
 

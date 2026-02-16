@@ -29,6 +29,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   Link2,
   Plus,
   CheckCircle,
@@ -39,6 +45,11 @@ import {
   ExternalLink,
   Store,
   Package,
+  Users,
+  Boxes,
+  Truck,
+  Megaphone,
+  ChevronDown,
 } from "lucide-react";
 import { SiAmazon, SiShopify } from "react-icons/si";
 import { useToast } from "@/hooks/use-toast";
@@ -282,6 +293,88 @@ export default function Connections() {
     },
   });
 
+  const syncCustomersMutation = useMutation({
+    mutationFn: async (storeId: string) => {
+      const response = await apiRequest("POST", `/api/stores/${storeId}/sync-customers`);
+      const data = await response.json();
+      if (!data.success) throw new Error(data.errors?.join(", ") || "顧客同期に失敗しました");
+      return data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/customers"] });
+      if (data.unsupported) {
+        toast({ title: "顧客同期", description: "このプラットフォームの顧客API連携は現在対応していません" });
+      } else {
+        toast({ title: "顧客同期完了", description: `${data.newCount || 0}件の新規顧客を取得しました` });
+      }
+    },
+    onError: (error: any) => {
+      toast({ title: "顧客同期エラー", description: error?.message || "顧客同期に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const syncInventoryMutation = useMutation({
+    mutationFn: async (storeId: string) => {
+      const response = await apiRequest("POST", `/api/stores/${storeId}/sync-inventory`);
+      const data = await response.json();
+      if (!data.success) throw new Error(data.errors?.join(", ") || "在庫同期に失敗しました");
+      return data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/products"] });
+      if (data.unsupported) {
+        toast({ title: "在庫同期", description: "在庫データが見つかりませんでした（商品を先に同期してください）" });
+      } else {
+        toast({ title: "在庫同期完了", description: `${data.updatedCount || 0}件の在庫を更新しました` });
+      }
+    },
+    onError: (error: any) => {
+      toast({ title: "在庫同期エラー", description: error?.message || "在庫同期に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const syncShipmentsMutation = useMutation({
+    mutationFn: async (storeId: string) => {
+      const response = await apiRequest("POST", `/api/stores/${storeId}/sync-shipments`);
+      const data = await response.json();
+      if (!data.success) throw new Error(data.errors?.join(", ") || "出荷同期に失敗しました");
+      return data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/shipments"] });
+      if (data.unsupported) {
+        toast({ title: "出荷同期", description: "このプラットフォームの出荷API連携は現在対応していません" });
+      } else {
+        toast({ title: "出荷同期完了", description: `${data.newCount || 0}件の新規出荷データを取得しました` });
+      }
+    },
+    onError: (error: any) => {
+      toast({ title: "出荷同期エラー", description: error?.message || "出荷同期に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const syncAdCostsMutation = useMutation({
+    mutationFn: async (storeId: string) => {
+      const response = await apiRequest("POST", `/api/stores/${storeId}/sync-adcosts`);
+      const data = await response.json();
+      if (!data.success) throw new Error(data.errors?.join(", ") || "広告費同期に失敗しました");
+      return data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/ad-costs"] });
+      if (data.unsupported) {
+        toast({ title: "広告費同期", description: "このプラットフォームの広告費API連携は現在対応していません（手動入力をご利用ください）" });
+      } else {
+        toast({ title: "広告費同期完了", description: `${data.newCount || 0}件の新規広告費データを取得しました` });
+      }
+    },
+    onError: (error: any) => {
+      toast({ title: "広告費同期エラー", description: error?.message || "広告費同期に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const anySyncPending = syncStoreMutation.isPending || syncProductsMutation.isPending || syncCustomersMutation.isPending || syncInventoryMutation.isPending || syncShipmentsMutation.isPending || syncAdCostsMutation.isPending;
+
   const testConnectionMutation = useMutation({
     mutationFn: async (storeId: string) => {
       return apiRequest("POST", `/api/stores/${storeId}/test-connection`);
@@ -401,26 +494,70 @@ export default function Connections() {
                   <div className="flex items-center gap-2 flex-wrap">
                     {isConnected ? (
                       <>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => syncStoreMutation.mutate(store.id)}
-                          disabled={syncStoreMutation.isPending}
-                          data-testid={`button-sync-${store.id}`}
-                        >
-                          <RefreshCw className={`mr-2 h-3 w-3 ${syncStoreMutation.isPending ? "animate-spin" : ""}`} />
-                          注文同期
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => syncProductsMutation.mutate(store.id)}
-                          disabled={syncProductsMutation.isPending}
-                          data-testid={`button-sync-products-${store.id}`}
-                        >
-                          <Package className={`mr-2 h-3 w-3 ${syncProductsMutation.isPending ? "animate-spin" : ""}`} />
-                          商品同期
-                        </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={anySyncPending}
+                              data-testid={`button-sync-menu-${store.id}`}
+                            >
+                              <RefreshCw className={`mr-2 h-3 w-3 ${anySyncPending ? "animate-spin" : ""}`} />
+                              データ同期
+                              <ChevronDown className="ml-1 h-3 w-3" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="start">
+                            <DropdownMenuItem
+                              onClick={() => syncStoreMutation.mutate(store.id)}
+                              disabled={syncStoreMutation.isPending}
+                              data-testid={`button-sync-orders-${store.id}`}
+                            >
+                              <RefreshCw className="mr-2 h-4 w-4" />
+                              注文同期
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => syncProductsMutation.mutate(store.id)}
+                              disabled={syncProductsMutation.isPending}
+                              data-testid={`button-sync-products-${store.id}`}
+                            >
+                              <Package className="mr-2 h-4 w-4" />
+                              商品同期
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => syncCustomersMutation.mutate(store.id)}
+                              disabled={syncCustomersMutation.isPending}
+                              data-testid={`button-sync-customers-${store.id}`}
+                            >
+                              <Users className="mr-2 h-4 w-4" />
+                              顧客同期
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => syncInventoryMutation.mutate(store.id)}
+                              disabled={syncInventoryMutation.isPending}
+                              data-testid={`button-sync-inventory-${store.id}`}
+                            >
+                              <Boxes className="mr-2 h-4 w-4" />
+                              在庫同期
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => syncShipmentsMutation.mutate(store.id)}
+                              disabled={syncShipmentsMutation.isPending}
+                              data-testid={`button-sync-shipments-${store.id}`}
+                            >
+                              <Truck className="mr-2 h-4 w-4" />
+                              出荷同期
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => syncAdCostsMutation.mutate(store.id)}
+                              disabled={syncAdCostsMutation.isPending}
+                              data-testid={`button-sync-adcosts-${store.id}`}
+                            >
+                              <Megaphone className="mr-2 h-4 w-4" />
+                              広告費同期
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                         <Button
                           variant="outline"
                           size="sm"

@@ -139,6 +139,39 @@ export interface PlatformProduct {
   imageUrl: string | null;
 }
 
+export interface PlatformCustomer {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  postalCode: string | null;
+  city: string | null;
+  country: string | null;
+}
+
+export interface PlatformInventoryItem {
+  sku: string;
+  quantity: number;
+  reservedQuantity: number;
+  productName: string | null;
+}
+
+export interface PlatformShipment {
+  externalOrderId: string;
+  carrier: string;
+  trackingNumber: string;
+  shippedAt: string | null;
+  externalFulfillmentId: string | null;
+}
+
+export interface PlatformAdCost {
+  campaignName: string;
+  costAmount: string;
+  currency: string;
+  periodStart: string;
+  periodEnd: string;
+}
+
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 1000;
 
@@ -302,6 +335,95 @@ export class WixApiClient {
     });
 
     return (response.products || []).map(product => mapWixProductToInternal(product));
+  }
+
+  async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
+    return [];
+  }
+
+  async getCustomers(options?: { limit?: number }): Promise<PlatformCustomer[]> {
+    const limit = options?.limit || 50;
+
+    const response = await this.makeRequest<{
+      contacts: Array<{
+        info?: {
+          name?: { first?: string; last?: string };
+          emails?: Array<{ email?: string }>;
+          phones?: Array<{ phone?: string }>;
+          addresses?: Array<{
+            address?: string;
+            postalCode?: string;
+            city?: string;
+            country?: string;
+          }>;
+        };
+      }>;
+    }>("POST", "/contacts/v4/contacts/query", {
+      query: {
+        paging: { limit },
+      },
+    });
+
+    return (response.contacts || []).map(c => ({
+      name: [c.info?.name?.first, c.info?.name?.last].filter(Boolean).join(" ") || "",
+      email: c.info?.emails?.[0]?.email || null,
+      phone: c.info?.phones?.[0]?.phone || null,
+      address: c.info?.addresses?.[0]?.address || null,
+      postalCode: c.info?.addresses?.[0]?.postalCode || null,
+      city: c.info?.addresses?.[0]?.city || null,
+      country: c.info?.addresses?.[0]?.country || null,
+    }));
+  }
+
+  async getShipments(options?: { limit?: number }): Promise<PlatformShipment[]> {
+    const limit = options?.limit || 50;
+
+    const response = await this.makeRequest<{
+      fulfillments?: Array<{
+        id?: string;
+        orderId?: string;
+        trackingInfo?: {
+          shippingProvider?: string;
+          trackingNumber?: string;
+        };
+        dateCreated?: string;
+      }>;
+    }>("POST", "/stores/v3/fulfillments/query", {
+      query: {
+        paging: { limit },
+      },
+    });
+
+    return (response.fulfillments || []).map(f => ({
+      externalOrderId: f.orderId || "",
+      carrier: f.trackingInfo?.shippingProvider || "",
+      trackingNumber: f.trackingInfo?.trackingNumber || "",
+      shippedAt: f.dateCreated || null,
+      externalFulfillmentId: f.id || null,
+    }));
+  }
+
+  async getInventory(options: { limit?: number } = {}): Promise<PlatformInventoryItem[]> {
+    const limit = options.limit || 50;
+
+    const response = await this.makeRequest<{
+      inventoryItems: Array<{
+        variant?: { sku?: string };
+        quantity?: number;
+        productName?: string;
+      }>;
+    }>("POST", "/stores/v1/inventoryItems/query", {
+      query: {
+        paging: { limit },
+      },
+    });
+
+    return (response.inventoryItems || []).map(item => ({
+      sku: item.variant?.sku || "",
+      quantity: item.quantity || 0,
+      reservedQuantity: 0,
+      productName: item.productName || null,
+    }));
   }
 
   async testConnection(): Promise<boolean> {

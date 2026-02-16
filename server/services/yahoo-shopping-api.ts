@@ -69,6 +69,39 @@ export interface PlatformProduct {
   imageUrl: string | null;
 }
 
+export interface PlatformCustomer {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  postalCode: string | null;
+  city: string | null;
+  country: string | null;
+}
+
+export interface PlatformInventoryItem {
+  sku: string;
+  quantity: number;
+  reservedQuantity: number;
+  productName: string | null;
+}
+
+export interface PlatformShipment {
+  externalOrderId: string;
+  carrier: string;
+  trackingNumber: string;
+  shippedAt: string | null;
+  externalFulfillmentId: string | null;
+}
+
+export interface PlatformAdCost {
+  campaignName: string;
+  costAmount: string;
+  currency: string;
+  periodStart: string;
+  periodEnd: string;
+}
+
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 1000;
 
@@ -235,6 +268,46 @@ export class YahooShoppingApiClient {
     const items = Object.values(results).filter(item => item && typeof item === "object" && item.Name);
 
     return items.map(item => mapYahooShoppingProductToInternal(item));
+  }
+
+  async getInventory(options: { limit?: number } = {}): Promise<PlatformInventoryItem[]> {
+    const limit = options.limit || 30;
+
+    const params = new URLSearchParams({
+      sellerId: this.credentials.sellerId,
+      results: String(limit),
+      output: "json",
+    });
+
+    const response = await this.makeRequest<{
+      ResultSet?: {
+        Result?: Array<{
+          Code?: string;
+          Name?: string;
+          Quantity?: number;
+        }>;
+      };
+    }>("GET", `https://shopping.yahooapis.jp/ShoppingWebService/V3/getStock?${params.toString()}`);
+
+    const results = response.ResultSet?.Result || [];
+    return results.map(item => ({
+      sku: item.Code || "",
+      quantity: item.Quantity || 0,
+      reservedQuantity: 0,
+      productName: item.Name || null,
+    }));
+  }
+
+  async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
+    return [];
+  }
+
+  async getShipments(options?: { limit?: number }): Promise<PlatformShipment[]> {
+    return [];
+  }
+
+  async getCustomers(options?: { limit?: number }): Promise<PlatformCustomer[]> {
+    return [];
   }
 
   async createShipment(params: {
