@@ -5,7 +5,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { usePlan } from "@/hooks/use-plan";
 import { platformTypes, type AdCost } from "@shared/schema";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,7 +15,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { UpsellDialog } from "@/components/upsell-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Plus, Pencil, Trash2, DollarSign, TrendingUp, Loader2 } from "lucide-react";
 
@@ -62,10 +60,8 @@ function formatDate(date: string | Date): string {
 
 export default function AdCosts() {
   const { toast } = useToast();
-  const { isFree, planType } = usePlan();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingCost, setEditingCost] = useState<AdCost | null>(null);
-  const [upsellOpen, setUpsellOpen] = useState(false);
   const [filterPlatform, setFilterPlatform] = useState<string>("");
   const [filterDateFrom, setFilterDateFrom] = useState("");
   const [filterDateTo, setFilterDateTo] = useState("");
@@ -78,12 +74,10 @@ export default function AdCosts() {
 
   const { data: adCosts, isLoading } = useQuery<AdCost[]>({
     queryKey: ["/api/analytics/ad-costs", queryString],
-    enabled: !isFree,
   });
 
   const { data: summary } = useQuery<{ totalAdCost: number; platformBreakdown: { platform: string; total: number }[] }>({
     queryKey: ["/api/analytics/ad-cost-summary", queryString],
-    enabled: !isFree,
   });
 
   const form = useForm<FormValues>({
@@ -164,10 +158,6 @@ export default function AdCosts() {
   }
 
   function openCreateDialog() {
-    if (isFree) {
-      setUpsellOpen(true);
-      return;
-    }
     setEditingCost(null);
     form.reset({ campaignName: "", platform: "", costAmount: "", currency: "JPY", periodStart: "", periodEnd: "", note: "" });
     setDialogOpen(true);
@@ -193,33 +183,6 @@ export default function AdCosts() {
     } else {
       createMutation.mutate(data);
     }
-  }
-
-  if (isFree) {
-    return (
-      <div className="p-6 space-y-6">
-        <h1 className="text-2xl font-bold" data-testid="text-page-title">広告費管理</h1>
-        <Card>
-          <CardContent className="p-6 text-center space-y-4">
-            <DollarSign className="h-12 w-12 mx-auto text-muted-foreground" />
-            <h2 className="text-lg font-medium" data-testid="text-upsell-heading">広告費管理はStandard以上のプランで利用できます</h2>
-            <p className="text-sm text-muted-foreground">
-              広告費をキャンペーン単位で管理し、利益計算に反映できます。プラットフォーム別の広告費分析も可能です。
-            </p>
-            <Button onClick={() => setUpsellOpen(true)} data-testid="button-upgrade-plan">
-              プランをアップグレード
-            </Button>
-          </CardContent>
-        </Card>
-        <UpsellDialog
-          open={upsellOpen}
-          onOpenChange={setUpsellOpen}
-          triggerType="feature_lock"
-          currentPlan={planType}
-          featureName="広告費管理"
-        />
-      </div>
-    );
   }
 
   return (
@@ -507,13 +470,6 @@ export default function AdCosts() {
         </DialogContent>
       </Dialog>
 
-      <UpsellDialog
-        open={upsellOpen}
-        onOpenChange={setUpsellOpen}
-        triggerType="feature_lock"
-        currentPlan={planType}
-        featureName="広告費管理"
-      />
     </div>
   );
 }

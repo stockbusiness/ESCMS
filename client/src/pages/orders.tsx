@@ -38,8 +38,6 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Order, OrderStatus, PlatformType } from "@shared/schema";
 import { CsvImportDialog } from "@/components/csv-import-dialog";
-import { usePlan } from "@/hooks/use-plan";
-import { UpsellDialog } from "@/components/upsell-dialog";
 
 interface OrderFilters {
   platform: string;
@@ -71,10 +69,7 @@ export default function Orders() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [bulkShipmentDialogOpen, setBulkShipmentDialogOpen] = useState(false);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
-  const [showUpsell, setShowUpsell] = useState(false);
-  const [upsellTriggerType, setUpsellTriggerType] = useState<"csv_limit" | "sku_limit" | "mall_limit" | "history_limit" | "feature_lock">("csv_limit");
   const { toast } = useToast();
-  const { isFree, csvExportCheck, recordUpsell, planType } = usePlan();
 
   const buildOrdersUrl = () => {
     const params = new URLSearchParams();
@@ -208,22 +203,6 @@ export default function Orders() {
   const filteredOrders = orders ?? [];
 
   const handleExportCSV = async () => {
-    if (isFree) {
-      try {
-        const result = await csvExportCheck();
-        if (!result.allowed) {
-          setUpsellTriggerType("csv_limit");
-          setShowUpsell(true);
-          recordUpsell({ triggerType: "csv_limit", triggerDetail: "orders_csv_export" });
-          return;
-        }
-      } catch {
-        setUpsellTriggerType("csv_limit");
-        setShowUpsell(true);
-        recordUpsell({ triggerType: "csv_limit", triggerDetail: "orders_csv_export" });
-        return;
-      }
-    }
     const params = new URLSearchParams();
     if (filters.platform && filters.platform !== "all") {
       params.set("platform", filters.platform);
@@ -612,13 +591,6 @@ export default function Orders() {
         isPending={bulkShipmentMutation.isPending}
       />
 
-      <UpsellDialog
-        open={showUpsell}
-        onOpenChange={setShowUpsell}
-        triggerType={upsellTriggerType}
-        currentPlan={planType}
-        data-testid="upsell-dialog-csv"
-      />
     </div>
   );
 }

@@ -10,7 +10,6 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { UpsellDialog } from "@/components/upsell-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   FileBarChart,
@@ -95,7 +94,6 @@ function StatusBadge({ status }: { status: string }) {
 export default function Reports() {
   const { toast } = useToast();
   const { isPro, planType } = usePlan();
-  const [upsellOpen, setUpsellOpen] = useState(false);
   const [generateDialogOpen, setGenerateDialogOpen] = useState(false);
   const [selectedReport, setSelectedReport] = useState<MonthlyReport | null>(null);
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
@@ -134,20 +132,11 @@ export default function Reports() {
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-16 gap-4">
             <FileBarChart className="h-12 w-12 text-muted-foreground" />
-            <p className="text-lg font-medium">月次レポートはProプランで利用できます</p>
+            <p className="text-lg font-medium">月次レポートはProプランの機能です</p>
             <p className="text-sm text-muted-foreground">毎月の売上・利益を自動でレポート化し、プラットフォーム別の分析や前月比較が可能になります。</p>
-            <Button onClick={() => setUpsellOpen(true)} data-testid="button-upgrade-pro">
-              Proプランにアップグレード
-            </Button>
+            <p className="text-sm text-muted-foreground" data-testid="text-contact-sales">ご利用をご希望の場合は、営業担当者までお問い合わせください。</p>
           </CardContent>
         </Card>
-        <UpsellDialog
-          open={upsellOpen}
-          onOpenChange={setUpsellOpen}
-          triggerType="feature_lock"
-          currentPlan={planType}
-          featureName="月次レポート"
-        />
       </div>
     );
   }

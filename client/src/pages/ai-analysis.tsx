@@ -8,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { UpsellDialog } from "@/components/upsell-dialog";
 import { usePlan } from "@/hooks/use-plan";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -40,7 +39,6 @@ export default function AiAnalysis() {
   const [customPrompt, setCustomPrompt] = useState("");
   const [result, setResult] = useState<AiAnalysisResult | null>(null);
   const [copied, setCopied] = useState(false);
-  const [showUpsell, setShowUpsell] = useState(false);
 
   const isPro = planType === "pro";
 
@@ -105,21 +103,11 @@ export default function AiAnalysis() {
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12 gap-4">
             <Brain className="w-16 h-16 text-muted-foreground" />
-            <p className="text-lg font-medium">AI分析・予測機能はProプラン限定です</p>
+            <p className="text-lg font-medium">AI分析・予測機能はProプランの機能です</p>
             <p className="text-muted-foreground text-center max-w-md">
               OpenAI GPTを活用した高度な売上分析、利益最適化提案、プラットフォーム戦略、商品レコメンデーションをご利用いただけます。
             </p>
-            <Button onClick={() => setShowUpsell(true)} data-testid="button-upgrade-pro">
-              <Sparkles className="w-4 h-4 mr-2" />
-              Proプランにアップグレード
-            </Button>
-            <UpsellDialog
-              open={showUpsell}
-              onOpenChange={setShowUpsell}
-              triggerType="feature_lock"
-              currentPlan={planType}
-              featureName="AI分析・予測"
-            />
+            <p className="text-sm text-muted-foreground" data-testid="text-contact-sales">ご利用をご希望の場合は、営業担当者までお問い合わせください。</p>
           </CardContent>
         </Card>
       </div>

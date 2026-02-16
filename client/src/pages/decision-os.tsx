@@ -8,7 +8,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { UpsellDialog } from "@/components/upsell-dialog";
 import { usePlan } from "@/hooks/use-plan";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -360,7 +359,6 @@ function SimulationCard({ decision, onSimulate, simulationResult, isSimulating }
 export default function DecisionOs() {
   const { isPro, planType, isLoading: planLoading } = usePlan();
   const { toast } = useToast();
-  const [showUpsell, setShowUpsell] = useState(false);
   const [expandedLoss, setExpandedLoss] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [simResults, setSimResults] = useState<Record<string, SimulationResult>>({});
@@ -489,23 +487,13 @@ export default function DecisionOs() {
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-16 gap-4">
             <Brain className="h-12 w-12 text-muted-foreground" />
-            <p className="text-lg font-medium" data-testid="text-upsell-message">経営判断OSはProプランで利用できます</p>
+            <p className="text-lg font-medium" data-testid="text-upsell-message">経営判断OSはProプランの機能です</p>
             <p className="text-sm text-muted-foreground text-center max-w-md">
               機会損失の可視化、キャッシュ健全度スコア、止めるべきアクション提案、悪化トレンド検知、改善優先順位をご利用いただけます。
             </p>
-            <Button onClick={() => setShowUpsell(true)} data-testid="button-upgrade-prompt">
-              <Sparkles className="w-4 h-4 mr-2" />
-              プランをアップグレード
-            </Button>
+            <p className="text-sm text-muted-foreground" data-testid="text-contact-sales">ご利用をご希望の場合は、営業担当者までお問い合わせください。</p>
           </CardContent>
         </Card>
-        <UpsellDialog
-          open={showUpsell}
-          onOpenChange={setShowUpsell}
-          triggerType="feature_lock"
-          currentPlan={planType}
-          featureName="経営判断OS"
-        />
       </div>
     );
   }

@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
-import { UpsellDialog } from "@/components/upsell-dialog";
 import { usePlan } from "@/hooks/use-plan";
 import { formatCurrency } from "@/lib/format";
 import { PackageSearch, AlertTriangle, PackageCheck, TrendingUp, RefreshCw, Package } from "lucide-react";
@@ -76,7 +75,6 @@ function getStatusBadge(item: ReorderPointResult) {
 
 export default function InventoryOptimization() {
   const { isPro, planType, isLoading: planLoading } = usePlan();
-  const [showUpsell, setShowUpsell] = useState(false);
   const [leadTimeDays, setLeadTimeDays] = useState(7);
   const [inputLeadTime, setInputLeadTime] = useState("7");
   const [rankFilter, setRankFilter] = useState<"all" | "A" | "B" | "C">("all");
@@ -86,7 +84,6 @@ export default function InventoryOptimization() {
     queryFn: async () => {
       const res = await fetch(`/api/os/v1/inventory-optimization?leadTimeDays=${leadTimeDays}`);
       if (res.status === 403) {
-        setShowUpsell(true);
         throw new Error("Pro plan required");
       }
       if (!res.ok) throw new Error("Failed to fetch");
@@ -120,22 +117,13 @@ export default function InventoryOptimization() {
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-16 gap-4">
             <PackageSearch className="h-12 w-12 text-muted-foreground" />
-            <p className="text-lg font-medium" data-testid="text-upsell-message">在庫最適化はProプランで利用できます</p>
+            <p className="text-lg font-medium" data-testid="text-upsell-message">在庫最適化はProプランの機能です</p>
             <p className="text-sm text-muted-foreground text-center max-w-md">
               ABC分析による売上貢献度分類、発注点計算、適正在庫の推奨で在庫管理を最適化します。
             </p>
-            <Button onClick={() => setShowUpsell(true)} data-testid="button-upgrade-prompt">
-              プランをアップグレード
-            </Button>
+            <p className="text-sm text-muted-foreground" data-testid="text-contact-sales">ご利用をご希望の場合は、営業担当者までお問い合わせください。</p>
           </CardContent>
         </Card>
-        <UpsellDialog
-          open={showUpsell}
-          onOpenChange={setShowUpsell}
-          triggerType="feature_lock"
-          currentPlan={planType}
-          featureName="在庫最適化"
-        />
       </div>
     );
   }
@@ -363,13 +351,6 @@ export default function InventoryOptimization() {
         </TabsContent>
       </Tabs>
 
-      <UpsellDialog
-        open={showUpsell}
-        onOpenChange={setShowUpsell}
-        triggerType="feature_lock"
-        currentPlan={planType}
-        featureName="在庫最適化"
-      />
     </div>
   );
 }
