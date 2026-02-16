@@ -39,6 +39,10 @@ export const staffPageKeys = [
   "support",
   "api_docs",
   "settings",
+  "connections",
+  "automation_rules",
+  "email_templates",
+  "inventory_optimization",
 ] as const;
 export type StaffPageKey = typeof staffPageKeys[number];
 
@@ -58,6 +62,10 @@ export const staffPageLabels: Record<StaffPageKey, string> = {
   support: "サポート",
   api_docs: "APIドキュメント",
   settings: "アカウント設定",
+  connections: "EC接続設定",
+  automation_rules: "自動化ルール",
+  email_templates: "メールテンプレート",
+  inventory_optimization: "在庫最適化",
 };
 
 export const staffPageToUrl: Record<StaffPageKey, string> = {
@@ -76,6 +84,10 @@ export const staffPageToUrl: Record<StaffPageKey, string> = {
   support: "/support",
   api_docs: "/api-docs",
   settings: "/settings",
+  connections: "/connections",
+  automation_rules: "/automation-rules",
+  email_templates: "/email-templates",
+  inventory_optimization: "/inventory-optimization",
 };
 
 // プランタイプ

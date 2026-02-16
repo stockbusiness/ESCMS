@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { storage } from "../storage";
-import { getUserOrgId, getUserOrgPlan, requireOrgAdmin } from "../middleware";
+import { getUserOrgId, getUserOrgPlan } from "../middleware";
 import {
   createStoreUseCase,
   updateCredentialsUseCase,
@@ -63,7 +63,7 @@ router.get("/stores/:id", async (req, res) => {
   }
 });
 
-router.post("/stores", requireOrgAdmin, async (req, res) => {
+router.post("/stores", async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
     const planInfo = await getUserOrgPlan(req);
@@ -74,7 +74,7 @@ router.post("/stores", requireOrgAdmin, async (req, res) => {
   }
 });
 
-router.delete("/stores/:id", requireOrgAdmin, async (req, res) => {
+router.delete("/stores/:id", async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
     await deleteStoreUseCase(req.params.id, orgId);
@@ -84,7 +84,7 @@ router.delete("/stores/:id", requireOrgAdmin, async (req, res) => {
   }
 });
 
-router.put("/stores/:id/credentials", requireOrgAdmin, async (req, res) => {
+router.put("/stores/:id/credentials", async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
     const result = await updateCredentialsUseCase(req.params.id, orgId, req.body.credentials);
@@ -94,7 +94,7 @@ router.put("/stores/:id/credentials", requireOrgAdmin, async (req, res) => {
   }
 });
 
-router.post("/stores/:id/debug-raw-orders", requireOrgAdmin, async (req, res) => {
+router.post("/stores/:id/debug-raw-orders", async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
     const result = await debugRawOrdersUseCase(req.params.id, orgId);
@@ -104,7 +104,7 @@ router.post("/stores/:id/debug-raw-orders", requireOrgAdmin, async (req, res) =>
   }
 });
 
-router.post("/stores/:id/test-connection", requireOrgAdmin, async (req, res) => {
+router.post("/stores/:id/test-connection", async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
     const result = await testConnectionUseCase(req.params.id, orgId);

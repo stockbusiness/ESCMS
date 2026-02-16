@@ -106,15 +106,15 @@ function Router() {
       <Route path="/customers">{() => <StaffGuard pageKey="customers"><Customers /></StaffGuard>}</Route>
       <Route path="/customers/merge">{() => <StaffGuard pageKey="customer_merge"><CustomerMerge /></StaffGuard>}</Route>
       <Route path="/customers/:id">{() => <StaffGuard pageKey="customers"><CustomerDetail /></StaffGuard>}</Route>
-      <Route path="/connections">{() => <AdminOnlyGuard><Connections /></AdminOnlyGuard>}</Route>
+      <Route path="/connections">{() => <StaffGuard pageKey="connections"><Connections /></StaffGuard>}</Route>
       <Route path="/shipments">{() => <StaffGuard pageKey="shipments"><Shipments /></StaffGuard>}</Route>
       <Route path="/logs">{() => <StaffGuard pageKey="sync_logs"><SyncLogs /></StaffGuard>}</Route>
       <Route path="/admin">{() => <AdminOnlyGuard><Admin /></AdminOnlyGuard>}</Route>
       <Route path="/products">{() => <StaffGuard pageKey="products"><Products /></StaffGuard>}</Route>
       <Route path="/sku-mappings">{() => <StaffGuard pageKey="sku_mappings"><SkuMappings /></StaffGuard>}</Route>
       <Route path="/plugin-settings">{() => <AdminOnlyGuard><PluginSettings /></AdminOnlyGuard>}</Route>
-      <Route path="/automation-rules">{() => <AdminOnlyGuard><AutomationRules /></AdminOnlyGuard>}</Route>
-      <Route path="/email-templates">{() => <AdminOnlyGuard><EmailTemplates /></AdminOnlyGuard>}</Route>
+      <Route path="/automation-rules">{() => <StaffGuard pageKey="automation_rules"><AutomationRules /></StaffGuard>}</Route>
+      <Route path="/email-templates">{() => <StaffGuard pageKey="email_templates"><EmailTemplates /></StaffGuard>}</Route>
       <Route path="/analytics">{() => <StaffGuard pageKey="analytics"><Analytics /></StaffGuard>}</Route>
       <Route path="/ad-costs">{() => <StaffGuard pageKey="analytics"><AdCosts /></StaffGuard>}</Route>
       <Route path="/reports">{() => <StaffGuard pageKey="analytics"><Reports /></StaffGuard>}</Route>
@@ -126,7 +126,7 @@ function Router() {
       <Route path="/webhooks">{() => <AdminOnlyGuard><Webhooks /></AdminOnlyGuard>}</Route>
       <Route path="/insights">{() => <StaffGuard pageKey="insights"><Insights /></StaffGuard>}</Route>
       <Route path="/engine-config">{() => <AdminOnlyGuard><EngineConfig /></AdminOnlyGuard>}</Route>
-      <Route path="/inventory-optimization">{() => <AdminOnlyGuard><InventoryOptimization /></AdminOnlyGuard>}</Route>
+      <Route path="/inventory-optimization">{() => <StaffGuard pageKey="inventory_optimization"><InventoryOptimization /></StaffGuard>}</Route>
       <Route path="/ai-analysis">{() => <StaffGuard pageKey="analytics"><AiAnalysis /></StaffGuard>}</Route>
       <Route path="/decision-os">{() => <StaffGuard pageKey="analytics"><DecisionOs /></StaffGuard>}</Route>
       <Route path="/members">{() => <AdminOnlyGuard><Members /></AdminOnlyGuard>}</Route>

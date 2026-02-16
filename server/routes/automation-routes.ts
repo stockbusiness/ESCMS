@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { storage } from "../storage";
-import { requireAuth, requireOrgAdmin, getUserOrgId } from "../middleware";
+import { requireAuth, getUserOrgId } from "../middleware";
 import { insertAutomationRuleSchema, insertEmailTemplateSchema } from "@shared/schema";
 
 const router = Router();
@@ -31,7 +31,7 @@ router.get("/automation-rules/:id", requireAuth, async (req, res) => {
   }
 });
 
-router.post("/automation-rules", requireAuth, requireOrgAdmin, async (req, res) => {
+router.post("/automation-rules", requireAuth, async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
     if (!orgId) {
@@ -47,7 +47,7 @@ router.post("/automation-rules", requireAuth, requireOrgAdmin, async (req, res) 
   }
 });
 
-router.patch("/automation-rules/:id", requireAuth, requireOrgAdmin, async (req, res) => {
+router.patch("/automation-rules/:id", requireAuth, async (req, res) => {
   try {
     const updated = await storage.updateAutomationRule(req.params.id, req.body);
     if (!updated) return res.status(404).json({ error: "ルールが見つかりません" });
@@ -57,7 +57,7 @@ router.patch("/automation-rules/:id", requireAuth, requireOrgAdmin, async (req, 
   }
 });
 
-router.delete("/automation-rules/:id", requireAuth, requireOrgAdmin, async (req, res) => {
+router.delete("/automation-rules/:id", requireAuth, async (req, res) => {
   try {
     const deleted = await storage.deleteAutomationRule(req.params.id);
     if (!deleted) return res.status(404).json({ error: "ルールが見つかりません" });
@@ -67,7 +67,7 @@ router.delete("/automation-rules/:id", requireAuth, requireOrgAdmin, async (req,
   }
 });
 
-router.patch("/automation-rules/:id/toggle", requireAuth, requireOrgAdmin, async (req, res) => {
+router.patch("/automation-rules/:id/toggle", requireAuth, async (req, res) => {
   try {
     const { isActive } = req.body;
     const updated = await storage.toggleAutomationRule(req.params.id, isActive);
@@ -100,7 +100,7 @@ router.get("/email-templates/:id", requireAuth, async (req, res) => {
   }
 });
 
-router.post("/email-templates", requireAuth, requireOrgAdmin, async (req, res) => {
+router.post("/email-templates", requireAuth, async (req, res) => {
   try {
     const validated = insertEmailTemplateSchema.parse(req.body);
     const template = await storage.createEmailTemplate(validated);
@@ -111,7 +111,7 @@ router.post("/email-templates", requireAuth, requireOrgAdmin, async (req, res) =
   }
 });
 
-router.patch("/email-templates/:id", requireAuth, requireOrgAdmin, async (req, res) => {
+router.patch("/email-templates/:id", requireAuth, async (req, res) => {
   try {
     const updated = await storage.updateEmailTemplate(req.params.id, req.body);
     if (!updated) return res.status(404).json({ error: "テンプレートが見つかりません" });
@@ -121,7 +121,7 @@ router.patch("/email-templates/:id", requireAuth, requireOrgAdmin, async (req, r
   }
 });
 
-router.delete("/email-templates/:id", requireAuth, requireOrgAdmin, async (req, res) => {
+router.delete("/email-templates/:id", requireAuth, async (req, res) => {
   try {
     const deleted = await storage.deleteEmailTemplate(req.params.id);
     if (!deleted) return res.status(404).json({ error: "テンプレートが見つかりません" });
