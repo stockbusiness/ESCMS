@@ -450,11 +450,26 @@ export class DatabaseStorage implements IStorage {
     const orphanedStores = await db.select().from(stores).where(isNull(stores.organizationId));
     if (orphanedStores.length === 0) return 0;
 
-    const allOrgs = await db.select().from(organizations).orderBy(organizations.createdAt);
-    if (allOrgs.length === 0) return 0;
+    const allOrgs = await db.select().from(organizations).orderBy(desc(organizations.createdAt));
+    if (allOrgs.length === 0) {
+      console.log(`[repair] ${orphanedStores.length} orphaned stores found but no organizations exist`);
+      return 0;
+    }
 
-    const nonSystemOrgs = allOrgs.filter(o => o.name !== "システム管理");
-    const targetOrg = nonSystemOrgs.length > 0 ? nonSystemOrgs[0] : allOrgs[0];
+    let targetOrg = allOrgs[0];
+    if (allOrgs.length > 1) {
+      for (const org of allOrgs) {
+        const members = await db.select().from(organizationMembers)
+          .where(and(
+            eq(organizationMembers.organizationId, org.id),
+            eq(organizationMembers.role, "member"),
+          ));
+        if (members.length > 0) {
+          targetOrg = org;
+          break;
+        }
+      }
+    }
 
     let repaired = 0;
     for (const store of orphanedStores) {
@@ -462,8 +477,8 @@ export class DatabaseStorage implements IStorage {
         .set({ organizationId: targetOrg.id })
         .where(eq(stores.id, store.id));
       repaired++;
+      console.log(`[repair] Orphaned store "${store.name}" (${store.id}) assigned to org "${targetOrg.name}" (${targetOrg.id})`);
     }
-    console.log(`[repair] ${repaired} orphaned stores assigned to org "${targetOrg.name}" (${targetOrg.id})`);
     return repaired;
   }
 
