@@ -183,16 +183,14 @@ export default function Customers() {
           </h1>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          {isOrgAdmin && (
-            <Button
-              variant="outline"
-              onClick={() => setCsvImportOpen(true)}
-              data-testid="button-csv-import"
-            >
-              <Upload className="mr-2 h-4 w-4" />
-              CSVインポート
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            onClick={() => setCsvImportOpen(true)}
+            data-testid="button-csv-import"
+          >
+            <Upload className="mr-2 h-4 w-4" />
+            CSVインポート
+          </Button>
           <Button
             variant="outline"
             onClick={() => {
@@ -203,17 +201,15 @@ export default function Customers() {
             <Download className="mr-2 h-4 w-4" />
             CSV出力
           </Button>
-          {isOrgAdmin && (
-            <Button
-              variant="outline"
-              onClick={() => backfillMutation.mutate()}
-              disabled={backfillMutation.isPending}
-              data-testid="button-backfill"
-            >
-              <RefreshCw className={`mr-2 h-4 w-4 ${backfillMutation.isPending ? "animate-spin" : ""}`} />
-              一括紐付け
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            onClick={() => backfillMutation.mutate()}
+            disabled={backfillMutation.isPending}
+            data-testid="button-backfill"
+          >
+            <RefreshCw className={`mr-2 h-4 w-4 ${backfillMutation.isPending ? "animate-spin" : ""}`} />
+            一括紐付け
+          </Button>
           <Link href="/customers/merge">
             <Button variant="outline" data-testid="button-goto-merge">
               <GitMerge className="mr-2 h-4 w-4" />

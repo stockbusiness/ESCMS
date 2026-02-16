@@ -245,12 +245,10 @@ export default function SkuMappings() {
           </div>
         </div>
         <div className="flex gap-2">
-          {isOrgAdmin && (
-            <Button onClick={handleAddClick} data-testid="button-add-mapping">
-              <Plus className="mr-2 h-4 w-4" />
-              マッピング追加
-            </Button>
-          )}
+          <Button onClick={handleAddClick} data-testid="button-add-mapping">
+            <Plus className="mr-2 h-4 w-4" />
+            マッピング追加
+          </Button>
           <ManualHelpButton sectionId="sku-mappings" />
         </div>
       </div>
@@ -320,27 +318,25 @@ export default function SkuMappings() {
                         {mapping.store?.name || "-"}
                       </TableCell>
                       <TableCell>
-                        {isOrgAdmin && (
-                          <div className="flex items-center gap-1">
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              onClick={() => handleEditClick(mapping)}
-                              data-testid={`button-edit-${mapping.id}`}
-                            >
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              onClick={() => handleDeleteClick(mapping)}
-                              disabled={deleteMutation.isPending}
-                              data-testid={`button-delete-${mapping.id}`}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        )}
+                        <div className="flex items-center gap-1">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => handleEditClick(mapping)}
+                            data-testid={`button-edit-${mapping.id}`}
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => handleDeleteClick(mapping)}
+                            disabled={deleteMutation.isPending}
+                            data-testid={`button-delete-${mapping.id}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}

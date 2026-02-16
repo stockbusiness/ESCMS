@@ -58,7 +58,7 @@ router.post("/stripe/webhook", express.raw({ type: "application/json" }), async 
   }
 });
 
-router.post("/import/customers", requireOrgAdmin, async (req, res) => {
+router.post("/import/customers", requireAuth, async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
     const { rows } = req.body;
@@ -69,7 +69,7 @@ router.post("/import/customers", requireOrgAdmin, async (req, res) => {
   }
 });
 
-router.post("/import/orders", requireOrgAdmin, async (req, res) => {
+router.post("/import/orders", requireAuth, async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
     const { rows } = req.body;

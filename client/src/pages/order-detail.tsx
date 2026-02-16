@@ -13,7 +13,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
-import { useUserRole } from "@/hooks/use-user-role";
 import {
   ArrowLeft,
   Package,
@@ -46,7 +45,6 @@ export default function OrderDetail() {
     profit: "",
   });
   const { toast } = useToast();
-  const { isOrgAdmin } = useUserRole();
 
   const { data: order, isLoading } = useQuery<OrderWithItems>({
     queryKey: ["/api/orders", id],
@@ -407,12 +405,10 @@ export default function OrderDetail() {
             利益計算
           </CardTitle>
           {!profitEditMode ? (
-            isOrgAdmin && (
-              <Button variant="ghost" size="sm" onClick={handleProfitEdit} data-testid="button-edit-profit">
-                <Pencil className="mr-1 h-3 w-3" />
-                編集
-              </Button>
-            )
+            <Button variant="ghost" size="sm" onClick={handleProfitEdit} data-testid="button-edit-profit">
+              <Pencil className="mr-1 h-3 w-3" />
+              編集
+            </Button>
           ) : (
             <div className="flex items-center gap-2">
               <Button variant="ghost" size="sm" onClick={() => setProfitEditMode(false)} data-testid="button-cancel-profit">

@@ -87,7 +87,7 @@ router.get("/customers/:id", async (req, res) => {
     }
   });
 
-router.patch("/customers/:id", requireOrgAdmin, async (req, res) => {
+router.patch("/customers/:id", async (req, res) => {
     try {
       const orgId = await getUserOrgId(req);
       const existing = await storage.getCustomer(req.params.id);
@@ -118,7 +118,7 @@ router.patch("/customers/:id", requireOrgAdmin, async (req, res) => {
     }
   });
 
-router.post("/customers/merge", requireOrgAdmin, async (req, res) => {
+router.post("/customers/merge", async (req, res) => {
     try {
       const orgId = await getUserOrgId(req);
       const mergeSchema = z.object({
@@ -157,7 +157,7 @@ router.post("/customers/merge", requireOrgAdmin, async (req, res) => {
     }
   });
 
-router.post("/customers/backfill", requireOrgAdmin, async (req, res) => {
+router.post("/customers/backfill", async (req, res) => {
     try {
       const orgId = await getUserOrgId(req);
       const allOrdersResult = await storage.getOrders({ limit: 10000, organizationId: orgId });

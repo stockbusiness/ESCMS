@@ -52,7 +52,7 @@ router.get("/products/:id", requireAuth, async (req, res) => {
   }
 });
 
-router.post("/products", requireAuth, requireOrgAdmin, async (req, res) => {
+router.post("/products", requireAuth, async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
     if (!orgId) {
@@ -76,7 +76,7 @@ router.post("/products", requireAuth, requireOrgAdmin, async (req, res) => {
   }
 });
 
-router.patch("/products/:id", requireAuth, requireOrgAdmin, async (req, res) => {
+router.patch("/products/:id", requireAuth, async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
     const existing = await storage.getProduct(req.params.id);
@@ -97,7 +97,7 @@ router.patch("/products/:id", requireAuth, requireOrgAdmin, async (req, res) => 
   }
 });
 
-router.delete("/products/:id", requireAuth, requireOrgAdmin, async (req, res) => {
+router.delete("/products/:id", requireAuth, async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
     const existing = await storage.getProduct(req.params.id);
@@ -118,7 +118,7 @@ router.delete("/products/:id", requireAuth, requireOrgAdmin, async (req, res) =>
   }
 });
 
-router.put("/products/:productId/inventory", requireAuth, requireOrgAdmin, async (req, res) => {
+router.put("/products/:productId/inventory", requireAuth, async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
     const product = await storage.getProduct(req.params.productId);
@@ -170,7 +170,7 @@ router.get("/sku-mappings/org", requireAuth, async (req, res) => {
 });
 
 // SKU Mappings - Create
-router.post("/sku-mappings", requireAuth, requireOrgAdmin, async (req, res) => {
+router.post("/sku-mappings", requireAuth, async (req, res) => {
   try {
     const parsed = insertSkuMappingSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -185,7 +185,7 @@ router.post("/sku-mappings", requireAuth, requireOrgAdmin, async (req, res) => {
 });
 
 // SKU Mappings - Update
-router.patch("/sku-mappings/:id", requireAuth, requireOrgAdmin, async (req, res) => {
+router.patch("/sku-mappings/:id", requireAuth, async (req, res) => {
   try {
     const updated = await storage.updateSkuMapping(req.params.id, req.body);
     if (!updated) {
@@ -199,7 +199,7 @@ router.patch("/sku-mappings/:id", requireAuth, requireOrgAdmin, async (req, res)
 });
 
 // SKU Mappings - Delete
-router.delete("/sku-mappings/:id", requireAuth, requireOrgAdmin, async (req, res) => {
+router.delete("/sku-mappings/:id", requireAuth, async (req, res) => {
   try {
     const deleted = await storage.deleteSkuMapping(req.params.id);
     if (!deleted) {
@@ -224,7 +224,7 @@ router.get("/customers/:customerId/identifiers", requireAuth, async (req, res) =
 });
 
 // Customer Identifiers - Create
-router.post("/customers/:customerId/identifiers", requireAuth, requireOrgAdmin, async (req, res) => {
+router.post("/customers/:customerId/identifiers", requireAuth, async (req, res) => {
   try {
     const parsed = insertCustomerIdentifierSchema.safeParse({
       ...req.body,
@@ -242,7 +242,7 @@ router.post("/customers/:customerId/identifiers", requireAuth, requireOrgAdmin, 
 });
 
 // Customer Identifiers - Delete
-router.delete("/customer-identifiers/:id", requireAuth, requireOrgAdmin, async (req, res) => {
+router.delete("/customer-identifiers/:id", requireAuth, async (req, res) => {
   try {
     const deleted = await storage.deleteCustomerIdentifier(req.params.id);
     if (!deleted) {
@@ -267,7 +267,7 @@ router.get("/change-history/:entityType/:entityId", requireAuth, async (req, res
 });
 
 // Order Profit - Update profit fields
-router.patch("/orders/:id/profit", requireAuth, requireOrgAdmin, async (req, res) => {
+router.patch("/orders/:id/profit", requireAuth, async (req, res) => {
   try {
     const profitSchema = z.object({
       platformFee: z.string().nullable().optional(),
