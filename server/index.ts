@@ -94,6 +94,9 @@ app.use((req, res, next) => {
   // Seed default plugins
   await storage.seedDefaultPlugins();
 
+  // Repair orphaned stores (stores missing organization_id)
+  await storage.repairOrphanedStores();
+
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
     const message = err.message || "Internal Server Error";

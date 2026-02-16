@@ -81,6 +81,7 @@ export interface IStorage {
   createStore(store: InsertStore): Promise<Store>;
   updateStore(id: string, store: Partial<InsertStore>): Promise<Store | undefined>;
   deleteStore(id: string): Promise<boolean>;
+  repairOrphanedStores(): Promise<number>;
 
   // Connections
   getConnection(storeId: string): Promise<Connection | undefined>;
@@ -443,6 +444,27 @@ export class DatabaseStorage implements IStorage {
       },
     });
     return result || undefined;
+  }
+
+  async repairOrphanedStores(): Promise<number> {
+    const orphanedStores = await db.select().from(stores).where(isNull(stores.organizationId));
+    if (orphanedStores.length === 0) return 0;
+
+    const allOrgs = await db.select().from(organizations).orderBy(organizations.createdAt);
+    if (allOrgs.length === 0) return 0;
+
+    const nonSystemOrgs = allOrgs.filter(o => o.name !== "システム管理");
+    const targetOrg = nonSystemOrgs.length > 0 ? nonSystemOrgs[0] : allOrgs[0];
+
+    let repaired = 0;
+    for (const store of orphanedStores) {
+      await db.update(stores)
+        .set({ organizationId: targetOrg.id })
+        .where(eq(stores.id, store.id));
+      repaired++;
+    }
+    console.log(`[repair] ${repaired} orphaned stores assigned to org "${targetOrg.name}" (${targetOrg.id})`);
+    return repaired;
   }
 
   async createStore(store: InsertStore): Promise<Store> {
