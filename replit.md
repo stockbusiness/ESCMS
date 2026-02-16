@@ -60,6 +60,14 @@ Communication language: Japanese preferred.
 - **Decision Simulator (Pro)**: Before/After projection engine (`server/os/engines/simulation.ts`) for SKU stop, ad stop, and mall diversification actions. Calculates 30-day impact on opportunity loss, cash health, and monthly profit. API: `POST /api/os/v1/decision-os/simulate`.
 - **Growth Alert Teaser (Free/Standard)**: Dashboard teaser card showing estimated improvement potential for non-Pro users, driving Pro conversion. API: `GET /api/os/v1/decision-os/growth-alert`.
 - **CommitRev連携**: パートナー紹介トラッキングシステムとの連携。HMAC-SHA256署名付きイベント送信（`/v1/events`、`/v1/track`）。組織ごとの設定管理（エンドポイントURL、テナントID、HMAC秘密鍵を暗号化保存）。送信ログ記録・確認UI。API: `GET/PUT/DELETE /api/commitrev/config`、`GET /api/commitrev/logs`、`POST /api/commitrev/test`、`POST /api/commitrev/send-event`、`POST /api/commitrev/track`。
+- **Multi-Data Sync (Free)**: 5 sync types: orders, products (SKU dedup), customers (email dedup), inventory (SKU matching), shipments (tracking number dedup). Platform-specific support detection.
+- **Alerts (Free)**: Rule-based alerts for profit decline, revenue drops, stockout risk. Severity filtering (critical/warning/info), status management, manual detection trigger.
+- **Insights / Anomaly Detection (Free)**: Statistical anomaly detection (MAD, robust_z scoring) for demand spikes, stockout risks, sales anomalies. Suppression and status management.
+- **Dependency Analysis (Free)**: HHI concentration analysis for mall, SKU, customer, and profit dependency. Historical tracking.
+- **Support Tickets (Free)**: In-app support ticket system with category selection, status tracking, and threaded responses.
+- **Member Management (Free)**: 4-tier RBAC (admin/manager/staff/viewer) with per-page access control for staff and viewer roles.
+- **Public API / API Keys (Free)**: Versioned REST API (`/api/v1/*`) with API key authentication, permission scoping, rate limiting. API documentation page.
+- **Manual Page**: Comprehensive user manual at `/manual` documenting all free features across 5 categories (基本操作、EC連携・データ管理、拡張機能、監視・分析、システム管理・連携) with 25 sections, quick start guide, and 16 FAQ entries.
 
 ## External Dependencies
 
