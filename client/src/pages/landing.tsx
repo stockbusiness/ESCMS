@@ -26,13 +26,7 @@ import {
   TrendingUp,
   CreditCard,
   BookOpen,
-  Key,
-  Globe,
   Wallet,
-  Crown,
-  Star,
-  Brain,
-  Target,
   Infinity,
 } from "lucide-react";
 import { SiAmazon, SiShopify, SiWix } from "react-icons/si";
@@ -150,47 +144,9 @@ export default function Landing() {
       description: "API認証情報はAES-256-GCM暗号化で保護。OAuth認証・AWS SigV4署名に対応し、安全な通信を実現。"
     },
     {
-      icon: Globe,
-      title: "公開API（REST API v1）",
-      description: "外部システムとの連携に対応。APIキー認証、レート制限、権限スコープ管理を搭載。"
-    },
-    {
       icon: Mail,
       title: "メールテンプレート",
       description: "注文確認・発送通知・フォローアップメールのテンプレート管理。日本語・英語のバイリンガル対応。"
-    },
-  ];
-
-  const paidFeatures = [
-    {
-      icon: Target,
-      title: "SKU最適化ロジック",
-      description: "ABC分析、発注点計算、在庫回転率に基づく最適化推奨。データに基づいた仕入れ判断を支援します。",
-      plan: "Standard"
-    },
-    {
-      icon: BarChart3,
-      title: "クロス分析・CF分析",
-      description: "プラットフォーム横断の比較分析、キャッシュフロー健全性スコア、依存度リスク分析で経営全体を可視化。",
-      plan: "Standard"
-    },
-    {
-      icon: Brain,
-      title: "AI需要予測・分析",
-      description: "GPT-4o搭載のAI分析で売上トレンド予測、利益最適化提案、プラットフォーム戦略、商品レコメンドを実現。",
-      plan: "Pro"
-    },
-    {
-      icon: Crown,
-      title: "EC判断OS",
-      description: "機会損失検出、キャッシュ健全性、撤退判断、トレンド検出、優先度ランキング、判断シミュレーションの6エンジン搭載。",
-      plan: "Pro"
-    },
-    {
-      icon: BarChart3,
-      title: "月次自動レポート",
-      description: "毎月の売上・利益を自動でレポート化し、プラットフォーム別の分析や前月比較を自動生成。",
-      plan: "Pro"
     },
   ];
 
@@ -207,10 +163,7 @@ export default function Landing() {
     "マルチテナント対応で組織ごとにデータを安全に分離",
     "4段階ロールでスタッフごとにアクセス権限を最適化",
     "ノーコード自動化ルールで受注処理を省力化",
-    "公開REST APIで外部システムとの連携を実現",
     "ガイド付きウィザードで店舗接続を簡単にセットアップ",
-    "有料プランでは経営判断を加速するAI・最適化ロジックを提供",
-    "営業担当による丁寧なご案内でプランをご提案",
   ];
 
   return (
@@ -222,12 +175,9 @@ export default function Landing() {
             <span className="text-xl font-bold" data-testid="text-logo">ESCMS</span>
           </div>
           <nav className="hidden md:flex items-center gap-6 text-sm">
-            <a href="#features" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-features">無料機能</a>
-            <a href="#paid" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-paid">有料機能</a>
+            <a href="#features" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-features">機能一覧</a>
             <a href="#platforms" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-platforms">対応プラットフォーム</a>
-            <a href="#pricing" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-pricing">料金</a>
             <a href="#benefits" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-benefits">選ばれる理由</a>
-            <a href="#api" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-api">公開API</a>
             <Link href="/manual" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-manual">マニュアル</Link>
           </nav>
           <div className="flex items-center gap-4">
@@ -261,7 +211,7 @@ export default function Landing() {
                   SKU数もモール数もCSVも履歴も制限なし。
                 </p>
                 <p className="text-sm text-muted-foreground mb-8">
-                  経営判断に必要なAI予測・最適化ロジックは有料プランで提供。営業担当がご案内いたします。
+                  自動同期 / 一括出荷登録 / 売上・利益分析 / 顧客LTV / 在庫管理 / 自動化ルール / マルチテナント対応
                 </p>
                 <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
                   <Link href="/auth">
@@ -360,168 +310,6 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="paid" className="py-20 bg-muted/30">
-          <div className="container mx-auto px-4">
-            <div className="text-center mb-16">
-              <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-paid">経営判断を加速する有料機能</h2>
-              <p className="text-muted-foreground max-w-2xl mx-auto">
-                無料の「事実」の上に、経営判断を加速するロジックを追加。有料プランは営業担当が丁寧にご案内いたします。
-              </p>
-            </div>
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-5xl mx-auto">
-              {paidFeatures.map((feature, i) => (
-                <Card key={feature.title} className="hover-elevate" data-testid={`card-paid-${i}`}>
-                  <CardContent className="p-6">
-                    <div className="flex items-start justify-between gap-2 mb-4 flex-wrap">
-                      <feature.icon className="h-10 w-10 text-primary" />
-                      <Badge variant="secondary" data-testid={`badge-paid-${i}`}>{feature.plan}</Badge>
-                    </div>
-                    <h4 className="text-lg font-semibold mb-2" data-testid={`text-paid-title-${i}`}>{feature.title}</h4>
-                    <p className="text-muted-foreground text-sm leading-relaxed" data-testid={`text-paid-desc-${i}`}>{feature.description}</p>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-            <div className="text-center mt-10">
-              <p className="text-sm text-muted-foreground mb-4">有料プランのご利用は営業担当までお問い合わせください</p>
-              <Link href="/contact">
-                <Button variant="outline" className="gap-2" data-testid="button-contact-paid">
-                  お問い合わせ
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        <section id="pricing" className="py-20">
-          <div className="container mx-auto px-4">
-            <div className="text-center mb-16">
-              <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-pricing">料金</h2>
-              <p className="text-muted-foreground max-w-2xl mx-auto">
-                EC統合は無料、経営判断は有料。データの接続・可視化・事実の提示はすべて無料・無制限です。
-              </p>
-            </div>
-            <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto">
-              <Card className="border-primary border-2 relative" data-testid="card-plan-free">
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                  <Badge className="bg-primary text-primary-foreground">すべて無料</Badge>
-                </div>
-                <CardContent className="p-6 pt-8">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Infinity className="h-5 w-5 text-primary" />
-                    <h3 className="text-lg font-bold">Free</h3>
-                  </div>
-                  <p className="text-sm text-muted-foreground mb-4">データ接続・可視化・事実の提示</p>
-                  <div className="mb-6">
-                    <span className="text-3xl font-bold">¥0</span>
-                    <span className="text-sm text-muted-foreground"> /月</span>
-                  </div>
-                  <ul className="space-y-2 mb-6">
-                    {[
-                      "全16プラットフォーム接続",
-                      "モール接続数 無制限",
-                      "SKU数 無制限",
-                      "CSVエクスポート 無制限",
-                      "履歴保存 無制限",
-                      "利益分析・LTV分析",
-                      "売上トレンド・ランキング",
-                      "広告費管理",
-                      "在庫管理・アラート",
-                      "自動化ルール",
-                      "顧客管理・名寄せ",
-                      "公開API",
-                      "マルチテナント",
-                      "4段階ロール管理",
-                    ].map((f) => (
-                      <li key={f} className="flex items-start gap-2 text-sm">
-                        <CheckCircle className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-                        <span>{f}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <Link href="/auth">
-                    <Button className="w-full" data-testid="button-plan-free">
-                      無料で始める
-                    </Button>
-                  </Link>
-                </CardContent>
-              </Card>
-
-              <Card data-testid="card-plan-standard">
-                <CardContent className="p-6 pt-8">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Star className="h-5 w-5 text-primary" />
-                    <h3 className="text-lg font-bold">Standard</h3>
-                  </div>
-                  <p className="text-sm text-muted-foreground mb-4">SKU最適化・横断判断・CF分析</p>
-                  <div className="mb-6">
-                    <span className="text-3xl font-bold">お問い合わせ</span>
-                  </div>
-                  <ul className="space-y-2 mb-6">
-                    {[
-                      "Freeの全機能",
-                      "SKU最適化ロジック（ABC分析）",
-                      "発注点計算・推奨",
-                      "クロスプラットフォーム比較分析",
-                      "キャッシュフロー分析",
-                      "依存度リスク分析",
-                      "優先サポート",
-                    ].map((f) => (
-                      <li key={f} className="flex items-start gap-2 text-sm">
-                        <CheckCircle className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-                        <span>{f}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <Link href="/contact">
-                    <Button variant="outline" className="w-full" data-testid="button-plan-standard">
-                      営業担当に相談
-                    </Button>
-                  </Link>
-                </CardContent>
-              </Card>
-
-              <Card data-testid="card-plan-pro">
-                <CardContent className="p-6 pt-8">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Crown className="h-5 w-5 text-primary" />
-                    <h3 className="text-lg font-bold">Pro</h3>
-                  </div>
-                  <p className="text-sm text-muted-foreground mb-4">経営判断レイヤー・AI予測・自動化</p>
-                  <div className="mb-6">
-                    <span className="text-3xl font-bold">お問い合わせ</span>
-                  </div>
-                  <ul className="space-y-2 mb-6">
-                    {[
-                      "Standardの全機能",
-                      "AI需要予測・分析（GPT-4o）",
-                      "EC判断OS（6エンジン搭載）",
-                      "判断シミュレーション",
-                      "月次自動レポート",
-                      "専任サポート担当",
-                      "カスタム連携対応",
-                    ].map((f) => (
-                      <li key={f} className="flex items-start gap-2 text-sm">
-                        <CheckCircle className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-                        <span>{f}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <Link href="/contact">
-                    <Button variant="outline" className="w-full" data-testid="button-plan-pro">
-                      営業担当に相談
-                    </Button>
-                  </Link>
-                </CardContent>
-              </Card>
-            </div>
-            <p className="text-center text-xs text-muted-foreground mt-6">
-              有料プランはシステム上での購入はできません。営業担当が最適なプランをご提案いたします。
-            </p>
-          </div>
-        </section>
-
         <section id="benefits" className="py-20 bg-muted/30">
           <div className="container mx-auto px-4">
             <div className="max-w-3xl mx-auto">
@@ -538,50 +326,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="api" className="py-20">
-          <div className="container mx-auto px-4">
-            <div className="max-w-4xl mx-auto">
-              <div className="text-center mb-12">
-                <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-api">公開API</h2>
-                <p className="text-muted-foreground">
-                  REST API v1で外部システムとの連携を実現。無料プランでもご利用いただけます。
-                </p>
-              </div>
-              <div className="grid md:grid-cols-2 gap-6">
-                <Card data-testid="card-api-auth">
-                  <CardContent className="p-6">
-                    <Key className="h-8 w-8 text-primary mb-3" />
-                    <h4 className="font-semibold mb-2">APIキー認証</h4>
-                    <p className="text-sm text-muted-foreground">組織ごとのAPIキー発行、権限スコープ管理、有効期限設定。SHA-256ハッシュ化によるセキュアな認証。</p>
-                  </CardContent>
-                </Card>
-                <Card data-testid="card-api-ratelimit">
-                  <CardContent className="p-6">
-                    <Shield className="h-8 w-8 text-primary mb-3" />
-                    <h4 className="font-semibold mb-2">レート制限</h4>
-                    <p className="text-sm text-muted-foreground">分単位・日単位のレート制限、使用量モニタリング、APIキーごとの個別設定が可能。</p>
-                  </CardContent>
-                </Card>
-                <Card data-testid="card-api-endpoints">
-                  <CardContent className="p-6">
-                    <Globe className="h-8 w-8 text-primary mb-3" />
-                    <h4 className="font-semibold mb-2">豊富なエンドポイント</h4>
-                    <p className="text-sm text-muted-foreground">受注一覧・詳細、顧客一覧、商品一覧、利益分析、日次サマリー、顧客LTV、商品ランキングのAPIを提供。</p>
-                  </CardContent>
-                </Card>
-                <Card data-testid="card-api-docs">
-                  <CardContent className="p-6">
-                    <BookOpen className="h-8 w-8 text-primary mb-3" />
-                    <h4 className="font-semibold mb-2">ドキュメント完備</h4>
-                    <p className="text-sm text-muted-foreground">全エンドポイントの仕様、リクエスト・レスポンス例、認証方法を記載したAPIドキュメントページを用意。</p>
-                  </CardContent>
-                </Card>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="py-20 bg-muted/30">
+        <section className="py-20">
           <div className="container mx-auto px-4 text-center">
             <h2 className="text-3xl md:text-4xl font-bold mb-4">今すぐ無料で始めましょう</h2>
             <p className="text-muted-foreground mb-8 max-w-xl mx-auto">
