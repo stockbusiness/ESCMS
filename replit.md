@@ -14,10 +14,9 @@ Communication language: Japanese preferred.
 - **Multi-Tenant Architecture**: Supports organizations with a 4-tier role-based access control system.
 - **Japanese-First Design**: UI, formatting, and typography optimized for the Japanese user experience.
 - **Modular Service Layer**: Dedicated services for EC platform APIs, synchronization, shipments, automation, and scheduling.
-- **Plugin System**: Enables modular feature activation (e.g., EC integration, analytics) with a freemium model.
 - **EC Data OS Features**: Includes SKU mappings, customer identifiers, change history, order profit calculation, LTV analytics, and advanced decision engines.
 - **Public API Infrastructure**: Versioned REST API (`/api/v1/*`) with API key authentication, permission scoping, and rate limiting.
-- **Freemium Plan System**: Three tiers (free/standard/pro) with escalating features from visualization to detailed profit analysis, API access, and AI predictions.
+- **Freemium Plan System**: "EC統合は無料、経営判断は有料"の思想破壊型モデル。Free=データ接続・可視化・事実提示（全て無制限）、Standard=SKU最適化・横断判断・CF分析、Pro=経営判断レイヤー・AI予測・自動化。
 
 ### Frontend
 - **Framework**: React with TypeScript.

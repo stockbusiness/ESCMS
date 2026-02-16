@@ -107,19 +107,19 @@ export const planLimits: Record<PlanType, {
   inventoryOptimization: boolean;
 }> = {
   free: {
-    skuLimit: 500,
-    mallLimit: 2,
-    csvExportMonthly: 1,
-    csvRowLimit: 1000,
-    historyDays: 90,
-    historyGranularity: "monthly",
-    savedReportsLimit: 3,
-    detailedProfitAnalysis: false,
-    skuProfitRanking: false,
-    dailyProfitTrend: false,
-    adCostAllocation: false,
-    inventoryLossAllocation: false,
-    autoFeeCalculation: false,
+    skuLimit: -1,
+    mallLimit: -1,
+    csvExportMonthly: -1,
+    csvRowLimit: -1,
+    historyDays: -1,
+    historyGranularity: "daily",
+    savedReportsLimit: -1,
+    detailedProfitAnalysis: true,
+    skuProfitRanking: true,
+    dailyProfitTrend: true,
+    adCostAllocation: true,
+    inventoryLossAllocation: true,
+    autoFeeCalculation: true,
     apiAccess: false,
     automationRules: false,
     aiFeatures: false,
@@ -181,9 +181,9 @@ export const planDisplayInfo: Record<PlanType, {
   description: string;
   tagline: string;
 }> = {
-  free: { name: "フリー", price: "¥0", description: "モール横断の売上可視化・概算粗利表示", tagline: "問題を見つける" },
-  standard: { name: "スタンダード", price: "¥9,800/月", description: "SKU別利益分析・日次推移・広告費按分で意思決定を支援", tagline: "原因を特定する" },
-  pro: { name: "プロ", price: "¥29,800/月", description: "AI予測・API連携・自動レポート・在庫最適化で完全自動化", tagline: "自動で最適化する" },
+  free: { name: "フリー", price: "¥0", description: "EC統合・データ接続・可視化・事実提示がすべて無制限", tagline: "事実を把握する" },
+  standard: { name: "スタンダード", price: "¥9,800/月", description: "SKU最適化・広告×在庫横断判断・キャッシュフロー分析", tagline: "判断を支援する" },
+  pro: { name: "プロ", price: "¥29,800/月", description: "経営判断レイヤー・AI予測・自動レポート・API連携・伴走支援", tagline: "経営を自動化する" },
 };
 
 // 組織（クライアント）テーブル
