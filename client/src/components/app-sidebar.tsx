@@ -75,7 +75,7 @@ const mainMenuItems: { title: string; url: string; icon: any; pluginId: string |
 ];
 
 const settingsMenuItems: { title: string; url: string; icon: any; pluginId: string | null; adminOnly: boolean; staffPageKey: StaffPageKey | null }[] = [
-  { title: "EC接続設定", url: "/connections", icon: Link2, pluginId: null, adminOnly: true, staffPageKey: null },
+  { title: "EC接続設定", url: "/connections", icon: Link2, pluginId: null, adminOnly: false, staffPageKey: "settings" },
   { title: "同期ログ", url: "/logs", icon: History, pluginId: "sync_logs", adminOnly: false, staffPageKey: "sync_logs" },
   { title: "メンバー管理", url: "/members", icon: UserCog, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "プラグイン設定", url: "/plugin-settings", icon: Puzzle, pluginId: null, adminOnly: true, staffPageKey: null },
