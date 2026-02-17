@@ -163,15 +163,31 @@ export async function simulateDecisionActionUseCase(organizationId: string, requ
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
   let monthlyProfit = 0;
+  let monthlyRevenue = 0;
+  let monthlyAdCost = 0;
   if (storeIds.length > 0) {
     const summary = await repos.analyticsQuery.getOrderSummary(storeIds, thirtyDaysAgo.toISOString(), now.toISOString());
     monthlyProfit = parseFloat(summary?.totalProfit || '0');
+    monthlyRevenue = parseFloat(summary?.totalRevenue || '0');
+    const adCostData = await repos.analyticsQuery.getTotalAdCost(organizationId, thirtyDaysAgo);
+    monthlyAdCost = adCostData || 0;
+  }
+
+  let inventoryValue = 0;
+  const products = await repos.product.getProducts({ organizationId });
+  for (const p of products) {
+    const costPrice = p.costPrice ? parseFloat(p.costPrice) : 0;
+    const stock = (p.inventory || []).reduce((s: number, i: any) => s + (i.quantity || 0), 0);
+    inventoryValue += costPrice * stock;
   }
 
   const result = await simulateAction(organizationId, request, repos, {
     totalLoss,
     cashHealthScore: cashScore,
     monthlyProfit,
+    monthlyRevenue,
+    monthlyAdCost,
+    inventoryValue,
   });
 
   return result;

@@ -11,10 +11,10 @@ export class OsAnalyticsQueryRepository implements IOsAnalyticsQueryRepository {
   ): Promise<{ platform: string; profit: number; revenue: number }[]> {
     const result = await db.execute(sql`
       SELECT platform,
-        COALESCE(SUM(CAST("totalProfit" AS numeric)), 0) as profit,
-        COALESCE(SUM(CAST("totalRevenue" AS numeric)), 0) as revenue
+        COALESCE(SUM(CAST(total_profit AS numeric)), 0) as profit,
+        COALESCE(SUM(CAST(total_revenue AS numeric)), 0) as revenue
       FROM daily_summaries
-      WHERE "organizationId" = ${organizationId}
+      WHERE organization_id = ${organizationId}
       AND date >= NOW() - interval '${sql.raw(String(daysFrom))} days'
       ${daysTo > 0 ? sql`AND date < NOW() - interval '${sql.raw(String(daysTo))} days'` : sql``}
       GROUP BY platform
@@ -33,16 +33,16 @@ export class OsAnalyticsQueryRepository implements IOsAnalyticsQueryRepository {
     daysPreviousTo: number,
   ): Promise<{ recentAvg: number; previousAvg: number }> {
     const recentData = await db.execute(sql`
-      SELECT COALESCE(SUM(CAST("totalRevenue" AS numeric)), 0) / ${daysRecent} as avg_daily
+      SELECT COALESCE(SUM(CAST(total_revenue AS numeric)), 0) / ${daysRecent} as avg_daily
       FROM daily_summaries
-      WHERE "organizationId" = ${organizationId}
+      WHERE organization_id = ${organizationId}
       AND date >= NOW() - interval '${sql.raw(String(daysRecent))} days'
     `);
 
     const previousData = await db.execute(sql`
-      SELECT COALESCE(SUM(CAST("totalRevenue" AS numeric)), 0) / ${daysPreviousFrom - daysPreviousTo} as avg_daily
+      SELECT COALESCE(SUM(CAST(total_revenue AS numeric)), 0) / ${daysPreviousFrom - daysPreviousTo} as avg_daily
       FROM daily_summaries
-      WHERE "organizationId" = ${organizationId}
+      WHERE organization_id = ${organizationId}
       AND date >= NOW() - interval '${sql.raw(String(daysPreviousFrom))} days'
       AND date < NOW() - interval '${sql.raw(String(daysPreviousTo))} days'
     `);
@@ -54,19 +54,19 @@ export class OsAnalyticsQueryRepository implements IOsAnalyticsQueryRepository {
   }
 
   async getStoreIdsForOrg(organizationId: string): Promise<string[]> {
-    const result = await db.execute(sql`SELECT id FROM stores WHERE "organizationId" = ${organizationId}`);
+    const result = await db.execute(sql`SELECT id FROM stores WHERE organization_id = ${organizationId}`);
     return (result.rows as any[]).map(r => r.id);
   }
 
   async getPlatformRevenue(storeIds: string[], periodStart: Date, periodEnd: Date) {
     const result = await db.execute(sql`
       SELECT platform, 
-        COALESCE(SUM(CAST("totalAmount" AS numeric)), 0) as revenue,
+        COALESCE(SUM(CAST(total_amount AS numeric)), 0) as revenue,
         COALESCE(SUM(CAST(COALESCE(profit, '0') AS numeric)), 0) as profit,
         COUNT(*)::integer as order_count
       FROM orders
-      WHERE "orderDate" >= ${periodStart} AND "orderDate" <= ${periodEnd}
-      AND "storeId" = ANY(${storeIds})
+      WHERE order_date >= ${periodStart} AND order_date <= ${periodEnd}
+      AND store_id = ANY(${storeIds})
       GROUP BY platform
       ORDER BY revenue DESC
     `);
@@ -75,67 +75,67 @@ export class OsAnalyticsQueryRepository implements IOsAnalyticsQueryRepository {
 
   async getTopSkuRevenue(storeIds: string[], periodStart: Date, periodEnd: Date, limit: number) {
     const result = await db.execute(sql`
-      SELECT oi."productName", COALESCE(SUM(CAST(oi.price AS numeric) * oi.quantity), 0) as revenue
+      SELECT oi.product_name, COALESCE(SUM(CAST(oi.unit_price AS numeric) * oi.quantity), 0) as revenue
       FROM order_items oi
-      JOIN orders o ON oi."orderId" = o.id
-      WHERE o."orderDate" >= ${periodStart} AND o."orderDate" <= ${periodEnd}
-      AND o."storeId" = ANY(${storeIds})
-      GROUP BY oi."productName"
+      JOIN orders o ON oi.order_id = o.id
+      WHERE o.order_date >= ${periodStart} AND o.order_date <= ${periodEnd}
+      AND o.store_id = ANY(${storeIds})
+      GROUP BY oi.product_name
       ORDER BY revenue DESC
       LIMIT ${limit}
     `);
     return (result.rows as any[]).map(r => ({
-      productName: r.productName,
+      productName: r.product_name,
       revenue: parseFloat(r.revenue || '0'),
     }));
   }
 
   async getTotalSkuRevenue(storeIds: string[], periodStart: Date, periodEnd: Date): Promise<number> {
     const result = await db.execute(sql`
-      SELECT COALESCE(SUM(CAST(oi.price AS numeric) * oi.quantity), 0)::numeric as total
+      SELECT COALESCE(SUM(CAST(oi.unit_price AS numeric) * oi.quantity), 0)::numeric as total
       FROM order_items oi
-      JOIN orders o ON oi."orderId" = o.id
-      WHERE o."orderDate" >= ${periodStart} AND o."orderDate" <= ${periodEnd}
-      AND o."storeId" = ANY(${storeIds})
+      JOIN orders o ON oi.order_id = o.id
+      WHERE o.order_date >= ${periodStart} AND o.order_date <= ${periodEnd}
+      AND o.store_id = ANY(${storeIds})
     `);
     return parseFloat((result.rows[0] as any)?.total || '0');
   }
 
   async getTopCustomerRevenue(storeIds: string[], periodStart: Date, periodEnd: Date, limit: number) {
     const result = await db.execute(sql`
-      SELECT "customerName", COALESCE(SUM(CAST("totalAmount" AS numeric)), 0) as revenue
+      SELECT customer_name, COALESCE(SUM(CAST(total_amount AS numeric)), 0) as revenue
       FROM orders
-      WHERE "orderDate" >= ${periodStart} AND "orderDate" <= ${periodEnd}
-      AND "storeId" = ANY(${storeIds})
-      GROUP BY "customerName"
+      WHERE order_date >= ${periodStart} AND order_date <= ${periodEnd}
+      AND store_id = ANY(${storeIds})
+      GROUP BY customer_name
       ORDER BY revenue DESC
       LIMIT ${limit}
     `);
     return (result.rows as any[]).map(r => ({
-      customerName: r.customerName,
+      customerName: r.customer_name,
       revenue: parseFloat(r.revenue || '0'),
     }));
   }
 
   async getTotalCustomerRevenue(storeIds: string[], periodStart: Date, periodEnd: Date): Promise<number> {
     const result = await db.execute(sql`
-      SELECT COALESCE(SUM(CAST("totalAmount" AS numeric)), 0)::numeric as total
+      SELECT COALESCE(SUM(CAST(total_amount AS numeric)), 0)::numeric as total
       FROM orders
-      WHERE "orderDate" >= ${periodStart} AND "orderDate" <= ${periodEnd}
-      AND "storeId" = ANY(${storeIds})
+      WHERE order_date >= ${periodStart} AND order_date <= ${periodEnd}
+      AND store_id = ANY(${storeIds})
     `);
     return parseFloat((result.rows[0] as any)?.total || '0');
   }
 
   async getSalesByStore(storeIds: string[], productName: string, dateFrom: Date) {
     const result = await db.execute(sql`
-      SELECT o."storeId" as store_id, COALESCE(SUM(oi.quantity), 0)::integer as qty_sold
+      SELECT o.store_id, COALESCE(SUM(oi.quantity), 0)::integer as qty_sold
       FROM order_items oi
-      JOIN orders o ON oi."orderId" = o.id
-      WHERE oi."productName" ILIKE ${`%${productName}%`}
-      AND o."orderDate" >= ${dateFrom}
-      AND o."storeId" = ANY(${storeIds})
-      GROUP BY o."storeId"
+      JOIN orders o ON oi.order_id = o.id
+      WHERE oi.product_name ILIKE ${`%${productName}%`}
+      AND o.order_date >= ${dateFrom}
+      AND o.store_id = ANY(${storeIds})
+      GROUP BY o.store_id
     `);
     return (result.rows as any[]).map(r => ({
       storeId: r.store_id,
@@ -147,10 +147,10 @@ export class OsAnalyticsQueryRepository implements IOsAnalyticsQueryRepository {
     const result = await db.execute(sql`
       SELECT COALESCE(SUM(oi.quantity), 0)::integer as total_sold
       FROM order_items oi
-      JOIN orders o ON oi."orderId" = o.id
-      WHERE oi."productName" ILIKE ${`%${productName}%`}
-      AND o."orderDate" >= ${dateFrom}
-      AND o."storeId" = ANY(${storeIds})
+      JOIN orders o ON oi.order_id = o.id
+      WHERE oi.product_name ILIKE ${`%${productName}%`}
+      AND o.order_date >= ${dateFrom}
+      AND o.store_id = ANY(${storeIds})
     `);
     return (result.rows[0] as any)?.total_sold || 0;
   }
@@ -230,14 +230,14 @@ export class OsAnalyticsQueryRepository implements IOsAnalyticsQueryRepository {
 
   async getAdCostsByCampaign(organizationId: string, dateFrom: Date): Promise<{ campaignName: string; platform: string; totalCost: number }[]> {
     const result = await db.execute(sql`
-      SELECT "campaignName", platform, COALESCE(SUM(CAST("costAmount" AS numeric)), 0) as total_cost
+      SELECT campaign_name, platform, COALESCE(SUM(CAST(cost_amount AS numeric)), 0) as total_cost
       FROM ad_costs
-      WHERE "organizationId" = ${organizationId}
-      AND "periodStart" >= ${dateFrom}
-      GROUP BY "campaignName", platform
+      WHERE organization_id = ${organizationId}
+      AND period_start >= ${dateFrom}
+      GROUP BY campaign_name, platform
     `);
     return (result.rows as any[]).map(r => ({
-      campaignName: r.campaignName || '',
+      campaignName: r.campaign_name || '',
       platform: r.platform || '',
       totalCost: parseFloat(r.total_cost || '0'),
     }));
@@ -245,10 +245,10 @@ export class OsAnalyticsQueryRepository implements IOsAnalyticsQueryRepository {
 
   async getTotalAdCost(organizationId: string, dateFrom: Date): Promise<number> {
     const result = await db.execute(sql`
-      SELECT COALESCE(SUM(CAST("costAmount" AS numeric)), 0) as total
+      SELECT COALESCE(SUM(CAST(cost_amount AS numeric)), 0) as total
       FROM ad_costs
-      WHERE "organizationId" = ${organizationId}
-      AND "periodStart" >= ${dateFrom}
+      WHERE organization_id = ${organizationId}
+      AND period_start >= ${dateFrom}
     `);
     return parseFloat((result.rows[0] as any)?.total || '0');
   }
@@ -259,11 +259,11 @@ export class OsAnalyticsQueryRepository implements IOsAnalyticsQueryRepository {
     }
     const result = await db.execute(sql`
       SELECT
-        COALESCE(SUM(CAST("totalAmount" AS numeric)), 0) as revenue,
+        COALESCE(SUM(CAST(total_amount AS numeric)), 0) as revenue,
         COALESCE(SUM(CAST(COALESCE(profit, '0') AS numeric)), 0) as profit
       FROM orders
-      WHERE "storeId" = ANY(${storeIds})
-      AND "orderDate" >= ${dateFrom}
+      WHERE store_id = ANY(${storeIds})
+      AND order_date >= ${dateFrom}
     `);
     const row = result.rows[0] as any;
     return {
@@ -276,14 +276,14 @@ export class OsAnalyticsQueryRepository implements IOsAnalyticsQueryRepository {
     if (storeIds.length === 0) return [];
     const result = await db.execute(sql`
       SELECT
-        DATE("orderDate") as date,
-        COALESCE(SUM(CAST("totalAmount" AS numeric)), 0) as revenue,
+        DATE(order_date) as date,
+        COALESCE(SUM(CAST(total_amount AS numeric)), 0) as revenue,
         COALESCE(SUM(CAST(COALESCE(profit, '0') AS numeric)), 0) as profit
       FROM orders
-      WHERE "storeId" = ANY(${storeIds})
-      AND "orderDate" >= ${dateFrom}
-      AND "orderDate" <= ${dateTo}
-      GROUP BY DATE("orderDate")
+      WHERE store_id = ANY(${storeIds})
+      AND order_date >= ${dateFrom}
+      AND order_date <= ${dateTo}
+      GROUP BY DATE(order_date)
       ORDER BY date
     `);
     return (result.rows as any[]).map(r => ({
@@ -298,9 +298,9 @@ export class OsAnalyticsQueryRepository implements IOsAnalyticsQueryRepository {
     const result = await db.execute(sql`
       SELECT COUNT(*)::integer as cnt
       FROM orders
-      WHERE "storeId" = ANY(${storeIds})
-      AND "orderDate" >= ${dateFrom}
-      AND "orderDate" <= ${dateTo}
+      WHERE store_id = ANY(${storeIds})
+      AND order_date >= ${dateFrom}
+      AND order_date <= ${dateTo}
     `);
     return parseInt((result.rows[0] as any)?.cnt || '0');
   }
@@ -309,23 +309,23 @@ export class OsAnalyticsQueryRepository implements IOsAnalyticsQueryRepository {
     if (storeIds.length === 0) return [];
     const result = await db.execute(sql`
       SELECT
-        "customerName",
-        "customerId",
+        customer_name,
+        customer_id,
         COUNT(*)::integer as order_count,
-        COALESCE(SUM(CAST("totalAmount" AS numeric)), 0) as total_revenue,
+        COALESCE(SUM(CAST(total_amount AS numeric)), 0) as total_revenue,
         COALESCE(SUM(CAST(COALESCE(profit, '0') AS numeric)), 0) as total_profit
       FROM orders
-      WHERE "storeId" = ANY(${storeIds})
-      AND "orderDate" >= ${periodStart}
-      AND "orderDate" <= ${periodEnd}
-      GROUP BY "customerName", "customerId"
+      WHERE store_id = ANY(${storeIds})
+      AND order_date >= ${periodStart}
+      AND order_date <= ${periodEnd}
+      GROUP BY customer_name, customer_id
       HAVING COALESCE(SUM(CAST(COALESCE(profit, '0') AS numeric)), 0) < 0
       ORDER BY total_profit ASC
       LIMIT ${limit}
     `);
     return (result.rows as any[]).map(r => ({
-      customerName: r.customerName || '',
-      customerId: r.customerId || null,
+      customerName: r.customer_name || '',
+      customerId: r.customer_id || null,
       orderCount: parseInt(r.order_count),
       totalRevenue: parseFloat(r.total_revenue || '0'),
       totalProfit: parseFloat(r.total_profit || '0'),

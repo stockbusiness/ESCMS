@@ -467,11 +467,14 @@ router.post("/decision-os/simulate", isAuthenticated, async (req, res) => {
     if (!orgPlan?.limits.inventoryOptimization) {
       return res.status(403).json({ error: "判断OSはProプランで利用できます", requirePlan: "pro" });
     }
-    const { actionType, targetId, targetName } = req.body;
-    if (!actionType || !targetName) {
-      return res.status(400).json({ error: "actionTypeとtargetNameは必須です" });
+    const { skuReductionRate, adReductionRate, priceIncreaseRate } = req.body;
+    const skuRate = typeof skuReductionRate === "number" ? skuReductionRate : 0;
+    const adRate = typeof adReductionRate === "number" ? adReductionRate : 0;
+    const priceRate = typeof priceIncreaseRate === "number" ? priceIncreaseRate : 0;
+    if (skuRate === 0 && adRate === 0 && priceRate === 0) {
+      return res.status(400).json({ error: "少なくとも1つの入力値を0より大きく設定してください" });
     }
-    const result = await simulateDecisionActionUseCase(orgId, { actionType, targetId, targetName });
+    const result = await simulateDecisionActionUseCase(orgId, { skuReductionRate: skuRate, adReductionRate: adRate, priceIncreaseRate: priceRate });
     res.json(result);
   } catch (error) {
     console.error("Failed to simulate action:", error);

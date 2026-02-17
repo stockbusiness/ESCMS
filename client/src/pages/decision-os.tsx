@@ -35,7 +35,6 @@ import {
   Sparkles,
   MessageSquareText,
   FlaskConical,
-  ArrowRight,
   FileDown,
   ThumbsUp,
   ThumbsDown,
@@ -166,11 +165,10 @@ interface DecisionExplanations {
 }
 
 interface SimulationResult {
-  actionType: string;
-  targetName: string;
-  before: { opportunityLoss: number; cashHealthScore: number; monthlyProfit: number };
-  after: { opportunityLoss: number; cashHealthScore: number; monthlyProfit: number };
-  delta: { opportunityLoss: number; cashHealthScore: number; monthlyProfit: number };
+  deltaCF: number;
+  deltaGrossProfit: number;
+  deltaScore: number;
+  recommendation: "strong" | "moderate" | "watch";
   projectedDays: number;
   narrative: string;
 }
@@ -286,78 +284,153 @@ function ExplanationPanel({ block, defaultOpen }: { block: ExplanationBlock; def
   );
 }
 
-function SimulationCard({ decision, onSimulate, simulationResult, isSimulating }: {
-  decision: PullbackDecision;
-  onSimulate: (d: PullbackDecision) => void;
-  simulationResult?: SimulationResult | null;
-  isSimulating: boolean;
-}) {
-  if (!simulationResult) {
-    return (
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => onSimulate(decision)}
-        disabled={isSimulating}
-        data-testid={`button-simulate-${decision.id}`}
-      >
-        {isSimulating ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <FlaskConical className="w-3 h-3 mr-1" />}
-        シミュレーション
-      </Button>
-    );
-  }
+function SimulationPanel() {
+  const [skuRate, setSkuRate] = useState(0);
+  const [adRate, setAdRate] = useState(0);
+  const [priceRate, setPriceRate] = useState(0);
+  const [result, setResult] = useState<SimulationResult | null>(null);
+  const [isRunning, setIsRunning] = useState(false);
+  const { toast } = useToast();
 
-  const r = simulationResult;
+  const handleRun = async () => {
+    if (skuRate === 0 && adRate === 0 && priceRate === 0) {
+      toast({ title: "入力エラー", description: "少なくとも1つの値を設定してください", variant: "destructive" });
+      return;
+    }
+    setIsRunning(true);
+    try {
+      const res = await apiRequest("POST", "/api/os/v1/decision-os/simulate", {
+        skuReductionRate: skuRate / 100,
+        adReductionRate: adRate / 100,
+        priceIncreaseRate: priceRate / 100,
+      });
+      const data = await res.json();
+      setResult(data);
+    } catch (error: any) {
+      toast({ title: "シミュレーション失敗", description: error.message, variant: "destructive" });
+    } finally {
+      setIsRunning(false);
+    }
+  };
+
+  const handleReset = () => {
+    setSkuRate(0);
+    setAdRate(0);
+    setPriceRate(0);
+    setResult(null);
+  };
+
   return (
-    <div className="rounded-md border p-4 mt-2 space-y-3" data-testid={`simulation-result-${decision.id}`}>
-      <div className="flex items-center gap-2">
-        <FlaskConical className="w-4 h-4 text-muted-foreground" />
-        <span className="text-sm font-medium">
-          {r.projectedDays}日後のシミュレーション結果
-        </span>
-      </div>
-      <div className="grid grid-cols-3 gap-3 text-sm">
-        <div>
-          <p className="text-muted-foreground text-xs">機会損失</p>
-          <div className="flex items-center gap-1.5 mt-0.5">
-            <span className="text-muted-foreground">{formatJPY(r.before.opportunityLoss)}</span>
-            <ArrowRight className="w-3 h-3 text-muted-foreground" />
-            <span className="font-medium">{formatJPY(r.after.opportunityLoss)}</span>
+    <div className="space-y-6" data-testid="simulation-panel">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <FlaskConical className="w-5 h-5" />
+            シナリオ入力
+          </CardTitle>
+          <CardDescription>
+            3つの変数を設定して90日後の影響をシミュレーションします（各0〜50%）
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium" data-testid="label-sku-rate">SKU削減率</label>
+                <span className="text-sm text-muted-foreground" data-testid="text-sku-rate-value">{skuRate}%</span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="50"
+                value={skuRate}
+                onChange={(e) => setSkuRate(Number(e.target.value))}
+                className="w-full accent-primary"
+                data-testid="input-sku-rate"
+              />
+            </div>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium" data-testid="label-ad-rate">広告削減率</label>
+                <span className="text-sm text-muted-foreground" data-testid="text-ad-rate-value">{adRate}%</span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="50"
+                value={adRate}
+                onChange={(e) => setAdRate(Number(e.target.value))}
+                className="w-full accent-primary"
+                data-testid="input-ad-rate"
+              />
+            </div>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium" data-testid="label-price-rate">値上げ率</label>
+                <span className="text-sm text-muted-foreground" data-testid="text-price-rate-value">{priceRate}%</span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="50"
+                value={priceRate}
+                onChange={(e) => setPriceRate(Number(e.target.value))}
+                className="w-full accent-primary"
+                data-testid="input-price-rate"
+              />
+            </div>
           </div>
-          {r.delta.opportunityLoss !== 0 && (
-            <span className={`text-xs ${r.delta.opportunityLoss < 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
-              {r.delta.opportunityLoss < 0 ? "" : "+"}{formatJPY(r.delta.opportunityLoss)}
-            </span>
-          )}
-        </div>
-        <div>
-          <p className="text-muted-foreground text-xs">キャッシュ健全度</p>
-          <div className="flex items-center gap-1.5 mt-0.5">
-            <span className="text-muted-foreground">{r.before.cashHealthScore}点</span>
-            <ArrowRight className="w-3 h-3 text-muted-foreground" />
-            <span className="font-medium">{r.after.cashHealthScore}点</span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button onClick={handleRun} disabled={isRunning} data-testid="button-run-simulation">
+              {isRunning ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Play className="w-4 h-4 mr-1" />}
+              実行
+            </Button>
+            <Button variant="outline" onClick={handleReset} data-testid="button-reset-simulation">
+              リセット
+            </Button>
           </div>
-          {r.delta.cashHealthScore !== 0 && (
-            <span className={`text-xs ${r.delta.cashHealthScore > 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
-              {r.delta.cashHealthScore > 0 ? "+" : ""}{r.delta.cashHealthScore}点
-            </span>
-          )}
-        </div>
-        <div>
-          <p className="text-muted-foreground text-xs">月次利益</p>
-          <div className="flex items-center gap-1.5 mt-0.5">
-            <span className="text-muted-foreground">{formatJPY(r.before.monthlyProfit)}</span>
-            <ArrowRight className="w-3 h-3 text-muted-foreground" />
-            <span className="font-medium">{formatJPY(r.after.monthlyProfit)}</span>
-          </div>
-          {r.delta.monthlyProfit !== 0 && (
-            <span className={`text-xs ${r.delta.monthlyProfit > 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
-              {r.delta.monthlyProfit > 0 ? "+" : ""}{formatJPY(r.delta.monthlyProfit)}
-            </span>
-          )}
-        </div>
-      </div>
-      <p className="text-sm text-muted-foreground">{r.narrative}</p>
+        </CardContent>
+      </Card>
+
+      {result && (
+        <Card data-testid="simulation-result">
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Target className="w-4 h-4" />
+              {result.projectedDays}日後のシミュレーション結果
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="space-y-1" data-testid="result-delta-cf">
+                <p className="text-xs text-muted-foreground">ΔCF（キャッシュフロー差分）</p>
+                <p className={`text-lg font-bold ${result.deltaCF >= 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+                  {result.deltaCF >= 0 ? "+" : ""}{formatJPY(result.deltaCF)}
+                </p>
+              </div>
+              <div className="space-y-1" data-testid="result-delta-gross-profit">
+                <p className="text-xs text-muted-foreground">Δ粗利</p>
+                <p className={`text-lg font-bold ${result.deltaGrossProfit >= 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+                  {result.deltaGrossProfit >= 0 ? "+" : ""}{formatJPY(result.deltaGrossProfit)}
+                </p>
+              </div>
+              <div className="space-y-1" data-testid="result-delta-score">
+                <p className="text-xs text-muted-foreground">ΔScore（健全度差分）</p>
+                <p className={`text-lg font-bold ${result.deltaScore >= 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+                  {result.deltaScore >= 0 ? "+" : ""}{result.deltaScore}点
+                </p>
+              </div>
+              <div className="space-y-1" data-testid="result-recommendation">
+                <p className="text-xs text-muted-foreground">推奨度</p>
+                <div className="mt-0.5">
+                  {getRecommendationBadge(result.recommendation)}
+                </div>
+              </div>
+            </div>
+            <p className="text-sm text-muted-foreground" data-testid="text-simulation-narrative">{result.narrative}</p>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
@@ -369,8 +442,6 @@ export default function DecisionOs() {
   const [, navigate] = useLocation();
   const [expandedLoss, setExpandedLoss] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [simResults, setSimResults] = useState<Record<string, SimulationResult>>({});
-  const [simulatingId, setSimulatingId] = useState<string | null>(null);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const pdfContentRef = useRef<HTMLDivElement>(null);
 
@@ -402,7 +473,6 @@ export default function DecisionOs() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/os/v1/decision-os/latest"] });
       queryClient.invalidateQueries({ queryKey: ["/api/os/v1/decision-os/explanations"] });
-      setSimResults({});
       toast({ title: "分析が完了しました" });
     },
     onError: (error: Error) => {
@@ -457,24 +527,6 @@ export default function DecisionOs() {
       toast({ title: "キャンセルに失敗しました", description: error.message, variant: "destructive" });
     },
   });
-
-  const handleSimulate = async (decision: PullbackDecision) => {
-    setSimulatingId(decision.id);
-    logEvent("action_viewed", { targetType: "simulation", targetId: decision.id, metadata: { actionType: decision.actionType } });
-    try {
-      const res = await apiRequest("POST", "/api/os/v1/decision-os/simulate", {
-        actionType: decision.actionType,
-        targetId: (decision as any).targetId || undefined,
-        targetName: decision.targetName,
-      });
-      const result = await res.json();
-      setSimResults((prev) => ({ ...prev, [decision.id]: result }));
-    } catch (error: any) {
-      toast({ title: "シミュレーション失敗", description: error.message, variant: "destructive" });
-    } finally {
-      setSimulatingId(null);
-    }
-  };
 
   const handlePdfDownload = useCallback(async () => {
     if (!pdfContentRef.current || !data) return;
@@ -761,6 +813,7 @@ export default function DecisionOs() {
               <TabsTrigger value="pullback" data-testid="tab-pullback">止めるTOP5</TabsTrigger>
               <TabsTrigger value="trends" data-testid="tab-trends">悪化トレンド</TabsTrigger>
               <TabsTrigger value="priority" data-testid="tab-priority">改善優先順位 TOP10</TabsTrigger>
+              <TabsTrigger value="simulation" data-testid="tab-simulation">シミュレーション</TabsTrigger>
             </TabsList>
 
             <TabsContent value="opportunity-loss" className="mt-4 space-y-4">
@@ -1059,14 +1112,6 @@ export default function DecisionOs() {
                               </Button>
                             </>
                           )}
-                          {decision.status === "pending" && !simResults[decision.id] && (
-                            <SimulationCard
-                              decision={decision}
-                              onSimulate={handleSimulate}
-                              simulationResult={null}
-                              isSimulating={simulatingId === decision.id}
-                            />
-                          )}
                           {decision.status === "executed" && (
                             <Button
                               size="sm"
@@ -1106,14 +1151,6 @@ export default function DecisionOs() {
                         </div>
                       </div>
 
-                      {simResults[decision.id] && (
-                        <SimulationCard
-                          decision={decision}
-                          onSimulate={handleSimulate}
-                          simulationResult={simResults[decision.id]}
-                          isSimulating={false}
-                        />
-                      )}
                     </CardContent>
                   </Card>
                 ))
@@ -1221,6 +1258,10 @@ export default function DecisionOs() {
                   </Table>
                 </div>
               )}
+            </TabsContent>
+
+            <TabsContent value="simulation" className="mt-4">
+              <SimulationPanel />
             </TabsContent>
           </Tabs>
 
