@@ -1,0 +1,265 @@
+# ESCMS 全機能一覧
+
+> **設計思想**: 「EC統合は無料、経営判断は有料」
+> データ接続・可視化・事実提示はすべて無料・無制限。経営判断・最適化ロジックは有料プラン。
+
+---
+
+## Part 1: フロントSaaS機能（日常業務レイヤー）
+
+EC運営の日常業務を支える基盤機能。すべて **Free プラン** で無料・無制限に利用可能。
+
+---
+
+### 1. 基本操作
+
+| # | 機能名 | 説明 | ページ |
+|---|--------|------|--------|
+| 1 | ダッシュボード | 売上推移チャート、注文数推移、総受注数・未処理・出荷済みなどの統計情報をリアルタイムで表示 | `/` |
+| 2 | 受注管理 | 全店舗の注文を一元表示。ステータス管理、フィルター・検索、注文詳細の確認 | `/orders` |
+| 3 | 出荷管理・一括出荷登録 | 個別・一括で出荷登録。配送業者・追跡番号を登録すると各ECプラットフォームへ自動通知 | `/shipments` |
+| 4 | 在庫管理・CSV取込 | 商品マスター管理、店舗別在庫追跡、在庫低下アラート。楽天・Yahoo!・Amazon・Shopify・BASE・カラーミー・Qoo10・MakeShopの8プリセット＋汎用自動検出対応のCSV取込 | `/products` |
+
+### 2. EC連携・データ管理
+
+| # | 機能名 | 説明 | ページ |
+|---|--------|------|--------|
+| 5 | マルチチャネル接続（16プラットフォーム） | Amazon JP/US、Shopify、WIX、楽天市場、Yahoo!ショッピング、BASE、カラーミーショップ、Qoo10、eBay、Etsy、MakeShop、au PAYマーケット、メルカリShops、STORES、futureshop に対応。店舗数・接続数の制限なし | `/connections` |
+| 6 | マルチデータ同期（5種類） | 注文・商品（SKU重複排除）・顧客（メール重複排除）・在庫（SKUマッチング）・出荷（追跡番号重複排除）の5種類を15分間隔で自動同期 | `/connections` |
+| 7 | SKUマッピング | 異なるプラットフォーム間のSKU紐付け管理。同一商品の横断的な把握を実現 | `/sku-mappings` |
+| 8 | 同期ログ | 各店舗の同期実行履歴・エラーログの確認 | `/logs` |
+| 9 | CSVエクスポート | 注文・商品・分析データなどのCSV出力。回数無制限 | 各ページ |
+
+### 3. 顧客・販売管理
+
+| # | 機能名 | 説明 | ページ |
+|---|--------|------|--------|
+| 10 | 顧客管理・名寄せ | メールアドレスベースの顧客名寄せ（同一顧客の統合）、購入履歴追跡、リピーター分析 | `/customers` |
+| 11 | 顧客マージ | 重複顧客の手動統合。購入履歴を維持したまま顧客レコードを統合 | `/customers/merge` |
+| 12 | 利益分析・LTV | クロスプラットフォームの利益分析、商品別利益ランキング、顧客LTV分析。原価・手数料・送料を考慮した利益率の自動計算 | `/analytics` |
+| 13 | 高度な分析・レポート | プラットフォーム比較チャート、売上トレンド分析、売れ筋商品ランキング | `/analytics`, `/reports` |
+
+### 4. 業務自動化
+
+| # | 機能名 | 説明 | ページ |
+|---|--------|------|--------|
+| 14 | 自動化ルール（ノーコード） | ルールを構築し注文処理を自動化。プラットフォーム・金額・ステータスなどの条件で自動実行 | `/automation-rules` |
+| 15 | 送り状連携（3社対応） | ヤマトB2・佐川e飛伝・日本郵便ゆうプリRに対応。送り状CSVの出力・取込で追跡番号を一括登録。差出人設定管理 | `/shipments` |
+| 16 | 発注・仕入管理 | 仕入先マスタ管理、発注書作成、ステータスワークフロー（下書き→発注済→一部入荷→入荷完了→キャンセル）、品目単位の入荷処理、在庫配分ルール | `/purchase-orders` |
+| 17 | メール自動配信 | SMTP連携でメールを自動送信。注文確認・発送通知・フォローアップのテンプレート管理、接続テスト、送信ログの確認 | `/email-templates` |
+
+### 5. 監視・分析
+
+| # | 機能名 | 説明 | ページ |
+|---|--------|------|--------|
+| 18 | アラートシステム | 利益率低下・売上急減・欠品リスクをルールベースで自動検知。重要度（critical/warning/info）でフィルター。ステータス管理、手動検知トリガー | `/alerts` |
+| 19 | 異常検知（INSIGHT） | MAD/robust_zスコアによる統計的異常検知。需要スパイク・欠品リスク・売上異常を自動検出。曜日パターン考慮、信頼度スコア付き。抑制・ステータス管理 | `/insights` |
+| 20 | 依存度分析 | モール・SKU・顧客・利益のHHI集中度分析で、特定チャネルへの依存リスクを定量評価。履歴追跡 | `/dependency-analysis` |
+| 21 | 在庫履歴・回転率 | 日次スナップショット蓄積、在庫回転率・消化率の自動算出、欠品検知と期間記録で在庫トレンドを可視化 | `/products` |
+| 22 | 広告費管理 | プラットフォーム別の広告費を登録・管理し、利益分析に反映。広告投資対効果（ROAS）を表示 | `/ad-costs` |
+
+### 6. システム管理・連携
+
+| # | 機能名 | 説明 | ページ |
+|---|--------|------|--------|
+| 23 | メンバー管理（4段階ロール） | 管理者・マネージャー・スタッフ・閲覧者の4段階RBAC。スタッフ・閲覧者にはページ単位のアクセス権限設定 | `/members` |
+| 24 | マルチテナント・組織管理 | 組織ごとにデータを完全分離。複数事業部門やクライアント企業を独立環境で管理 | `/settings` |
+| 25 | 公開API・APIキー管理 | バージョニングされたREST API（`/api/v1/*`）。APIキー認証、権限スコープ設定、レート制限。APIドキュメントページ | `/api-keys`, `/api-docs` |
+| 26 | Webhook通知 | HMAC-SHA256署名付きイベント配信。リトライ機能搭載。アラート・在庫変動等を外部システムにリアルタイム通知 | `/webhooks` |
+| 27 | CommitRev連携 | パートナー紹介トラッキングシステムとの連携。HMAC-SHA256署名付きイベント送信（`/v1/events`、`/v1/track`）、組織ごとの設定管理（エンドポイントURL・テナントID・HMAC秘密鍵を暗号化保存）、接続テスト、送信ログ記録・確認UI | `/commitrev` |
+| 28 | サポートチケット | アプリ内からサポートチケットを送信。カテゴリ選択、ステータス追跡、スレッド形式でのやり取り | `/support` |
+| 29 | マニュアル・FAQ | 5カテゴリ25セクションの包括的なユーザーマニュアル。クイックスタートガイドと16件のFAQ | `/manual` |
+| 30 | セキュリティ | API認証情報はAES-256-GCM暗号化で保護。bcryptハッシュ化によるパスワード管理。HTTPS/TLS通信 | - |
+
+---
+
+## Part 2: 判断OS機能（経営判断レイヤー）
+
+フロントSaaSが蓄積したデータを基に、経営判断・最適化を支援するエンジン群。
+OS Engine は `server/os/` に分離配置され、フロントSaaSとは独立した依存関係を持つ。
+
+---
+
+### Standard プラン機能
+
+データの「最適化ロジック」を追加。Freeの可視化に「どうすべきか」の提案レイヤーを付加。
+
+| # | 機能名 | 説明 | ページ |
+|---|--------|------|--------|
+| S1 | SKU横断最適化 | 複数プラットフォームにまたがるSKUの横断的な在庫配分最適化レコメンド | `/inventory-optimization` |
+| S2 | 在庫最適化（ABC分析・発注点計算） | ABC分析による商品ランク分類、発注点（ROP）計算、在庫最適化レコメンド | `/inventory-optimization` |
+| S3 | ROAS最適化分析 | 広告効果レポート、ROAS最適化提案。広告投資の費用対効果を深掘り分析 | `/ad-costs` |
+| S4 | キャッシュフロー分析 | 在庫拘束日数、粗利キャッシュ推定、広告前払いインパクトを含むCF健全度評価 | `/decision-os` |
+
+### Pro プラン機能
+
+#### EC判断OS（6つのコアエンジン）
+
+経営判断を6つの独立したエンジンで構造化。すべてのエンジンはデータドリブンで、判断根拠を「説明可能」な形で提示。
+
+| # | エンジン名 | 説明 | エンジンファイル |
+|---|-----------|------|-----------------|
+| P1 | 機会損失エンジン (Opportunity Loss) | 在庫保有コスト・不採算SKU損失・広告浪費・依存リスク損失を算出し、「見えない損失」を可視化 | `server/os/engines/opportunity-loss.ts` |
+| P2 | キャッシュ健全度エンジン (Cash Health) | 在庫拘束日数・粗利キャッシュ推定・広告前払いインパクトから総合スコア（0-100）を算出 | `server/os/engines/cash-health.ts` |
+| P3 | 撤退判断エンジン (Pullback Decision) | SKU別の撤退推奨判断。利益率・トレンド・在庫回転率・依存度を総合的に評価し、撤退/縮小/維持を提案。フィードバックボタン付き | `server/os/engines/pullback-decision.ts` |
+| P4 | トレンド検知エンジン (Trend Detection) | 売上・利益・注文数の時系列トレンドを検知。上昇/下降/安定/急変を分類し、変化率・信頼度を算出 | `server/os/engines/trend-detection.ts` |
+| P5 | 優先順位エンジン (Priority Ranking) | 全SKUを利益貢献度・成長性・リスクの3軸でスコアリングし、経営注力すべきSKUを優先順位付け | `server/os/engines/priority-ranking.ts` |
+| P6 | 判断説明エンジン (Explainable AI) | 全エンジンの結果に対し、要因ごとの判断根拠をテンプレートベースの自然言語（日本語）で生成。「なぜそう判断したか」を因子分解して説明 | `server/os/engines/explanation-generator.ts` |
+
+#### 判断シミュレーション
+
+| # | 機能名 | 説明 | エンジンファイル |
+|---|--------|------|-----------------|
+| P7 | シミュレーション（Before/After予測） | SKU停止・広告停止・モール分散の3アクションについて、30日間のBefore/After予測を生成。機会損失・キャッシュ健全度・月間利益への影響を試算 | `server/os/engines/simulation.ts` |
+
+#### 判断アクション管理
+
+| # | 機能名 | 説明 | ページ |
+|---|--------|------|--------|
+| P8 | 判断アクション実行・効果測定 | 判断OSが提案したアクションの実行・効果測定・キャンセル管理。アクション実行履歴の追跡 | `/decision-os` |
+| P9 | 判断ログ・イベント追跡 | 7種類のイベント（issue_viewed, action_viewed, action_clicked, feedback_good, feedback_bad, upgrade_clicked, pdf_generated）を記録し、判断プロセスの利用分析を支援 | `/decision-os` |
+
+#### AI分析・レポート
+
+| # | 機能名 | 説明 | ページ |
+|---|--------|------|--------|
+| P10 | AI分析（GPT-4o搭載） | OpenAI GPT-4o による売上トレンド分析・利益最適化提案・プラットフォーム戦略・商品推奨のAIレポート生成 | `/ai-analysis` |
+| P11 | 会議用PDFレポート出力 | 経営判断OSの分析結果をA4レポートとしてPDF出力（html2canvas + jsPDF） | `/decision-os` |
+| P12 | 月次自動レポート生成 | 月次の経営レポートを自動生成。売上・利益・トレンドのサマリーを定期出力 | `/reports` |
+
+#### その他
+
+| # | 機能名 | 説明 | ページ |
+|---|--------|------|--------|
+| P13 | Growth Alert（Free/Standard向けティーザー） | 非Proユーザーに推定改善ポテンシャルを表示し、Pro導入のROIを事前に可視化 | ダッシュボード |
+| P14 | エンジン設定管理 | 各OS Engineのパラメータ（閾値・検知感度等）をUI上から調整可能 | `/engine-config` |
+
+---
+
+## アーキテクチャ補足
+
+### OS Engine の分離設計
+
+```
+server/os/
+├── engines/
+│   ├── opportunity-loss.ts       ... 機会損失エンジン (Pro)
+│   ├── cash-health.ts            ... キャッシュ健全度エンジン (Standard+)
+│   ├── pullback-decision.ts      ... 撤退判断エンジン (Pro)
+│   ├── trend-detection.ts        ... トレンド検知エンジン (Pro)
+│   ├── priority-ranking.ts       ... 優先順位エンジン (Pro)
+│   ├── explanation-generator.ts  ... 判断説明エンジン (Pro)
+│   ├── simulation.ts             ... シミュレーションエンジン (Pro)
+│   ├── ai-analysis.ts            ... AI分析エンジン (Pro)
+│   ├── inventory-optimization.ts ... 在庫最適化エンジン (Standard+)
+│   ├── decision-engine.ts        ... アラート検知エンジン (Free)
+│   ├── insight-engine.ts         ... 統計的異常検知エンジン (Free)
+│   ├── dependency-analysis.ts    ... 依存度分析エンジン (Free)
+│   ├── inventory-history.ts      ... 在庫履歴エンジン (Free)
+│   ├── engine-config.ts          ... エンジン設定管理
+│   └── constants.ts              ... 共通定数
+├── usecases/        ... OS Engine呼び出しとリポジトリアクセスのオーケストレーション
+├── jobs/            ... スケジュールタスク（利益集計バッチ等）
+└── repositories/    ... DBアクセスインターフェース（OSエンジンからの直接DB参照を分離）
+```
+
+**依存ルール**: フロントSaaS → OS Engine（呼び出し可能）、OS Engine → フロントSaaS（呼び出し不可）
+
+### Free / Standard / Pro のティア設計
+
+| レイヤー | Free | Standard | Pro |
+|---------|------|----------|-----|
+| データ接続 | 16プラットフォーム・無制限 | 同左 | 同左 |
+| データ保存 | SKU数・履歴・CSV 無制限 | 同左 | 同左 |
+| 可視化・事実提示 | ダッシュボード・分析・異常検知 | 同左 | 同左 |
+| 最適化ロジック | - | SKU横断・在庫ABC・ROAS・CF分析 | 同左 |
+| 経営判断エンジン | - | - | 6エンジン + シミュレーション |
+| AI分析 | - | - | GPT-4o レポート |
+| 自動レポート | - | - | 月次自動 + PDF出力 |
+
+---
+
+## API エンドポイント一覧
+
+### フロントSaaS API
+
+| メソッド | エンドポイント | 説明 |
+|---------|---------------|------|
+| GET/POST | `/api/orders` | 注文の取得・作成 |
+| GET/POST | `/api/products` | 商品の取得・作成 |
+| GET/POST | `/api/customers` | 顧客の取得・作成 |
+| POST | `/api/customers/backfill` | 顧客データのバックフィル |
+| GET/POST | `/api/shipments` | 出荷の取得・作成 |
+| GET/POST | `/api/stores` | 店舗接続の管理 |
+| POST | `/api/stores/:id/sync` | 手動同期トリガー |
+| GET/POST | `/api/automation-rules` | 自動化ルールの管理 |
+| GET/POST | `/api/sku-mappings` | SKUマッピングの管理 |
+| GET | `/api/analytics/*` | 分析データの取得 |
+| GET/POST | `/api/alerts` | アラートの管理 |
+| GET/POST | `/api/insights` | 異常検知結果の管理 |
+| GET | `/api/dependency-analysis` | 依存度分析の取得 |
+| GET/POST | `/api/ad-costs` | 広告費の管理 |
+| GET/POST | `/api/webhooks` | Webhook設定の管理 |
+| GET/POST | `/api/api-keys` | APIキーの管理 |
+| GET/POST | `/api/members` | メンバーの管理 |
+| GET/POST | `/api/support/tickets` | サポートチケットの管理 |
+| GET/POST | `/api/email-templates` | メールテンプレートの管理 |
+| GET/POST/PUT | `/api/purchase-orders` | 発注・仕入管理 |
+| GET/POST | `/api/carrier/*` | 送り状連携 |
+| GET/PUT/DELETE | `/api/commitrev/config` | CommitRev連携設定 |
+| GET | `/api/commitrev/logs` | CommitRev送信ログ取得 |
+| POST | `/api/commitrev/test` | CommitRev接続テスト |
+| POST | `/api/commitrev/send-event` | CommitRevイベント送信 |
+| POST | `/api/commitrev/track` | CommitRevトラッキング送信 |
+| GET | `/api/v1/*` | 公開API（APIキー認証） |
+
+### 判断OS API（`/api/os/v1/*`）
+
+#### Free ティア（監視・分析エンジン）
+
+| メソッド | エンドポイント | 説明 |
+|---------|---------------|------|
+| GET | `/api/os/v1/alerts` | アラート一覧取得 |
+| GET | `/api/os/v1/alerts/stats` | アラート統計 |
+| PATCH | `/api/os/v1/alerts/:id/status` | アラートステータス更新 |
+| POST | `/api/os/v1/alerts/run-detection` | アラート検知の手動実行 |
+| GET | `/api/os/v1/insights` | 異常検知結果一覧 |
+| GET | `/api/os/v1/insights/stats` | 異常検知統計 |
+| PATCH | `/api/os/v1/insights/:id/status` | 異常検知ステータス更新 |
+| POST | `/api/os/v1/insights/:id/suppress` | 異常検知の抑制 |
+| POST | `/api/os/v1/insights/run-detection` | 異常検知の手動実行 |
+| POST | `/api/os/v1/insights/collect-data` | 異常検知用データ収集 |
+| GET | `/api/os/v1/dependency-analysis` | 依存度分析の取得 |
+| GET | `/api/os/v1/dependency-analysis/history` | 依存度分析の履歴 |
+| POST | `/api/os/v1/dependency-analysis/calculate` | 依存度分析の計算実行 |
+| GET/PUT | `/api/os/v1/engine-config` | エンジン設定の取得・更新 |
+| GET | `/api/os/v1/jobs` | OSジョブ一覧 |
+| GET | `/api/os/v1/jobs/latest/:jobType` | 最新ジョブ取得 |
+| GET | `/api/os/v1/jobs/:jobId` | ジョブ詳細取得 |
+
+#### Standard+ ティア（最適化エンジン）
+
+| メソッド | エンドポイント | 説明 |
+|---------|---------------|------|
+| GET | `/api/os/v1/inventory-optimization` | 在庫最適化（ABC分析・発注点計算） |
+| GET | `/api/os/v1/cash-health` | キャッシュ健全度の取得 |
+
+#### Pro ティア（経営判断エンジン）
+
+| メソッド | エンドポイント | 説明 |
+|---------|---------------|------|
+| GET | `/api/os/v1/opportunity-loss` | 機会損失の取得 |
+| GET | `/api/os/v1/pullback-decisions` | 撤退判断の取得 |
+| GET | `/api/os/v1/trend-detection` | トレンド検知の取得 |
+| GET | `/api/os/v1/priority-ranking` | 優先順位の取得 |
+| POST | `/api/os/v1/decision-os/run` | 判断OS一括実行 |
+| GET | `/api/os/v1/decision-os/latest` | 判断OS最新結果取得 |
+| GET | `/api/os/v1/decision-os/explanations` | 判断説明の取得 |
+| POST | `/api/os/v1/decision-os/simulate` | シミュレーション実行 |
+| POST | `/api/os/v1/decision-os/actions/:id/execute` | 判断アクション実行 |
+| POST | `/api/os/v1/decision-os/actions/:id/measure` | 判断アクション効果測定 |
+| POST | `/api/os/v1/decision-os/actions/:id/cancel` | 判断アクションキャンセル |
+| GET | `/api/os/v1/decision-os/actions/history` | 判断アクション履歴 |
+| POST | `/api/os/v1/decision-os/log-event` | 判断ログ記録 |
+| GET | `/api/os/v1/decision-os/growth-alert` | Growth Alertティーザー（Free利用可） |
+| POST | `/api/os/v1/ai-analysis` | AI分析実行 |
