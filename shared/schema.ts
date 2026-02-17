@@ -1406,6 +1406,31 @@ export const insertOsPriorityRankingSchema = createInsertSchema(osPriorityRankin
 export type OsPriorityRanking = typeof osPriorityRankings.$inferSelect;
 export type InsertOsPriorityRanking = z.infer<typeof insertOsPriorityRankingSchema>;
 
+export const osDecisionLogEventTypes = [
+  "issue_viewed",
+  "action_viewed",
+  "action_clicked",
+  "feedback_good",
+  "feedback_bad",
+  "upgrade_clicked",
+  "pdf_generated",
+] as const;
+
+export const osDecisionLogEvents = pgTable("os_decision_log_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull(),
+  eventType: text("event_type").notNull().$type<typeof osDecisionLogEventTypes[number]>(),
+  targetType: text("target_type"),
+  targetId: text("target_id"),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertOsDecisionLogEventSchema = createInsertSchema(osDecisionLogEvents).omit({ id: true, createdAt: true });
+export type OsDecisionLogEvent = typeof osDecisionLogEvents.$inferSelect;
+export type InsertOsDecisionLogEvent = z.infer<typeof insertOsDecisionLogEventSchema>;
+
 // 広告費テーブル（Standard+プラン機能）
 export const adCosts = pgTable("ad_costs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

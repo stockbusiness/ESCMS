@@ -2,6 +2,8 @@ import { Router } from "express";
 import { storage } from "../storage";
 import { isAuthenticated } from "../auth";
 import { requireOrgAdmin, getUserOrgId, getUserOrgPlan } from "../middleware";
+import { osDecisionLogEvents, osDecisionLogEventTypes } from "@shared/schema";
+import { db } from "../db";
 import { enqueueAndExecute, getJobStatus, getLatestJobRun, getJobHistory } from "../os/jobs/job-runner";
 import { getInventoryOptimizationUseCase } from "../os/usecases/inventory-optimization";
 import {
@@ -486,6 +488,30 @@ router.get("/decision-os/growth-alert", isAuthenticated, async (req, res) => {
   } catch (error) {
     console.error("Failed to get growth alert:", error);
     res.status(500).json({ error: "成長アラートの取得に失敗しました" });
+  }
+});
+
+router.post("/decision-os/log-event", isAuthenticated, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(401).json({ error: "組織が見つかりません" });
+    const user = req.user as any;
+    const { eventType, targetType, targetId, metadata } = req.body;
+    if (!eventType || !osDecisionLogEventTypes.includes(eventType)) {
+      return res.status(400).json({ error: "無効なイベントタイプです" });
+    }
+    await db.insert(osDecisionLogEvents).values({
+      organizationId: orgId,
+      userId: user.id,
+      eventType,
+      targetType: targetType || null,
+      targetId: targetId || null,
+      metadata: metadata || null,
+    });
+    res.status(201).json({ success: true });
+  } catch (error) {
+    console.error("Failed to log decision event:", error);
+    res.status(500).json({ error: "イベントログの記録に失敗しました" });
   }
 });
 

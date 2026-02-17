@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useRef, useCallback } from "react";
+import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { usePlan } from "@/hooks/use-plan";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useDecisionLog } from "@/hooks/use-decision-log";
 import {
   Brain,
   Loader2,
@@ -34,6 +36,10 @@ import {
   MessageSquareText,
   FlaskConical,
   ArrowRight,
+  FileDown,
+  ThumbsUp,
+  ThumbsDown,
+  ExternalLink,
 } from "lucide-react";
 
 interface OpportunityLoss {
@@ -359,10 +365,14 @@ function SimulationCard({ decision, onSimulate, simulationResult, isSimulating }
 export default function DecisionOs() {
   const { isPro, planType, isLoading: planLoading } = usePlan();
   const { toast } = useToast();
+  const { logEvent } = useDecisionLog();
+  const [, navigate] = useLocation();
   const [expandedLoss, setExpandedLoss] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [simResults, setSimResults] = useState<Record<string, SimulationResult>>({});
   const [simulatingId, setSimulatingId] = useState<string | null>(null);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const pdfContentRef = useRef<HTMLDivElement>(null);
 
   const { data, isLoading } = useQuery<DecisionOsData>({
     queryKey: ["/api/os/v1/decision-os/latest"],
@@ -402,6 +412,7 @@ export default function DecisionOs() {
 
   const executeMutation = useMutation({
     mutationFn: async (id: string) => {
+      logEvent("action_clicked", { targetType: "pullback_decision", targetId: id, metadata: { action: "execute" } });
       const res = await apiRequest("POST", `/api/os/v1/decision-os/actions/${id}/execute`);
       return res.json();
     },
@@ -417,6 +428,7 @@ export default function DecisionOs() {
 
   const measureMutation = useMutation({
     mutationFn: async (id: string) => {
+      logEvent("action_clicked", { targetType: "pullback_decision", targetId: id, metadata: { action: "measure" } });
       const res = await apiRequest("POST", `/api/os/v1/decision-os/actions/${id}/measure`);
       return res.json();
     },
@@ -432,6 +444,7 @@ export default function DecisionOs() {
 
   const cancelMutation = useMutation({
     mutationFn: async (id: string) => {
+      logEvent("action_clicked", { targetType: "pullback_decision", targetId: id, metadata: { action: "cancel" } });
       const res = await apiRequest("POST", `/api/os/v1/decision-os/actions/${id}/cancel`);
       return res.json();
     },
@@ -447,6 +460,7 @@ export default function DecisionOs() {
 
   const handleSimulate = async (decision: PullbackDecision) => {
     setSimulatingId(decision.id);
+    logEvent("action_viewed", { targetType: "simulation", targetId: decision.id, metadata: { actionType: decision.actionType } });
     try {
       const res = await apiRequest("POST", "/api/os/v1/decision-os/simulate", {
         actionType: decision.actionType,
@@ -461,6 +475,60 @@ export default function DecisionOs() {
       setSimulatingId(null);
     }
   };
+
+  const handlePdfDownload = useCallback(async () => {
+    if (!pdfContentRef.current || !data) return;
+    setIsGeneratingPdf(true);
+    try {
+      const html2canvas = (await import("html2canvas")).default;
+      const { jsPDF } = await import("jspdf");
+
+      pdfContentRef.current.style.display = "block";
+
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      const canvas = await html2canvas(pdfContentRef.current, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: "#ffffff",
+        width: 794,
+      });
+
+      pdfContentRef.current.style.display = "none";
+
+      const imgData = canvas.toDataURL("image/png");
+      const pdf = new jsPDF("p", "mm", "a4");
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = pdf.internal.pageSize.getHeight();
+      const imgWidth = pdfWidth - 20;
+      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+      let heightLeft = imgHeight;
+      let position = 10;
+
+      pdf.addImage(imgData, "PNG", 10, position, imgWidth, imgHeight);
+      heightLeft -= pdfHeight - 20;
+
+      while (heightLeft > 0) {
+        pdf.addPage();
+        position = 10 - (imgHeight - heightLeft);
+        pdf.addImage(imgData, "PNG", 10, position, imgWidth, imgHeight);
+        heightLeft -= pdfHeight - 20;
+      }
+
+      const dateStr = new Date().toLocaleDateString("ja-JP").replace(/\//g, "");
+      pdf.save(`DecisionOS_会議レポート_${dateStr}.pdf`);
+      logEvent("pdf_generated");
+      toast({ title: "PDFをダウンロードしました" });
+    } catch (error: any) {
+      toast({ title: "PDF生成に失敗しました", description: error.message, variant: "destructive" });
+    } finally {
+      setIsGeneratingPdf(false);
+      if (pdfContentRef.current) {
+        pdfContentRef.current.style.display = "none";
+      }
+    }
+  }, [data, logEvent, toast]);
 
   if (planLoading) {
     return (
@@ -491,7 +559,16 @@ export default function DecisionOs() {
             <p className="text-sm text-muted-foreground text-center max-w-md">
               機会損失の可視化、キャッシュ健全度スコア、止めるべきアクション提案、悪化トレンド検知、改善優先順位をご利用いただけます。
             </p>
-            <p className="text-sm text-muted-foreground" data-testid="text-contact-sales">ご利用をご希望の場合は、営業担当者までお問い合わせください。</p>
+            <Button
+              onClick={() => {
+                logEvent("upgrade_clicked", { targetType: "decision_os", metadata: { from: "upsell_page" } });
+                navigate("/plan");
+              }}
+              data-testid="button-upgrade-pro"
+            >
+              <ExternalLink className="w-4 h-4 mr-2" />
+              Proプランを確認する
+            </Button>
           </CardContent>
         </Card>
       </div>
@@ -510,7 +587,11 @@ export default function DecisionOs() {
   const hasData = !!data;
 
   const toggleLossDetail = (key: string) => {
-    setExpandedLoss(expandedLoss === key ? null : key);
+    const isOpening = expandedLoss !== key;
+    setExpandedLoss(isOpening ? key : null);
+    if (isOpening) {
+      logEvent("issue_viewed", { targetType: "opportunity_loss", targetId: key });
+    }
   };
 
   return (
@@ -523,23 +604,45 @@ export default function DecisionOs() {
             <p className="text-sm text-muted-foreground">データに基づく経営判断支援ダッシュボード</p>
           </div>
         </div>
-        <Button
-          onClick={() => runMutation.mutate()}
-          disabled={runMutation.isPending}
-          data-testid="button-run-decision-os"
-        >
-          {runMutation.isPending ? (
-            <>
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              分析中...
-            </>
-          ) : (
-            <>
-              <Play className="w-4 h-4 mr-2" />
-              分析実行
-            </>
+        <div className="flex items-center gap-2 flex-wrap">
+          {hasData && (
+            <Button
+              variant="outline"
+              onClick={handlePdfDownload}
+              disabled={isGeneratingPdf}
+              data-testid="button-download-pdf"
+            >
+              {isGeneratingPdf ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  PDF生成中...
+                </>
+              ) : (
+                <>
+                  <FileDown className="w-4 h-4 mr-2" />
+                  会議用PDF
+                </>
+              )}
+            </Button>
           )}
-        </Button>
+          <Button
+            onClick={() => runMutation.mutate()}
+            disabled={runMutation.isPending}
+            data-testid="button-run-decision-os"
+          >
+            {runMutation.isPending ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                分析中...
+              </>
+            ) : (
+              <>
+                <Play className="w-4 h-4 mr-2" />
+                分析実行
+              </>
+            )}
+          </Button>
+        </div>
       </div>
 
       {!hasData && !isLoading && (
@@ -649,7 +752,9 @@ export default function DecisionOs() {
             </Card>
           </div>
 
-          <Tabs defaultValue="opportunity-loss" data-testid="tabs-decision-os">
+          <Tabs defaultValue="opportunity-loss" data-testid="tabs-decision-os" onValueChange={(tab) => {
+            logEvent("issue_viewed", { targetType: "tab", targetId: tab });
+          }}>
             <TabsList className="flex-wrap" data-testid="tabs-list">
               <TabsTrigger value="opportunity-loss" data-testid="tab-opportunity-loss">機会損失</TabsTrigger>
               <TabsTrigger value="cash-health" data-testid="tab-cash-health">キャッシュ健全度</TabsTrigger>
@@ -929,50 +1034,76 @@ export default function DecisionOs() {
                         <ExplanationPanel block={explanations.pullbackDecisions[pullbackDecisions.slice(0, 5).indexOf(decision)]} />
                       )}
 
-                      <div className="flex items-center gap-2 flex-wrap">
-                        {decision.status === "pending" && (
-                          <>
+                      <div className="flex items-center justify-between gap-3 flex-wrap">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {decision.status === "pending" && (
+                            <>
+                              <Button
+                                size="sm"
+                                onClick={() => executeMutation.mutate(decision.id)}
+                                disabled={executeMutation.isPending}
+                                data-testid={`button-execute-${decision.id}`}
+                              >
+                                <Target className="w-3 h-3 mr-1" />
+                                実行
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => cancelMutation.mutate(decision.id)}
+                                disabled={cancelMutation.isPending}
+                                data-testid={`button-cancel-${decision.id}`}
+                              >
+                                <X className="w-3 h-3 mr-1" />
+                                キャンセル
+                              </Button>
+                            </>
+                          )}
+                          {decision.status === "pending" && !simResults[decision.id] && (
+                            <SimulationCard
+                              decision={decision}
+                              onSimulate={handleSimulate}
+                              simulationResult={null}
+                              isSimulating={simulatingId === decision.id}
+                            />
+                          )}
+                          {decision.status === "executed" && (
                             <Button
                               size="sm"
-                              onClick={() => executeMutation.mutate(decision.id)}
-                              disabled={executeMutation.isPending}
-                              data-testid={`button-execute-${decision.id}`}
-                            >
-                              <Target className="w-3 h-3 mr-1" />
-                              実行
-                            </Button>
-                            <Button
                               variant="outline"
-                              size="sm"
-                              onClick={() => cancelMutation.mutate(decision.id)}
-                              disabled={cancelMutation.isPending}
-                              data-testid={`button-cancel-${decision.id}`}
+                              onClick={() => measureMutation.mutate(decision.id)}
+                              disabled={measureMutation.isPending}
+                              data-testid={`button-measure-${decision.id}`}
                             >
-                              <X className="w-3 h-3 mr-1" />
-                              キャンセル
+                              <Clock className="w-3 h-3 mr-1" />
+                              30日後測定
                             </Button>
-                          </>
-                        )}
-                        {decision.status === "pending" && !simResults[decision.id] && (
-                          <SimulationCard
-                            decision={decision}
-                            onSimulate={handleSimulate}
-                            simulationResult={null}
-                            isSimulating={simulatingId === decision.id}
-                          />
-                        )}
-                        {decision.status === "executed" && (
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1">
                           <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => measureMutation.mutate(decision.id)}
-                            disabled={measureMutation.isPending}
-                            data-testid={`button-measure-${decision.id}`}
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => {
+                              logEvent("feedback_good", { targetType: "pullback_decision", targetId: decision.id });
+                              toast({ title: "フィードバックありがとうございます" });
+                            }}
+                            data-testid={`button-feedback-good-${decision.id}`}
                           >
-                            <Clock className="w-3 h-3 mr-1" />
-                            30日後測定
+                            <ThumbsUp className="w-3.5 h-3.5" />
                           </Button>
-                        )}
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => {
+                              logEvent("feedback_bad", { targetType: "pullback_decision", targetId: decision.id });
+                              toast({ title: "フィードバックありがとうございます" });
+                            }}
+                            data-testid={`button-feedback-bad-${decision.id}`}
+                          >
+                            <ThumbsDown className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
                       </div>
 
                       {simResults[decision.id] && (
@@ -1149,6 +1280,173 @@ export default function DecisionOs() {
             </CollapsibleContent>
           </Collapsible>
         </>
+      )}
+
+      {hasData && (
+        <div
+          ref={pdfContentRef}
+          style={{ display: "none", position: "absolute", left: "-9999px", top: 0, width: "794px" }}
+        >
+          <div style={{ padding: "32px", fontFamily: "sans-serif", color: "#1a1a1a", backgroundColor: "#ffffff" }}>
+            <div style={{ borderBottom: "2px solid #333", paddingBottom: "16px", marginBottom: "24px" }}>
+              <h1 style={{ fontSize: "24px", fontWeight: "bold", margin: 0 }}>経営判断OS レポート</h1>
+              <p style={{ fontSize: "13px", color: "#666", margin: "4px 0 0" }}>
+                出力日: {new Date().toLocaleDateString("ja-JP")} {new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })}
+              </p>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px", marginBottom: "24px" }}>
+              <div style={{ border: "1px solid #ddd", borderRadius: "6px", padding: "16px" }}>
+                <p style={{ fontSize: "12px", color: "#666", margin: "0 0 4px" }}>機会損失合計</p>
+                <p style={{ fontSize: "22px", fontWeight: "bold", color: "#dc2626", margin: 0 }}>
+                  {formatJPY(opportunityLoss?.totalLoss || "0")}
+                </p>
+                <div style={{ fontSize: "11px", color: "#888", marginTop: "8px", lineHeight: "1.6" }}>
+                  <p style={{ margin: 0 }}>在庫滞留: {formatJPY(opportunityLoss?.inventoryHoldingLoss || "0")}</p>
+                  <p style={{ margin: 0 }}>不採算SKU: {formatJPY(opportunityLoss?.unprofitableSkuLoss || "0")}</p>
+                  <p style={{ margin: 0 }}>広告無駄: {formatJPY(opportunityLoss?.adWasteLoss || "0")}</p>
+                  <p style={{ margin: 0 }}>依存リスク: {formatJPY(opportunityLoss?.dependencyRiskLoss || "0")}</p>
+                </div>
+              </div>
+              <div style={{ border: "1px solid #ddd", borderRadius: "6px", padding: "16px" }}>
+                <p style={{ fontSize: "12px", color: "#666", margin: "0 0 4px" }}>キャッシュ健全度</p>
+                <p style={{
+                  fontSize: "36px", fontWeight: "bold", margin: 0,
+                  color: (cashHealth?.overallScore ?? 0) > 70 ? "#16a34a" : (cashHealth?.overallScore ?? 0) >= 40 ? "#ca8a04" : "#dc2626",
+                }}>
+                  {cashHealth?.overallScore ?? 0}
+                  <span style={{ fontSize: "14px", color: "#888", fontWeight: "normal" }}> / 100</span>
+                </p>
+                {cashHealth?.details && (
+                  <div style={{ fontSize: "11px", color: "#888", marginTop: "8px", lineHeight: "1.6" }}>
+                    <p style={{ margin: 0 }}>月間売上: {formatJPY(cashHealth.details.monthlyRevenue)}</p>
+                    <p style={{ margin: 0 }}>月間利益: {formatJPY(cashHealth.details.monthlyProfit)}</p>
+                    <p style={{ margin: 0 }}>月間広告費: {formatJPY(cashHealth.details.monthlyAdCost)}</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {pullbackDecisions.length > 0 && (
+              <div style={{ marginBottom: "24px" }}>
+                <h2 style={{ fontSize: "16px", fontWeight: "bold", marginBottom: "12px", borderBottom: "1px solid #eee", paddingBottom: "8px" }}>
+                  止めるべきアクション TOP5
+                </h2>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
+                  <thead>
+                    <tr style={{ borderBottom: "2px solid #ddd" }}>
+                      <th style={{ textAlign: "left", padding: "8px 4px", fontWeight: "600" }}>対象</th>
+                      <th style={{ textAlign: "left", padding: "8px 4px", fontWeight: "600" }}>推奨度</th>
+                      <th style={{ textAlign: "right", padding: "8px 4px", fontWeight: "600" }}>確信度</th>
+                      <th style={{ textAlign: "right", padding: "8px 4px", fontWeight: "600" }}>改善見込</th>
+                      <th style={{ textAlign: "left", padding: "8px 4px", fontWeight: "600" }}>理由</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pullbackDecisions.slice(0, 5).map((d) => (
+                      <tr key={d.id} style={{ borderBottom: "1px solid #eee" }}>
+                        <td style={{ padding: "8px 4px", fontWeight: "500" }}>{d.targetName}</td>
+                        <td style={{ padding: "8px 4px" }}>
+                          <span style={{
+                            display: "inline-block", padding: "2px 8px", borderRadius: "4px", fontSize: "11px", fontWeight: "600",
+                            backgroundColor: d.recommendation === "strong" ? "#fecaca" : d.recommendation === "moderate" ? "#fef08a" : "#bfdbfe",
+                            color: d.recommendation === "strong" ? "#991b1b" : d.recommendation === "moderate" ? "#854d0e" : "#1e40af",
+                          }}>
+                            {d.recommendation === "strong" ? "強く推奨" : d.recommendation === "moderate" ? "推奨" : "経過観察"}
+                          </span>
+                        </td>
+                        <td style={{ padding: "8px 4px", textAlign: "right" }}>{d.confidenceScore}%</td>
+                        <td style={{ padding: "8px 4px", textAlign: "right", fontWeight: "500" }}>{formatJPY(d.estimatedImprovement)}</td>
+                        <td style={{ padding: "8px 4px", fontSize: "11px", color: "#666", maxWidth: "200px" }}>{d.details.reason}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {trendDetections.length > 0 && (
+              <div style={{ marginBottom: "24px" }}>
+                <h2 style={{ fontSize: "16px", fontWeight: "bold", marginBottom: "12px", borderBottom: "1px solid #eee", paddingBottom: "8px" }}>
+                  トレンド分析
+                </h2>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
+                  <thead>
+                    <tr style={{ borderBottom: "2px solid #ddd" }}>
+                      <th style={{ textAlign: "left", padding: "8px 4px", fontWeight: "600" }}>指標</th>
+                      <th style={{ textAlign: "left", padding: "8px 4px", fontWeight: "600" }}>方向</th>
+                      <th style={{ textAlign: "right", padding: "8px 4px", fontWeight: "600" }}>現在値</th>
+                      <th style={{ textAlign: "right", padding: "8px 4px", fontWeight: "600" }}>前回値</th>
+                      <th style={{ textAlign: "right", padding: "8px 4px", fontWeight: "600" }}>変化率</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {trendDetections.map((t) => (
+                      <tr key={t.id} style={{ borderBottom: "1px solid #eee" }}>
+                        <td style={{ padding: "8px 4px", fontWeight: "500" }}>{getMetricLabel(t.metricType)}</td>
+                        <td style={{ padding: "8px 4px" }}>
+                          <span style={{
+                            color: t.trendDirection === "improving" ? "#16a34a" :
+                              t.trendDirection === "stable" ? "#666" :
+                                t.trendDirection === "critical" ? "#dc2626" : "#ca8a04",
+                          }}>
+                            {getTrendLabel(t.trendDirection)}
+                          </span>
+                        </td>
+                        <td style={{ padding: "8px 4px", textAlign: "right" }}>{parseFloat(t.currentValue).toFixed(2)}</td>
+                        <td style={{ padding: "8px 4px", textAlign: "right" }}>{parseFloat(t.previousValue).toFixed(2)}</td>
+                        <td style={{ padding: "8px 4px", textAlign: "right", fontWeight: "500" }}>
+                          {parseFloat(t.changeRate) >= 0 ? "+" : ""}{parseFloat(t.changeRate).toFixed(1)}%
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {priorityRankings && priorityRankings.rankings.length > 0 && (
+              <div style={{ marginBottom: "24px" }}>
+                <h2 style={{ fontSize: "16px", fontWeight: "bold", marginBottom: "12px", borderBottom: "1px solid #eee", paddingBottom: "8px" }}>
+                  改善優先順位 TOP10
+                </h2>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
+                  <thead>
+                    <tr style={{ borderBottom: "2px solid #ddd" }}>
+                      <th style={{ textAlign: "center", padding: "8px 4px", fontWeight: "600", width: "40px" }}>#</th>
+                      <th style={{ textAlign: "left", padding: "8px 4px", fontWeight: "600" }}>タイトル</th>
+                      <th style={{ textAlign: "right", padding: "8px 4px", fontWeight: "600" }}>優先スコア</th>
+                      <th style={{ textAlign: "right", padding: "8px 4px", fontWeight: "600" }}>影響度</th>
+                      <th style={{ textAlign: "right", padding: "8px 4px", fontWeight: "600" }}>緊急度</th>
+                      <th style={{ textAlign: "right", padding: "8px 4px", fontWeight: "600" }}>改善見込</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {priorityRankings.rankings.slice(0, 10).map((r) => (
+                      <tr key={r.rank} style={{ borderBottom: "1px solid #eee" }}>
+                        <td style={{ padding: "8px 4px", textAlign: "center", fontWeight: "bold", color: "#888" }}>{r.rank}</td>
+                        <td style={{ padding: "8px 4px" }}>
+                          <div style={{ fontWeight: "500" }}>{r.title}</div>
+                          <div style={{ fontSize: "10px", color: "#888" }}>{r.description}</div>
+                        </td>
+                        <td style={{ padding: "8px 4px", textAlign: "right", fontWeight: "600" }}>{r.priorityScore}</td>
+                        <td style={{ padding: "8px 4px", textAlign: "right" }}>{r.impactScore}</td>
+                        <td style={{ padding: "8px 4px", textAlign: "right" }}>{r.urgencyScore}</td>
+                        <td style={{ padding: "8px 4px", textAlign: "right", fontWeight: "500" }}>{formatJPY(r.estimatedImprovement)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div style={{ borderTop: "1px solid #ddd", paddingTop: "12px", marginTop: "24px" }}>
+              <p style={{ fontSize: "10px", color: "#999", margin: 0 }}>
+                ESCMS 経営判断OS | 本レポートは自動生成されたものです。データは出力時点の最新分析結果に基づいています。
+              </p>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
