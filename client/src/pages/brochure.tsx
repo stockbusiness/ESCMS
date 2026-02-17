@@ -4,32 +4,31 @@ import {
   Package,
   RefreshCw,
   Shield,
-  BarChart3,
   CheckCircle,
-  FileDown,
-  Search,
   Users,
   ClipboardList,
   Truck,
   Building2,
   LayoutDashboard,
-  Link2,
-  History,
   Boxes,
   Zap,
   Mail,
   TrendingUp,
-  Puzzle,
   Printer,
   ArrowLeft,
   Bell,
   Brain,
   Activity,
   Webhook,
-  AlertTriangle,
   PieChart,
   Crown,
   Star,
+  Key,
+  LifeBuoy,
+  BookOpen,
+  Wallet,
+  CreditCard,
+  Infinity,
 } from "lucide-react";
 import { Link } from "wouter";
 
@@ -124,23 +123,27 @@ export default function Brochure() {
         <section className="mb-10 print:mt-8">
           <h2 className="text-xl font-bold mb-1 flex items-center gap-2">
             <span className="w-1.5 h-6 bg-blue-600 rounded-full inline-block" />
-            基本機能
+            基本機能（すべて無料・無制限）
           </h2>
-          <p className="text-sm text-gray-500 mb-4 ml-4">EC運営に必要な機能を標準搭載</p>
+          <p className="text-sm text-gray-500 mb-4 ml-4">EC統合は完全無料。データ接続・可視化・事実提示に制限なし。</p>
           <div className="grid grid-cols-2 gap-4">
             {[
-              { icon: ShoppingBag, title: "マルチチャネル受注管理", desc: "16以上のECプラットフォームの注文を一つの画面で一元管理。プラットフォームごとの管理画面の切り替えが不要に。" },
-              { icon: RefreshCw, title: "自動同期（15分間隔）", desc: "全店舗の注文データを15分間隔で自動取得。常に最新の受注状況を把握できます。" },
+              { icon: ShoppingBag, title: "マルチチャネル受注管理", desc: "16以上のECプラットフォームの注文を一つの画面で一元管理。店舗数・SKU数の制限なし。" },
+              { icon: RefreshCw, title: "マルチデータ同期", desc: "注文・商品・顧客・在庫・出荷の5種類を自動同期。SKU・メール・追跡番号で重複排除。15分間隔。" },
               { icon: LayoutDashboard, title: "ダッシュボード", desc: "売上推移・注文数推移・統計情報をリアルタイムでグラフ表示。経営判断に必要な情報を一目で確認。" },
               { icon: Package, title: "出荷管理・一括出荷登録", desc: "複数注文の一括出荷登録に対応。配送業者・追跡番号の登録で各ECプラットフォームへ自動通知。" },
-              { icon: FileDown, title: "CSVエクスポート", desc: "受注データ・出荷データをCSV形式で出力。フィルター条件がそのままエクスポートに反映されます。" },
-              { icon: Search, title: "高度な検索・フィルタリング", desc: "注文番号・顧客名での検索、プラットフォーム・ステータス・日付・金額での絞り込みに対応。" },
-              { icon: ClipboardList, title: "一括ステータス更新", desc: "複数の注文を選択してステータスを一括変更。大量注文の効率的な処理を実現します。" },
-              { icon: Link2, title: "店舗接続ウィザード", desc: "ステップバイステップのガイドで簡単にEC店舗をセットアップ。接続テスト機能も搭載。" },
-              { icon: History, title: "同期ログ・監査証跡", desc: "すべての同期処理履歴を記録。成功・失敗・エラー内容を確認でき、問題の原因特定が容易に。" },
+              { icon: Wallet, title: "利益分析・LTV", desc: "クロスプラットフォームの利益分析、商品別利益ランキング、顧客LTV分析。原価・手数料・送料を考慮した利益率の自動計算。" },
+              { icon: TrendingUp, title: "高度な分析・CSVエクスポート", desc: "プラットフォーム比較チャート、売上トレンド分析、売れ筋商品ランキング。CSV出力は回数無制限。" },
+              { icon: Boxes, title: "在庫管理・CSV取込", desc: "商品マスター管理、店舗別在庫追跡、在庫低下アラート。楽天・Yahoo!・Amazonなど8プリセット対応のCSV取込。" },
+              { icon: Users, title: "顧客管理・名寄せ", desc: "メールアドレスベースの顧客名寄せ（同一顧客の統合）、購入履歴追跡、リピーター分析。" },
+              { icon: Zap, title: "自動化ルール", desc: "ノーコードでルールを構築し注文処理を自動化。プラットフォーム・金額・ステータスなどの条件で自動実行。" },
+              { icon: CreditCard, title: "広告費管理", desc: "プラットフォーム別の広告費を登録・管理し、利益分析に反映。広告投資対効果（ROAS）を正確に把握。" },
+              { icon: Truck, title: "送り状連携（3社対応）", desc: "ヤマトB2・佐川e飛伝・日本郵便ゆうプリRに対応。送り状CSVの出力・取込で追跡番号を一括登録。" },
+              { icon: ClipboardList, title: "発注・仕入管理", desc: "仕入先マスタ・発注書作成・入荷処理（一部入荷対応）・在庫配分ルールまで一元管理。" },
+              { icon: Mail, title: "メール自動配信", desc: "SMTP連携でメールを自動送信。注文確認・発送通知・フォローアップのテンプレート管理、送信ログ確認。" },
+              { icon: Users, title: "メンバー管理（4段階ロール）", desc: "管理者・マネージャー・スタッフ・閲覧者の4段階ロール。スタッフ・閲覧者にはページ単位のアクセス権限設定が可能。" },
               { icon: Building2, title: "マルチテナント・組織管理", desc: "組織ごとにデータを完全分離。複数事業部門やクライアント企業を独立した環境で管理。" },
-              { icon: Users, title: "ユーザー権限管理（4段階ロール）", desc: "システム管理者・組織管理者・スタッフ・メンバーの4段階ロール。スタッフはページ単位でアクセス権限を設定でき、パートやアルバイトにも安全に業務を委任。" },
-              { icon: Shield, title: "セキュリティ", desc: "API認証情報はAES-256-GCM暗号化で保護。bcryptハッシュ化によるパスワード管理。" },
+              { icon: Shield, title: "セキュリティ", desc: "API認証情報はAES-256-GCM暗号化で保護。bcryptハッシュ化によるパスワード管理。HTTPS/TLS通信。" },
             ].map((f, i) => (
               <div key={i} className="flex gap-3">
                 <f.icon className="h-5 w-5 text-blue-600 mt-0.5 shrink-0" />
@@ -158,17 +161,19 @@ export default function Brochure() {
         <section className="mb-10 print:mt-8">
           <h2 className="text-xl font-bold mb-1 flex items-center gap-2">
             <span className="w-1.5 h-6 bg-blue-600 rounded-full inline-block" />
-            異常検知・リスク管理
+            監視・分析・連携（すべて無料）
           </h2>
-          <p className="text-sm text-gray-500 mb-4 ml-4">統計分析とルールベースのデュアルエンジンでリスクを自動検出</p>
+          <p className="text-sm text-gray-500 mb-4 ml-4">統計分析エンジンとAPI連携で経営リスクを可視化</p>
           <div className="grid grid-cols-2 gap-4">
             {[
-              { icon: Brain, title: "統計的異常検知（INSIGHT）", desc: "MAD/robust_zスコアによる需要異常・欠品リスクの統計的検出。曜日パターン考慮、信頼度スコア付き。17パラメータのカスタマイズ対応。" },
-              { icon: Bell, title: "アラートシステム", desc: "利益率低下・売上急減・依存度リスクをルールベースで自動検知。重要度と優先度スコアで対応すべき事項を明確化。" },
-              { icon: PieChart, title: "依存度分析", desc: "モール依存率・SKU集中率・顧客依存率・HHI指数で、特定チャネルやSKUへの集中リスクを定量評価。" },
-              { icon: Activity, title: "在庫履歴・トレンド", desc: "日次スナップショット蓄積、回転率・消化率の自動算出、欠品発生の検知と期間記録。" },
-              { icon: AlertTriangle, title: "欠品リスク検知", desc: "在庫切れの兆候を統計的に早期検知。欠品による機会損失を未然に防止します。" },
-              { icon: Webhook, title: "Webhook通知", desc: "アラート・在庫変動等のイベントを外部システムにリアルタイム通知。HMAC署名で改ざんを防止。" },
+              { icon: Brain, title: "統計的異常検知（INSIGHT）", desc: "MAD/robust_zスコアによる需要異常・欠品リスクの統計的検出。曜日パターン考慮、信頼度スコア付き。抑制・ステータス管理対応。" },
+              { icon: Bell, title: "アラートシステム", desc: "利益率低下・売上急減・欠品リスクをルールベースで自動検知。重要度（critical/warning/info）でフィルター。手動検知トリガーも搭載。" },
+              { icon: PieChart, title: "依存度分析", desc: "モール・SKU・顧客・利益のHHI集中度分析で、特定チャネルへの依存リスクを定量評価。履歴追跡にも対応。" },
+              { icon: Activity, title: "在庫履歴・回転率", desc: "日次スナップショット蓄積、回転率・消化率の自動算出、欠品発生の検知と期間記録で在庫トレンドを可視化。" },
+              { icon: Key, title: "公開API・APIキー管理", desc: "バージョニングされたREST API（/api/v1/*）。APIキー認証、権限スコープ設定、レート制限。APIドキュメントページ。" },
+              { icon: Webhook, title: "Webhook通知", desc: "HMAC-SHA256署名付きイベント配信。リトライ機能搭載。アラート・在庫変動等を外部システムにリアルタイム通知。" },
+              { icon: LifeBuoy, title: "サポートチケット", desc: "アプリ内からサポートチケットを送信。カテゴリ選択、ステータス追跡、スレッド形式でのやり取りに対応。" },
+              { icon: BookOpen, title: "マニュアル・FAQ", desc: "5カテゴリ25セクションの包括的なユーザーマニュアル。クイックスタートガイドと16件のFAQで迷わず操作。" },
             ].map((f, i) => (
               <div key={i} className="flex gap-3">
                 <f.icon className="h-5 w-5 text-blue-600 mt-0.5 shrink-0" />
@@ -184,17 +189,17 @@ export default function Brochure() {
         <section className="mb-10">
           <h2 className="text-xl font-bold mb-1 flex items-center gap-2">
             <span className="w-1.5 h-6 bg-blue-600 rounded-full inline-block" />
-            拡張機能（プラグイン）
+            有料プランの追加機能
           </h2>
-          <p className="text-sm text-gray-500 mb-4 ml-4">必要な機能だけを選んで有効化できるモジュール型</p>
+          <p className="text-sm text-gray-500 mb-4 ml-4">「EC統合は無料、経営判断は有料」 - 必要に応じてアップグレード</p>
           <div className="grid grid-cols-2 gap-4">
             {[
-              { icon: Boxes, title: "在庫管理", desc: "商品マスター管理、店舗別在庫追跡、在庫低下アラート機能。SKU・JANコード管理で複数店舗の在庫を一元把握。" },
-              { icon: Zap, title: "自動化ルール", desc: "ノーコードでルールを構築し注文処理を自動化。条件に基づくステータス変更やメモ追加を自動実行。" },
-              { icon: Mail, title: "メールテンプレート", desc: "注文確認・発送通知・フォローアップメールのテンプレート管理。日英バイリンガル対応。" },
-              { icon: TrendingUp, title: "高度な分析", desc: "プラットフォーム比較チャート、売上トレンド分析、売れ筋商品ランキング、CSVエクスポート。" },
-              { icon: Users, title: "顧客管理", desc: "顧客の名寄せ（同一顧客の統合）、購入履歴追跡、顧客別注文一覧、リピーター分析。" },
-              { icon: Puzzle, title: "プラグインシステム", desc: "必要な機能だけを選んで有効化。Stripe決済による月額サブスクリプションでコスト最適化。" },
+              { icon: Star, title: "【Standard】ROAS最適化分析", desc: "広告効果レポート、ROAS最適化提案。広告投資の費用対効果を深掘り分析。" },
+              { icon: Star, title: "【Standard】SKU横断最適化", desc: "在庫最適化（ABC分析・発注点計算）、SKU横断での在庫配分最適化レコメンド。" },
+              { icon: Crown, title: "【Pro】経営判断OS", desc: "6つのエンジン（機会損失・キャッシュ健全度・撤退判断・トレンド検知・優先順位・判断説明）によるデータドリブン経営支援。" },
+              { icon: Crown, title: "【Pro】AI分析（GPT-4o搭載）", desc: "売上トレンド分析・利益最適化提案・プラットフォーム戦略・商品推奨のAI分析レポート。" },
+              { icon: Crown, title: "【Pro】シミュレーション", desc: "SKU停止・広告停止・モール分散のBefore/After 30日間予測。機会損失・CF・月間利益への影響を試算。" },
+              { icon: Crown, title: "【Pro】会議用PDFレポート", desc: "経営判断OSの分析結果をA4レポートとしてPDF出力。月次自動レポート生成にも対応。" },
             ].map((f, i) => (
               <div key={i} className="flex gap-3">
                 <f.icon className="h-5 w-5 text-blue-600 mt-0.5 shrink-0" />
@@ -212,31 +217,55 @@ export default function Brochure() {
             <span className="w-1.5 h-6 bg-blue-600 rounded-full inline-block" />
             料金プラン
           </h2>
-          <p className="text-sm text-gray-500 mb-4 ml-4">ビジネス規模に合わせた3つのプラン</p>
+          <p className="text-sm text-gray-500 mb-4 ml-4">「EC統合は無料、経営判断は有料」 - 思想破壊型フリーミアム</p>
           <div className="grid grid-cols-3 gap-3">
             {[
               {
-                icon: ShoppingBag,
-                name: "フリー",
+                icon: Infinity,
+                name: "Free",
                 price: "¥0",
                 period: "/月",
-                features: ["SKU 500件まで", "モール接続 2店舗まで", "CSV出力 月1回", "履歴保存 90日間", "基本的な受注管理"],
+                features: [
+                  "全ECモール接続（無制限）",
+                  "SKU数・履歴保存（無制限）",
+                  "CSVエクスポート（無制限）",
+                  "受注・出荷・在庫・顧客管理",
+                  "利益分析・LTV・売上トレンド",
+                  "異常検知・アラート・依存度分析",
+                  "送り状連携・発注仕入管理",
+                  "メール自動配信・公開API",
+                  "サポートチケット・マニュアル",
+                ],
                 highlight: false,
               },
               {
                 icon: Star,
-                name: "スタンダード",
+                name: "Standard",
                 price: "お問い合わせ",
                 period: "",
-                features: ["SKU 無制限", "モール接続 無制限", "CSV出力 無制限", "履歴保存 365日間", "詳細利益分析", "優先サポート"],
+                features: [
+                  "Freeの全機能",
+                  "SKU横断最適化",
+                  "在庫最適化（ABC分析）",
+                  "発注点計算・推奨",
+                  "広告費管理・ROAS分析",
+                  "キャッシュフロー分析",
+                ],
                 highlight: true,
               },
               {
                 icon: Crown,
-                name: "プロ",
+                name: "Pro",
                 price: "お問い合わせ",
                 period: "",
-                features: ["スタンダードの全機能", "AI需要予測", "公開API アクセス", "履歴保存 無制限", "専任サポート担当", "カスタム連携"],
+                features: [
+                  "Standardの全機能",
+                  "経営判断OS（6エンジン）",
+                  "AI分析（GPT-4o搭載）",
+                  "シミュレーション・予測",
+                  "会議用PDFレポート出力",
+                  "月次自動レポート生成",
+                ],
                 highlight: false,
               },
             ].map((plan) => (

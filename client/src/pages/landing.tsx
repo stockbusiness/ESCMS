@@ -11,15 +11,12 @@ import {
   BarChart3,
   CheckCircle,
   ArrowRight,
-  FileDown,
   Search,
   Users,
   ClipboardList,
   Truck,
   Building2,
   LayoutDashboard,
-  Link2,
-  History,
   Boxes,
   Zap,
   Mail,
@@ -28,6 +25,16 @@ import {
   BookOpen,
   Wallet,
   Infinity,
+  Bell,
+  Brain,
+  Activity,
+  PieChart,
+  Webhook,
+  Key,
+  LifeBuoy,
+  Star,
+  Crown,
+  Sparkles,
 } from "lucide-react";
 import { SiAmazon, SiShopify, SiWix } from "react-icons/si";
 import heroImage from "../assets/images/hero-ecommerce.png";
@@ -60,8 +67,8 @@ export default function Landing() {
     },
     {
       icon: RefreshCw,
-      title: "自動同期（15分間隔）",
-      description: "全店舗の注文データを15分間隔で自動取得。手動でのデータ更新作業が不要になり、常に最新の受注状況を把握。"
+      title: "マルチデータ同期",
+      description: "注文・商品・顧客・在庫・出荷の5種類を自動同期。SKU・メール・追跡番号で重複排除。15分間隔の自動取得。"
     },
     {
       icon: LayoutDashboard,
@@ -74,34 +81,49 @@ export default function Landing() {
       description: "個別・一括で出荷登録が可能。配送業者・追跡番号を登録すると各ECプラットフォームへ自動通知。"
     },
     {
-      icon: FileDown,
-      title: "CSVエクスポート（無制限）",
-      description: "受注データ・出荷データをCSV形式でいつでも何度でも出力。日付・金額・ステータスなどのフィルター条件が反映されます。"
-    },
-    {
-      icon: Search,
-      title: "高度な検索・フィルタリング",
-      description: "注文番号・顧客名での検索、プラットフォーム・ステータス・日付範囲・金額範囲での絞り込みなど、多彩なフィルター。"
-    },
-    {
       icon: Wallet,
       title: "利益分析・LTV",
       description: "クロスプラットフォームの利益分析、商品別利益ランキング、顧客LTV分析。原価・手数料・送料を考慮した利益率の自動計算。"
     },
     {
       icon: TrendingUp,
-      title: "高度な分析",
-      description: "プラットフォーム比較チャート、売上トレンド分析、売れ筋商品ランキング、日付範囲フィルターによる詳細な分析。"
+      title: "高度な分析・CSVエクスポート",
+      description: "プラットフォーム比較チャート、売上トレンド分析、売れ筋商品ランキング。CSV出力は回数無制限。"
+    },
+    {
+      icon: Boxes,
+      title: "在庫管理・CSV取込",
+      description: "商品マスター管理、店舗別在庫追跡、在庫低下アラート。楽天・Yahoo!・Amazonなど8プリセット対応のCSV取込。"
+    },
+    {
+      icon: Bell,
+      title: "アラート・異常通知",
+      description: "利益率低下・売上急減・欠品リスクをルールベースで自動検知。重要度（critical/warning/info）でフィルター。"
+    },
+    {
+      icon: Brain,
+      title: "異常検知（INSIGHT）",
+      description: "MAD/robust_zスコアによる統計的異常検知。需要スパイク・欠品リスク・売上異常を自動検出。抑制・ステータス管理対応。"
+    },
+    {
+      icon: PieChart,
+      title: "依存度分析",
+      description: "モール・SKU・顧客・利益のHHI集中度分析で、特定チャネルへの依存リスクを定量評価。履歴追跡にも対応。"
+    },
+    {
+      icon: Activity,
+      title: "在庫履歴・回転率",
+      description: "日次スナップショットの蓄積、在庫回転率・消化率の自動算出、欠品検知と期間記録で在庫トレンドを可視化。"
     },
     {
       icon: CreditCard,
       title: "広告費管理",
-      description: "プラットフォーム別の広告費を登録・管理し、利益分析に反映。広告投資対効果を正確に把握できます。"
+      description: "プラットフォーム別の広告費を登録・管理し、利益分析に反映。広告投資対効果（ROAS）を正確に把握。"
     },
     {
-      icon: Boxes,
-      title: "在庫管理",
-      description: "商品マスター管理、店舗別在庫追跡、在庫低下アラート。SKU・JANコード管理で複数店舗の在庫を一元把握。"
+      icon: Users,
+      title: "顧客管理・名寄せ",
+      description: "メールアドレスベースの顧客名寄せ（同一顧客の統合）、購入履歴追跡、リピーター分析と顧客関係管理を支援。"
     },
     {
       icon: Zap,
@@ -109,39 +131,14 @@ export default function Landing() {
       description: "ノーコードでルールを構築し、注文処理を自動化。プラットフォーム・金額・ステータスなどの条件で自動実行。"
     },
     {
-      icon: Users,
-      title: "顧客管理",
-      description: "顧客の名寄せ（同一顧客の統合）、購入履歴追跡、顧客別の注文一覧など、リピーター分析と顧客関係管理を支援。"
+      icon: Truck,
+      title: "送り状連携（3社対応）",
+      description: "ヤマトB2・佐川e飛伝・日本郵便ゆうプリRに対応。送り状CSVの出力・取込で追跡番号を一括登録。差出人設定管理も搭載。"
     },
     {
       icon: ClipboardList,
-      title: "一括ステータス更新",
-      description: "複数の注文を選択して、ステータスを一括変更。大量の注文を効率的に処理し、オペレーション工数を大幅削減。"
-    },
-    {
-      icon: Link2,
-      title: "店舗接続ウィザード",
-      description: "各ECプラットフォームとの接続を、ステップバイステップのガイドに沿って簡単にセットアップ。"
-    },
-    {
-      icon: History,
-      title: "同期ログ・履歴（無制限）",
-      description: "すべての同期処理の履歴をログとして無制限に記録・保存。問題発生時の原因特定と対応を迅速に実行。"
-    },
-    {
-      icon: Building2,
-      title: "マルチテナント・組織管理",
-      description: "組織ごとにデータを完全分離。複数の事業部門やクライアント企業をそれぞれ独立した環境で管理。"
-    },
-    {
-      icon: Users,
-      title: "ユーザー権限管理（4段階ロール）",
-      description: "システム管理者・組織管理者・スタッフ・メンバーの4段階ロール。ページ単位のアクセス権限設定に対応。"
-    },
-    {
-      icon: Shield,
-      title: "セキュリティ",
-      description: "API認証情報はAES-256-GCM暗号化で保護。OAuth認証・AWS SigV4署名に対応し、安全な通信を実現。"
+      title: "発注・仕入管理",
+      description: "仕入先マスタ・発注書作成・入荷処理（一部入荷対応）・在庫配分ルールまで。発注から入荷までのワークフローを一元管理。"
     },
     {
       icon: Mail,
@@ -149,34 +146,79 @@ export default function Landing() {
       description: "SMTP連携でメールを自動送信。注文確認・発送通知・フォローアップのテンプレート管理、送信ログの確認も対応。"
     },
     {
-      icon: Truck,
-      title: "送り状連携",
-      description: "ヤマトB2・佐川e飛伝・日本郵便ゆうプリRの3社に対応。送り状CSVの出力・取込で追跡番号を一括登録。"
+      icon: Key,
+      title: "公開API・APIキー管理",
+      description: "バージョニングされたREST API（/api/v1/*）。APIキー認証、権限スコープ設定、レート制限。外部システムとのデータ連携に。"
     },
     {
-      icon: ClipboardList,
-      title: "発注・仕入管理",
-      description: "仕入先マスタ・発注書作成・入荷処理・在庫配分ルールまで。発注から入荷までのワークフローを一元管理。"
+      icon: Webhook,
+      title: "Webhook通知",
+      description: "アラート・在庫変動等のイベントを外部システムにリアルタイム通知。HMAC-SHA256署名で改ざんを防止。リトライ機能付き。"
+    },
+    {
+      icon: Users,
+      title: "メンバー管理（4段階ロール）",
+      description: "管理者・マネージャー・スタッフ・閲覧者の4段階ロール。スタッフ・閲覧者にはページ単位のアクセス権限設定が可能。"
+    },
+    {
+      icon: Building2,
+      title: "マルチテナント・組織管理",
+      description: "組織ごとにデータを完全分離。複数の事業部門やクライアント企業をそれぞれ独立した環境で管理。"
+    },
+    {
+      icon: LifeBuoy,
+      title: "サポートチケット",
+      description: "アプリ内からサポートチケットを送信。カテゴリ選択、ステータス追跡、スレッド形式でのやり取りに対応。"
+    },
+    {
+      icon: BookOpen,
+      title: "マニュアル・FAQ",
+      description: "5カテゴリ25セクションの包括的なユーザーマニュアル。クイックスタートガイドと16件のFAQで迷わず操作。"
+    },
+    {
+      icon: Shield,
+      title: "セキュリティ",
+      description: "API認証情報はAES-256-GCM暗号化で保護。OAuth認証・AWS SigV4署名に対応し、安全な通信を実現。"
+    },
+  ];
+
+  const paidFeatures = [
+    {
+      tier: "Standard",
+      features: [
+        "SKU横断最適化・在庫最適化（ABC分析・発注点計算）",
+        "ROAS最適化分析・広告効果レポート",
+        "キャッシュフロー分析",
+      ],
+    },
+    {
+      tier: "Pro",
+      features: [
+        "経営判断OS（6つのエンジンによるデータドリブン経営支援）",
+        "AI分析（GPT-4o搭載・売上トレンド・利益最適化・商品推奨）",
+        "月次自動レポート生成",
+        "シミュレーション・会議用PDF出力",
+      ],
     },
   ];
 
   const benefits = [
     "全16プラットフォームのデータ接続が完全無料・無制限",
-    "SKU数・モール接続数に上限なし",
-    "CSVエクスポートも回数無制限",
-    "履歴保存も無期限で安心",
+    "SKU数・モール接続数・CSVエクスポートに上限なし",
     "利益分析・LTV分析・売上トレンドも無料で利用可能",
-    "広告費管理で投資対効果を正確に把握",
+    "統計的異常検知・依存度分析・アラートも無料で搭載",
     "15分間隔の自動同期で最新データを常に維持",
+    "5種類のデータ同期（注文・商品・顧客・在庫・出荷）",
     "出荷登録と同時に各プラットフォームへ自動通知",
     "一括操作で日々のオペレーション工数を大幅削減",
     "マルチテナント対応で組織ごとにデータを安全に分離",
     "4段階ロールでスタッフごとにアクセス権限を最適化",
     "ノーコード自動化ルールで受注処理を省力化",
-    "ガイド付きウィザードで店舗接続を簡単にセットアップ",
     "送り状CSV連携でヤマト・佐川・日本郵便の追跡番号を一括管理",
     "発注・仕入管理で入荷までのワークフローを完全管理",
     "SMTP連携でメール自動配信、送信ログで結果を可視化",
+    "公開REST APIと Webhook通知で外部システムと連携",
+    "アプリ内サポートチケットと包括的なマニュアル完備",
   ];
 
   return (
@@ -224,7 +266,7 @@ export default function Landing() {
                   SKU数もモール数もCSVも履歴も制限なし。
                 </p>
                 <p className="text-sm text-muted-foreground mb-8">
-                  自動同期 / 一括出荷登録 / 送り状連携 / 発注・仕入管理 / メール自動配信 / 売上・利益分析 / 顧客LTV / 在庫管理
+                  自動同期 / 一括出荷登録 / 送り状連携 / 発注・仕入管理 / メール自動配信 / 売上・利益分析 / 顧客LTV / 在庫管理 / 異常検知 / 依存度分析 / 公開API
                 </p>
                 <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
                   <Link href="/auth">
@@ -323,7 +365,47 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="benefits" className="py-20 bg-muted/30">
+        <section className="py-20 bg-muted/30">
+          <div className="container mx-auto px-4">
+            <div className="text-center mb-16">
+              <Badge variant="secondary" className="mb-4" data-testid="badge-paid-plans">
+                <Sparkles className="h-3.5 w-3.5 mr-1.5" />
+                経営判断は有料
+              </Badge>
+              <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-paid-features">有料プランの追加機能</h2>
+              <p className="text-muted-foreground max-w-2xl mx-auto">
+                無料の基盤機能に加えて、SKU最適化・AI分析・経営判断支援レイヤーを追加できます。
+              </p>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+              {paidFeatures.map((plan) => (
+                <Card key={plan.tier} className="hover-elevate" data-testid={`card-plan-${plan.tier.toLowerCase()}`}>
+                  <CardContent className="p-6">
+                    <div className="flex items-center gap-2 mb-4 flex-wrap">
+                      {plan.tier === "Standard" ? (
+                        <Star className="h-6 w-6 text-primary" />
+                      ) : (
+                        <Crown className="h-6 w-6 text-primary" />
+                      )}
+                      <h3 className="text-xl font-bold">{plan.tier}</h3>
+                    </div>
+                    <ul className="space-y-3">
+                      {plan.features.map((feature) => (
+                        <li key={feature} className="flex items-start gap-2 text-sm">
+                          <CheckCircle className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                          <span>{feature}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="benefits" className="py-20">
           <div className="container mx-auto px-4">
             <div className="max-w-3xl mx-auto">
               <h2 className="text-3xl md:text-4xl font-bold text-center mb-12" data-testid="text-heading-benefits">ESCMSが選ばれる理由</h2>
