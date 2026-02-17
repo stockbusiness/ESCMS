@@ -1,13 +1,10 @@
-import { storage } from "../../storage";
 import { osLogger } from "../logger";
-import { db } from "../../db";
-import { orders, orderItems, stores } from "@shared/schema";
-import { eq, and, gte, lte, sql, desc, inArray } from "drizzle-orm";
+import type { IOsReportRepository } from "../repositories/types";
 
 const log = osLogger("report-generation");
 
-export async function generateMonthlyReport(organizationId: string, year: number, month: number): Promise<any> {
-  const existing = await storage.getMonthlyReportByPeriod(organizationId, year, month);
+export async function generateMonthlyReport(organizationId: string, year: number, month: number, reportRepo: IOsReportRepository): Promise<any> {
+  const existing = await reportRepo.getMonthlyReportByPeriod(organizationId, year, month);
   if (existing && existing.status === "completed") {
     log.info(`Report already exists for ${year}-${month}, org=${organizationId}`);
     return existing;
@@ -15,9 +12,9 @@ export async function generateMonthlyReport(organizationId: string, year: number
 
   let report: any;
   if (existing) {
-    report = await storage.updateMonthlyReport(existing.id, { status: "generating" });
+    report = await reportRepo.updateMonthlyReport(existing.id, { status: "generating" });
   } else {
-    report = await storage.createMonthlyReport({
+    report = await reportRepo.createMonthlyReport({
       organizationId,
       year,
       month,
@@ -32,31 +29,21 @@ export async function generateMonthlyReport(organizationId: string, year: number
     const monthEnd = new Date(Date.UTC(year, month, 1, 0, 0, 0, 0));
     monthEnd.setTime(monthEnd.getTime() - jstOffset - 1);
 
-    const orgStores = await db.select({ id: stores.id, platform: stores.platform })
-      .from(stores)
-      .where(eq(stores.organizationId, organizationId));
+    const orgStores = await reportRepo.getOrgStores(organizationId);
 
     if (orgStores.length === 0) {
-      await storage.updateMonthlyReport(report.id, {
+      await reportRepo.updateMonthlyReport(report.id, {
         status: "completed",
         totalOrders: 0,
         generatedAt: new Date(),
       });
-      return storage.getMonthlyReport(report.id);
+      return reportRepo.getMonthlyReport(report.id);
     }
 
     const storeIds = orgStores.map(s => s.id);
     const storeMap = new Map(orgStores.map(s => [s.id, s.platform]));
 
-    const monthOrders = await db.select()
-      .from(orders)
-      .where(
-        and(
-          inArray(orders.storeId, storeIds),
-          gte(orders.orderDate, monthStart),
-          lte(orders.orderDate, monthEnd),
-        )
-      );
+    const monthOrders = await reportRepo.getOrdersInPeriod(storeIds, monthStart, monthEnd);
 
     let totalRevenue = 0, totalProfit = 0, totalCost = 0;
     let totalPlatformFees = 0, totalShippingCost = 0;
@@ -83,7 +70,7 @@ export async function generateMonthlyReport(organizationId: string, year: number
       platformMap.set(platform, existing);
     }
 
-    const adCostSummary = await storage.getAdCostSummary(
+    const adCostSummary = await reportRepo.getAdCostSummary(
       organizationId,
       monthStart.toISOString(),
       monthEnd.toISOString(),
@@ -102,32 +89,13 @@ export async function generateMonthlyReport(organizationId: string, year: number
       ...data,
     }));
 
-    const orderIds = monthOrders.map(o => o.id);
-    let topProducts: { productName: string; revenue: number; quantity: number }[] = [];
-
-    if (orderIds.length > 0) {
-      const itemResults = await db.select({
-        productName: orderItems.productName,
-        totalRevenue: sql<string>`SUM(CAST(${orderItems.totalPrice} AS NUMERIC))`,
-        totalQuantity: sql<number>`SUM(${orderItems.quantity})`,
-      })
-        .from(orderItems)
-        .where(inArray(orderItems.orderId, orderIds))
-        .groupBy(orderItems.productName)
-        .orderBy(desc(sql`SUM(CAST(${orderItems.totalPrice} AS NUMERIC))`))
-        .limit(10);
-
-      topProducts = itemResults.map(r => ({
-        productName: r.productName,
-        revenue: parseFloat(r.totalRevenue || "0"),
-        quantity: Number(r.totalQuantity) || 0,
-      }));
-    }
+    const orderIds = monthOrders.map((o: any) => o.id);
+    const topProducts = await reportRepo.getTopProductsByOrders(orderIds, 10);
 
     let previousMonthComparison: { revenueChange: number; profitChange: number; orderChange: number } | null = null;
     const prevMonth = month === 1 ? 12 : month - 1;
     const prevYear = month === 1 ? year - 1 : year;
-    const prevReport = await storage.getMonthlyReportByPeriod(organizationId, prevYear, prevMonth);
+    const prevReport = await reportRepo.getMonthlyReportByPeriod(organizationId, prevYear, prevMonth);
 
     if (prevReport && prevReport.status === "completed") {
       const prevRev = parseFloat(prevReport.totalRevenue || "0");
@@ -145,7 +113,7 @@ export async function generateMonthlyReport(organizationId: string, year: number
     const avgOrderValue = totalOrderCount > 0 ? totalRevenue / totalOrderCount : 0;
     const profitMargin = totalRevenue > 0 ? (totalProfit / totalRevenue) * 100 : 0;
 
-    const updated = await storage.updateMonthlyReport(report.id, {
+    const updated = await reportRepo.updateMonthlyReport(report.id, {
       totalRevenue: totalRevenue.toFixed(2),
       totalProfit: totalProfit.toFixed(2),
       totalCost: totalCost.toFixed(2),
@@ -166,7 +134,7 @@ export async function generateMonthlyReport(organizationId: string, year: number
     return updated;
   } catch (error: any) {
     log.error(`Failed to generate monthly report for ${year}-${month}, org=${organizationId}: ${error?.message || error}`);
-    await storage.updateMonthlyReport(report.id, {
+    await reportRepo.updateMonthlyReport(report.id, {
       status: "failed",
     });
     throw error;

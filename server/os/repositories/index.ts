@@ -9,6 +9,9 @@ import type {
   IOsOrganizationRepository,
   IOsAnalyticsQueryRepository,
   IOsJobRepository,
+  IOsSystemSettingRepository,
+  IOsReportRepository,
+  IOsDecisionOsRepository,
 } from "./types";
 
 import { OsAlertRepository } from "./impl/alert-repository";
@@ -21,6 +24,9 @@ import { OsProfitRepository } from "./impl/profit-repository";
 import { OsOrganizationRepository } from "./impl/organization-repository";
 import { OsAnalyticsQueryRepository } from "./impl/analytics-query-repository";
 import { OsJobRepository } from "./impl/job-repository";
+import { OsSystemSettingRepository } from "./impl/system-setting-repository";
+import { OsReportRepository } from "./impl/report-repository";
+import { OsDecisionOsRepository } from "./impl/decision-os-repository";
 
 export interface OsRepositories {
   alert: IOsAlertRepository;
@@ -33,6 +39,9 @@ export interface OsRepositories {
   organization: IOsOrganizationRepository;
   analyticsQuery: IOsAnalyticsQueryRepository;
   job: IOsJobRepository;
+  systemSetting: IOsSystemSettingRepository;
+  report: IOsReportRepository;
+  decisionOs: IOsDecisionOsRepository;
 }
 
 let _instance: OsRepositories | null = null;
@@ -50,6 +59,9 @@ export function getOsRepositories(): OsRepositories {
       organization: new OsOrganizationRepository(),
       analyticsQuery: new OsAnalyticsQueryRepository(),
       job: new OsJobRepository(),
+      systemSetting: new OsSystemSettingRepository(),
+      report: new OsReportRepository(),
+      decisionOs: new OsDecisionOsRepository(),
     };
   }
   return _instance;
@@ -66,4 +78,7 @@ export type {
   IOsOrganizationRepository,
   IOsAnalyticsQueryRepository,
   IOsJobRepository,
+  IOsSystemSettingRepository,
+  IOsReportRepository,
+  IOsDecisionOsRepository,
 } from "./types";

@@ -215,7 +215,7 @@ async function runMonthlyReportGeneration(): Promise<void> {
 
     for (const org of allOrgs) {
       try {
-        await generateMonthlyReport(org.id, prevYear, prevMonth);
+        await generateMonthlyReport(org.id, prevYear, prevMonth, repos.report);
       } catch (error: any) {
         log.warn(`Monthly report generation failed`, org.id, { error: error?.message || String(error) });
       }

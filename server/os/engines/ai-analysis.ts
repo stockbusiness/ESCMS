@@ -1,7 +1,6 @@
 import OpenAI from "openai";
-import { storage } from "../../storage";
 import { decryptToken } from "../../encryption";
-import type { IOsAnalyticsQueryRepository } from "../repositories/types";
+import type { IOsAnalyticsQueryRepository, IOsSystemSettingRepository } from "../repositories/types";
 
 export interface AiAnalysisRequest {
   organizationId: string;
@@ -18,8 +17,8 @@ export interface AiAnalysisResult {
   dataSnapshot: Record<string, any>;
 }
 
-async function getOpenAIClient(): Promise<OpenAI | null> {
-  const setting = await storage.getSystemSetting("openai_api_key");
+async function getOpenAIClient(systemSetting: IOsSystemSettingRepository): Promise<OpenAI | null> {
+  const setting = await systemSetting.getSystemSetting("openai_api_key");
   if (!setting?.value) return null;
 
   try {
@@ -91,8 +90,9 @@ function buildAnalysisPrompt(
 export async function runAiAnalysis(
   request: AiAnalysisRequest,
   analyticsQuery: IOsAnalyticsQueryRepository,
+  systemSetting: IOsSystemSettingRepository,
 ): Promise<AiAnalysisResult> {
-  const client = await getOpenAIClient();
+  const client = await getOpenAIClient(systemSetting);
   if (!client) {
     throw new Error("OpenAI APIキーが設定されていません。システム管理者に連絡してください。");
   }

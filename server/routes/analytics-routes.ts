@@ -342,7 +342,9 @@ router.post("/reports/generate", requireAuth, async (req, res) => {
       return res.status(400).json({ error: "年月を正しく指定してください" });
     }
     const { generateMonthlyReport } = await import("../os/jobs/report-generation");
-    const report = await generateMonthlyReport(orgId, year, month);
+    const { getOsRepositories } = await import("../os/repositories");
+    const repos = getOsRepositories();
+    const report = await generateMonthlyReport(orgId, year, month, repos.report);
     res.json(report);
   } catch (error) {
     console.error("Failed to generate monthly report:", error);
@@ -372,6 +374,7 @@ router.post("/ai-analysis", requireAuth, async (req, res) => {
     const result = await runAiAnalysis(
       { organizationId: orgId, analysisType, dateFrom, dateTo, customPrompt },
       repos.analyticsQuery,
+      repos.systemSetting,
     );
     res.json(result);
   } catch (error: any) {

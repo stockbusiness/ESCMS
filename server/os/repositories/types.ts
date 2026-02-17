@@ -85,6 +85,35 @@ export interface IOsJobRepository {
   getJobHistory(organizationId: string, jobType?: OsJobType, limit?: number): Promise<any[]>;
 }
 
+export interface IOsSystemSettingRepository {
+  getSystemSetting(key: string): Promise<{ value: string } | undefined>;
+}
+
+export interface IOsReportRepository {
+  getMonthlyReportByPeriod(organizationId: string, year: number, month: number): Promise<any | undefined>;
+  getMonthlyReport(id: string): Promise<any | undefined>;
+  createMonthlyReport(data: any): Promise<any>;
+  updateMonthlyReport(id: string, data: Partial<any>): Promise<any>;
+  getAdCostSummary(organizationId: string, dateFrom: string, dateTo: string): Promise<{ totalAdCost: number; platformBreakdown: { platform: string; total: number }[] }>;
+  getOrgStores(organizationId: string): Promise<{ id: string; platform: string }[]>;
+  getOrdersInPeriod(storeIds: string[], monthStart: Date, monthEnd: Date): Promise<any[]>;
+  getTopProductsByOrders(orderIds: string[], limit?: number): Promise<{ productName: string; revenue: number; quantity: number }[]>;
+}
+
+export interface IOsDecisionOsRepository {
+  saveFullDecisionResults(organizationId: string, calculatedDate: Date, params: {
+    opportunityResult: any;
+    cashHealthResult: any;
+    trendResult: any[];
+    pullbackResult: any[];
+    priorityRankings: any[];
+  }): Promise<any>;
+  getLatestResults(organizationId: string): Promise<any>;
+  getAction(actionId: string, organizationId: string): Promise<any | null>;
+  updateAction(actionId: string, data: Partial<any>): Promise<any>;
+  getActionsHistory(organizationId: string, limit?: number): Promise<any[]>;
+}
+
 export interface IOsAnalyticsQueryRepository {
   getPlatformProfitByPeriod(organizationId: string, daysFrom: number, daysTo: number): Promise<{ platform: string; profit: number; revenue: number }[]>;
   getDailyRevenueAvg(organizationId: string, daysRecent: number, daysPreviousFrom: number, daysPreviousTo: number): Promise<{ recentAvg: number; previousAvg: number }>;
