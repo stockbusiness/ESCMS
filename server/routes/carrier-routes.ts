@@ -31,7 +31,12 @@ router.get("/carrier/export/:format", async (req, res) => {
     const senderSetting = await storage.getDefaultSenderSetting(orgId || undefined);
 
     const exportData: CarrierExportData[] = [];
+    const skippedOrders: string[] = [];
     for (const order of orderList) {
+      if (!order.externalOrderId) {
+        skippedOrders.push(order.id);
+        continue;
+      }
       const items = await storage.getOrderItems(order.id);
       const productName = items.length > 0
         ? items.map((item) => item.productName).join("、")
@@ -56,12 +61,19 @@ router.get("/carrier/export/:format", async (req, res) => {
       });
     }
 
+    if (exportData.length === 0) {
+      return res.status(400).json({ error: "エクスポート対象の注文がありません（外部注文IDが設定されていない注文はスキップされます）" });
+    }
+
     const csvContent = exportCarrierCsv(format, exportData);
     const filename = `${format}_${new Date().toISOString().split("T")[0]}.csv`;
 
     const bom = "\uFEFF";
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename=${filename}`);
+    if (skippedOrders.length > 0) {
+      res.setHeader("X-Skipped-Orders", String(skippedOrders.length));
+    }
     res.send(bom + csvContent);
   } catch (error: any) {
     console.error("Carrier CSV export failed:", error);

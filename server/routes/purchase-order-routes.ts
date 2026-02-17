@@ -1,6 +1,8 @@
 import { Router } from "express";
+import { z } from "zod";
 import { storage } from "../storage";
 import { getUserOrgId } from "../middleware";
+import { insertSupplierSchema, insertSmtpSettingSchema } from "@shared/schema";
 
 const router = Router();
 
@@ -31,9 +33,13 @@ router.get("/suppliers/:id", async (req, res) => {
 router.post("/suppliers", async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
-    const supplier = await storage.createSupplier({ ...req.body, organizationId: orgId });
+    const parsed = insertSupplierSchema.parse({ ...req.body, organizationId: orgId });
+    const supplier = await storage.createSupplier(parsed);
     res.status(201).json(supplier);
   } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ error: "入力データが不正です", details: error.errors });
+    }
     console.error("Failed to create supplier:", error);
     res.status(500).json({ error: error.message || "仕入先の作成に失敗しました" });
   }
@@ -86,24 +92,48 @@ router.get("/purchase-orders/:id", async (req, res) => {
   }
 });
 
+const createPurchaseOrderSchema = z.object({
+  supplierId: z.string().min(1),
+  orderNumber: z.string().min(1),
+  note: z.string().nullable().optional(),
+  expectedDeliveryAt: z.string().nullable().optional(),
+  items: z.array(z.object({
+    productId: z.string().nullable().optional(),
+    productName: z.string().min(1),
+    sku: z.string().nullable().optional(),
+    quantity: z.coerce.number().int().min(1),
+    unitCost: z.string().min(1),
+  })).min(1, "明細は1件以上必要です"),
+});
+
 router.post("/purchase-orders", async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
-    const { items, ...data } = req.body;
+    const parsed = createPurchaseOrderSchema.parse(req.body);
+    const { items, ...data } = parsed;
     const purchaseOrder = await storage.createPurchaseOrder(
       { ...data, organizationId: orgId },
-      items || []
+      items
     );
     res.status(201).json(purchaseOrder);
   } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ error: "入力データが不正です", details: error.errors });
+    }
     console.error("Failed to create purchase order:", error);
     res.status(500).json({ error: error.message || "発注の作成に失敗しました" });
   }
 });
 
+const validPOStatuses = ["draft", "ordered", "partial_received", "received", "cancelled"] as const;
+
 router.patch("/purchase-orders/:id/status", async (req, res) => {
   try {
-    const purchaseOrder = await storage.updatePurchaseOrderStatus(req.params.id, req.body.status);
+    const { status } = req.body;
+    if (!status || !validPOStatuses.includes(status)) {
+      return res.status(400).json({ error: "無効なステータスです" });
+    }
+    const purchaseOrder = await storage.updatePurchaseOrderStatus(req.params.id, status);
     if (!purchaseOrder) {
       return res.status(404).json({ error: "発注が見つかりません" });
     }
@@ -116,7 +146,11 @@ router.patch("/purchase-orders/:id/status", async (req, res) => {
 
 router.patch("/purchase-order-items/:id/receive", async (req, res) => {
   try {
-    const item = await storage.receivePurchaseOrderItem(req.params.id, req.body.receivedQuantity);
+    const receivedQuantity = Number(req.body.receivedQuantity);
+    if (isNaN(receivedQuantity) || receivedQuantity < 0) {
+      return res.status(400).json({ error: "入荷数量が不正です" });
+    }
+    const item = await storage.receivePurchaseOrderItem(req.params.id, receivedQuantity);
     if (!item) {
       return res.status(404).json({ error: "発注明細が見つかりません" });
     }
@@ -163,7 +197,12 @@ router.get("/smtp-settings", async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
     const setting = await storage.getSmtpSetting(orgId!);
-    res.json(setting || null);
+    if (setting) {
+      const { password, ...safe } = setting;
+      res.json({ ...safe, password: password ? "********" : "" });
+    } else {
+      res.json(null);
+    }
   } catch (error: any) {
     console.error("Failed to get SMTP settings:", error);
     res.status(500).json({ error: error.message || "SMTP設定の取得に失敗しました" });
@@ -173,9 +212,21 @@ router.get("/smtp-settings", async (req, res) => {
 router.post("/smtp-settings", async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
-    const setting = await storage.upsertSmtpSetting({ ...req.body, organizationId: orgId });
-    res.json(setting);
+    const data = { ...req.body, organizationId: orgId };
+    if (data.password === "********") {
+      const existing = await storage.getSmtpSetting(orgId!);
+      if (existing) {
+        data.password = existing.password;
+      }
+    }
+    const parsed = insertSmtpSettingSchema.parse(data);
+    const setting = await storage.upsertSmtpSetting(parsed);
+    const { password, ...safe } = setting;
+    res.json({ ...safe, password: "********" });
   } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ error: "入力データが不正です", details: error.errors });
+    }
     console.error("Failed to save SMTP settings:", error);
     res.status(500).json({ error: error.message || "SMTP設定の保存に失敗しました" });
   }
