@@ -21,6 +21,7 @@ import Orders from "@/pages/orders";
 import OrderDetail from "@/pages/order-detail";
 import Connections from "@/pages/connections";
 import Shipments from "@/pages/shipments";
+import PurchaseOrders from "@/pages/purchase-orders";
 import SyncLogs from "@/pages/sync-logs";
 import Admin from "@/pages/admin";
 import Customers from "@/pages/customers";
@@ -109,6 +110,7 @@ function Router() {
       <Route path="/customers/:id">{() => <StaffGuard pageKey="customers"><CustomerDetail /></StaffGuard>}</Route>
       <Route path="/connections">{() => <StaffGuard pageKey="connections"><Connections /></StaffGuard>}</Route>
       <Route path="/shipments">{() => <StaffGuard pageKey="shipments"><Shipments /></StaffGuard>}</Route>
+      <Route path="/purchase-orders">{() => <StaffGuard pageKey="purchase_orders"><PurchaseOrders /></StaffGuard>}</Route>
       <Route path="/logs">{() => <StaffGuard pageKey="sync_logs"><SyncLogs /></StaffGuard>}</Route>
       <Route path="/admin">{() => <AdminOnlyGuard><Admin /></AdminOnlyGuard>}</Route>
       <Route path="/products">{() => <StaffGuard pageKey="products"><Products /></StaffGuard>}</Route>

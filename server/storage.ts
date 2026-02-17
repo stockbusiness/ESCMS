@@ -73,6 +73,18 @@ import {
   commitrevConfigs, commitrevEventLogs,
   type CommitrevConfig, type InsertCommitrevConfig,
   type CommitrevEventLog, type InsertCommitrevEventLog,
+  senderSettings,
+  type SenderSetting, type InsertSenderSetting,
+  suppliers, purchaseOrders, purchaseOrderItems,
+  type Supplier, type InsertSupplier,
+  type PurchaseOrder, type InsertPurchaseOrder,
+  type PurchaseOrderItem, type InsertPurchaseOrderItem,
+  type PurchaseOrderWithItems,
+  smtpSettings, emailLogs,
+  type SmtpSetting, type InsertSmtpSetting,
+  type EmailLog, type InsertEmailLog,
+  inventoryAllocationRules,
+  type InventoryAllocationRule, type InsertInventoryAllocationRule,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, sql, gte, lte, count, sum, avg, inArray, isNull, or, ilike } from "drizzle-orm";
@@ -427,6 +439,38 @@ export interface IStorage {
   deleteCommitrevConfig(organizationId: string): Promise<boolean>;
   getCommitrevEventLogs(organizationId: string, limit?: number): Promise<CommitrevEventLog[]>;
   createCommitrevEventLog(data: InsertCommitrevEventLog): Promise<CommitrevEventLog>;
+
+  // Sender Settings
+  getSenderSettings(organizationId?: string): Promise<SenderSetting[]>;
+  getDefaultSenderSetting(organizationId?: string): Promise<SenderSetting | undefined>;
+  upsertSenderSetting(data: InsertSenderSetting): Promise<SenderSetting>;
+
+  // Suppliers
+  getSuppliers(organizationId?: string): Promise<Supplier[]>;
+  getSupplier(id: string): Promise<Supplier | undefined>;
+  createSupplier(data: InsertSupplier): Promise<Supplier>;
+  updateSupplier(id: string, data: Partial<InsertSupplier>): Promise<Supplier | undefined>;
+  deleteSupplier(id: string): Promise<boolean>;
+
+  // Purchase Orders
+  getPurchaseOrders(organizationId?: string): Promise<PurchaseOrderWithItems[]>;
+  getPurchaseOrder(id: string): Promise<PurchaseOrderWithItems | undefined>;
+  createPurchaseOrder(data: InsertPurchaseOrder, items: InsertPurchaseOrderItem[]): Promise<PurchaseOrder>;
+  updatePurchaseOrderStatus(id: string, status: string): Promise<PurchaseOrder | undefined>;
+  receivePurchaseOrderItem(itemId: string, receivedQuantity: number): Promise<PurchaseOrderItem | undefined>;
+
+  // SMTP Settings
+  getSmtpSetting(organizationId: string): Promise<SmtpSetting | undefined>;
+  upsertSmtpSetting(data: InsertSmtpSetting): Promise<SmtpSetting>;
+
+  // Email Logs
+  getEmailLogs(organizationId: string, limit?: number): Promise<EmailLog[]>;
+  createEmailLog(data: InsertEmailLog): Promise<EmailLog>;
+
+  // Inventory Allocation Rules
+  getInventoryAllocationRules(organizationId?: string): Promise<InventoryAllocationRule[]>;
+  upsertInventoryAllocationRule(data: InsertInventoryAllocationRule): Promise<InventoryAllocationRule>;
+  deleteInventoryAllocationRule(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3437,6 +3481,212 @@ export class DatabaseStorage implements IStorage {
   async createCommitrevEventLog(data: InsertCommitrevEventLog): Promise<CommitrevEventLog> {
     const [created] = await db.insert(commitrevEventLogs).values(data).returning();
     return created;
+  }
+
+  // Sender Settings
+  async getSenderSettings(organizationId?: string): Promise<SenderSetting[]> {
+    if (organizationId) {
+      return await db.query.senderSettings.findMany({
+        where: eq(senderSettings.organizationId, organizationId),
+        orderBy: [desc(senderSettings.createdAt)],
+      });
+    }
+    return await db.query.senderSettings.findMany({
+      orderBy: [desc(senderSettings.createdAt)],
+    });
+  }
+
+  async getDefaultSenderSetting(organizationId?: string): Promise<SenderSetting | undefined> {
+    if (!organizationId) return undefined;
+    const result = await db.query.senderSettings.findFirst({
+      where: and(
+        eq(senderSettings.organizationId, organizationId),
+        eq(senderSettings.isDefault, true),
+      ),
+    });
+    return result || undefined;
+  }
+
+  async upsertSenderSetting(data: InsertSenderSetting): Promise<SenderSetting> {
+    const existing = await db.query.senderSettings.findFirst({
+      where: and(
+        eq(senderSettings.organizationId, data.organizationId),
+        eq(senderSettings.isDefault, true),
+      ),
+    });
+    if (existing) {
+      const [updated] = await db.update(senderSettings)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(senderSettings.id, existing.id))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(senderSettings).values(data).returning();
+    return created;
+  }
+
+  // Suppliers
+  async getSuppliers(organizationId?: string): Promise<Supplier[]> {
+    if (organizationId) {
+      return await db.query.suppliers.findMany({
+        where: eq(suppliers.organizationId, organizationId),
+        orderBy: [asc(suppliers.name)],
+      });
+    }
+    return await db.query.suppliers.findMany({ orderBy: [asc(suppliers.name)] });
+  }
+
+  async getSupplier(id: string): Promise<Supplier | undefined> {
+    const result = await db.query.suppliers.findFirst({
+      where: eq(suppliers.id, id),
+    });
+    return result || undefined;
+  }
+
+  async createSupplier(data: InsertSupplier): Promise<Supplier> {
+    const [created] = await db.insert(suppliers).values(data).returning();
+    return created;
+  }
+
+  async updateSupplier(id: string, data: Partial<InsertSupplier>): Promise<Supplier | undefined> {
+    const [updated] = await db.update(suppliers)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(suppliers.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteSupplier(id: string): Promise<boolean> {
+    const result = await db.delete(suppliers).where(eq(suppliers.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Purchase Orders
+  async getPurchaseOrders(organizationId?: string): Promise<PurchaseOrderWithItems[]> {
+    const result = await db.query.purchaseOrders.findMany({
+      where: organizationId ? eq(purchaseOrders.organizationId, organizationId) : undefined,
+      with: {
+        supplier: true,
+        items: {
+          with: {
+            product: true,
+          },
+        },
+      },
+      orderBy: [desc(purchaseOrders.createdAt)],
+    });
+    return result as PurchaseOrderWithItems[];
+  }
+
+  async getPurchaseOrder(id: string): Promise<PurchaseOrderWithItems | undefined> {
+    const result = await db.query.purchaseOrders.findFirst({
+      where: eq(purchaseOrders.id, id),
+      with: {
+        supplier: true,
+        items: {
+          with: {
+            product: true,
+          },
+        },
+      },
+    });
+    return (result as PurchaseOrderWithItems) || undefined;
+  }
+
+  async createPurchaseOrder(data: InsertPurchaseOrder, items: InsertPurchaseOrderItem[]): Promise<PurchaseOrder> {
+    const totalAmount = items.reduce((sum, item) => sum + Number(item.unitCost) * item.quantity, 0);
+    const [po] = await db.insert(purchaseOrders).values({ ...data, totalAmount: String(totalAmount) }).returning();
+    if (items.length > 0) {
+      await db.insert(purchaseOrderItems).values(
+        items.map((item) => ({ ...item, purchaseOrderId: po.id }))
+      );
+    }
+    return po;
+  }
+
+  async updatePurchaseOrderStatus(id: string, status: string): Promise<PurchaseOrder | undefined> {
+    const [updated] = await db.update(purchaseOrders)
+      .set({ status: status as any, updatedAt: new Date() })
+      .where(eq(purchaseOrders.id, id))
+      .returning();
+    return updated;
+  }
+
+  async receivePurchaseOrderItem(itemId: string, receivedQuantity: number): Promise<PurchaseOrderItem | undefined> {
+    const [updated] = await db.update(purchaseOrderItems)
+      .set({ receivedQuantity })
+      .where(eq(purchaseOrderItems.id, itemId))
+      .returning();
+    return updated;
+  }
+
+  // SMTP Settings
+  async getSmtpSetting(organizationId: string): Promise<SmtpSetting | undefined> {
+    const result = await db.query.smtpSettings.findFirst({
+      where: eq(smtpSettings.organizationId, organizationId),
+    });
+    return result || undefined;
+  }
+
+  async upsertSmtpSetting(data: InsertSmtpSetting): Promise<SmtpSetting> {
+    const existing = await this.getSmtpSetting(data.organizationId);
+    if (existing) {
+      const [updated] = await db.update(smtpSettings)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(smtpSettings.id, existing.id))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(smtpSettings).values(data).returning();
+    return created;
+  }
+
+  // Email Logs
+  async getEmailLogs(organizationId: string, limit: number = 50): Promise<EmailLog[]> {
+    return await db.query.emailLogs.findMany({
+      where: eq(emailLogs.organizationId, organizationId),
+      orderBy: [desc(emailLogs.createdAt)],
+      limit,
+    });
+  }
+
+  async createEmailLog(data: InsertEmailLog): Promise<EmailLog> {
+    const [created] = await db.insert(emailLogs).values(data).returning();
+    return created;
+  }
+
+  // Inventory Allocation Rules
+  async getInventoryAllocationRules(organizationId?: string): Promise<InventoryAllocationRule[]> {
+    if (organizationId) {
+      return await db.query.inventoryAllocationRules.findMany({
+        where: eq(inventoryAllocationRules.organizationId, organizationId),
+      });
+    }
+    return await db.query.inventoryAllocationRules.findMany();
+  }
+
+  async upsertInventoryAllocationRule(data: InsertInventoryAllocationRule): Promise<InventoryAllocationRule> {
+    const existing = await db.query.inventoryAllocationRules.findFirst({
+      where: and(
+        eq(inventoryAllocationRules.organizationId, data.organizationId),
+        data.productId ? eq(inventoryAllocationRules.productId, data.productId) : isNull(inventoryAllocationRules.productId),
+        eq(inventoryAllocationRules.storeId, data.storeId),
+      ),
+    });
+    if (existing) {
+      const [updated] = await db.update(inventoryAllocationRules)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(inventoryAllocationRules.id, existing.id))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(inventoryAllocationRules).values(data).returning();
+    return created;
+  }
+
+  async deleteInventoryAllocationRule(id: string): Promise<boolean> {
+    const result = await db.delete(inventoryAllocationRules).where(eq(inventoryAllocationRules.id, id)).returning();
+    return result.length > 0;
   }
 }
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,9 +10,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Mail, Plus, Edit, Trash2, Eye, Copy } from "lucide-react";
+import { Mail, Plus, Edit, Trash2, Eye, Copy, Settings, FileText, Send } from "lucide-react";
 import { ManualHelpButton } from "@/components/manual-help-button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 
@@ -28,6 +30,30 @@ interface EmailTemplate {
   variables: string[] | null;
   createdAt: string;
   updatedAt: string;
+}
+
+interface SmtpSettingData {
+  id?: string;
+  host: string;
+  port: number;
+  secure: boolean;
+  username: string;
+  password: string;
+  fromEmail: string;
+  fromName: string;
+}
+
+interface EmailLogData {
+  id: string;
+  organizationId: string;
+  templateId: string | null;
+  orderId: string | null;
+  toEmail: string;
+  subject: string;
+  status: "sent" | "failed" | "pending";
+  errorMessage: string | null;
+  sentAt: string | null;
+  createdAt: string;
 }
 
 const typeLabels: Record<string, string> = {
@@ -70,6 +96,16 @@ const defaultForm = {
   isActive: true,
 };
 
+const defaultSmtpForm: SmtpSettingData = {
+  host: "",
+  port: 587,
+  secure: false,
+  username: "",
+  password: "",
+  fromEmail: "",
+  fromName: "",
+};
+
 export default function EmailTemplates() {
   const { toast } = useToast();
   const [filter, setFilter] = useState<string>("all");
@@ -79,10 +115,33 @@ export default function EmailTemplates() {
   const [form, setForm] = useState(defaultForm);
   const [previewTemplate, setPreviewTemplate] = useState<EmailTemplate | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<EmailTemplate | null>(null);
+  const [smtpForm, setSmtpForm] = useState<SmtpSettingData>(defaultSmtpForm);
 
   const { data: templates, isLoading } = useQuery<EmailTemplate[]>({
     queryKey: ["/api/email-templates"],
   });
+
+  const { data: smtpData, isLoading: smtpLoading } = useQuery<SmtpSettingData | null>({
+    queryKey: ["/api/smtp-settings"],
+  });
+
+  const { data: emailLogs, isLoading: logsLoading } = useQuery<EmailLogData[]>({
+    queryKey: ["/api/email-logs"],
+  });
+
+  useEffect(() => {
+    if (smtpData) {
+      setSmtpForm({
+        host: smtpData.host || "",
+        port: smtpData.port || 587,
+        secure: smtpData.secure || false,
+        username: smtpData.username || "",
+        password: smtpData.password || "",
+        fromEmail: smtpData.fromEmail || "",
+        fromName: smtpData.fromName || "",
+      });
+    }
+  }, [smtpData]);
 
   const createMutation = useMutation({
     mutationFn: async (data: typeof defaultForm) => {
@@ -142,6 +201,33 @@ export default function EmailTemplates() {
     },
   });
 
+  const smtpSaveMutation = useMutation({
+    mutationFn: async (data: SmtpSettingData) => {
+      const res = await apiRequest("POST", "/api/smtp-settings", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/smtp-settings"] });
+      toast({ title: "SMTP設定を保存しました" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "エラー", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const testConnectionMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/email/test-connection", {});
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "接続テスト成功", description: "SMTPサーバーへの接続に成功しました" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "接続テスト失敗", description: error.message, variant: "destructive" });
+    },
+  });
+
   function resetForm() {
     setForm(defaultForm);
     setEditingId(null);
@@ -182,6 +268,14 @@ export default function EmailTemplates() {
     }
   }
 
+  function handleSmtpSave() {
+    if (!smtpForm.host || !smtpForm.username || !smtpForm.password || !smtpForm.fromEmail || !smtpForm.fromName) {
+      toast({ title: "入力エラー", description: "必須項目を入力してください", variant: "destructive" });
+      return;
+    }
+    smtpSaveMutation.mutate(smtpForm);
+  }
+
   function renderPreviewHtml(html: string): string {
     let result = html;
     for (const [key, value] of Object.entries(sampleData)) {
@@ -193,6 +287,11 @@ export default function EmailTemplates() {
   function copyVariable(variable: string) {
     navigator.clipboard.writeText(variable);
     toast({ title: "コピーしました", description: variable });
+  }
+
+  function formatDate(dateStr: string | null): string {
+    if (!dateStr) return "-";
+    return new Date(dateStr).toLocaleString("ja-JP");
   }
 
   const filteredTemplates = templates?.filter(
@@ -213,125 +312,324 @@ export default function EmailTemplates() {
           <Mail className="h-6 w-6 text-muted-foreground" />
           <h1 className="text-2xl font-semibold" data-testid="text-page-title">メール通知テンプレート</h1>
         </div>
-        <div className="flex gap-2">
-          <Button onClick={openCreate} data-testid="button-add-template">
-            <Plus className="h-4 w-4 mr-2" />
-            テンプレート追加
-          </Button>
-          <ManualHelpButton sectionId="email-templates" />
-        </div>
+        <ManualHelpButton sectionId="email-templates" />
       </div>
 
-      <div className="flex items-center gap-2 flex-wrap">
-        {filterOptions.map((opt) => (
-          <Badge
-            key={opt.value}
-            variant={filter === opt.value ? "default" : "outline"}
-            className="cursor-pointer"
-            onClick={() => setFilter(opt.value)}
-            data-testid={`filter-${opt.value}`}
-          >
-            {opt.label}
-          </Badge>
-        ))}
-      </div>
+      <Tabs defaultValue="templates" data-testid="tabs-email">
+        <TabsList data-testid="tabs-list">
+          <TabsTrigger value="templates" data-testid="tab-templates">
+            <FileText className="h-4 w-4 mr-2" />
+            テンプレート
+          </TabsTrigger>
+          <TabsTrigger value="smtp" data-testid="tab-smtp">
+            <Settings className="h-4 w-4 mr-2" />
+            SMTP設定
+          </TabsTrigger>
+          <TabsTrigger value="logs" data-testid="tab-logs">
+            <Send className="h-4 w-4 mr-2" />
+            送信ログ
+          </TabsTrigger>
+        </TabsList>
 
-      {isLoading ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {[1, 2, 3].map((i) => (
-            <Card key={i}>
-              <CardHeader>
-                <Skeleton className="h-5 w-40" />
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-3/4" />
-                <Skeleton className="h-4 w-1/2" />
+        <TabsContent value="templates" className="space-y-4 mt-4">
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
+              {filterOptions.map((opt) => (
+                <Badge
+                  key={opt.value}
+                  variant={filter === opt.value ? "default" : "outline"}
+                  className="cursor-pointer"
+                  onClick={() => setFilter(opt.value)}
+                  data-testid={`filter-${opt.value}`}
+                >
+                  {opt.label}
+                </Badge>
+              ))}
+            </div>
+            <Button onClick={openCreate} data-testid="button-add-template">
+              <Plus className="h-4 w-4 mr-2" />
+              テンプレート追加
+            </Button>
+          </div>
+
+          {isLoading ? (
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {[1, 2, 3].map((i) => (
+                <Card key={i}>
+                  <CardHeader>
+                    <Skeleton className="h-5 w-40" />
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-3/4" />
+                    <Skeleton className="h-4 w-1/2" />
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ) : filteredTemplates && filteredTemplates.length > 0 ? (
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {filteredTemplates.map((template) => (
+                <Card key={template.id} data-testid={`card-template-${template.id}`}>
+                  <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0 pb-3">
+                    <div className="space-y-1 min-w-0 flex-1">
+                      <CardTitle className="text-base truncate" data-testid={`text-template-name-${template.id}`}>
+                        {template.name}
+                      </CardTitle>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Badge variant="secondary" className="text-xs" data-testid={`badge-type-${template.id}`}>
+                          {typeLabels[template.templateType] || template.templateType}
+                        </Badge>
+                        <Badge variant="outline" className="text-xs" data-testid={`badge-lang-${template.id}`}>
+                          {languageLabels[template.language] || template.language}
+                        </Badge>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Switch
+                        checked={template.isActive}
+                        onCheckedChange={(checked) =>
+                          toggleMutation.mutate({ id: template.id, isActive: checked })
+                        }
+                        data-testid={`switch-active-${template.id}`}
+                      />
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-1">件名</p>
+                      <p className="text-sm truncate" data-testid={`text-subject-${template.id}`}>
+                        {template.subject}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-1">本文プレビュー</p>
+                      <p className="text-sm text-muted-foreground line-clamp-3" data-testid={`text-body-preview-${template.id}`}>
+                        {template.bodyHtml.replace(/<[^>]*>/g, "").substring(0, 120)}
+                        {template.bodyHtml.length > 120 ? "..." : ""}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 pt-2">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => openPreview(template)}
+                        data-testid={`button-preview-${template.id}`}
+                      >
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => openEdit(template)}
+                        data-testid={`button-edit-${template.id}`}
+                      >
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => setDeleteTarget(template)}
+                        data-testid={`button-delete-${template.id}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <Card>
+              <CardContent className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+                <Mail className="h-12 w-12 mb-4" />
+                <p className="text-lg font-medium" data-testid="text-empty-state">テンプレートがありません</p>
+                <p className="text-sm mt-1">「テンプレート追加」ボタンから作成できます</p>
               </CardContent>
             </Card>
-          ))}
-        </div>
-      ) : filteredTemplates && filteredTemplates.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {filteredTemplates.map((template) => (
-            <Card key={template.id} data-testid={`card-template-${template.id}`}>
-              <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0 pb-3">
-                <div className="space-y-1 min-w-0 flex-1">
-                  <CardTitle className="text-base truncate" data-testid={`text-template-name-${template.id}`}>
-                    {template.name}
-                  </CardTitle>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <Badge variant="secondary" className="text-xs" data-testid={`badge-type-${template.id}`}>
-                      {typeLabels[template.templateType] || template.templateType}
-                    </Badge>
-                    <Badge variant="outline" className="text-xs" data-testid={`badge-lang-${template.id}`}>
-                      {languageLabels[template.language] || template.language}
-                    </Badge>
+          )}
+        </TabsContent>
+
+        <TabsContent value="smtp" className="mt-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg" data-testid="text-smtp-title">SMTP設定</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {smtpLoading ? (
+                <div className="space-y-4">
+                  {[1, 2, 3, 4].map((i) => (
+                    <Skeleton key={i} className="h-10 w-full" />
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-4 max-w-xl">
+                  <div className="space-y-2">
+                    <Label htmlFor="smtp-host">ホスト</Label>
+                    <Input
+                      id="smtp-host"
+                      value={smtpForm.host}
+                      onChange={(e) => setSmtpForm({ ...smtpForm, host: e.target.value })}
+                      placeholder="smtp.example.com"
+                      data-testid="input-smtp-host"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="smtp-port">ポート</Label>
+                      <Input
+                        id="smtp-port"
+                        type="number"
+                        value={smtpForm.port}
+                        onChange={(e) => setSmtpForm({ ...smtpForm, port: parseInt(e.target.value) || 587 })}
+                        data-testid="input-smtp-port"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>セキュア接続</Label>
+                      <div className="flex items-center gap-2 pt-2">
+                        <Switch
+                          checked={smtpForm.secure}
+                          onCheckedChange={(checked) => setSmtpForm({ ...smtpForm, secure: checked })}
+                          data-testid="switch-smtp-secure"
+                        />
+                        <span className="text-sm text-muted-foreground">
+                          {smtpForm.secure ? "SSL/TLS有効" : "無効"}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="smtp-username">ユーザー名</Label>
+                    <Input
+                      id="smtp-username"
+                      value={smtpForm.username}
+                      onChange={(e) => setSmtpForm({ ...smtpForm, username: e.target.value })}
+                      placeholder="user@example.com"
+                      data-testid="input-smtp-username"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="smtp-password">パスワード</Label>
+                    <Input
+                      id="smtp-password"
+                      type="password"
+                      value={smtpForm.password}
+                      onChange={(e) => setSmtpForm({ ...smtpForm, password: e.target.value })}
+                      placeholder="••••••••"
+                      data-testid="input-smtp-password"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="smtp-from-email">送信元アドレス</Label>
+                    <Input
+                      id="smtp-from-email"
+                      value={smtpForm.fromEmail}
+                      onChange={(e) => setSmtpForm({ ...smtpForm, fromEmail: e.target.value })}
+                      placeholder="noreply@example.com"
+                      data-testid="input-smtp-from-email"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="smtp-from-name">送信元名</Label>
+                    <Input
+                      id="smtp-from-name"
+                      value={smtpForm.fromName}
+                      onChange={(e) => setSmtpForm({ ...smtpForm, fromName: e.target.value })}
+                      placeholder="サンプルストア"
+                      data-testid="input-smtp-from-name"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-4 flex-wrap">
+                    <Button
+                      onClick={handleSmtpSave}
+                      disabled={smtpSaveMutation.isPending}
+                      data-testid="button-smtp-save"
+                    >
+                      {smtpSaveMutation.isPending ? "保存中..." : "保存"}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => testConnectionMutation.mutate()}
+                      disabled={testConnectionMutation.isPending}
+                      data-testid="button-smtp-test"
+                    >
+                      {testConnectionMutation.isPending ? "テスト中..." : "接続テスト"}
+                    </Button>
                   </div>
                 </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  <Switch
-                    checked={template.isActive}
-                    onCheckedChange={(checked) =>
-                      toggleMutation.mutate({ id: template.id, isActive: checked })
-                    }
-                    data-testid={`switch-active-${template.id}`}
-                  />
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="logs" className="mt-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg" data-testid="text-logs-title">送信ログ</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {logsLoading ? (
+                <div className="space-y-3">
+                  {[1, 2, 3].map((i) => (
+                    <Skeleton key={i} className="h-12 w-full" />
+                  ))}
                 </div>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div>
-                  <p className="text-xs text-muted-foreground mb-1">件名</p>
-                  <p className="text-sm truncate" data-testid={`text-subject-${template.id}`}>
-                    {template.subject}
-                  </p>
+              ) : emailLogs && emailLogs.length > 0 ? (
+                <Table data-testid="table-email-logs">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>宛先</TableHead>
+                      <TableHead>件名</TableHead>
+                      <TableHead>ステータス</TableHead>
+                      <TableHead>エラー</TableHead>
+                      <TableHead>送信日時</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {emailLogs.map((log) => (
+                      <TableRow key={log.id} data-testid={`row-log-${log.id}`}>
+                        <TableCell className="font-mono text-sm" data-testid={`text-log-to-${log.id}`}>
+                          {log.toEmail}
+                        </TableCell>
+                        <TableCell className="max-w-[200px] truncate" data-testid={`text-log-subject-${log.id}`}>
+                          {log.subject}
+                        </TableCell>
+                        <TableCell data-testid={`badge-log-status-${log.id}`}>
+                          {log.status === "sent" ? (
+                            <Badge variant="default" className="bg-green-600">送信済</Badge>
+                          ) : log.status === "failed" ? (
+                            <Badge variant="destructive">失敗</Badge>
+                          ) : (
+                            <Badge variant="secondary">保留</Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground max-w-[200px] truncate" data-testid={`text-log-error-${log.id}`}>
+                          {log.errorMessage || "-"}
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground" data-testid={`text-log-date-${log.id}`}>
+                          {formatDate(log.createdAt)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+                  <Send className="h-12 w-12 mb-4" />
+                  <p className="text-lg font-medium" data-testid="text-logs-empty">送信ログがありません</p>
                 </div>
-                <div>
-                  <p className="text-xs text-muted-foreground mb-1">本文プレビュー</p>
-                  <p className="text-sm text-muted-foreground line-clamp-3" data-testid={`text-body-preview-${template.id}`}>
-                    {template.bodyHtml.replace(/<[^>]*>/g, "").substring(0, 120)}
-                    {template.bodyHtml.length > 120 ? "..." : ""}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1 pt-2">
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => openPreview(template)}
-                    data-testid={`button-preview-${template.id}`}
-                  >
-                    <Eye className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => openEdit(template)}
-                    data-testid={`button-edit-${template.id}`}
-                  >
-                    <Edit className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => setDeleteTarget(template)}
-                    data-testid={`button-delete-${template.id}`}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      ) : (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12 text-muted-foreground">
-            <Mail className="h-12 w-12 mb-4" />
-            <p className="text-lg font-medium" data-testid="text-empty-state">テンプレートがありません</p>
-            <p className="text-sm mt-1">「テンプレート追加」ボタンから作成できます</p>
-          </CardContent>
-        </Card>
-      )}
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">

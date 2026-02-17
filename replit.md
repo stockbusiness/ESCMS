@@ -68,6 +68,9 @@ Communication language: Japanese preferred.
 - **Member Management (Free)**: 4-tier RBAC (admin/manager/staff/viewer) with per-page access control for staff and viewer roles.
 - **Public API / API Keys (Free)**: Versioned REST API (`/api/v1/*`) with API key authentication, permission scoping, rate limiting. API documentation page.
 - **Manual Page**: Comprehensive user manual at `/manual` documenting all free features across 5 categories (基本操作、EC連携・データ管理、拡張機能、監視・分析、システム管理・連携) with 25 sections, quick start guide, and 16 FAQ entries.
+- **送り状連携 (Free)**: Carrier CSV integration for 3 major Japanese carriers (ヤマトB2, 佐川e飛伝, 日本郵便ゆうプリR). CSV export from shipments for carrier software, CSV import with tracking number auto-mapping via お客様管理番号→externalOrderId. Sender settings (差出人設定) management per carrier. Service: `server/services/carrier-csv-service.ts`. Routes: `server/routes/carrier-routes.ts`.
+- **発注・仕入管理 (Free)**: Purchase order management with supplier master CRUD, PO creation with line items, status workflow (draft→ordered→partial_received→received→cancelled), item-level receiving (入荷処理) with quantity tracking, inventory allocation rules per product/store. Page: `/purchase-orders`. Routes: `server/routes/purchase-order-routes.ts`. Tables: suppliers, purchase_orders, purchase_order_items, inventory_allocation_rules.
+- **メール自動配信 (Free)**: SMTP settings management with connection testing, template-based email sending (order confirmation, shipment notification, follow-up), email send logging with status tracking. Service: `server/services/email-service.ts`. SMTP/logs tabs added to email templates page (`/email-templates`).
 
 ## External Dependencies
 

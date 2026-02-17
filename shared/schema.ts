@@ -43,6 +43,7 @@ export const staffPageKeys = [
   "automation_rules",
   "email_templates",
   "inventory_optimization",
+  "purchase_orders",
 ] as const;
 export type StaffPageKey = typeof staffPageKeys[number];
 
@@ -66,6 +67,7 @@ export const staffPageLabels: Record<StaffPageKey, string> = {
   automation_rules: "自動化ルール",
   email_templates: "メールテンプレート",
   inventory_optimization: "在庫最適化",
+  purchase_orders: "発注・仕入管理",
 };
 
 export const staffPageToUrl: Record<StaffPageKey, string> = {
@@ -88,6 +90,7 @@ export const staffPageToUrl: Record<StaffPageKey, string> = {
   automation_rules: "/automation-rules",
   email_templates: "/email-templates",
   inventory_optimization: "/inventory-optimization",
+  purchase_orders: "/purchase-orders",
 };
 
 // プランタイプ
@@ -1511,6 +1514,204 @@ export const commitrevEventLogsRelations = relations(commitrevEventLogs, ({ one 
 export const insertCommitrevEventLogSchema = createInsertSchema(commitrevEventLogs).omit({ id: true, createdAt: true });
 export type CommitrevEventLog = typeof commitrevEventLogs.$inferSelect;
 export type InsertCommitrevEventLog = z.infer<typeof insertCommitrevEventLogSchema>;
+
+// 送り状連携 差出人設定テーブル
+export const senderSettings = pgTable("sender_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  phone: text("phone").notNull(),
+  postalCode: text("postal_code").notNull(),
+  address1: text("address1").notNull(),
+  address2: text("address2"),
+  isDefault: boolean("is_default").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const senderSettingsRelations = relations(senderSettings, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [senderSettings.organizationId],
+    references: [organizations.id],
+  }),
+}));
+
+export const insertSenderSettingSchema = createInsertSchema(senderSettings).omit({ id: true, createdAt: true, updatedAt: true });
+export type SenderSetting = typeof senderSettings.$inferSelect;
+export type InsertSenderSetting = z.infer<typeof insertSenderSettingSchema>;
+
+// 発注・仕入管理テーブル
+export const suppliers = pgTable("suppliers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  contactName: text("contact_name"),
+  email: text("email"),
+  phone: text("phone"),
+  address: text("address"),
+  postalCode: text("postal_code"),
+  leadTimeDays: integer("lead_time_days").default(7),
+  minOrderAmount: decimal("min_order_amount", { precision: 12, scale: 2 }),
+  note: text("note"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const suppliersRelations = relations(suppliers, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [suppliers.organizationId],
+    references: [organizations.id],
+  }),
+}));
+
+export const purchaseOrders = pgTable("purchase_orders", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  supplierId: varchar("supplier_id").notNull().references(() => suppliers.id, { onDelete: "cascade" }),
+  orderNumber: text("order_number").notNull(),
+  status: text("status").notNull().$type<"draft" | "ordered" | "partial_received" | "received" | "cancelled">().default("draft"),
+  totalAmount: decimal("total_amount", { precision: 14, scale: 2 }).notNull().default("0"),
+  currency: text("currency").notNull().default("JPY"),
+  orderedAt: timestamp("ordered_at"),
+  expectedDeliveryAt: timestamp("expected_delivery_at"),
+  receivedAt: timestamp("received_at"),
+  note: text("note"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const purchaseOrdersRelations = relations(purchaseOrders, ({ one, many }) => ({
+  organization: one(organizations, {
+    fields: [purchaseOrders.organizationId],
+    references: [organizations.id],
+  }),
+  supplier: one(suppliers, {
+    fields: [purchaseOrders.supplierId],
+    references: [suppliers.id],
+  }),
+  items: many(purchaseOrderItems),
+}));
+
+export const purchaseOrderItems = pgTable("purchase_order_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  purchaseOrderId: varchar("purchase_order_id").notNull().references(() => purchaseOrders.id, { onDelete: "cascade" }),
+  productId: varchar("product_id").references(() => products.id, { onDelete: "set null" }),
+  productName: text("product_name").notNull(),
+  sku: text("sku"),
+  quantity: integer("quantity").notNull(),
+  unitCost: decimal("unit_cost", { precision: 12, scale: 2 }).notNull(),
+  receivedQuantity: integer("received_quantity").notNull().default(0),
+});
+
+export const purchaseOrderItemsRelations = relations(purchaseOrderItems, ({ one }) => ({
+  purchaseOrder: one(purchaseOrders, {
+    fields: [purchaseOrderItems.purchaseOrderId],
+    references: [purchaseOrders.id],
+  }),
+  product: one(products, {
+    fields: [purchaseOrderItems.productId],
+    references: [products.id],
+  }),
+}));
+
+export const insertSupplierSchema = createInsertSchema(suppliers).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertPurchaseOrderSchema = createInsertSchema(purchaseOrders).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertPurchaseOrderItemSchema = createInsertSchema(purchaseOrderItems).omit({ id: true });
+
+export type Supplier = typeof suppliers.$inferSelect;
+export type InsertSupplier = z.infer<typeof insertSupplierSchema>;
+export type PurchaseOrder = typeof purchaseOrders.$inferSelect;
+export type InsertPurchaseOrder = z.infer<typeof insertPurchaseOrderSchema>;
+export type PurchaseOrderItem = typeof purchaseOrderItems.$inferSelect;
+export type InsertPurchaseOrderItem = z.infer<typeof insertPurchaseOrderItemSchema>;
+
+export type PurchaseOrderWithItems = PurchaseOrder & {
+  supplier: Supplier;
+  items: (PurchaseOrderItem & { product?: Product | null })[];
+};
+
+// SMTP/メール設定テーブル
+export const smtpSettings = pgTable("smtp_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  host: text("host").notNull(),
+  port: integer("port").notNull().default(587),
+  secure: boolean("secure").notNull().default(false),
+  username: text("username").notNull(),
+  password: text("password").notNull(),
+  fromEmail: text("from_email").notNull(),
+  fromName: text("from_name").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const smtpSettingsRelations = relations(smtpSettings, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [smtpSettings.organizationId],
+    references: [organizations.id],
+  }),
+}));
+
+export const emailLogs = pgTable("email_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  templateId: varchar("template_id"),
+  orderId: varchar("order_id"),
+  toEmail: text("to_email").notNull(),
+  subject: text("subject").notNull(),
+  status: text("status").notNull().$type<"sent" | "failed" | "pending">().default("pending"),
+  errorMessage: text("error_message"),
+  sentAt: timestamp("sent_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const emailLogsRelations = relations(emailLogs, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [emailLogs.organizationId],
+    references: [organizations.id],
+  }),
+}));
+
+export const insertSmtpSettingSchema = createInsertSchema(smtpSettings).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertEmailLogSchema = createInsertSchema(emailLogs).omit({ id: true, createdAt: true });
+
+export type SmtpSetting = typeof smtpSettings.$inferSelect;
+export type InsertSmtpSetting = z.infer<typeof insertSmtpSettingSchema>;
+export type EmailLog = typeof emailLogs.$inferSelect;
+export type InsertEmailLog = z.infer<typeof insertEmailLogSchema>;
+
+// 在庫振分ルールテーブル
+export const inventoryAllocationRules = pgTable("inventory_allocation_rules", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  productId: varchar("product_id").references(() => products.id, { onDelete: "cascade" }),
+  storeId: varchar("store_id").notNull().references(() => stores.id, { onDelete: "cascade" }),
+  allocationPercent: integer("allocation_percent").notNull().default(100),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const inventoryAllocationRulesRelations = relations(inventoryAllocationRules, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [inventoryAllocationRules.organizationId],
+    references: [organizations.id],
+  }),
+  product: one(products, {
+    fields: [inventoryAllocationRules.productId],
+    references: [products.id],
+  }),
+  store: one(stores, {
+    fields: [inventoryAllocationRules.storeId],
+    references: [stores.id],
+  }),
+}));
+
+export const insertInventoryAllocationRuleSchema = createInsertSchema(inventoryAllocationRules).omit({ id: true, createdAt: true, updatedAt: true });
+export type InventoryAllocationRule = typeof inventoryAllocationRules.$inferSelect;
+export type InsertInventoryAllocationRule = z.infer<typeof insertInventoryAllocationRuleSchema>;
 
 // Extended types for frontend
 export type OrderWithItems = Order & {

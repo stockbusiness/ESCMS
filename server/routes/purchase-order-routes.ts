@@ -1,0 +1,221 @@
+import { Router } from "express";
+import { storage } from "../storage";
+import { getUserOrgId } from "../middleware";
+
+const router = Router();
+
+router.get("/suppliers", async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const suppliers = await storage.getSuppliers(orgId!);
+    res.json(suppliers);
+  } catch (error: any) {
+    console.error("Failed to get suppliers:", error);
+    res.status(500).json({ error: error.message || "仕入先一覧の取得に失敗しました" });
+  }
+});
+
+router.get("/suppliers/:id", async (req, res) => {
+  try {
+    const supplier = await storage.getSupplier(req.params.id);
+    if (!supplier) {
+      return res.status(404).json({ error: "仕入先が見つかりません" });
+    }
+    res.json(supplier);
+  } catch (error: any) {
+    console.error("Failed to get supplier:", error);
+    res.status(500).json({ error: error.message || "仕入先の取得に失敗しました" });
+  }
+});
+
+router.post("/suppliers", async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const supplier = await storage.createSupplier({ ...req.body, organizationId: orgId });
+    res.status(201).json(supplier);
+  } catch (error: any) {
+    console.error("Failed to create supplier:", error);
+    res.status(500).json({ error: error.message || "仕入先の作成に失敗しました" });
+  }
+});
+
+router.patch("/suppliers/:id", async (req, res) => {
+  try {
+    const supplier = await storage.updateSupplier(req.params.id, req.body);
+    if (!supplier) {
+      return res.status(404).json({ error: "仕入先が見つかりません" });
+    }
+    res.json(supplier);
+  } catch (error: any) {
+    console.error("Failed to update supplier:", error);
+    res.status(500).json({ error: error.message || "仕入先の更新に失敗しました" });
+  }
+});
+
+router.delete("/suppliers/:id", async (req, res) => {
+  try {
+    await storage.deleteSupplier(req.params.id);
+    res.json({ success: true });
+  } catch (error: any) {
+    console.error("Failed to delete supplier:", error);
+    res.status(500).json({ error: error.message || "仕入先の削除に失敗しました" });
+  }
+});
+
+router.get("/purchase-orders", async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const purchaseOrders = await storage.getPurchaseOrders(orgId!);
+    res.json(purchaseOrders);
+  } catch (error: any) {
+    console.error("Failed to get purchase orders:", error);
+    res.status(500).json({ error: error.message || "発注一覧の取得に失敗しました" });
+  }
+});
+
+router.get("/purchase-orders/:id", async (req, res) => {
+  try {
+    const purchaseOrder = await storage.getPurchaseOrder(req.params.id);
+    if (!purchaseOrder) {
+      return res.status(404).json({ error: "発注が見つかりません" });
+    }
+    res.json(purchaseOrder);
+  } catch (error: any) {
+    console.error("Failed to get purchase order:", error);
+    res.status(500).json({ error: error.message || "発注の取得に失敗しました" });
+  }
+});
+
+router.post("/purchase-orders", async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const { items, ...data } = req.body;
+    const purchaseOrder = await storage.createPurchaseOrder(
+      { ...data, organizationId: orgId },
+      items || []
+    );
+    res.status(201).json(purchaseOrder);
+  } catch (error: any) {
+    console.error("Failed to create purchase order:", error);
+    res.status(500).json({ error: error.message || "発注の作成に失敗しました" });
+  }
+});
+
+router.patch("/purchase-orders/:id/status", async (req, res) => {
+  try {
+    const purchaseOrder = await storage.updatePurchaseOrderStatus(req.params.id, req.body.status);
+    if (!purchaseOrder) {
+      return res.status(404).json({ error: "発注が見つかりません" });
+    }
+    res.json(purchaseOrder);
+  } catch (error: any) {
+    console.error("Failed to update purchase order status:", error);
+    res.status(500).json({ error: error.message || "発注ステータスの更新に失敗しました" });
+  }
+});
+
+router.patch("/purchase-order-items/:id/receive", async (req, res) => {
+  try {
+    const item = await storage.receivePurchaseOrderItem(req.params.id, req.body.receivedQuantity);
+    if (!item) {
+      return res.status(404).json({ error: "発注明細が見つかりません" });
+    }
+    res.json(item);
+  } catch (error: any) {
+    console.error("Failed to receive purchase order item:", error);
+    res.status(500).json({ error: error.message || "入荷処理に失敗しました" });
+  }
+});
+
+router.get("/inventory-allocation-rules", async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const rules = await storage.getInventoryAllocationRules(orgId!);
+    res.json(rules);
+  } catch (error: any) {
+    console.error("Failed to get inventory allocation rules:", error);
+    res.status(500).json({ error: error.message || "在庫配分ルールの取得に失敗しました" });
+  }
+});
+
+router.post("/inventory-allocation-rules", async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const rule = await storage.upsertInventoryAllocationRule({ ...req.body, organizationId: orgId });
+    res.json(rule);
+  } catch (error: any) {
+    console.error("Failed to upsert inventory allocation rule:", error);
+    res.status(500).json({ error: error.message || "在庫配分ルールの保存に失敗しました" });
+  }
+});
+
+router.delete("/inventory-allocation-rules/:id", async (req, res) => {
+  try {
+    await storage.deleteInventoryAllocationRule(req.params.id);
+    res.json({ success: true });
+  } catch (error: any) {
+    console.error("Failed to delete inventory allocation rule:", error);
+    res.status(500).json({ error: error.message || "在庫配分ルールの削除に失敗しました" });
+  }
+});
+
+router.get("/smtp-settings", async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const setting = await storage.getSmtpSetting(orgId!);
+    res.json(setting || null);
+  } catch (error: any) {
+    console.error("Failed to get SMTP settings:", error);
+    res.status(500).json({ error: error.message || "SMTP設定の取得に失敗しました" });
+  }
+});
+
+router.post("/smtp-settings", async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const setting = await storage.upsertSmtpSetting({ ...req.body, organizationId: orgId });
+    res.json(setting);
+  } catch (error: any) {
+    console.error("Failed to save SMTP settings:", error);
+    res.status(500).json({ error: error.message || "SMTP設定の保存に失敗しました" });
+  }
+});
+
+router.get("/email-logs", async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const logs = await storage.getEmailLogs(orgId!);
+    res.json(logs);
+  } catch (error: any) {
+    console.error("Failed to get email logs:", error);
+    res.status(500).json({ error: error.message || "メールログの取得に失敗しました" });
+  }
+});
+
+router.post("/email/test-connection", async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const { EmailService } = await import("../services/email-service");
+    const result = await EmailService.testConnection(orgId!);
+    res.json(result);
+  } catch (error: any) {
+    res.status(400).json({ error: error.message || "接続テスト失敗" });
+  }
+});
+
+router.post("/email/send", async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const { to, subject, bodyHtml, templateId } = req.body;
+    if (!to || !subject || !bodyHtml) {
+      return res.status(400).json({ error: "宛先、件名、本文は必須です" });
+    }
+    const { EmailService } = await import("../services/email-service");
+    const result = await EmailService.sendEmail(orgId!, to, subject, bodyHtml, templateId);
+    res.json(result);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || "メール送信失敗" });
+  }
+});
+
+export default router;
