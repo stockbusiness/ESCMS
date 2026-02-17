@@ -32,10 +32,12 @@ import {
   Sparkles,
   ShieldAlert,
   ClipboardList,
+  Activity,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { useUserRole } from "@/hooks/use-user-role";
+import { useBrand } from "@/hooks/use-brand";
 import { Badge } from "@/components/ui/badge";
 import {
   Sidebar,
@@ -52,7 +54,16 @@ import {
 
 import type { StaffPageKey } from "@shared/schema";
 
-const mainMenuItems: { title: string; url: string; icon: any; pluginId: string | null; adminOnly: boolean; staffPageKey: StaffPageKey | null }[] = [
+interface MenuItem {
+  title: string;
+  url: string;
+  icon: any;
+  pluginId: string | null;
+  adminOnly: boolean;
+  staffPageKey: StaffPageKey | null;
+}
+
+const escmsMenuItems: MenuItem[] = [
   { title: "ダッシュボード", url: "/", icon: LayoutDashboard, pluginId: null, adminOnly: false, staffPageKey: "dashboard" },
   { title: "受注一覧", url: "/orders", icon: ShoppingCart, pluginId: null, adminOnly: false, staffPageKey: "orders" },
   { title: "出荷管理", url: "/shipments", icon: Truck, pluginId: null, adminOnly: false, staffPageKey: "shipments" },
@@ -67,16 +78,20 @@ const mainMenuItems: { title: string; url: string; icon: any; pluginId: string |
   { title: "月次レポート", url: "/reports", icon: FileBarChart, pluginId: null, adminOnly: false, staffPageKey: "analytics" },
   { title: "アラート", url: "/alerts", icon: Bell, pluginId: null, adminOnly: false, staffPageKey: "alerts" },
   { title: "INSIGHT", url: "/insights", icon: Brain, pluginId: null, adminOnly: false, staffPageKey: "insights" },
-  { title: "在庫最適化", url: "/inventory-optimization", icon: PackageSearch, pluginId: null, adminOnly: true, staffPageKey: null },
-  { title: "経営判断OS", url: "/decision-os", icon: ShieldAlert, pluginId: null, adminOnly: true, staffPageKey: null },
-  { title: "AI分析・予測", url: "/ai-analysis", icon: Sparkles, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "自動処理ルール", url: "/automation-rules", icon: Zap, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "メール通知", url: "/email-templates", icon: Mail, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "Webhook管理", url: "/webhooks", icon: Webhook, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "サポート", url: "/support", icon: HeadphonesIcon, pluginId: null, adminOnly: false, staffPageKey: "support" },
 ];
 
-const settingsMenuItems: { title: string; url: string; icon: any; pluginId: string | null; adminOnly: boolean; staffPageKey: StaffPageKey | null }[] = [
+const osMenuItems: MenuItem[] = [
+  { title: "経営判断ダッシュボード", url: "/decision-os", icon: ShieldAlert, pluginId: null, adminOnly: true, staffPageKey: null },
+  { title: "AI分析・予測", url: "/ai-analysis", icon: Sparkles, pluginId: null, adminOnly: true, staffPageKey: null },
+  { title: "在庫最適化", url: "/inventory-optimization", icon: PackageSearch, pluginId: null, adminOnly: true, staffPageKey: null },
+  { title: "エンジン設定", url: "/engine-config", icon: Settings2, pluginId: null, adminOnly: true, staffPageKey: null },
+];
+
+const settingsMenuItems: MenuItem[] = [
   { title: "EC接続設定", url: "/connections", icon: Link2, pluginId: null, adminOnly: false, staffPageKey: "settings" },
   { title: "同期ログ", url: "/logs", icon: History, pluginId: null, adminOnly: false, staffPageKey: "sync_logs" },
   { title: "メンバー管理", url: "/members", icon: UserCog, pluginId: null, adminOnly: true, staffPageKey: null },
@@ -84,7 +99,6 @@ const settingsMenuItems: { title: string; url: string; icon: any; pluginId: stri
   { title: "APIキー管理", url: "/api-keys", icon: Key, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "APIドキュメント", url: "/api-docs", icon: BookOpen, pluginId: null, adminOnly: false, staffPageKey: "api_docs" },
   { title: "CommitRev連携", url: "/commitrev", icon: Zap, pluginId: null, adminOnly: false, staffPageKey: "settings" },
-  { title: "判断エンジン設定", url: "/engine-config", icon: Settings2, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "プラン管理", url: "/plan", icon: CreditCard, pluginId: null, adminOnly: false, staffPageKey: "settings" },
   { title: "アカウント設定", url: "/settings", icon: Settings, pluginId: null, adminOnly: false, staffPageKey: "settings" },
 ];
@@ -102,10 +116,20 @@ function getRoleBadge(role: string) {
   }
 }
 
+function filterItems(items: MenuItem[], activePlugins: string[], isOrgAdmin: boolean, isStaff: boolean, hasPageAccess: (key: StaffPageKey) => boolean) {
+  return items.filter(item => {
+    if (item.pluginId !== null && !activePlugins.includes(item.pluginId)) return false;
+    if (item.adminOnly && !isOrgAdmin) return false;
+    if (isStaff && item.staffPageKey && !hasPageAccess(item.staffPageKey)) return false;
+    return true;
+  });
+}
+
 export function AppSidebar() {
   const [location] = useLocation();
   const { user, logout, isLoggingOut } = useAuth();
   const { role, isOrgAdmin, isSystemAdmin, isStaff, hasPageAccess } = useUserRole();
+  const { mode } = useBrand();
 
   const { data: pluginsData } = useQuery<{ plugins: string[] }>({
     queryKey: ["/api/user/plugins"],
@@ -115,55 +139,105 @@ export function AppSidebar() {
 
   const activePlugins = pluginsData?.plugins || [];
 
-  const visibleMainItems = mainMenuItems.filter(item => {
-    if (item.pluginId !== null && !activePlugins.includes(item.pluginId)) return false;
-    if (item.adminOnly && !isOrgAdmin) return false;
-    if (isStaff && item.staffPageKey && !hasPageAccess(item.staffPageKey)) return false;
-    return true;
-  });
+  const showEscms = mode === "escms" || mode === "both";
+  const showOs = mode === "os" || mode === "both";
 
-  const visibleSettingsItems = settingsMenuItems.filter(item => {
-    if (item.pluginId !== null && !activePlugins.includes(item.pluginId)) return false;
-    if (item.adminOnly && !isOrgAdmin) return false;
-    if (isStaff && item.staffPageKey && !hasPageAccess(item.staffPageKey)) return false;
-    return true;
-  });
+  const visibleEscmsItems = showEscms ? filterItems(escmsMenuItems, activePlugins, isOrgAdmin, isStaff, hasPageAccess) : [];
+  const visibleOsItems = showOs ? filterItems(osMenuItems, activePlugins, isOrgAdmin, isStaff, hasPageAccess) : [];
+  const visibleSettingsItems = filterItems(settingsMenuItems, activePlugins, isOrgAdmin, isStaff, hasPageAccess);
 
   return (
     <Sidebar>
       <SidebarHeader className="p-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary">
-            <ShoppingCart className="h-5 w-5 text-primary-foreground" />
+        {mode === "os" ? (
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-md" style={{ background: "hsl(var(--os-primary))" }}>
+              <Activity className="h-5 w-5" style={{ color: "hsl(var(--os-primary-foreground))" }} />
+            </div>
+            <div>
+              <h1 className="text-base font-semibold leading-tight" data-testid="text-brand-name">EC判断OS</h1>
+              <p className="text-xs text-muted-foreground">経営判断エンジン</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-base font-semibold leading-tight">ESCMS</h1>
-            <p className="text-xs text-muted-foreground">EC受注一元管理</p>
+        ) : (
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary">
+              <ShoppingCart className="h-5 w-5 text-primary-foreground" />
+            </div>
+            <div>
+              <h1 className="text-base font-semibold leading-tight" data-testid="text-brand-name">ESCMS</h1>
+              <p className="text-xs text-muted-foreground">EC受注一元管理</p>
+            </div>
           </div>
-        </div>
+        )}
       </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>メインメニュー</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {visibleMainItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={location === item.url}
-                    data-testid={`nav-${item.url.replace("/", "") || "dashboard"}`}
-                  >
-                    <Link href={item.url}>
-                      <item.icon className="h-4 w-4" />
-                      <span>{item.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        {visibleEscmsItems.length > 0 && (
+          <SidebarGroup>
+            {mode === "both" && (
+              <SidebarGroupLabel>
+                <div className="flex items-center gap-1.5">
+                  <div className="flex h-4 w-4 items-center justify-center rounded bg-primary">
+                    <ShoppingCart className="h-2.5 w-2.5 text-primary-foreground" />
+                  </div>
+                  <span>ESCMS</span>
+                </div>
+              </SidebarGroupLabel>
+            )}
+            {mode !== "both" && <SidebarGroupLabel>メインメニュー</SidebarGroupLabel>}
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {visibleEscmsItems.map((item) => (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={location === item.url}
+                      data-testid={`nav-${item.url.replace("/", "") || "dashboard"}`}
+                    >
+                      <Link href={item.url}>
+                        <item.icon className="h-4 w-4" />
+                        <span>{item.title}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
+
+        {visibleOsItems.length > 0 && (
+          <SidebarGroup>
+            <SidebarGroupLabel>
+              <div className="flex items-center gap-1.5">
+                <div className="flex h-4 w-4 items-center justify-center rounded" style={{ background: "hsl(var(--os-primary))" }}>
+                  <Activity className="h-2.5 w-2.5" style={{ color: "hsl(var(--os-primary-foreground))" }} />
+                </div>
+                <span>{mode === "os" ? "メインメニュー" : "EC判断OS"}</span>
+                {mode === "both" && <Badge variant="outline" className="text-[9px] px-1 py-0 ml-1">Pro</Badge>}
+              </div>
+            </SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {visibleOsItems.map((item) => (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={location === item.url}
+                      data-testid={`nav-${item.url.replace("/", "")}`}
+                    >
+                      <Link href={item.url}>
+                        <item.icon className="h-4 w-4" />
+                        <span>{item.title}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
+
         <SidebarGroup>
           <SidebarGroupLabel>設定</SidebarGroupLabel>
           <SidebarGroupContent>

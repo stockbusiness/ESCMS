@@ -65,6 +65,10 @@
   --destructive-foreground: 0 0% 98%;
   --input: 0 0% 80%;
   --ring: 210 92% 45%;
+  --os-primary: 25 90% 48%;
+  --os-primary-foreground: 0 0% 100%;
+  --os-accent: 25 40% 94%;
+  --os-accent-foreground: 25 80% 25%;
   --chart-1: 210 92% 35%;
   --chart-2: 25 90% 45%;
   --chart-3: 340 82% 42%;
@@ -149,6 +153,10 @@
   --destructive-foreground: 0 0% 98%;
   --input: 0 0% 25%;
   --ring: 210 92% 55%;
+  --os-primary: 25 90% 58%;
+  --os-primary-foreground: 0 0% 100%;
+  --os-accent: 25 30% 20%;
+  --os-accent-foreground: 25 80% 80%;
   --chart-1: 210 92% 65%;
   --chart-2: 25 90% 60%;
   --chart-3: 340 82% 62%;

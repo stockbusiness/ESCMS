@@ -1,12 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ShoppingCart, Truck, AlertCircle, CheckCircle, Package, TrendingUp, BarChart3 } from "lucide-react";
+import { ShoppingCart, Truck, AlertCircle, CheckCircle, Package, TrendingUp, BarChart3, Activity, Sparkles, PackageSearch, ShieldAlert, ArrowRight } from "lucide-react";
 import { PlatformBadge, StatusBadge } from "@/components/status-badge";
 import { formatCurrency } from "@/lib/format";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
+import { useBrand } from "@/hooks/use-brand";
+import { useUserRole } from "@/hooks/use-user-role";
 import type { Order, Store, SyncLog } from "@shared/schema";
 
 interface DashboardStats {
@@ -330,6 +333,53 @@ export default function Dashboard() {
             )}
           </CardContent>
         </Card>
+      </div>
+
+      <OsQuickAccess />
+    </div>
+  );
+}
+
+function OsQuickAccess() {
+  const { mode } = useBrand();
+  const { isOrgAdmin } = useUserRole();
+
+  if (mode === "os" || !isOrgAdmin) return null;
+
+  const osLinks = [
+    { title: "経営判断OS", description: "6つのエンジンによる経営判断支援", url: "/decision-os", icon: ShieldAlert },
+    { title: "AI分析・予測", description: "GPT-4oによる売上・利益分析", url: "/ai-analysis", icon: Sparkles },
+    { title: "在庫最適化", description: "ABC分析・発注点計算", url: "/inventory-optimization", icon: PackageSearch },
+  ];
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2">
+        <div className="flex h-6 w-6 items-center justify-center rounded" style={{ background: "hsl(var(--os-primary))" }}>
+          <Activity className="h-3.5 w-3.5" style={{ color: "hsl(var(--os-primary-foreground))" }} />
+        </div>
+        <h2 className="text-lg font-semibold">EC判断OS</h2>
+        <Badge variant="outline" className="text-[10px] px-1.5 py-0">Pro</Badge>
+      </div>
+      <p className="text-sm text-muted-foreground">データを基にした経営判断・最適化エンジン</p>
+      <div className="grid gap-4 md:grid-cols-3">
+        {osLinks.map((link) => (
+          <Link key={link.url} href={link.url}>
+            <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid={`card-os-${link.url.replace("/", "")}`}>
+              <CardContent className="p-4">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md" style={{ background: "hsl(var(--os-accent))" }}>
+                    <link.icon className="h-4 w-4" style={{ color: "hsl(var(--os-primary))" }} />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">{link.title}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{link.description}</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </Link>
+        ))}
       </div>
     </div>
   );

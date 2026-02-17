@@ -1,4 +1,5 @@
-import { Switch, Route, Redirect } from "wouter";
+import { useMemo } from "react";
+import { Switch, Route, Redirect, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -9,7 +10,8 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { useAuth } from "@/hooks/use-auth";
 import { useUserRole } from "@/hooks/use-user-role";
-import { Loader2 } from "lucide-react";
+import { BrandContext, createBrandConfig, useBrand } from "@/hooks/use-brand";
+import { Loader2, Activity, ShoppingCart } from "lucide-react";
 import type { StaffPageKey } from "@shared/schema";
 
 import Landing from "@/pages/landing";
@@ -144,6 +146,28 @@ function Router() {
   );
 }
 
+function HeaderBrandIndicator() {
+  const { mode, isOsPage } = useBrand();
+  const [location] = useLocation();
+
+  if (mode !== "both") return null;
+
+  const onOsPage = isOsPage(location);
+
+  if (onOsPage) {
+    return (
+      <div className="flex items-center gap-2">
+        <div className="flex h-6 w-6 items-center justify-center rounded" style={{ background: "hsl(var(--os-primary))" }}>
+          <Activity className="h-3.5 w-3.5" style={{ color: "hsl(var(--os-primary-foreground))" }} />
+        </div>
+        <span className="text-sm font-medium" data-testid="text-header-brand">EC判断OS</span>
+      </div>
+    );
+  }
+
+  return null;
+}
+
 function AuthenticatedLayout() {
   const style = {
     "--sidebar-width": "16rem",
@@ -156,7 +180,10 @@ function AuthenticatedLayout() {
         <AppSidebar />
         <div className="flex flex-col flex-1 overflow-hidden">
           <header className="flex items-center justify-between gap-4 border-b px-4 h-14 shrink-0">
-            <SidebarTrigger data-testid="button-sidebar-toggle" />
+            <div className="flex items-center gap-3">
+              <SidebarTrigger data-testid="button-sidebar-toggle" />
+              <HeaderBrandIndicator />
+            </div>
             <ThemeToggle />
           </header>
           <main className="flex-1 overflow-auto">
@@ -202,13 +229,17 @@ function AppContent() {
 }
 
 function App() {
+  const brandConfig = useMemo(() => createBrandConfig(), []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider defaultTheme="light" storageKey="oms-theme">
-        <TooltipProvider>
-          <AppContent />
-          <Toaster />
-        </TooltipProvider>
+        <BrandContext.Provider value={brandConfig}>
+          <TooltipProvider>
+            <AppContent />
+            <Toaster />
+          </TooltipProvider>
+        </BrandContext.Provider>
       </ThemeProvider>
     </QueryClientProvider>
   );

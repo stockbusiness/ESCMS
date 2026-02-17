@@ -44,6 +44,15 @@ Communication language: Japanese preferred.
   - `alert-repository`, `analytics-query-repository`, `decision-os-repository`, `dependency-repository`, `engine-config-repository`, `insight-repository`, `inventory-repository`, `job-repository`, `organization-repository`, `product-repository`, `profit-repository`, `report-repository`, `system-setting-repository`
 - **Dependency Rule**: Front SaaS → OS Engine（呼び出し可能）、OS Engine → Front SaaS（呼び出し不可）。`engines/`, `jobs/`, `usecases/` から `storage` や `db` への直接importはゼロであることを検証済み。
 
+### Brand Separation (Dual Branding)
+- **Dual Brand Architecture**: ESCMS (フロントSaaS, blue) and EC判断OS (経営判断エンジン, amber/orange) are visually separated as distinct brands within a single application.
+- **Domain-Based Switching**: Setting `VITE_ESCMS_DOMAIN` and `VITE_OS_DOMAIN` env vars enables domain-based brand detection. Each domain shows only its relevant menus. Without these vars, both brands are shown (default "both" mode).
+- **Brand Context**: `client/src/hooks/use-brand.ts` provides `BrandContext` with mode detection (`escms` | `os` | `both`) and OS page detection.
+- **Sidebar Sections**: Three branded groups — ESCMS (blue icon), EC判断OS (amber icon + Pro badge), Settings.
+- **Header Brand Indicator**: When navigating to OS pages (`/decision-os`, `/ai-analysis`, `/inventory-optimization`, `/engine-config`, `/reports`), a brand indicator appears in the page header.
+- **Dashboard Quick Access**: EC判断OS quick-access cards on the dashboard for admin users in "both" mode.
+- **CSS Variables**: `--os-primary`, `--os-primary-foreground`, `--os-accent`, `--os-accent-foreground` for OS brand colors (light/dark mode).
+
 ### Key Features
 - **Inventory Management**: Product CRUD, stock tracking, low-stock alerts, CSV import with flexible column mapping (supports Rakuten, Yahoo!, Amazon, Shopify, BASE, ColorMe, Qoo10, MakeShop presets + generic auto-detection).
 - **Automation Rules**: No-code rule builder for order processing.
