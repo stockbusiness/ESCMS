@@ -37,11 +37,12 @@ Communication language: Japanese preferred.
 
 ### OS Engine Separation
 - **Logical Separation**: OS Engine files are separated into `server/os/` with `engines/`, `usecases/`, `jobs/`, and `repositories/` subdirectories.
-- **OS Engines**: Contains data analysis, anomaly detection, and computation logic (e.g., decision-engine, insight-engine).
-- **OS UseCases**: Orchestrates OS Engine calls with repository access.
-- **OS Jobs**: Handles scheduled tasks like profit aggregation.
-- **OS Repositories**: Provides an interface layer to isolate OS Engines from direct database access.
-- **Dependency Rule**: Front SaaS can call OS Engine, but OS Engine cannot call Front SaaS.
+- **OS Engines**: Contains data analysis, anomaly detection, and computation logic (e.g., decision-engine, insight-engine). All engines receive data exclusively via repository interfaces passed as function parameters — direct `storage` or `db` imports are prohibited.
+- **OS UseCases**: Orchestrates OS Engine calls with repository access. Does not import `storage` or `db` directly.
+- **OS Jobs**: Handles scheduled tasks like profit aggregation and monthly report generation. Does not import `storage` or `db` directly — uses repository layer.
+- **OS Repositories**: 13 repository implementations in `server/os/repositories/impl/` provide a typed interface layer isolating OS Engines from direct database access. Interfaces defined in `server/os/repositories/types.ts`, wired in `server/os/repositories/index.ts`.
+  - `alert-repository`, `analytics-query-repository`, `decision-os-repository`, `dependency-repository`, `engine-config-repository`, `insight-repository`, `inventory-repository`, `job-repository`, `organization-repository`, `product-repository`, `profit-repository`, `report-repository`, `system-setting-repository`
+- **Dependency Rule**: Front SaaS → OS Engine（呼び出し可能）、OS Engine → Front SaaS（呼び出し不可）。`engines/`, `jobs/`, `usecases/` から `storage` や `db` への直接importはゼロであることを検証済み。
 
 ### Key Features
 - **Inventory Management**: Product CRUD, stock tracking, low-stock alerts, CSV import with flexible column mapping (supports Rakuten, Yahoo!, Amazon, Shopify, BASE, ColorMe, Qoo10, MakeShop presets + generic auto-detection).

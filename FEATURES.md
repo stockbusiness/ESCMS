@@ -142,7 +142,7 @@ OS Engine は `server/os/` に分離配置され、フロントSaaSとは独立�
 
 ```
 server/os/
-├── engines/
+├── engines/          ... 分析・計算ロジック（storage/db直接参照禁止・リポジトリ経由のみ）
 │   ├── opportunity-loss.ts       ... 機会損失エンジン (Pro)
 │   ├── cash-health.ts            ... キャッシュ健全度エンジン (Standard+)
 │   ├── pullback-decision.ts      ... 撤退判断エンジン (Pro)
@@ -158,12 +158,32 @@ server/os/
 │   ├── inventory-history.ts      ... 在庫履歴エンジン (Free)
 │   ├── engine-config.ts          ... エンジン設定管理
 │   └── constants.ts              ... 共通定数
-├── usecases/        ... OS Engine呼び出しとリポジトリアクセスのオーケストレーション
-├── jobs/            ... スケジュールタスク（利益集計バッチ等）
-└── repositories/    ... DBアクセスインターフェース（OSエンジンからの直接DB参照を分離）
+├── usecases/         ... OS Engine呼び出しのオーケストレーション（storage/db直接参照禁止）
+├── jobs/             ... スケジュールタスク（storage/db直接参照禁止・リポジトリ経由のみ）
+│   ├── profit-aggregation.ts     ... 日次利益集計バッチ
+│   └── report-generation.ts      ... 月次レポート自動生成
+└── repositories/     ... DBアクセス抽象化レイヤー（13リポジトリ実装）
+    ├── types.ts                  ... リポジトリインターフェース定義
+    ├── index.ts                  ... リポジトリ一括初期化・エクスポート
+    └── impl/                     ... 実装（storage/dbへの唯一のアクセスポイント）
+        ├── alert-repository.ts
+        ├── analytics-query-repository.ts
+        ├── decision-os-repository.ts
+        ├── dependency-repository.ts
+        ├── engine-config-repository.ts
+        ├── insight-repository.ts
+        ├── inventory-repository.ts
+        ├── job-repository.ts
+        ├── organization-repository.ts
+        ├── product-repository.ts
+        ├── profit-repository.ts
+        ├── report-repository.ts
+        └── system-setting-repository.ts
 ```
 
 **依存ルール**: フロントSaaS → OS Engine（呼び出し可能）、OS Engine → フロントSaaS（呼び出し不可）
+
+**分離の完全性**: `engines/`、`jobs/`、`usecases/` から `storage` や `db` への直接importは **ゼロ** であることを検証済み。すべてのデータアクセスは `repositories/` 経由で行われる。
 
 ### Free / Standard / Pro のティア設計
 
