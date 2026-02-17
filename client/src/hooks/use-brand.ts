@@ -13,6 +13,7 @@ const OS_PATHS = new Set([
   "/inventory-optimization",
   "/engine-config",
   "/reports",
+  "/os-manual",
 ]);
 
 const OS_PATH_PREFIXES = ["/decision-os/", "/engine-config/"];

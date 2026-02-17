@@ -89,6 +89,7 @@ const osMenuItems: MenuItem[] = [
   { title: "AI分析・予測", url: "/ai-analysis", icon: Sparkles, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "在庫最適化", url: "/inventory-optimization", icon: PackageSearch, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "エンジン設定", url: "/engine-config", icon: Settings2, pluginId: null, adminOnly: true, staffPageKey: null },
+  { title: "コンサルマニュアル", url: "/os-manual", icon: BookOpen, pluginId: null, adminOnly: true, staffPageKey: null },
 ];
 
 const settingsMenuItems: MenuItem[] = [
