@@ -160,6 +160,12 @@ router.post("/customers/merge", async (req, res) => {
 router.post("/customers/backfill", async (req, res) => {
     try {
       const orgId = await getUserOrgId(req);
+      if (!orgId) {
+        return res.status(400).json({ error: "組織情報が取得できません" });
+      }
+
+      await storage.fixCustomerOrganization(orgId);
+
       const allOrdersResult = await storage.getOrders({ limit: 10000, organizationId: orgId });
       const allOrders = allOrdersResult.data;
       let linked = 0;
@@ -179,6 +185,7 @@ router.post("/customers/backfill", async (req, res) => {
             order.shippingPostalCode,
             order.shippingCity,
             order.shippingCountry,
+            orgId,
           );
           await storage.updateOrder(order.id, { customerId: customer.id });
           await storage.recalcCustomerStats(customer.id);

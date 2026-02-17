@@ -28,6 +28,7 @@ async function linkOrderToCustomer(
   shippingPostalCode?: string | null,
   shippingCity?: string | null,
   shippingCountry?: string | null,
+  organizationId?: string | null,
 ): Promise<void> {
   try {
     const customer = await storage.findOrCreateCustomer(
@@ -38,6 +39,7 @@ async function linkOrderToCustomer(
       shippingPostalCode,
       shippingCity,
       shippingCountry,
+      organizationId || undefined,
     );
     await storage.updateOrder(orderId, { customerId: customer.id });
     await storage.recalcCustomerStats(customer.id);
@@ -268,6 +270,7 @@ async function syncAmazonOrders(
         amazonOrder.ShippingAddress?.PostalCode || null,
         amazonOrder.ShippingAddress?.City || null,
         amazonOrder.ShippingAddress?.CountryCode || null,
+        store.organizationId,
       );
 
       onOrderCreated(order).catch(err => console.error(`[Automation] Error for order ${order.id}:`, err));
@@ -367,6 +370,7 @@ async function syncShopifyOrders(
         shopifyOrder.shipping_address?.zip || null,
         shopifyOrder.shipping_address?.city || null,
         shopifyOrder.shipping_address?.country_code || null,
+        store.organizationId,
       );
 
       onOrderCreated(order).catch(err => console.error(`[Automation] Error for order ${order.id}:`, err));
@@ -440,6 +444,7 @@ async function syncWixOrders(
             mapped.order.shippingPostalCode || null,
             mapped.order.shippingCity || null,
             mapped.order.shippingCountry || null,
+            store.organizationId,
           );
         }
         continue;
@@ -465,6 +470,7 @@ async function syncWixOrders(
         mapped.order.shippingPostalCode || null,
         mapped.order.shippingCity || null,
         mapped.order.shippingCountry || null,
+        store.organizationId,
       );
 
       onOrderCreated(order).catch(err => console.error(`[Automation] Error for order ${order.id}:`, err));
@@ -572,6 +578,7 @@ async function syncGenericOrders(
             mapped.order.shippingPostalCode || null,
             mapped.order.shippingCity || null,
             mapped.order.shippingCountry || null,
+            store.organizationId,
           );
         }
         continue;
@@ -597,6 +604,7 @@ async function syncGenericOrders(
         mapped.order.shippingPostalCode || null,
         mapped.order.shippingCity || null,
         mapped.order.shippingCountry || null,
+        store.organizationId,
       );
 
       onOrderCreated(order).catch(err => console.error(`[Automation] Error for order ${order.id}:`, err));

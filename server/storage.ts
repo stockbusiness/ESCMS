@@ -181,6 +181,7 @@ export interface IStorage {
   mergeCustomers(targetId: string, sourceId: string): Promise<Customer | undefined>;
   getDuplicateCandidates(organizationId?: string): Promise<{ customer: Customer; duplicates: Customer[] }[]>;
   getMergedCustomerHistory(organizationId?: string): Promise<{ target: Customer; sources: Customer[] }[]>;
+  fixCustomerOrganization(organizationId: string): Promise<number>;
   recalcCustomerStats(customerId: string): Promise<void>;
   getCustomerStats(organizationId?: string): Promise<{ totalCustomers: number; averageSpend: number; repeatRate: number }>;
   getCustomerTrend(period: 'monthly' | 'yearly', organizationId?: string): Promise<{ label: string; count: number }[]>;
@@ -1190,11 +1191,14 @@ export class DatabaseStorage implements IStorage {
   ): Promise<Customer> {
     const matchConditions: any[] = [];
 
+    const orgCondition = organizationId ? eq(customers.organizationId, organizationId) : isNull(customers.organizationId);
+
     if (email && email.trim() !== "") {
       matchConditions.push(
         and(
           ilike(customers.email, email.trim().toLowerCase()),
           isNull(customers.mergedIntoId),
+          orgCondition,
         )
       );
     }
@@ -1205,6 +1209,7 @@ export class DatabaseStorage implements IStorage {
         and(
           sql`REPLACE(REPLACE(REPLACE(REPLACE(${customers.phone}, '-', ''), ' ', ''), '(', ''), ')', '') = ${normalizedPhone}`,
           isNull(customers.mergedIntoId),
+          orgCondition,
         )
       );
     }
@@ -1391,6 +1396,24 @@ export class DatabaseStorage implements IStorage {
     }
 
     return Array.from(groups.values());
+  }
+
+  async fixCustomerOrganization(organizationId: string): Promise<number> {
+    const orphanCustomers = await db
+      .select({ id: customers.id })
+      .from(customers)
+      .where(isNull(customers.organizationId));
+
+    if (orphanCustomers.length === 0) return 0;
+
+    const orphanIds = orphanCustomers.map(c => c.id);
+    const result = await db
+      .update(customers)
+      .set({ organizationId, updatedAt: new Date() })
+      .where(inArray(customers.id, orphanIds));
+
+    console.log(`[customer-fix] Fixed ${orphanIds.length} customers with missing organization_id -> ${organizationId}`);
+    return orphanIds.length;
   }
 
   async recalcCustomerStats(customerId: string): Promise<void> {
