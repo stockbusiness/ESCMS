@@ -145,8 +145,18 @@ export default function Landing() {
     },
     {
       icon: Mail,
-      title: "メールテンプレート",
-      description: "注文確認・発送通知・フォローアップメールのテンプレート管理。日本語・英語のバイリンガル対応。"
+      title: "メール自動配信",
+      description: "SMTP連携でメールを自動送信。注文確認・発送通知・フォローアップのテンプレート管理、送信ログの確認も対応。"
+    },
+    {
+      icon: Truck,
+      title: "送り状連携",
+      description: "ヤマトB2・佐川e飛伝・日本郵便ゆうプリRの3社に対応。送り状CSVの出力・取込で追跡番号を一括登録。"
+    },
+    {
+      icon: ClipboardList,
+      title: "発注・仕入管理",
+      description: "仕入先マスタ・発注書作成・入荷処理・在庫配分ルールまで。発注から入荷までのワークフローを一元管理。"
     },
   ];
 
@@ -164,6 +174,9 @@ export default function Landing() {
     "4段階ロールでスタッフごとにアクセス権限を最適化",
     "ノーコード自動化ルールで受注処理を省力化",
     "ガイド付きウィザードで店舗接続を簡単にセットアップ",
+    "送り状CSV連携でヤマト・佐川・日本郵便の追跡番号を一括管理",
+    "発注・仕入管理で入荷までのワークフローを完全管理",
+    "SMTP連携でメール自動配信、送信ログで結果を可視化",
   ];
 
   return (
@@ -211,7 +224,7 @@ export default function Landing() {
                   SKU数もモール数もCSVも履歴も制限なし。
                 </p>
                 <p className="text-sm text-muted-foreground mb-8">
-                  自動同期 / 一括出荷登録 / 売上・利益分析 / 顧客LTV / 在庫管理 / 自動化ルール / マルチテナント対応
+                  自動同期 / 一括出荷登録 / 送り状連携 / 発注・仕入管理 / メール自動配信 / 売上・利益分析 / 顧客LTV / 在庫管理
                 </p>
                 <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
                   <Link href="/auth">
