@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ShoppingCart, Truck, AlertCircle, CheckCircle, Package, TrendingUp, BarChart3, Activity, Sparkles, PackageSearch, ShieldAlert, ArrowRight } from "lucide-react";
+import { ShoppingCart, Truck, AlertCircle, CheckCircle, Package, TrendingUp, BarChart3, Activity, Sparkles, PackageSearch, ShieldAlert, ArrowRight, Lightbulb } from "lucide-react";
 import { PlatformBadge, StatusBadge } from "@/components/status-badge";
 import { formatCurrency } from "@/lib/format";
 import { Link } from "wouter";
@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
 import { useBrand } from "@/hooks/use-brand";
 import { useUserRole } from "@/hooks/use-user-role";
+import { usePlan } from "@/hooks/use-plan";
 import type { Order, Store, SyncLog } from "@shared/schema";
 
 interface DashboardStats {
@@ -335,8 +336,90 @@ export default function Dashboard() {
         </Card>
       </div>
 
+      <GrowthAlertTeaser />
       <OsQuickAccess />
     </div>
+  );
+}
+
+interface GrowthAlertData {
+  hasData: boolean;
+  teaser: {
+    estimatedLoss: number;
+    alertCount: number;
+    message: string;
+  };
+}
+
+function GrowthAlertTeaser() {
+  const { isPro } = usePlan();
+  const { isOrgAdmin } = useUserRole();
+
+  const { data, isLoading } = useQuery<GrowthAlertData>({
+    queryKey: ["/api/os/v1/decision-os/growth-alert"],
+    enabled: !isPro && isOrgAdmin,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  if (isPro || !isOrgAdmin || isLoading) return null;
+  if (!data) return null;
+
+  const { teaser } = data;
+
+  return (
+    <Card className="border-l-0 border-r-0 border-t-0 border-b-0" data-testid="card-growth-alert-teaser">
+      <CardContent className="p-0">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-4 rounded-md" style={{ background: "hsl(var(--os-accent))" }}>
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md" style={{ background: "hsl(var(--os-primary))" }}>
+            <Lightbulb className="h-5 w-5" style={{ color: "hsl(var(--os-primary-foreground))" }} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <p className="text-sm font-semibold" style={{ color: "hsl(var(--os-primary))" }}>
+                EC判断OS - Growth Alert
+              </p>
+              <Badge variant="outline" className="text-[10px] px-1.5 py-0">Free</Badge>
+            </div>
+            {data.hasData ? (
+              <div className="mt-1">
+                <p className="text-sm text-foreground" data-testid="text-growth-alert-message">
+                  {teaser.message}
+                </p>
+                <div className="flex items-center gap-3 mt-0.5 flex-wrap">
+                  {teaser.estimatedLoss > 0 && (
+                    <p className="text-xs text-muted-foreground" data-testid="text-growth-alert-loss">
+                      推定機会損失: <span className="font-semibold text-foreground">{formatCurrency(String(teaser.estimatedLoss))}</span> / 月
+                    </p>
+                  )}
+                  {teaser.alertCount > 0 && (
+                    <p className="text-xs text-muted-foreground" data-testid="text-growth-alert-count">
+                      改善ポイント: <span className="font-semibold text-foreground">{teaser.alertCount}件</span>
+                    </p>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground mt-1" data-testid="text-growth-alert-message">
+                {teaser.message}
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link href="/decision-os">
+              <Button size="sm" variant="outline" data-testid="button-growth-alert-detail">
+                詳細を見る
+              </Button>
+            </Link>
+            <Link href="/decision-os">
+              <Button size="sm" data-testid="button-growth-alert-upgrade">
+                Proで分析する
+                <ArrowRight className="h-3.5 w-3.5 ml-1" />
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
