@@ -203,10 +203,10 @@ export default function Landing() {
   ];
 
   const benefits = [
-    "全16プラットフォームのデータ接続が完全無料・無制限",
+    "全16プラットフォームのデータ接続に対応",
     "SKU数・モール接続数・CSVエクスポートに上限なし",
-    "利益分析・LTV分析・売上トレンドも無料で利用可能",
-    "統計的異常検知・依存度分析・アラートも無料で搭載",
+    "利益分析・LTV分析・売上トレンドを標準搭載",
+    "統計的異常検知・依存度分析・アラートも標準搭載",
     "15分間隔の自動同期で最新データを常に維持",
     "5種類のデータ同期（注文・商品・顧客・在庫・出荷）",
     "出荷登録と同時に各プラットフォームへ自動通知",
@@ -253,7 +253,7 @@ export default function Landing() {
                 <div className="mb-6">
                   <Badge variant="secondary" className="text-sm px-3 py-1" data-testid="badge-free">
                     <Infinity className="h-3.5 w-3.5 mr-1.5" />
-                    EC統合は完全無料・無制限
+                    16プラットフォーム対応・制限なし
                   </Badge>
                 </div>
                 <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight mb-6">
@@ -261,8 +261,7 @@ export default function Landing() {
                   <span className="text-primary">一元管理</span>
                 </h1>
                 <p className="text-lg md:text-xl text-muted-foreground mb-4 leading-relaxed">
-                  16以上のECプラットフォームのデータ接続・可視化・分析が
-                  <span className="font-semibold text-foreground">すべて無料</span>。
+                  16以上のECプラットフォームのデータ接続・可視化・分析を一元管理。
                   SKU数もモール数もCSVも履歴も制限なし。
                 </p>
                 <p className="text-sm text-muted-foreground mb-8">
@@ -271,7 +270,7 @@ export default function Landing() {
                 <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
                   <Link href="/auth">
                     <Button size="lg" className="gap-2" data-testid="button-get-started">
-                      無料で始める
+                      今すぐ始める
                       <ArrowRight className="h-4 w-4" />
                     </Button>
                   </Link>
@@ -297,7 +296,7 @@ export default function Landing() {
 
         <section id="platforms" className="py-16 border-y bg-muted/30">
           <div className="container mx-auto px-4">
-            <p className="text-center text-sm text-muted-foreground mb-2">対応プラットフォーム（すべて無料で接続可能）</p>
+            <p className="text-center text-sm text-muted-foreground mb-2">対応プラットフォーム</p>
             <p className="text-center text-xs text-muted-foreground mb-8">接続数の制限はありません</p>
             <div className="flex flex-wrap justify-center items-center gap-4 md:gap-8">
               {platforms.map((platform) => (
@@ -315,11 +314,11 @@ export default function Landing() {
             <div className="text-center mb-16">
               <Badge variant="secondary" className="mb-4" data-testid="badge-all-free">
                 <Infinity className="h-3.5 w-3.5 mr-1.5" />
-                すべて無料・無制限
+                制限なし
               </Badge>
-              <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-features">無料で使えるすべての機能</h2>
+              <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-features">すべての基盤機能</h2>
               <p className="text-muted-foreground max-w-2xl mx-auto">
-                データ接続、受注管理、出荷、分析、可視化まで。ESCMSの基盤機能はすべて無料・無制限でご利用いただけます。
+                データ接続、受注管理、出荷、分析、可視化まで。ESCMSの基盤機能を制限なくご利用いただけます。
               </p>
             </div>
 
@@ -374,7 +373,7 @@ export default function Landing() {
               </Badge>
               <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-paid-features">有料プランの追加機能</h2>
               <p className="text-muted-foreground max-w-2xl mx-auto">
-                無料の基盤機能に加えて、SKU最適化・AI分析・経営判断支援レイヤーを追加できます。
+                基盤機能に加えて、SKU最適化・AI分析・経営判断支援レイヤーを追加できます。
               </p>
             </div>
 
@@ -423,14 +422,14 @@ export default function Landing() {
 
         <section className="py-20">
           <div className="container mx-auto px-4 text-center">
-            <h2 className="text-3xl md:text-4xl font-bold mb-4">今すぐ無料で始めましょう</h2>
+            <h2 className="text-3xl md:text-4xl font-bold mb-4">今すぐ始めましょう</h2>
             <p className="text-muted-foreground mb-8 max-w-xl mx-auto">
-              EC統合のすべてが無料・無制限。アカウントを作成して、すぐにデータ接続を開始できます。
+              アカウントを作成して、すぐにデータ接続を開始できます。
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link href="/auth">
                 <Button size="lg" className="gap-2" data-testid="button-signup">
-                  無料で始める
+                  今すぐ始める
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
