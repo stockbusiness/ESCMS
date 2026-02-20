@@ -32,7 +32,8 @@ const apiLimiter = rateLimit({
   skip: (req) => {
     if (!req.path.startsWith("/api")) return true;
     if (req.path.startsWith("/api/stripe/webhook")) return true;
-    if (req.path.startsWith("/api/v1")) return true;
+    // Public API v1 is currently suspended
+    // if (req.path.startsWith("/api/v1")) return true;
     return false;
   },
 });

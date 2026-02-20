@@ -637,7 +637,8 @@ router.patch("/admin/inquiries/:id/status", requireAuth, requireSystemAdmin, asy
   }
 });
 
-router.use("/v1", createApiV1Router());
+// Public API v1 is currently suspended
+// router.use("/v1", createApiV1Router());
 
 router.get("/api-keys", requireAuth, async (req, res) => {
   try {

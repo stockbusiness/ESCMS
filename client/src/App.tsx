@@ -36,8 +36,6 @@ import SkuMappings from "@/pages/sku-mappings";
 import AutomationRules from "@/pages/automation-rules";
 import EmailTemplates from "@/pages/email-templates";
 import Analytics from "@/pages/analytics";
-import ApiKeys from "@/pages/api-keys";
-import ApiDocs from "@/pages/api-docs";
 import Manual from "@/pages/manual";
 import Contact from "@/pages/contact";
 import Brochure from "@/pages/brochure";
@@ -125,8 +123,6 @@ function Router() {
       <Route path="/analytics">{() => <StaffGuard pageKey="analytics"><Analytics /></StaffGuard>}</Route>
       <Route path="/ad-costs">{() => <StaffGuard pageKey="analytics"><AdCosts /></StaffGuard>}</Route>
       <Route path="/reports">{() => <StaffGuard pageKey="analytics"><Reports /></StaffGuard>}</Route>
-      <Route path="/api-keys">{() => <AdminOnlyGuard><ApiKeys /></AdminOnlyGuard>}</Route>
-      <Route path="/api-docs">{() => <StaffGuard pageKey="api_docs"><ApiDocs /></StaffGuard>}</Route>
       <Route path="/settings">{() => <StaffGuard pageKey="settings"><Settings /></StaffGuard>}</Route>
       <Route path="/alerts">{() => <StaffGuard pageKey="alerts"><Alerts /></StaffGuard>}</Route>
       <Route path="/dependency-analysis">{() => <StaffGuard pageKey="dependency_analysis"><DependencyAnalysis /></StaffGuard>}</Route>
