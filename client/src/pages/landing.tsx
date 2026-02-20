@@ -21,9 +21,7 @@ import {
   Zap,
   Mail,
   TrendingUp,
-  CreditCard,
   BookOpen,
-  Wallet,
   Infinity,
   Bell,
   Brain,
@@ -81,13 +79,8 @@ export default function Landing() {
       description: "個別・一括で出荷登録が可能。配送業者・追跡番号を登録すると各ECプラットフォームへ自動通知。"
     },
     {
-      icon: Wallet,
-      title: "利益分析・LTV",
-      description: "クロスプラットフォームの利益分析、商品別利益ランキング、顧客LTV分析。原価・手数料・送料を考慮した利益率の自動計算。"
-    },
-    {
       icon: TrendingUp,
-      title: "高度な分析・CSVエクスポート",
+      title: "売上分析・CSVエクスポート",
       description: "プラットフォーム比較チャート、売上トレンド分析、売れ筋商品ランキング。CSV出力は回数無制限。"
     },
     {
@@ -114,11 +107,6 @@ export default function Landing() {
       icon: Activity,
       title: "在庫履歴・回転率",
       description: "日次スナップショットの蓄積、在庫回転率・消化率の自動算出、欠品検知と期間記録で在庫トレンドを可視化。"
-    },
-    {
-      icon: CreditCard,
-      title: "広告費管理",
-      description: "プラットフォーム別の広告費を登録・管理し、利益分析に反映。広告投資対効果（ROAS）を正確に把握。"
     },
     {
       icon: Users,
@@ -186,6 +174,7 @@ export default function Landing() {
     {
       tier: "Standard",
       features: [
+        "利益分析・LTV分析・広告費管理・ROAS表示",
         "SKU横断最適化・在庫最適化（ABC分析・発注点計算）",
         "ROAS最適化分析・広告効果レポート",
         "キャッシュフロー分析",
@@ -205,7 +194,7 @@ export default function Landing() {
   const benefits = [
     "全16プラットフォームのデータ接続に対応",
     "SKU数・モール接続数・CSVエクスポートに上限なし",
-    "利益分析・LTV分析・売上トレンドを標準搭載",
+    "売上トレンド分析・プラットフォーム比較を標準搭載",
     "統計的異常検知・依存度分析・アラートも標準搭載",
     "15分間隔の自動同期で最新データを常に維持",
     "5種類のデータ同期（注文・商品・顧客・在庫・出荷）",
@@ -265,7 +254,7 @@ export default function Landing() {
                   SKU数もモール数もCSVも履歴も制限なし。
                 </p>
                 <p className="text-sm text-muted-foreground mb-8">
-                  自動同期 / 一括出荷登録 / 送り状連携 / 発注・仕入管理 / メール自動配信 / 売上・利益分析 / 顧客LTV / 在庫管理 / 異常検知 / 依存度分析 / 公開API
+                  自動同期 / 一括出荷登録 / 送り状連携 / 発注・仕入管理 / メール自動配信 / 売上分析 / 在庫管理 / 異常検知 / 依存度分析 / 公開API
                 </p>
                 <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
                   <Link href="/auth">
@@ -348,7 +337,7 @@ export default function Landing() {
                   { step: "01", icon: RefreshCw, title: "注文の自動取得", desc: "各店舗の注文を15分間隔で自動取り込み" },
                   { step: "02", icon: Search, title: "受注確認・管理", desc: "フィルター・検索で効率的に受注を管理" },
                   { step: "03", icon: Truck, title: "出荷登録", desc: "個別・一括で出荷情報を登録、外部連携" },
-                  { step: "04", icon: BarChart3, title: "分析・可視化", desc: "利益分析・トレンドで経営データを活用" }
+                  { step: "04", icon: BarChart3, title: "分析・可視化", desc: "売上トレンドで経営データを活用" }
                 ].map((item) => (
                   <div key={item.step} className="text-center" data-testid={`step-${item.step}`}>
                     <div className="inline-flex items-center justify-center w-14 h-14 rounded-md bg-primary/10 mb-4">

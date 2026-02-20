@@ -16,7 +16,7 @@ Communication language: Japanese preferred.
 - **Modular Service Layer**: Dedicated services for EC platform APIs, synchronization, shipments, automation, and scheduling.
 - **EC Data OS Features**: Includes SKU mappings, customer identifiers, change history, order profit calculation, LTV analytics, and advanced decision engines.
 - **Public API Infrastructure**: Versioned REST API (`/api/v1/*`) with API key authentication, permission scoping, and rate limiting.
-- **Freemium Plan System**: "EC統合は無料、経営判断は有料"の思想破壊型モデル。Free=データ接続・可視化・事実提示（全て無制限）、Standard=SKU最適化・横断判断・CF分析、Pro=経営判断レイヤー・AI予測・自動化。
+- **Freemium Plan System**: "EC統合は無料、経営判断は有料"の思想破壊型モデル。Free=データ接続・可視化・売上分析（全て無制限）、Standard=利益分析・LTV・ROAS・広告費管理・SKU最適化・横断判断・CF分析、Pro=経営判断レイヤー・AI予測・自動化。
 
 ### Frontend
 - **Framework**: React with TypeScript.

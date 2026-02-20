@@ -150,6 +150,10 @@ router.get("/customer-ltv", requireAuth, async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
     if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+    const orgPlan = await getUserOrgPlan(req);
+    if (!orgPlan?.limits.detailedProfitAnalysis) {
+      return res.status(403).json({ error: "顧客LTV分析はStandard以上のプランで利用できます", requirePlan: "standard" });
+    }
 
     const { limit } = req.query;
     const ranking = await getCustomerLtvRankingUseCase(orgId, limit ? Number(limit) : 20);
@@ -176,6 +180,10 @@ router.get("/profit-analysis", requireAuth, async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
     if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+    const orgPlan = await getUserOrgPlan(req);
+    if (!orgPlan?.limits.detailedProfitAnalysis) {
+      return res.status(403).json({ error: "利益分析はStandard以上のプランで利用できます", requirePlan: "standard" });
+    }
 
     const { dateFrom, dateTo } = req.query;
     const { getProfitAnalysisUseCase } = await import("../os/usecases/get-profit-analysis");
@@ -191,6 +199,10 @@ router.get("/product-profit-ranking", requireAuth, async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
     if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+    const orgPlan = await getUserOrgPlan(req);
+    if (!orgPlan?.limits.skuProfitRanking) {
+      return res.status(403).json({ error: "商品別利益ランキングはStandard以上のプランで利用できます", requirePlan: "standard" });
+    }
 
     const { dateFrom, dateTo, limit } = req.query;
     const ranking = await getProductProfitRankingUseCase(orgId, dateFrom as string | undefined, dateTo as string | undefined, limit ? Number(limit) : 10);
