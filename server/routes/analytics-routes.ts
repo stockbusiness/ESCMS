@@ -151,12 +151,22 @@ router.get("/customer-ltv", requireAuth, async (req, res) => {
     const orgId = await getUserOrgId(req);
     if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
     const orgPlan = await getUserOrgPlan(req);
-    if (!orgPlan?.limits.detailedProfitAnalysis) {
-      return res.status(403).json({ error: "顧客LTV分析はStandard以上のプランで利用できます", requirePlan: "standard" });
-    }
+    const isDetailed = orgPlan?.limits.detailedProfitAnalysis;
 
     const { limit } = req.query;
-    const ranking = await getCustomerLtvRankingUseCase(orgId, limit ? Number(limit) : 20);
+    const defaultLimit = isDetailed ? 20 : 5;
+    const ranking = await getCustomerLtvRankingUseCase(orgId, limit ? Number(limit) : defaultLimit);
+
+    if (!isDetailed) {
+      const simplified = Array.isArray(ranking) ? ranking.slice(0, 5).map((c: any) => ({
+        id: c.id,
+        canonicalName: c.canonicalName,
+        totalOrders: c.totalOrders,
+        totalSpent: c.totalSpent,
+        ltv: c.ltv,
+      })) : [];
+      return res.json({ simplified: true, data: simplified });
+    }
     res.json(ranking);
   } catch (error) {
     console.error("Failed to get customer LTV ranking:", error);
@@ -181,13 +191,23 @@ router.get("/profit-analysis", requireAuth, async (req, res) => {
     const orgId = await getUserOrgId(req);
     if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
     const orgPlan = await getUserOrgPlan(req);
-    if (!orgPlan?.limits.detailedProfitAnalysis) {
-      return res.status(403).json({ error: "利益分析はStandard以上のプランで利用できます", requirePlan: "standard" });
-    }
+    const isDetailed = orgPlan?.limits.detailedProfitAnalysis;
 
     const { dateFrom, dateTo } = req.query;
     const { getProfitAnalysisUseCase } = await import("../os/usecases/get-profit-analysis");
     const analysis = await getProfitAnalysisUseCase(orgId, dateFrom as string | undefined, dateTo as string | undefined);
+
+    if (!isDetailed) {
+      return res.json({
+        simplified: true,
+        summary: analysis?.summary ? {
+          totalRevenue: analysis.summary.totalRevenue,
+          totalProfit: analysis.summary.totalProfit,
+          profitMargin: analysis.summary.profitMargin,
+          orderCount: analysis.summary.orderCount,
+        } : null,
+      });
+    }
     res.json(analysis);
   } catch (error) {
     console.error("Failed to get profit analysis:", error);

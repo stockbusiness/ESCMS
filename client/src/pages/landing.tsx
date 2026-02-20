@@ -80,8 +80,8 @@ export default function Landing() {
     },
     {
       icon: TrendingUp,
-      title: "売上分析・CSVエクスポート",
-      description: "プラットフォーム比較チャート、売上トレンド分析、売れ筋商品ランキング。CSV出力は回数無制限。"
+      title: "売上・利益分析（概算）",
+      description: "売上トレンド・注文推移・在庫推移・チャネル別売上比率。概算利益・基本LTV・簡易ROASも表示。CSV出力は無制限。"
     },
     {
       icon: Boxes,
@@ -172,30 +172,32 @@ export default function Landing() {
 
   const paidFeatures = [
     {
-      tier: "Standard",
+      tier: "Standard（SKU 3,000まで）",
       features: [
-        "利益分析・LTV分析・広告費管理・ROAS表示",
-        "SKU横断最適化・在庫最適化（ABC分析・発注点計算）",
-        "ROAS最適化分析・広告効果レポート",
-        "キャッシュフロー分析",
+        "詳細利益分析（SKU別）・チャネル別利益分析",
+        "正確なLTV分析（顧客セグメント別）・高精度ROAS分析",
+        "SKU横断最適化・ABC分析・在庫最適化・在庫ロス分析",
+        "異常原因の分解分析・トレンド異常解析",
+        "広告費管理・広告効果レポート（高度）",
+        "キャッシュフロー分析（基礎）・改善優先度ランキング",
       ],
     },
     {
-      tier: "Pro",
+      tier: "Pro（SKU無制限）",
       features: [
         "経営判断OS（6つのエンジンによるデータドリブン経営支援）",
-        "AI分析（GPT-4o搭載・売上トレンド・利益最適化・商品推奨）",
-        "月次自動レポート生成",
-        "シミュレーション・会議用PDF出力",
+        "AI分析（GPT-4o搭載）・改善施策自動提案・高度インサイト",
+        "シミュレーション（売上・在庫・広告投資・利益予測）",
+        "月次自動レポート生成・会議用PDF出力・KPI自動要約",
       ],
     },
   ];
 
   const benefits = [
     "全16プラットフォームのデータ接続に対応",
-    "SKU数・モール接続数・CSVエクスポートに上限なし",
-    "売上トレンド分析・プラットフォーム比較を標準搭載",
-    "統計的異常検知・依存度分析・アラートも標準搭載",
+    "管理可能SKU数500まで無料（Standard 3,000/Pro 無制限）",
+    "概算利益・基本LTV・簡易ROAS・売上トレンド分析を標準搭載",
+    "簡易異常検知・依存度分析・アラートも標準搭載",
     "15分間隔の自動同期で最新データを常に維持",
     "5種類のデータ同期（注文・商品・顧客・在庫・出荷）",
     "出荷登録と同時に各プラットフォームへ自動通知",
@@ -242,7 +244,7 @@ export default function Landing() {
                 <div className="mb-6">
                   <Badge variant="secondary" className="text-sm px-3 py-1" data-testid="badge-free">
                     <Infinity className="h-3.5 w-3.5 mr-1.5" />
-                    16プラットフォーム対応・制限なし
+                    16プラットフォーム対応・SKU 500まで無料
                   </Badge>
                 </div>
                 <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight mb-6">
@@ -251,7 +253,7 @@ export default function Landing() {
                 </h1>
                 <p className="text-lg md:text-xl text-muted-foreground mb-4 leading-relaxed">
                   16以上のECプラットフォームのデータ接続・可視化・分析を一元管理。
-                  SKU数もモール数もCSVも履歴も制限なし。
+                  概算利益・基本LTV・簡易ROASも含めた可視化レイヤーを標準搭載。
                 </p>
                 <p className="text-sm text-muted-foreground mb-8">
                   自動同期 / 一括出荷登録 / 送り状連携 / 発注・仕入管理 / メール自動配信 / 売上分析 / 在庫管理 / 異常検知 / 依存度分析 / 公開API

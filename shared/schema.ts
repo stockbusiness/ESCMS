@@ -107,12 +107,21 @@ export const planLimits: Record<PlanType, {
   historyDays: number;
   historyGranularity: "monthly" | "daily";
   savedReportsLimit: number;
+  simplifiedProfitAnalysis: boolean;
+  simplifiedLtv: boolean;
+  simplifiedRoas: boolean;
+  simplifiedDependency: boolean;
   detailedProfitAnalysis: boolean;
   skuProfitRanking: boolean;
   dailyProfitTrend: boolean;
   adCostAllocation: boolean;
   inventoryLossAllocation: boolean;
   autoFeeCalculation: boolean;
+  segmentLtv: boolean;
+  channelProfitAnalysis: boolean;
+  advancedRoas: boolean;
+  anomalyCauseAnalysis: boolean;
+  cashFlowAnalysis: boolean;
   apiAccess: boolean;
   automationRules: boolean;
   aiFeatures: boolean;
@@ -122,19 +131,28 @@ export const planLimits: Record<PlanType, {
   inventoryOptimization: boolean;
 }> = {
   free: {
-    skuLimit: -1,
+    skuLimit: 500,
     mallLimit: -1,
     csvExportMonthly: -1,
     csvRowLimit: -1,
     historyDays: -1,
     historyGranularity: "daily",
     savedReportsLimit: -1,
+    simplifiedProfitAnalysis: true,
+    simplifiedLtv: true,
+    simplifiedRoas: true,
+    simplifiedDependency: true,
     detailedProfitAnalysis: false,
     skuProfitRanking: false,
     dailyProfitTrend: false,
     adCostAllocation: false,
     inventoryLossAllocation: false,
     autoFeeCalculation: false,
+    segmentLtv: false,
+    channelProfitAnalysis: false,
+    advancedRoas: false,
+    anomalyCauseAnalysis: false,
+    cashFlowAnalysis: false,
     apiAccess: false,
     automationRules: false,
     aiFeatures: false,
@@ -144,26 +162,35 @@ export const planLimits: Record<PlanType, {
     inventoryOptimization: false,
   },
   standard: {
-    skuLimit: -1,
+    skuLimit: 3000,
     mallLimit: -1,
     csvExportMonthly: -1,
     csvRowLimit: -1,
     historyDays: 365,
     historyGranularity: "daily",
     savedReportsLimit: -1,
+    simplifiedProfitAnalysis: true,
+    simplifiedLtv: true,
+    simplifiedRoas: true,
+    simplifiedDependency: true,
     detailedProfitAnalysis: true,
     skuProfitRanking: true,
     dailyProfitTrend: true,
     adCostAllocation: true,
     inventoryLossAllocation: true,
     autoFeeCalculation: true,
+    segmentLtv: true,
+    channelProfitAnalysis: true,
+    advancedRoas: true,
+    anomalyCauseAnalysis: true,
+    cashFlowAnalysis: true,
     apiAccess: false,
     automationRules: true,
     aiFeatures: false,
     autoReports: false,
     externalBiIntegration: false,
     adAutoLinking: false,
-    inventoryOptimization: false,
+    inventoryOptimization: true,
   },
   pro: {
     skuLimit: -1,
@@ -173,12 +200,21 @@ export const planLimits: Record<PlanType, {
     historyDays: -1,
     historyGranularity: "daily",
     savedReportsLimit: -1,
+    simplifiedProfitAnalysis: true,
+    simplifiedLtv: true,
+    simplifiedRoas: true,
+    simplifiedDependency: true,
     detailedProfitAnalysis: true,
     skuProfitRanking: true,
     dailyProfitTrend: true,
     adCostAllocation: true,
     inventoryLossAllocation: true,
     autoFeeCalculation: true,
+    segmentLtv: true,
+    channelProfitAnalysis: true,
+    advancedRoas: true,
+    anomalyCauseAnalysis: true,
+    cashFlowAnalysis: true,
     apiAccess: true,
     automationRules: true,
     aiFeatures: true,

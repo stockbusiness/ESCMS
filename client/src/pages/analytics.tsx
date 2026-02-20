@@ -3,11 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
-import { TrendingUp, ShoppingCart, DollarSign, Package, Download, BarChart3, Wallet, Trophy, Users, Lock } from "lucide-react";
+import { TrendingUp, ShoppingCart, DollarSign, Package, Download, BarChart3, Wallet, Trophy, Users, Lock, ArrowUpRight } from "lucide-react";
 import { ManualHelpButton } from "@/components/manual-help-button";
 import { usePlan } from "@/hooks/use-plan";
 import { Link } from "wouter";
@@ -142,21 +143,24 @@ const formatYen = (value: number) => {
 
 function PlanUpgradeCard({ title, icon: Icon, description }: { title: string; icon: any; description: string }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Icon className="h-4 w-4" />
-          {title}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="flex flex-col items-center justify-center py-8 text-center">
-          <Lock className="h-12 w-12 text-muted-foreground/50 mb-3" />
-          <p className="text-sm text-muted-foreground mb-1">{description}</p>
-          <p className="text-sm text-muted-foreground mb-4">Standard以上のプランでご利用いただけます。</p>
+    <Card className="border-dashed">
+      <CardContent className="py-6">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-muted">
+            <Lock className="h-5 w-5 text-muted-foreground" />
+          </div>
+          <div className="flex-1">
+            <div className="flex items-center gap-2 mb-0.5">
+              <Icon className="h-4 w-4 text-muted-foreground" />
+              <span className="font-medium text-sm">{title}</span>
+              <Badge variant="outline" className="text-xs">Standard</Badge>
+            </div>
+            <p className="text-xs text-muted-foreground">{description}</p>
+          </div>
           <Link href="/plan">
             <Button variant="outline" size="sm" data-testid="button-upgrade-plan">
-              プランを確認する
+              <ArrowUpRight className="h-3.5 w-3.5 mr-1" />
+              詳細版へ
             </Button>
           </Link>
         </div>
@@ -169,7 +173,8 @@ export default function Analytics() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [period, setPeriod] = useState("daily");
-  const { isPaid } = usePlan();
+  const { isPaid, isFeatureAvailable } = usePlan();
+  const hasDetailedProfit = isFeatureAvailable("detailedProfitAnalysis");
 
   const queryParams = new URLSearchParams();
   if (dateFrom) queryParams.set("dateFrom", dateFrom);
@@ -210,13 +215,12 @@ export default function Analytics() {
     },
   });
 
-  const { data: profitData, isLoading: isProfitLoading } = useQuery<ProfitAnalysisData>({
+  const { data: profitData, isLoading: isProfitLoading } = useQuery<any>({
     queryKey: ["/api/analytics/profit-analysis", dateFrom, dateTo],
     queryFn: async () => {
       const res = await fetch(`/api/analytics/profit-analysis?${queryParams}`);
       return res.json();
     },
-    enabled: isPaid,
   });
 
   const { data: productProfitRanking, isLoading: isProductProfitLoading } = useQuery<ProductProfitRanking[]>({
@@ -227,16 +231,15 @@ export default function Analytics() {
       const res = await fetch(`/api/analytics/product-profit-ranking?${params}`);
       return res.json();
     },
-    enabled: isPaid,
+    enabled: hasDetailedProfit,
   });
 
-  const { data: customerLtv, isLoading: isCustomerLtvLoading } = useQuery<CustomerLTV[]>({
+  const { data: customerLtvData, isLoading: isCustomerLtvLoading } = useQuery<any>({
     queryKey: ["/api/analytics/customer-ltv"],
     queryFn: async () => {
       const res = await fetch(`/api/analytics/customer-ltv?limit=20`);
       return res.json();
     },
-    enabled: isPaid,
   });
 
   const handleExportCSV = (type: string) => {
@@ -263,7 +266,7 @@ export default function Analytics() {
     <div className="p-6 space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between flex-wrap">
         <div>
-          <h1 className="text-2xl font-semibold" data-testid="text-analytics-title">{isPaid ? "売上・利益分析" : "売上分析"}</h1>
+          <h1 className="text-2xl font-semibold" data-testid="text-analytics-title">売上・利益分析</h1>
           <p className="text-muted-foreground">プラットフォーム別比較・期間指定レポート</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -592,123 +595,157 @@ export default function Analytics() {
         </CardContent>
       </Card>
 
-      {!isPaid ? (
-        <PlanUpgradeCard
-          title="利益分析"
-          icon={Wallet}
-          description="クロスプラットフォームの利益分析、原価・手数料・送料を考慮した利益率の自動計算。"
-        />
-      ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Wallet className="h-4 w-4" />
-              利益分析
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {isProfitLoading ? (
-              <Skeleton className="h-[300px] w-full" />
-            ) : profitData?.summary ? (
-              <>
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                  <Card>
-                    <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
-                      <CardTitle className="text-sm font-medium">総利益</CardTitle>
-                      <Wallet className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-2xl font-bold" data-testid="text-profit-total">
-                        {formatCurrency(profitData.summary.totalProfit)}
-                      </div>
-                    </CardContent>
-                  </Card>
-                  <Card>
-                    <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
-                      <CardTitle className="text-sm font-medium">原価合計</CardTitle>
-                      <DollarSign className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-2xl font-bold" data-testid="text-profit-cost">
-                        {formatCurrency(profitData.summary.totalCost)}
-                      </div>
-                    </CardContent>
-                  </Card>
-                  <Card>
-                    <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
-                      <CardTitle className="text-sm font-medium">手数料合計</CardTitle>
-                      <DollarSign className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-2xl font-bold" data-testid="text-profit-fees">
-                        {formatCurrency(profitData.summary.totalPlatformFees)}
-                      </div>
-                    </CardContent>
-                  </Card>
-                  <Card>
-                    <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
-                      <CardTitle className="text-sm font-medium">利益率</CardTitle>
-                      <TrendingUp className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-2xl font-bold" data-testid="text-profit-margin">
-                        {profitData.summary.profitMargin.toFixed(1)}%
-                      </div>
-                    </CardContent>
-                  </Card>
-                </div>
-
-                {profitData.platforms.length > 0 ? (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>プラットフォーム</TableHead>
-                        <TableHead className="text-right">売上</TableHead>
-                        <TableHead className="text-right">利益</TableHead>
-                        <TableHead className="text-right">原価</TableHead>
-                        <TableHead className="text-right">手数料</TableHead>
-                        <TableHead className="text-right">利益率</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {profitData.platforms.map((row) => (
-                        <TableRow key={row.platform} data-testid={`row-profit-platform-${row.platform}`}>
-                          <TableCell className="font-medium">
-                            {platformLabels[row.platform] || row.platform}
-                          </TableCell>
-                          <TableCell className="text-right">{formatCurrency(row.totalRevenue)}</TableCell>
-                          <TableCell className="text-right">{formatCurrency(row.totalProfit)}</TableCell>
-                          <TableCell className="text-right">{formatCurrency(row.totalCost)}</TableCell>
-                          <TableCell className="text-right">{formatCurrency(row.totalPlatformFees)}</TableCell>
-                          <TableCell className="text-right">{row.profitMargin.toFixed(1)}%</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                ) : (
-                  <div className="flex flex-col items-center justify-center py-8 text-center">
-                    <Wallet className="h-12 w-12 text-muted-foreground/50 mb-3" />
-                    <p className="text-sm text-muted-foreground">データがありません</p>
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Wallet className="h-4 w-4" />
+            {hasDetailedProfit ? "利益分析" : "概算利益（簡易）"}
+            {!hasDetailedProfit && <Badge variant="outline" className="text-xs">簡易版</Badge>}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {isProfitLoading ? (
+            <Skeleton className="h-[200px] w-full" />
+          ) : profitData?.summary ? (
+            <>
+              {hasDetailedProfit ? (
+                <>
+                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                    <Card>
+                      <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">総利益</CardTitle>
+                        <Wallet className="h-4 w-4 text-muted-foreground" />
+                      </CardHeader>
+                      <CardContent>
+                        <div className="text-2xl font-bold" data-testid="text-profit-total">
+                          {formatCurrency(profitData.summary.totalProfit)}
+                        </div>
+                      </CardContent>
+                    </Card>
+                    <Card>
+                      <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">原価合計</CardTitle>
+                        <DollarSign className="h-4 w-4 text-muted-foreground" />
+                      </CardHeader>
+                      <CardContent>
+                        <div className="text-2xl font-bold" data-testid="text-profit-cost">
+                          {formatCurrency(profitData.summary.totalCost)}
+                        </div>
+                      </CardContent>
+                    </Card>
+                    <Card>
+                      <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">手数料合計</CardTitle>
+                        <DollarSign className="h-4 w-4 text-muted-foreground" />
+                      </CardHeader>
+                      <CardContent>
+                        <div className="text-2xl font-bold" data-testid="text-profit-fees">
+                          {formatCurrency(profitData.summary.totalPlatformFees)}
+                        </div>
+                      </CardContent>
+                    </Card>
+                    <Card>
+                      <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">利益率</CardTitle>
+                        <TrendingUp className="h-4 w-4 text-muted-foreground" />
+                      </CardHeader>
+                      <CardContent>
+                        <div className="text-2xl font-bold" data-testid="text-profit-margin">
+                          {profitData.summary.profitMargin.toFixed(1)}%
+                        </div>
+                      </CardContent>
+                    </Card>
                   </div>
-                )}
-              </>
-            ) : (
-              <div className="flex flex-col items-center justify-center py-8 text-center">
-                <Wallet className="h-12 w-12 text-muted-foreground/50 mb-3" />
-                <p className="text-sm text-muted-foreground">データがありません</p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
 
-      {!isPaid ? (
-        <PlanUpgradeCard
-          title="商品別利益ランキング"
-          icon={Trophy}
-          description="商品別の利益ランキング、SKU単位の利益率分析。"
-        />
-      ) : (
+                  {Array.isArray(profitData.platforms) && profitData.platforms.length > 0 ? (
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>プラットフォーム</TableHead>
+                          <TableHead className="text-right">売上</TableHead>
+                          <TableHead className="text-right">利益</TableHead>
+                          <TableHead className="text-right">原価</TableHead>
+                          <TableHead className="text-right">手数料</TableHead>
+                          <TableHead className="text-right">利益率</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {profitData.platforms.map((row: ProfitAnalysisPlatform) => (
+                          <TableRow key={row.platform} data-testid={`row-profit-platform-${row.platform}`}>
+                            <TableCell className="font-medium">
+                              {platformLabels[row.platform] || row.platform}
+                            </TableCell>
+                            <TableCell className="text-right">{formatCurrency(row.totalRevenue)}</TableCell>
+                            <TableCell className="text-right">{formatCurrency(row.totalProfit)}</TableCell>
+                            <TableCell className="text-right">{formatCurrency(row.totalCost)}</TableCell>
+                            <TableCell className="text-right">{formatCurrency(row.totalPlatformFees)}</TableCell>
+                            <TableCell className="text-right">{row.profitMargin.toFixed(1)}%</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center py-8 text-center">
+                      <Wallet className="h-12 w-12 text-muted-foreground/50 mb-3" />
+                      <p className="text-sm text-muted-foreground">データがありません</p>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className="grid gap-4 md:grid-cols-3">
+                    <Card>
+                      <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">概算利益</CardTitle>
+                        <Wallet className="h-4 w-4 text-muted-foreground" />
+                      </CardHeader>
+                      <CardContent>
+                        <div className="text-2xl font-bold" data-testid="text-profit-total-simple">
+                          {formatCurrency(profitData.summary.totalProfit)}
+                        </div>
+                      </CardContent>
+                    </Card>
+                    <Card>
+                      <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">売上</CardTitle>
+                        <DollarSign className="h-4 w-4 text-muted-foreground" />
+                      </CardHeader>
+                      <CardContent>
+                        <div className="text-2xl font-bold" data-testid="text-revenue-simple">
+                          {formatCurrency(profitData.summary.totalRevenue)}
+                        </div>
+                      </CardContent>
+                    </Card>
+                    <Card>
+                      <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">利益率</CardTitle>
+                        <TrendingUp className="h-4 w-4 text-muted-foreground" />
+                      </CardHeader>
+                      <CardContent>
+                        <div className="text-2xl font-bold" data-testid="text-profit-margin-simple">
+                          {profitData.summary.profitMargin?.toFixed(1) ?? "0.0"}%
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+                  <PlanUpgradeCard
+                    title="詳細利益分析（SKU別・チャネル別）"
+                    icon={Wallet}
+                    description="原価・手数料・送料の内訳、プラットフォーム別利益率、SKU別利益ランキングなど詳細な分析。"
+                  />
+                </>
+              )}
+            </>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-8 text-center">
+              <Wallet className="h-12 w-12 text-muted-foreground/50 mb-3" />
+              <p className="text-sm text-muted-foreground">データがありません</p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {hasDetailedProfit ? (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -719,7 +756,7 @@ export default function Analytics() {
           <CardContent>
             {isProductProfitLoading ? (
               <Skeleton className="h-[300px] w-full" />
-            ) : productProfitRanking && productProfitRanking.length > 0 ? (
+            ) : Array.isArray(productProfitRanking) && productProfitRanking.length > 0 ? (
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -754,63 +791,78 @@ export default function Analytics() {
             )}
           </CardContent>
         </Card>
+      ) : (
+        <PlanUpgradeCard
+          title="商品別利益ランキング（SKU別詳細）"
+          icon={Trophy}
+          description="SKU単位の利益率分析・販売数・推定利益のランキング表示。"
+        />
       )}
 
-      {!isPaid ? (
-        <PlanUpgradeCard
-          title="顧客LTVランキング"
-          icon={Users}
-          description="顧客ごとの生涯価値（LTV）分析、累計購入額・リピート状況の把握。"
-        />
-      ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Users className="h-4 w-4" />
-              顧客LTVランキング
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {isCustomerLtvLoading ? (
-              <Skeleton className="h-[300px] w-full" />
-            ) : customerLtv && customerLtv.length > 0 ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-10">順位</TableHead>
-                    <TableHead>顧客名</TableHead>
-                    <TableHead>メール</TableHead>
-                    <TableHead className="text-right">注文回数</TableHead>
-                    <TableHead className="text-right">累計購入額</TableHead>
-                    <TableHead className="text-right">LTV</TableHead>
-                    <TableHead className="text-right">平均注文額</TableHead>
-                    <TableHead className="text-right">顧客期間(日)</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {customerLtv.map((customer, index) => (
-                    <TableRow key={customer.id} data-testid={`row-customer-ltv-${index}`}>
-                      <TableCell className="font-medium text-muted-foreground">{index + 1}</TableCell>
-                      <TableCell className="font-medium">{customer.canonicalName}</TableCell>
-                      <TableCell className="text-muted-foreground">{customer.email}</TableCell>
-                      <TableCell className="text-right">{customer.totalOrders}</TableCell>
-                      <TableCell className="text-right">{formatCurrency(customer.totalSpent)}</TableCell>
-                      <TableCell className="text-right">{formatCurrency(customer.ltv)}</TableCell>
-                      <TableCell className="text-right">{formatCurrency(customer.avgOrderValue)}</TableCell>
-                      <TableCell className="text-right">{customer.lifetimeDays}</TableCell>
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Users className="h-4 w-4" />
+            {hasDetailedProfit ? "顧客LTVランキング" : "基本LTV（簡易）"}
+            {!hasDetailedProfit && <Badge variant="outline" className="text-xs">簡易版</Badge>}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {isCustomerLtvLoading ? (
+            <Skeleton className="h-[200px] w-full" />
+          ) : (() => {
+            const isSimplified = customerLtvData?.simplified;
+            const ltvList: any[] = isSimplified ? (customerLtvData?.data || []) : (Array.isArray(customerLtvData) ? customerLtvData : []);
+            if (ltvList.length === 0) {
+              return (
+                <div className="flex flex-col items-center justify-center py-8 text-center">
+                  <Users className="h-12 w-12 text-muted-foreground/50 mb-3" />
+                  <p className="text-sm text-muted-foreground">データがありません</p>
+                </div>
+              );
+            }
+            return (
+              <div className="space-y-4">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-10">順位</TableHead>
+                      <TableHead>顧客名</TableHead>
+                      {!isSimplified && <TableHead>メール</TableHead>}
+                      <TableHead className="text-right">注文回数</TableHead>
+                      <TableHead className="text-right">累計購入額</TableHead>
+                      <TableHead className="text-right">LTV</TableHead>
+                      {!isSimplified && <TableHead className="text-right">平均注文額</TableHead>}
+                      {!isSimplified && <TableHead className="text-right">顧客期間(日)</TableHead>}
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            ) : (
-              <div className="flex flex-col items-center justify-center py-8 text-center">
-                <Users className="h-12 w-12 text-muted-foreground/50 mb-3" />
-                <p className="text-sm text-muted-foreground">データがありません</p>
+                  </TableHeader>
+                  <TableBody>
+                    {ltvList.map((customer: any, index: number) => (
+                      <TableRow key={customer.id} data-testid={`row-customer-ltv-${index}`}>
+                        <TableCell className="font-medium text-muted-foreground">{index + 1}</TableCell>
+                        <TableCell className="font-medium">{customer.canonicalName}</TableCell>
+                        {!isSimplified && <TableCell className="text-muted-foreground">{customer.email}</TableCell>}
+                        <TableCell className="text-right">{customer.totalOrders}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(customer.totalSpent)}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(customer.ltv)}</TableCell>
+                        {!isSimplified && <TableCell className="text-right">{formatCurrency(customer.avgOrderValue)}</TableCell>}
+                        {!isSimplified && <TableCell className="text-right">{customer.lifetimeDays}</TableCell>}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                {isSimplified && (
+                  <PlanUpgradeCard
+                    title="正確なLTV分析（セグメント別）"
+                    icon={Users}
+                    description="顧客セグメント別のLTV分析、メール・平均注文額・顧客期間など詳細な指標を表示。"
+                  />
+                )}
               </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
+            );
+          })()}
+        </CardContent>
+      </Card>
 
     </div>
   );
