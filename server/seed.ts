@@ -2,6 +2,7 @@ import bcrypt from "bcrypt";
 import { db } from "./db";
 import { users, organizations, organizationMembers } from "@shared/schema";
 import { eq } from "drizzle-orm";
+import { seedPlanConfigs } from "./services/plan-config-service";
 
 const SALT_ROUNDS = 10;
 
@@ -17,46 +18,47 @@ export async function seedInitialAdmin() {
 
     if (existingAdmin) {
       console.log("Initial admin account already exists");
-      return;
-    }
+    } else {
+      console.log("Creating initial admin account...");
 
-    console.log("Creating initial admin account...");
+      const hashedPassword = await bcrypt.hash(adminPassword, SALT_ROUNDS);
 
-    // Hash password
-    const hashedPassword = await bcrypt.hash(adminPassword, SALT_ROUNDS);
-
-    // Create admin user
-    const [adminUser] = await db.insert(users).values({
-      email: adminEmail,
-      password: hashedPassword,
-      firstName: "管理者",
-      lastName: "テスト",
-    }).returning();
-
-    // Create system organization if it doesn't exist
-    let systemOrg = await db.query.organizations.findFirst({
-      where: eq(organizations.name, "システム管理"),
-    });
-
-    if (!systemOrg) {
-      const [newOrg] = await db.insert(organizations).values({
-        name: "システム管理",
-        description: "システム管理者用組織",
+      const [adminUser] = await db.insert(users).values({
+        email: adminEmail,
+        password: hashedPassword,
+        firstName: "管理者",
+        lastName: "テスト",
       }).returning();
-      systemOrg = newOrg;
+
+      let systemOrg = await db.query.organizations.findFirst({
+        where: eq(organizations.name, "システム管理"),
+      });
+
+      if (!systemOrg) {
+        const [newOrg] = await db.insert(organizations).values({
+          name: "システム管理",
+          description: "システム管理者用組織",
+        }).returning();
+        systemOrg = newOrg;
+      }
+
+      await db.insert(organizationMembers).values({
+        userId: adminUser.id,
+        organizationId: systemOrg.id,
+        role: "system_admin",
+      });
+
+      console.log("Initial admin account created successfully");
+      console.log("  Email:", adminEmail);
+      console.log("  Password: [set via ADMIN_PASSWORD env or default]");
     }
-
-    // Add admin as system_admin
-    await db.insert(organizationMembers).values({
-      userId: adminUser.id,
-      organizationId: systemOrg.id,
-      role: "system_admin",
-    });
-
-    console.log("Initial admin account created successfully");
-    console.log("  Email:", adminEmail);
-    console.log("  Password: [set via ADMIN_PASSWORD env or default]");
   } catch (error) {
     console.error("Failed to seed initial admin:", error);
+  }
+
+  try {
+    await seedPlanConfigs();
+  } catch (error) {
+    console.error("Failed to seed plan configs:", error);
   }
 }

@@ -3,7 +3,8 @@ import express from "express";
 import { storage } from "../storage";
 import { requireAuth, requireOrgAdmin, requireSystemAdmin, getUserOrgId, getUserOrgRole, getUserOrgPlan } from "../middleware";
 import { isAuthenticated } from "../auth";
-import { insertPluginSchema, insertInquirySchema, planLimits, planDisplayInfo, type PlanType } from "@shared/schema";
+import { insertPluginSchema, insertInquirySchema, type PlanType, type PlanLimitsType, type PlanDisplayInfoType } from "@shared/schema";
+import { getPlanConfig, loadPlanConfigs, updatePlanConfig, resetPlanConfig, seedPlanConfigs } from "../services/plan-config-service";
 import { z } from "zod";
 import { createApiV1Router, generateApiKey } from "../api-v1";
 import { importCustomersUseCase, importOrdersUseCase, exportOrdersCsv, exportCustomersCsv, exportShipmentsCsv } from "../usecases/import-export-usecases";
@@ -939,11 +940,12 @@ router.get("/plan", async (req, res) => {
     if (!usage) {
       usage = await storage.initializeUsageCounters(orgId);
     }
+    const planConfig = await getPlanConfig(orgPlan.planType);
     res.json({
       planType: orgPlan.planType,
       limits: orgPlan.limits,
       usage,
-      displayInfo: planDisplayInfo[orgPlan.planType],
+      displayInfo: planConfig.displayInfo,
     });
   } catch (error) {
     console.error("Failed to get plan info:", error);
@@ -1098,6 +1100,101 @@ router.post("/plan/csv-export-check", async (req, res) => {
   } catch (error) {
     console.error("Failed to check CSV export:", error);
     res.status(500).json({ error: "CSVエクスポートチェックに失敗しました" });
+  }
+});
+
+router.get("/plan-config", requireSystemAdmin, async (req, res) => {
+  try {
+    const configs = await loadPlanConfigs();
+    res.json(configs);
+  } catch (error) {
+    console.error("Failed to get plan configs:", error);
+    res.status(500).json({ error: "プラン設定の取得に失敗しました" });
+  }
+});
+
+const planLimitsSchema = z.object({
+  skuLimit: z.number(),
+  mallLimit: z.number(),
+  csvExportMonthly: z.number(),
+  csvRowLimit: z.number(),
+  historyDays: z.number(),
+  historyGranularity: z.enum(["monthly", "daily"]),
+  savedReportsLimit: z.number(),
+  simplifiedProfitAnalysis: z.boolean(),
+  simplifiedLtv: z.boolean(),
+  simplifiedRoas: z.boolean(),
+  simplifiedDependency: z.boolean(),
+  detailedProfitAnalysis: z.boolean(),
+  skuProfitRanking: z.boolean(),
+  dailyProfitTrend: z.boolean(),
+  adCostAllocation: z.boolean(),
+  inventoryLossAllocation: z.boolean(),
+  autoFeeCalculation: z.boolean(),
+  segmentLtv: z.boolean(),
+  channelProfitAnalysis: z.boolean(),
+  advancedRoas: z.boolean(),
+  anomalyCauseAnalysis: z.boolean(),
+  cashFlowAnalysis: z.boolean(),
+  apiAccess: z.boolean(),
+  automationRules: z.boolean(),
+  aiFeatures: z.boolean(),
+  autoReports: z.boolean(),
+  externalBiIntegration: z.boolean(),
+  adAutoLinking: z.boolean(),
+  inventoryOptimization: z.boolean(),
+});
+
+const planDisplayInfoSchema = z.object({
+  name: z.string().min(1),
+  price: z.string().min(1),
+  description: z.string().min(1),
+  tagline: z.string().min(1),
+});
+
+router.put("/plan-config/:planType", requireSystemAdmin, async (req, res) => {
+  try {
+    const { planType } = req.params;
+    if (!["free", "standard", "pro"].includes(planType)) {
+      return res.status(400).json({ error: "無効なプランタイプです" });
+    }
+    const limitsResult = planLimitsSchema.safeParse(req.body.limits);
+    if (!limitsResult.success) {
+      return res.status(400).json({ error: "limits のバリデーションエラー", details: limitsResult.error.errors });
+    }
+    const displayInfoResult = planDisplayInfoSchema.safeParse(req.body.displayInfo);
+    if (!displayInfoResult.success) {
+      return res.status(400).json({ error: "displayInfo のバリデーションエラー", details: displayInfoResult.error.errors });
+    }
+    await updatePlanConfig(planType as PlanType, limitsResult.data, displayInfoResult.data);
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to update plan config:", error);
+    res.status(500).json({ error: "プラン設定の更新に失敗しました" });
+  }
+});
+
+router.post("/plan-config/:planType/reset", requireSystemAdmin, async (req, res) => {
+  try {
+    const { planType } = req.params;
+    if (!["free", "standard", "pro"].includes(planType)) {
+      return res.status(400).json({ error: "無効なプランタイプです" });
+    }
+    await resetPlanConfig(planType as PlanType);
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to reset plan config:", error);
+    res.status(500).json({ error: "プラン設定のリセットに失敗しました" });
+  }
+});
+
+router.post("/plan-config/seed", requireSystemAdmin, async (req, res) => {
+  try {
+    await seedPlanConfigs();
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to seed plan configs:", error);
+    res.status(500).json({ error: "プラン設定の初期化に失敗しました" });
   }
 });
 

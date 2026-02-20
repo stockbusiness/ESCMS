@@ -1,19 +1,19 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "./use-auth";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import type { PlanType } from "@shared/schema";
-import { planLimits, planDisplayInfo } from "@shared/schema";
+import type { PlanType, PlanLimitsType, PlanDisplayInfoType, PlanFeatureKey } from "@shared/schema";
+import { defaultPlanLimits, defaultPlanDisplayInfo } from "@shared/schema";
 
 interface PlanData {
   planType: PlanType;
-  limits: typeof planLimits["free"];
+  limits: PlanLimitsType;
   usage: {
     currentSkuCount: number;
     currentMallCount: number;
     csvExportCount: number;
     csvExportResetAt: string;
   };
-  displayInfo: typeof planDisplayInfo["free"];
+  displayInfo: PlanDisplayInfoType;
 }
 
 interface LimitCheckResult {
@@ -67,9 +67,9 @@ export function usePlan() {
   });
 
   const planType = data?.planType || "free";
-  const limits = data?.limits || planLimits.free;
+  const limits = data?.limits || defaultPlanLimits.free;
   const usage = data?.usage;
-  const displayInfo = data?.displayInfo || planDisplayInfo.free;
+  const displayInfo = data?.displayInfo || defaultPlanDisplayInfo.free;
 
   return {
     planType,
@@ -86,7 +86,7 @@ export function usePlan() {
     upgradePlan: upgradePlanMutation.mutateAsync,
     csvExportCheck: csvExportCheckMutation.mutateAsync,
     isUpgrading: upgradePlanMutation.isPending,
-    isFeatureAvailable: (feature: "simplifiedProfitAnalysis" | "simplifiedLtv" | "simplifiedRoas" | "simplifiedDependency" | "detailedProfitAnalysis" | "skuProfitRanking" | "dailyProfitTrend" | "adCostAllocation" | "inventoryLossAllocation" | "autoFeeCalculation" | "segmentLtv" | "channelProfitAnalysis" | "advancedRoas" | "anomalyCauseAnalysis" | "cashFlowAnalysis" | "apiAccess" | "automationRules" | "aiFeatures" | "autoReports" | "externalBiIntegration" | "adAutoLinking" | "inventoryOptimization") => {
+    isFeatureAvailable: (feature: PlanFeatureKey) => {
       return limits[feature];
     },
     getUsagePercent: (type: "sku" | "mall" | "csv") => {

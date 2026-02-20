@@ -46,6 +46,7 @@ import DependencyAnalysis from "@/pages/dependency-analysis";
 import Webhooks from "@/pages/webhooks";
 import Insights from "@/pages/insights";
 import EngineConfig from "@/pages/engine-config";
+import PlanConfig from "@/pages/plan-config";
 import Support from "@/pages/support";
 import SupportTicketDetail from "@/pages/support-ticket-detail";
 import AdminTickets from "@/pages/admin-tickets";
@@ -132,6 +133,7 @@ function Router() {
       <Route path="/webhooks">{() => <AdminOnlyGuard><Webhooks /></AdminOnlyGuard>}</Route>
       <Route path="/insights">{() => <StaffGuard pageKey="insights"><Insights /></StaffGuard>}</Route>
       <Route path="/engine-config">{() => <AdminOnlyGuard><EngineConfig /></AdminOnlyGuard>}</Route>
+      <Route path="/plan-config">{() => <AdminOnlyGuard><PlanConfig /></AdminOnlyGuard>}</Route>
       <Route path="/inventory-optimization">{() => <StaffGuard pageKey="inventory_optimization"><InventoryOptimization /></StaffGuard>}</Route>
       <Route path="/ai-analysis">{() => <StaffGuard pageKey="analytics"><AiAnalysis /></StaffGuard>}</Route>
       <Route path="/decision-os">{() => <StaffGuard pageKey="analytics"><DecisionOs /></StaffGuard>}</Route>

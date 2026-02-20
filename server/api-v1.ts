@@ -2,7 +2,7 @@ import { Router, type Request, type Response, type NextFunction } from "express"
 import crypto from "crypto";
 import { storage } from "./storage";
 import type { ApiKey } from "@shared/schema";
-import { planLimits } from "@shared/schema";
+import { getPlanLimits } from "./services/plan-config-service";
 
 declare global {
   namespace Express {
@@ -69,7 +69,7 @@ async function apiKeyAuth(req: Request, res: Response, next: NextFunction) {
   const org = await storage.getOrganization(apiKey.organizationId);
   if (org) {
     const orgPlanType = (org.planType as "free" | "standard" | "pro") || "free";
-    const limits = planLimits[orgPlanType];
+    const limits = await getPlanLimits(orgPlanType);
     if (!limits.apiAccess) {
       return res.status(403).json({
         error: "plan_restricted",

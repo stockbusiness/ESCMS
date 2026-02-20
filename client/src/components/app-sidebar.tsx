@@ -101,6 +101,7 @@ const settingsMenuItems: MenuItem[] = [
   { title: "APIドキュメント", url: "/api-docs", icon: BookOpen, pluginId: null, adminOnly: false, staffPageKey: "api_docs" },
   { title: "CommitRev連携", url: "/commitrev", icon: Zap, pluginId: null, adminOnly: false, staffPageKey: "settings" },
   { title: "プラン管理", url: "/plan", icon: CreditCard, pluginId: null, adminOnly: false, staffPageKey: "settings" },
+  { title: "プラン設定管理", url: "/plan-config", icon: Shield, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "アカウント設定", url: "/settings", icon: Settings, pluginId: null, adminOnly: false, staffPageKey: "settings" },
 ];
 

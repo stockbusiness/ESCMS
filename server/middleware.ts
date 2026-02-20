@@ -1,6 +1,7 @@
 import { type Request, type Response, type NextFunction } from "express";
 import { storage } from "./storage";
-import { planLimits, type PlanType } from "@shared/schema";
+import { type PlanType, type PlanLimitsType } from "@shared/schema";
+import { getPlanLimits } from "./services/plan-config-service";
 
 export async function getUserOrgId(req: Request): Promise<string | undefined> {
   const user = req.user as { id: string } | undefined;
@@ -17,13 +18,14 @@ export async function getUserOrgRole(req: Request): Promise<{ orgId: string; rol
   return { orgId: memberships[0].organizationId, role: memberships[0].role, allowedPages: (memberships[0] as any).allowedPages || null };
 }
 
-export async function getUserOrgPlan(req: Request): Promise<{ planType: PlanType; limits: typeof planLimits['free'] } | null> {
+export async function getUserOrgPlan(req: Request): Promise<{ planType: PlanType; limits: PlanLimitsType } | null> {
   const orgId = await getUserOrgId(req);
   if (!orgId) return null;
   const org = await storage.getOrganization(orgId);
   if (!org) return null;
   const pt = (org.planType || "free") as PlanType;
-  return { planType: pt, limits: planLimits[pt] };
+  const limits = await getPlanLimits(pt);
+  return { planType: pt, limits };
 }
 
 export const requireAuth = (req: Request, res: Response, next: NextFunction) => {

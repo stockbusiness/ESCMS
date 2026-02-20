@@ -97,9 +97,8 @@ export const staffPageToUrl: Record<StaffPageKey, string> = {
 export const planTypes = ["free", "standard", "pro"] as const;
 export type PlanType = typeof planTypes[number];
 
-// プラン別制限定数
-// 戦略: 無料=可視化（問題提起）、有料=判断（利益分析・最適化）
-export const planLimits: Record<PlanType, {
+// プラン制限の型定義
+export interface PlanLimitsType {
   skuLimit: number;
   mallLimit: number;
   csvExportMonthly: number;
@@ -129,7 +128,19 @@ export const planLimits: Record<PlanType, {
   externalBiIntegration: boolean;
   adAutoLinking: boolean;
   inventoryOptimization: boolean;
-}> = {
+}
+
+export type PlanFeatureKey = keyof Pick<PlanLimitsType,
+  "simplifiedProfitAnalysis" | "simplifiedLtv" | "simplifiedRoas" | "simplifiedDependency" |
+  "detailedProfitAnalysis" | "skuProfitRanking" | "dailyProfitTrend" | "adCostAllocation" |
+  "inventoryLossAllocation" | "autoFeeCalculation" | "segmentLtv" | "channelProfitAnalysis" |
+  "advancedRoas" | "anomalyCauseAnalysis" | "cashFlowAnalysis" | "apiAccess" |
+  "automationRules" | "aiFeatures" | "autoReports" | "externalBiIntegration" |
+  "adAutoLinking" | "inventoryOptimization"
+>;
+
+// プラン別制限デフォルト定数（DB未設定時のフォールバック）
+export const defaultPlanLimits: Record<PlanType, PlanLimitsType> = {
   free: {
     skuLimit: 500,
     mallLimit: -1,
@@ -225,17 +236,32 @@ export const planLimits: Record<PlanType, {
   },
 };
 
-// プラン表示情報
-export const planDisplayInfo: Record<PlanType, {
+// 後方互換エイリアス
+export const planLimits = defaultPlanLimits;
+
+// プラン表示情報型定義
+export interface PlanDisplayInfoType {
   name: string;
   price: string;
   description: string;
   tagline: string;
-}> = {
+}
+
+export const defaultPlanDisplayInfo: Record<PlanType, PlanDisplayInfoType> = {
   free: { name: "フリー", price: "¥0", description: "EC統合・データ接続・可視化・事実提示がすべて無制限", tagline: "事実を把握する" },
   standard: { name: "スタンダード", price: "¥9,800/月", description: "SKU最適化・広告×在庫横断判断・キャッシュフロー分析", tagline: "判断を支援する" },
   pro: { name: "プロ", price: "¥29,800/月", description: "経営判断レイヤー・AI予測・自動レポート・API連携・伴走支援", tagline: "経営を自動化する" },
 };
+export const planDisplayInfo = defaultPlanDisplayInfo;
+
+// プラン設定テーブル（DB管理用）
+export const planConfigurations = pgTable("plan_configurations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  planType: text("plan_type").notNull().unique().$type<PlanType>(),
+  limits: jsonb("limits").notNull().$type<PlanLimitsType>(),
+  displayInfo: jsonb("display_info").notNull().$type<PlanDisplayInfoType>(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
 
 // 組織（クライアント）テーブル
 export const organizations = pgTable("organizations", {
