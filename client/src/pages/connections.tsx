@@ -695,6 +695,66 @@ export default function Connections() {
                             Yahoo!ショッピング
                           </span>
                         </SelectItem>
+                        <SelectItem value="base" data-testid="option-base">
+                          <span className="flex items-center gap-2">
+                            <Store className="h-4 w-4 text-yellow-500" />
+                            BASE
+                          </span>
+                        </SelectItem>
+                        <SelectItem value="color_me" data-testid="option-color-me">
+                          <span className="flex items-center gap-2">
+                            <Store className="h-4 w-4 text-pink-500" />
+                            カラーミーショップ
+                          </span>
+                        </SelectItem>
+                        <SelectItem value="qoo10" data-testid="option-qoo10">
+                          <span className="flex items-center gap-2">
+                            <Store className="h-4 w-4 text-rose-500" />
+                            Qoo10
+                          </span>
+                        </SelectItem>
+                        <SelectItem value="makeshop" data-testid="option-makeshop">
+                          <span className="flex items-center gap-2">
+                            <Store className="h-4 w-4 text-indigo-600" />
+                            MakeShop
+                          </span>
+                        </SelectItem>
+                        <SelectItem value="au_pay" data-testid="option-au-pay">
+                          <span className="flex items-center gap-2">
+                            <Store className="h-4 w-4 text-orange-600" />
+                            au PAY マーケット
+                          </span>
+                        </SelectItem>
+                        <SelectItem value="mercari_shops" data-testid="option-mercari-shops">
+                          <span className="flex items-center gap-2">
+                            <Store className="h-4 w-4 text-red-500" />
+                            メルカリShops
+                          </span>
+                        </SelectItem>
+                        <SelectItem value="stores_jp" data-testid="option-stores-jp">
+                          <span className="flex items-center gap-2">
+                            <Store className="h-4 w-4 text-emerald-500" />
+                            STORES
+                          </span>
+                        </SelectItem>
+                        <SelectItem value="futureshop" data-testid="option-futureshop">
+                          <span className="flex items-center gap-2">
+                            <Store className="h-4 w-4 text-cyan-500" />
+                            futureshop
+                          </span>
+                        </SelectItem>
+                        <SelectItem value="ebay" data-testid="option-ebay">
+                          <span className="flex items-center gap-2">
+                            <Store className="h-4 w-4 text-blue-600" />
+                            eBay
+                          </span>
+                        </SelectItem>
+                        <SelectItem value="etsy" data-testid="option-etsy">
+                          <span className="flex items-center gap-2">
+                            <Store className="h-4 w-4 text-orange-500" />
+                            Etsy
+                          </span>
+                        </SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
