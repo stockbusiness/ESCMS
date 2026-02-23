@@ -22,8 +22,8 @@
 │                                                      │
 │  ┌─────────────┐  ┌──────────────┐  ┌────────────┐  │
 │  │ Front SaaS  │  │  OS Engine   │  │  Public API │  │
-│  │  Routes     │→ │  Engines     │  │  /api/v1/*  │  │
-│  │  UseCases   │  │  UseCases    │  │  API Key認証│  │
+│  │  Routes     │→ │  Engines     │  │  /api/v1/* │  │
+│  │  UseCases   │  │  UseCases    │  │ （一時停止中）│  │
 │  │             │  │  Jobs        │  │             │  │
 │  │             │  │  Repositories│  │             │  │
 │  └─────────────┘  └──────────────┘  └────────────┘  │
@@ -74,7 +74,7 @@
 
 - **DB上のデータ削除ロジック: 未実装**
 - プラン別の表示制限としてのみ存在:
-  - Freeプラン: 90日間の履歴表示
+  - Freeプラン: 無制限の履歴表示（historyDays=-1）
   - Standard/Proプラン: 制限なし
 - 実際のデータはDBに無期限で保存される（ストレージ容量に依存）
 
@@ -262,9 +262,7 @@
 | 出荷データ | 対応済み |
 
 プラン別制限:
-- Free: 月間1,000行まで
-- Standard: 上限拡大
-- Pro: 無制限
+- 全プラン: 無制限（csvExportMonthly=-1, csvRowLimit=-1）
 
 ### Q24. ダッシュボードのカスタマイズ
 

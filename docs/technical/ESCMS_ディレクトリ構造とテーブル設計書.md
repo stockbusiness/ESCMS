@@ -142,7 +142,7 @@ ESCMS/
 │   ├── db.ts                        # データベース接続
 │   ├── encryption.ts                # 暗号化ユーティリティ
 │   ├── seed.ts                      # 初期データ投入
-│   ├── api-v1.ts                    # 公開REST API v1（/api/v1/*）
+│   ├── api-v1.ts                    # 公開REST API v1（/api/v1/*）※一時停止中
 │   ├── static.ts                    # 静的ファイル配信
 │   ├── vite.ts                      # Vite開発サーバー統合
 │   │
@@ -225,14 +225,31 @@ ESCMS/
 │       └── auth.ts                  # 認証モデル型定義
 │
 ├── docs/                            # ドキュメント
-│   ├── ESCMS_ECデータ統合基盤_営業資料.md
-│   ├── ESCMS_ECデータ統合基盤_機能資料.md
-│   ├── ESCMS_サービス資料.md
-│   ├── ESCMS_OS分離設計_現状分析と改善計画.md
-│   ├── 判断エンジン_ロジック設計書.md
-│   ├── amazon-sp-api-setup.md
-│   ├── shopify-api-setup.md
-│   └── wix-api-setup.md
+│   ├── README.md                        # ドキュメントナビゲーション目次
+│   ├── sales/                           # 営業・機能資料
+│   │   ├── ESCMS_ECデータ統合基盤_営業資料.md
+│   │   ├── ESCMS_ECデータ統合基盤_機能資料.md
+│   │   └── FEATURES.md                  # 全機能一覧
+│   ├── technical/                       # 技術ドキュメント
+│   │   ├── ESCMS_技術ドキュメント.md
+│   │   ├── ESCMS_現状システム把握_回答書.md
+│   │   ├── ESCMS_ディレクトリ構造とテーブル設計書.md
+│   │   └── design_guidelines.md
+│   ├── os-engine/                       # OS Engine設計資料
+│   │   ├── ESCMS_OS分離設計_現状分析と改善計画.md
+│   │   ├── ESCMS_OS分離_開発者議事録.md
+│   │   ├── OS_責務境界定義.md
+│   │   ├── DecisionOS_Phase1_実行固定ルール.md
+│   │   ├── DecisionOS_段階的分離戦略.md
+│   │   ├── 判断エンジン_ロジック設計書.md
+│   │   └── os-consulting-manual.md
+│   ├── api-setup/                       # ECプラットフォームAPI設定ガイド
+│   │   ├── amazon-sp-api-setup.md
+│   │   ├── shopify-api-setup.md
+│   │   └── wix-api-setup.md
+│   └── partner/                         # パートナー連携
+│       ├── commitrev-api-guide.md
+│       └── commitrev-setup-guide.md
 │
 ├── script/
 │   └── build.ts                     # ビルドスクリプト
@@ -258,7 +275,7 @@ ESCMS/
 | `server/usecases/` | Front SaaS ビジネスロジック | 3 + 4ヘルパー |
 | `server/services/` | 外部API連携・同期・自動化 | 22ファイル |
 | `shared/` | フロント・バックエンド共有型定義 | 2ファイル |
-| `docs/` | ドキュメント | 10ファイル |
+| `docs/` | ドキュメント（5サブディレクトリ） | 20ファイル |
 
 ---
 
@@ -357,11 +374,11 @@ Phase 1〜4 を経て、OS Engine とFront SaaS の論理分離が完了。
 | `billing_events` | 課金イベント |
 | `password_reset_tokens` | パスワードリセットトークン |
 
-#### 公開API（2テーブル）
+#### 公開API（2テーブル）※一時停止中
 
 | テーブル名 | 用途 |
 |---|---|
-| `api_keys` | APIキー |
+| `api_keys` | APIキー（※公開API一時停止中だがテーブルは残存） |
 | `api_key_usage` | APIキー利用ログ |
 
 #### Webhook（2テーブル）
