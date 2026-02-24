@@ -96,7 +96,7 @@ const settingsMenuItems: MenuItem[] = [
   { title: "同期ログ", url: "/logs", icon: History, pluginId: null, adminOnly: false, staffPageKey: "sync_logs" },
   { title: "メンバー管理", url: "/members", icon: UserCog, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "プラグイン設定", url: "/plugin-settings", icon: Puzzle, pluginId: null, adminOnly: true, staffPageKey: null },
-  { title: "CommitRev連携", url: "/commitrev", icon: Zap, pluginId: null, adminOnly: false, staffPageKey: "settings" },
+  { title: "CommitRev連携", url: "/commitrev", icon: Zap, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "プラン管理", url: "/plan", icon: CreditCard, pluginId: null, adminOnly: false, staffPageKey: "settings" },
   { title: "プラン設定管理", url: "/plan-config", icon: Shield, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "アカウント設定", url: "/settings", icon: Settings, pluginId: null, adminOnly: false, staffPageKey: "settings" },
