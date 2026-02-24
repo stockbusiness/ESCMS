@@ -353,6 +353,21 @@ export class EbayApiClient {
     }));
   }
 
+  async updateInventory(params: { sku: string; quantity: number }): Promise<{ success: boolean; error?: string }> {
+    try {
+      await this.makeRequest<object>("PUT", `/sell/inventory/v1/inventory_item/${encodeURIComponent(params.sku)}`, {
+        availability: {
+          shipToLocationAvailability: {
+            quantity: params.quantity,
+          },
+        },
+      });
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
     return [];
   }

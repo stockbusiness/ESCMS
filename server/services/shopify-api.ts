@@ -511,6 +511,31 @@ export class ShopifyApiClient {
     }));
   }
 
+  async updateInventory(params: { sku: string; quantity: number }): Promise<{ success: boolean; error?: string }> {
+    try {
+      const locationId = await this.getPrimaryLocationId();
+      const inventoryItemId = parseInt(params.sku, 10);
+      if (isNaN(inventoryItemId)) {
+        return { success: false, error: "Invalid inventory_item_id" };
+      }
+      const currentLevels = await this.makeRequest<{
+        inventory_levels: Array<{ inventory_item_id: number; available: number | null }>;
+      }>("GET", `/inventory_levels.json?inventory_item_ids=${inventoryItemId}&location_ids=${locationId}`);
+      const currentLevel = currentLevels.inventory_levels?.[0];
+      const currentAvailable = currentLevel?.available || 0;
+      const adjustment = params.quantity - currentAvailable;
+      if (adjustment === 0) return { success: true };
+      await this.makeRequest("POST", "/inventory_levels/adjust.json", {
+        location_id: locationId,
+        inventory_item_id: inventoryItemId,
+        available_adjustment: adjustment,
+      });
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   static getTrackingCompany(carrierName: string): string {
     const companyMap: Record<string, string> = {
       yamato: "Yamato Transport",

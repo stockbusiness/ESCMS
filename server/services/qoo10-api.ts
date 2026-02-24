@@ -240,6 +240,19 @@ export class Qoo10ApiClient {
     return [];
   }
 
+  async updateInventory(params: { sku: string; quantity: number }): Promise<{ success: boolean; error?: string }> {
+    try {
+      await this.makeRequest<string | object>({
+        method: "UpdateGoodsQuantity",
+        SellerCode: params.sku,
+        Qty: String(params.quantity),
+      });
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   async getShipments(options?: { limit?: number }): Promise<PlatformShipment[]> {
     const now = new Date();
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);

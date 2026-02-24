@@ -308,6 +308,27 @@ export class RakutenApiClient {
     throw lastError || new Error("Rakuten API request failed after retries");
   }
 
+  async updateInventory(params: { sku: string; quantity: number }): Promise<{ success: boolean; error?: string }> {
+    const updateUrl = "https://api.rms.rakuten.co.jp/es/2.0/items/manage-numbers/" + encodeURIComponent(params.sku);
+    try {
+      const response = await fetch(updateUrl, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": this.getAuthHeader(),
+        },
+        body: JSON.stringify({ stock: params.quantity }),
+      });
+      if (!response.ok) {
+        const errorBody = await response.text();
+        return { success: false, error: `楽天API在庫更新エラー (${response.status}): ${errorBody}` };
+      }
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
     return [];
   }

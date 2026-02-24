@@ -426,6 +426,30 @@ export class WixApiClient {
     }));
   }
 
+  async updateInventory(params: { sku: string; quantity: number }): Promise<{ success: boolean; error?: string }> {
+    try {
+      const queryResp = await this.makeRequest<{
+        inventoryItems: Array<{ id?: string; variant?: { sku?: string }; quantity?: number }>;
+      }>("POST", "/stores/v1/inventoryItems/query", {
+        query: { filter: JSON.stringify({ "variant.sku": params.sku }), paging: { limit: 1 } },
+      });
+      const item = queryResp.inventoryItems?.[0];
+      if (!item?.id) {
+        return { success: false, error: `在庫アイテムが見つかりません: ${params.sku}` };
+      }
+      const currentQty = item.quantity || 0;
+      const diff = params.quantity - currentQty;
+      if (diff === 0) return { success: true };
+      await this.makeRequest<object>("POST", "/stores/v1/inventoryItems/increment", {
+        inventoryItemId: item.id,
+        incrementData: [{ variantId: item.id, quantity: diff }],
+      });
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   async testConnection(): Promise<boolean> {
     try {
       await this.getOrders({ limit: 1 });

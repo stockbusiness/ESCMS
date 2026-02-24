@@ -12,6 +12,7 @@ import automationRouter from "./automation-routes";
 import commitrevRouter from "./commitrev-routes";
 import carrierRouter from "./carrier-routes";
 import purchaseOrderRouter from "./purchase-order-routes";
+import inventorySyncRouter from "./inventory-sync-routes";
 
 export function registerSplitRoutes(app: Express) {
   app.use("/api/os/v1", osRouter);
@@ -25,6 +26,7 @@ export function registerSplitRoutes(app: Express) {
   app.use("/api", commitrevRouter);
   app.use("/api", carrierRouter);
   app.use("/api", purchaseOrderRouter);
+  app.use("/api/inventory-sync", inventorySyncRouter);
   app.use("/api/admin", adminRouter);
   app.use("/api/support", supportRouter);
   app.use("/api/admin", adminSupportRouter);

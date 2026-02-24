@@ -476,6 +476,10 @@ export class AmazonSpApiClient {
     }));
   }
 
+  async updateInventory(params: { sku: string; quantity: number }): Promise<{ success: boolean; error?: string }> {
+    return { success: false, error: "Amazon FBA在庫はAmazonが管理するため、外部からの在庫更新はサポートされていません。MFN（自社出荷）商品の場合はセラーセントラルで管理してください。" };
+  }
+
   async confirmShipment(params: {
     orderId: string;
     packageDetails: {

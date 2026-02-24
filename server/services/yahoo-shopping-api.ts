@@ -298,6 +298,24 @@ export class YahooShoppingApiClient {
     }));
   }
 
+  async updateInventory(params: { sku: string; quantity: number }): Promise<{ success: boolean; error?: string }> {
+    try {
+      const updateParams = new URLSearchParams({
+        sellerId: this.credentials.sellerId,
+        itemCode: params.sku,
+        quantity: String(params.quantity),
+        output: "json",
+      });
+      await this.makeRequest<object>(
+        "POST",
+        `https://circus.shopping.yahooapis.jp/ShoppingWebService/V1/setStock?${updateParams.toString()}`
+      );
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
     return [];
   }

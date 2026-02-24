@@ -1830,3 +1830,33 @@ export type UserWithMembership = {
   profileImageUrl: string | null;
   memberships: (OrganizationMember & { organization: Organization })[];
 };
+
+export const inventorySyncSettings = pgTable("inventory_sync_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  storeId: varchar("store_id").notNull().references(() => stores.id, { onDelete: "cascade" }),
+  pushEnabled: boolean("push_enabled").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const inventoryPushLogs = pgTable("inventory_push_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  storeId: varchar("store_id").notNull().references(() => stores.id, { onDelete: "cascade" }),
+  productId: varchar("product_id").references(() => products.id, { onDelete: "set null" }),
+  sku: text("sku"),
+  previousQuantity: integer("previous_quantity"),
+  newQuantity: integer("new_quantity").notNull(),
+  status: text("status").notNull().$type<"success" | "failed" | "skipped">().default("success"),
+  errorMessage: text("error_message"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertInventorySyncSettingsSchema = createInsertSchema(inventorySyncSettings).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertInventoryPushLogSchema = createInsertSchema(inventoryPushLogs).omit({ id: true, createdAt: true });
+
+export type InventorySyncSetting = typeof inventorySyncSettings.$inferSelect;
+export type InsertInventorySyncSetting = z.infer<typeof insertInventorySyncSettingsSchema>;
+export type InventoryPushLog = typeof inventoryPushLogs.$inferSelect;
+export type InsertInventoryPushLog = z.infer<typeof insertInventoryPushLogSchema>;

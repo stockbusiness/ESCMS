@@ -32,6 +32,7 @@ import {
   ShieldAlert,
   ClipboardList,
   Activity,
+  ArrowUpDown,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -93,6 +94,7 @@ const osMenuItems: MenuItem[] = [
 
 const settingsMenuItems: MenuItem[] = [
   { title: "EC接続設定", url: "/connections", icon: Link2, pluginId: null, adminOnly: false, staffPageKey: "settings" },
+  { title: "在庫プッシュ同期", url: "/inventory-sync", icon: ArrowUpDown, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "同期ログ", url: "/logs", icon: History, pluginId: null, adminOnly: false, staffPageKey: "sync_logs" },
   { title: "メンバー管理", url: "/members", icon: UserCog, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "プラグイン設定", url: "/plugin-settings", icon: Puzzle, pluginId: null, adminOnly: true, staffPageKey: null },

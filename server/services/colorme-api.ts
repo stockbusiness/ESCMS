@@ -244,6 +244,24 @@ export class ColorMeApiClient {
     }));
   }
 
+  async updateInventory(params: { sku: string; quantity: number }): Promise<{ success: boolean; error?: string }> {
+    try {
+      const productsResp = await this.makeRequest<{
+        products: Array<{ id: number; model_number?: string }>;
+      }>("GET", `/products.json?model_number=${encodeURIComponent(params.sku)}&limit=1`);
+      const product = productsResp.products?.[0];
+      if (!product) {
+        return { success: false, error: `商品が見つかりません: ${params.sku}` };
+      }
+      await this.makeRequest<object>("PUT", `/products/${product.id}.json`, {
+        product: { stocks: params.quantity },
+      });
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
     return [];
   }

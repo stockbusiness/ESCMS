@@ -3,6 +3,7 @@ import { storage } from "../storage";
 import { requireAuth, requireOrgAdmin, getUserOrgId, getUserOrgPlan } from "../middleware";
 import { insertProductSchema, insertSkuMappingSchema, insertCustomerIdentifierSchema } from "@shared/schema";
 import { z } from "zod";
+import { pushInventoryToStores } from "../services/inventory-push-service";
 
 const router = Router();
 
@@ -208,7 +209,14 @@ router.put("/products/:productId/inventory", requireAuth, async (req, res) => {
       return res.status(404).json({ error: "商品が見つかりません" });
     }
     const { storeId, quantity } = req.body;
+    const existingInv = await storage.getInventory(req.params.productId);
+    const previousQty = existingInv.find(i => i.storeId === (storeId || null))?.quantity;
     const inv = await storage.updateInventory(req.params.productId, storeId || null, quantity);
+    if (orgId && product.sku && previousQty !== quantity) {
+      pushInventoryToStores(orgId, req.params.productId, product.sku, quantity, previousQty).catch(err => {
+        console.error("在庫プッシュ同期エラー:", err);
+      });
+    }
     res.json(inv);
   } catch (error) {
     console.error("Failed to update inventory:", error);

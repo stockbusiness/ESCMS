@@ -255,6 +255,21 @@ export class EtsyApiClient {
     }));
   }
 
+  async updateInventory(params: { sku: string; quantity: number }): Promise<{ success: boolean; error?: string }> {
+    try {
+      const listingId = parseInt(params.sku, 10);
+      if (isNaN(listingId)) {
+        return { success: false, error: "Invalid listing_id" };
+      }
+      await this.makeRequest<object>("PUT", `/shops/${this.credentials.shopId}/listings/${listingId}`, {
+        quantity: params.quantity,
+      });
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
     return [];
   }
