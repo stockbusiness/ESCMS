@@ -573,6 +573,43 @@ export class ShopifyApiClient {
     }
   }
 
+  async updatePrice(params: { sku: string; price: number; currency?: string }): Promise<{ success: boolean; error?: string }> {
+    try {
+      const productsResp = await this.makeRequest<{
+        products: Array<{
+          id: number;
+          variants: Array<{
+            id: number;
+            sku: string;
+            price: string;
+          }>;
+        }>;
+      }>("GET", `/products.json?fields=id,variants`);
+
+      let targetVariantId: number | null = null;
+      for (const product of productsResp.products || []) {
+        for (const variant of product.variants || []) {
+          if (variant.sku === params.sku) {
+            targetVariantId = variant.id;
+            break;
+          }
+        }
+        if (targetVariantId) break;
+      }
+
+      if (!targetVariantId) {
+        return { success: false, error: `商品が見つかりません: ${params.sku}` };
+      }
+
+      await this.makeRequest("PUT", `/variants/${targetVariantId}.json`, {
+        variant: { price: String(params.price) },
+      });
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   static getTrackingCompany(carrierName: string): string {
     const companyMap: Record<string, string> = {
       yamato: "Yamato Transport",

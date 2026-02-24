@@ -484,6 +484,26 @@ export class WixApiClient {
     }
   }
 
+  async updatePrice(params: { sku: string; price: number; currency?: string }): Promise<{ success: boolean; error?: string }> {
+    try {
+      const queryResp = await this.makeRequest<{
+        products: Array<{ id?: string; sku?: string }>;
+      }>("POST", "/stores/v1/products/query", {
+        query: { filter: JSON.stringify({ sku: params.sku }), paging: { limit: 1 } },
+      });
+      const product = queryResp.products?.[0];
+      if (!product?.id) {
+        return { success: false, error: `商品が見つかりません: ${params.sku}` };
+      }
+      await this.makeRequest<object>("PATCH", `/stores/v1/products/${product.id}`, {
+        product: { priceData: { price: params.price } },
+      });
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   async testConnection(): Promise<boolean> {
     try {
       await this.getOrders({ limit: 1 });

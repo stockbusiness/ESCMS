@@ -34,6 +34,7 @@ import {
   Activity,
   ArrowUpDown,
   Upload,
+  DollarSign,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -73,6 +74,7 @@ const escmsMenuItems: MenuItem[] = [
   { title: "在庫・商品管理", url: "/products", icon: Package, pluginId: null, adminOnly: false, staffPageKey: "products" },
   { title: "SKUマッピング", url: "/sku-mappings", icon: Link2, pluginId: null, adminOnly: false, staffPageKey: "sku_mappings" },
   { title: "マルチ出品", url: "/product-listing", icon: Upload, pluginId: null, adminOnly: true, staffPageKey: null },
+  { title: "一括価格更新", url: "/price-update", icon: DollarSign, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "発注・仕入管理", url: "/purchase-orders", icon: ClipboardList, pluginId: null, adminOnly: false, staffPageKey: "purchase_orders" },
   { title: "売上分析", url: "/analytics", icon: BarChart3, pluginId: null, adminOnly: false, staffPageKey: "analytics" },
   { title: "広告費管理", url: "/ad-costs", icon: Megaphone, pluginId: null, adminOnly: false, staffPageKey: "analytics" },

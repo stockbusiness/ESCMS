@@ -41,6 +41,7 @@ import {
   Shield,
   ArrowUpDown,
   Upload,
+  DollarSign,
 } from "lucide-react";
 
 type Section = {
@@ -470,6 +471,33 @@ const sections: Section[] = [
     }
   },
   {
+    id: "price-update",
+    title: "一括価格更新",
+    icon: DollarSign,
+    content: {
+      overview: "ESCMSに登録した商品の価格を、接続済みの各ECモールに一括で反映できます。更新先のモールを選択して、新しい価格を送信します。更新結果はログで確認できます。",
+      steps: [
+        "サイドバーの「一括価格更新」をクリックします",
+        "「商品価格」タブでSKUが設定された商品一覧が表示されます",
+        "更新したい商品の「価格更新」ボタンをクリックします",
+        "新しい価格を入力し、更新先のモールをチェックボックスで選択します",
+        "「価格を更新する」ボタンをクリックすると、選択したモールに価格が送信されます",
+        "「更新ログ」タブで各更新の結果（成功/失敗/非対応）を確認できます"
+      ],
+      tips: [
+        "価格更新は管理者のみ実行できます",
+        "SKUが設定されていない商品は一括更新の対象外です",
+        "Amazon・Yahoo!ショッピング・eBay・au PAY・メルカリ・futureshopは各プラットフォームの管理画面から価格を更新してください",
+        "Shopify・楽天・BASE・カラーミー・Qoo10・Etsy・MakeShop・STORES・WIXはAPI経由で価格更新可能です",
+        "更新ログで変更前後の価格を確認できます"
+      ],
+      warnings: [
+        "価格更新前に各モールのEC接続設定で認証情報が正しく設定されていることを確認してください",
+        "各モールのAPI仕様により、反映までに時間がかかる場合があります"
+      ]
+    }
+  },
+  {
     id: "alerts",
     title: "アラート",
     icon: Bell,
@@ -726,7 +754,7 @@ const categories: Category[] = [
     id: "ec-integration",
     label: "EC連携・データ管理",
     icon: Link2,
-    sections: sections.filter(s => ["connections", "sync", "data-sync", "inventory-push-sync", "product-listing", "csv-import", "sku-mappings"].includes(s.id)),
+    sections: sections.filter(s => ["connections", "sync", "data-sync", "inventory-push-sync", "product-listing", "price-update", "csv-import", "sku-mappings"].includes(s.id)),
   },
   {
     id: "extensions",

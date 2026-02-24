@@ -249,6 +249,10 @@ export class FutureshopApiClient {
     return { success: false, error: "futureshopでの商品出品はプラットフォーム管理画面から行ってください" };
   }
 
+  async updatePrice(params: { sku: string; price: number; currency?: string }): Promise<{ success: boolean; error?: string }> {
+    return { success: false, error: "futureshopの管理画面から価格を更新してください" };
+  }
+
   async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
     return [];
   }

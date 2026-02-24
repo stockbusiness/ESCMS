@@ -277,6 +277,17 @@ export class MakeShopApiClient {
     }
   }
 
+  async updatePrice(params: { sku: string; price: number; currency?: string }): Promise<{ success: boolean; error?: string }> {
+    try {
+      await this.makeRequest<object>("PUT", `/products/${encodeURIComponent(params.sku)}`, {
+        price: params.price,
+      });
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
     return [];
   }

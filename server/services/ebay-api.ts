@@ -381,6 +381,10 @@ export class EbayApiClient {
     return { success: false, error: "eBayでの商品出品はプラットフォーム管理画面から行ってください" };
   }
 
+  async updatePrice(params: { sku: string; price: number; currency?: string }): Promise<{ success: boolean; error?: string }> {
+    return { success: false, error: "eBay Seller Hubの管理画面から価格を更新してください" };
+  }
+
   async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
     return [];
   }

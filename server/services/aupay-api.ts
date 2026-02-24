@@ -256,6 +256,10 @@ export class AuPayApiClient {
     return { success: false, error: "au PAY マーケットでの商品出品はプラットフォーム管理画面から行ってください" };
   }
 
+  async updatePrice(params: { sku: string; price: number; currency?: string }): Promise<{ success: boolean; error?: string }> {
+    return { success: false, error: "au PAY マーケットの管理画面から価格を更新してください" };
+  }
+
   async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
     return [];
   }

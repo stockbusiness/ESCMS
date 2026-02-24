@@ -493,6 +493,10 @@ export class AmazonSpApiClient {
     return { success: false, error: "Amazon商品出品はセラーセントラルから行ってください" };
   }
 
+  async updatePrice(params: { sku: string; price: number; currency?: string }): Promise<{ success: boolean; error?: string }> {
+    return { success: false, error: "Amazon Seller Centralの管理画面から価格を更新してください" };
+  }
+
   async confirmShipment(params: {
     orderId: string;
     packageDetails: {
