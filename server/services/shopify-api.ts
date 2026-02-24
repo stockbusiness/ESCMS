@@ -627,6 +627,56 @@ export class ShopifyApiClient {
     return { success: true, messages: [] };
   }
 
+  async getReviews(params: { productId?: string; limit?: number }): Promise<{ success: boolean; reviews?: Array<{ reviewId: string; productId?: string; productName?: string; reviewer: string; rating: number; title?: string; body: string; reviewDate: Date; reply?: string; replyDate?: Date }>; error?: string }> {
+    try {
+      const limit = params.limit || 50;
+      const queryParams = new URLSearchParams();
+      queryParams.set("limit", String(limit));
+      if (params.productId) {
+        queryParams.set("product_id", params.productId);
+      }
+      const result = await this.makeRequest<{
+        reviews?: Array<{
+          id?: number;
+          product_id?: number;
+          product_title?: string;
+          author?: string;
+          rating?: number;
+          title?: string;
+          body?: string;
+          created_at?: string;
+          reply?: { body?: string; created_at?: string };
+        }>;
+      }>("GET", `/product_reviews.json?${queryParams.toString()}`);
+      const reviews = (result.reviews || []).map(r => ({
+        reviewId: String(r.id || ""),
+        productId: r.product_id ? String(r.product_id) : undefined,
+        productName: r.product_title || undefined,
+        reviewer: r.author || "",
+        rating: r.rating || 0,
+        title: r.title || undefined,
+        body: r.body || "",
+        reviewDate: r.created_at ? new Date(r.created_at) : new Date(),
+        reply: r.reply?.body || undefined,
+        replyDate: r.reply?.created_at ? new Date(r.reply.created_at) : undefined,
+      }));
+      return { success: true, reviews };
+    } catch (error: any) {
+      return { success: false, error: error.message || "レビューの取得に失敗しました" };
+    }
+  }
+
+  async replyToReview(params: { reviewId: string; body: string }): Promise<{ success: boolean; error?: string }> {
+    try {
+      await this.makeRequest("POST", `/product_reviews/${params.reviewId}/reply.json`, {
+        reply: { body: params.body },
+      });
+      return { success: true };
+    } catch (error: any) {
+      return { success: false, error: error.message || "レビュー返信に失敗しました" };
+    }
+  }
+
   static getTrackingCompany(carrierName: string): string {
     const companyMap: Record<string, string> = {
       yamato: "Yamato Transport",

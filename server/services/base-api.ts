@@ -412,6 +412,55 @@ export class BaseApiClient {
       return { success: false, error: error.message || "メッセージの取得に失敗しました" };
     }
   }
+
+  async getReviews(params: { productId?: string; limit?: number }): Promise<{ success: boolean; reviews?: Array<{ reviewId: string; productId?: string; productName?: string; reviewer: string; rating: number; title?: string; body: string; reviewDate: Date; reply?: string; replyDate?: Date }>; error?: string }> {
+    try {
+      const limit = params.limit || 20;
+      let path = `/reviews?limit=${limit}&offset=0`;
+      if (params.productId) {
+        path += `&item_id=${encodeURIComponent(params.productId)}`;
+      }
+      const result = await this.makeRequest<{
+        reviews?: Array<{
+          id?: string;
+          item_id?: string;
+          item_title?: string;
+          reviewer_name?: string;
+          rating?: number;
+          title?: string;
+          body?: string;
+          created?: number;
+          reply?: { body?: string; created?: number };
+        }>;
+      }>("GET", path);
+      const reviews = (result.reviews || []).map(r => ({
+        reviewId: r.id || "",
+        productId: r.item_id || undefined,
+        productName: r.item_title || undefined,
+        reviewer: r.reviewer_name || "",
+        rating: r.rating || 0,
+        title: r.title || undefined,
+        body: r.body || "",
+        reviewDate: r.created ? new Date(r.created * 1000) : new Date(),
+        reply: r.reply?.body || undefined,
+        replyDate: r.reply?.created ? new Date(r.reply.created * 1000) : undefined,
+      }));
+      return { success: true, reviews };
+    } catch (error: any) {
+      return { success: false, error: error.message || "レビューの取得に失敗しました" };
+    }
+  }
+
+  async replyToReview(params: { reviewId: string; body: string }): Promise<{ success: boolean; error?: string }> {
+    try {
+      await this.makeRequest("POST", `/reviews/${encodeURIComponent(params.reviewId)}/reply`, {
+        body: params.body,
+      });
+      return { success: true };
+    } catch (error: any) {
+      return { success: false, error: error.message || "レビュー返信に失敗しました" };
+    }
+  }
 }
 
 export class BaseApiError extends Error {

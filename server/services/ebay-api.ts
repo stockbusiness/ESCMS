@@ -471,6 +471,61 @@ export class EbayApiClient {
     }
   }
 
+  async getReviews(params: { productId?: string; limit?: number }): Promise<{ success: boolean; reviews?: Array<{ reviewId: string; productId?: string; productName?: string; reviewer: string; rating: number; title?: string; body: string; reviewDate: Date; reply?: string; replyDate?: Date }>; error?: string }> {
+    try {
+      const limit = params.limit || 25;
+      const queryParams = new URLSearchParams();
+      queryParams.set("limit", String(limit));
+      if (params.productId) {
+        queryParams.set("item_id", params.productId);
+      }
+      const result = await this.makeRequest<{
+        feedbackItems?: Array<{
+          feedbackId?: string;
+          itemId?: string;
+          itemTitle?: string;
+          commentingUser?: string;
+          feedbackRating?: string;
+          commentText?: string;
+          commentTime?: string;
+          response?: { responseText?: string; responseTime?: string };
+        }>;
+      }>("GET", `/sell/feedback/v1/feedback?${queryParams.toString()}`);
+      const reviews = (result.feedbackItems || []).map(r => {
+        let rating = 3;
+        if (r.feedbackRating === "POSITIVE") rating = 5;
+        else if (r.feedbackRating === "NEUTRAL") rating = 3;
+        else if (r.feedbackRating === "NEGATIVE") rating = 1;
+        return {
+          reviewId: r.feedbackId || "",
+          productId: r.itemId || undefined,
+          productName: r.itemTitle || undefined,
+          reviewer: r.commentingUser || "",
+          rating,
+          title: undefined,
+          body: r.commentText || "",
+          reviewDate: r.commentTime ? new Date(r.commentTime) : new Date(),
+          reply: r.response?.responseText || undefined,
+          replyDate: r.response?.responseTime ? new Date(r.response.responseTime) : undefined,
+        };
+      });
+      return { success: true, reviews };
+    } catch (error: any) {
+      return { success: false, error: error.message || "レビューの取得に失敗しました" };
+    }
+  }
+
+  async replyToReview(params: { reviewId: string; body: string }): Promise<{ success: boolean; error?: string }> {
+    try {
+      await this.makeRequest("POST", `/sell/feedback/v1/feedback/${params.reviewId}/reply`, {
+        responseText: params.body,
+      });
+      return { success: true };
+    } catch (error: any) {
+      return { success: false, error: error.message || "レビュー返信に失敗しました" };
+    }
+  }
+
   static getCarrierCode(carrierName: string): string {
     const carrierMap: Record<string, string> = {
       yamato: "OTHER",

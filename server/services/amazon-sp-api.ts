@@ -561,6 +561,14 @@ export class AmazonSpApiClient {
     return { success: false, error: "Amazon Seller CentralのメッセージングAPIには対応していません" };
   }
 
+  async getReviews(params: { productId?: string; limit?: number }): Promise<{ success: boolean; reviews?: Array<{ reviewId: string; productId?: string; productName?: string; reviewer: string; rating: number; title?: string; body: string; reviewDate: Date; reply?: string; replyDate?: Date }>; error?: string }> {
+    return { success: false, error: "Amazon Seller Centralのレビュー管理画面から確認してください" };
+  }
+
+  async replyToReview(params: { reviewId: string; body: string }): Promise<{ success: boolean; error?: string }> {
+    return { success: false, error: "Amazon Seller Centralの管理画面からレビューに返信してください" };
+  }
+
   static getRegion(platform: string): "us-east-1" | "eu-west-1" | "us-west-2" {
     const regionMap: Record<string, "us-east-1" | "eu-west-1" | "us-west-2"> = {
       amazon_jp: "us-west-2",

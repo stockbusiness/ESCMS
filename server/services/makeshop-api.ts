@@ -390,6 +390,14 @@ export class MakeShopApiClient {
       return { success: false, error: error.message || "メッセージの取得に失敗しました" };
     }
   }
+
+  async getReviews(params: { productId?: string; limit?: number }): Promise<{ success: boolean; reviews?: Array<{ reviewId: string; productId?: string; productName?: string; reviewer: string; rating: number; title?: string; body: string; reviewDate: Date; reply?: string; replyDate?: Date }>; error?: string }> {
+    return { success: false, error: "MakeShopのレビュー管理APIには対応していません" };
+  }
+
+  async replyToReview(params: { reviewId: string; body: string }): Promise<{ success: boolean; error?: string }> {
+    return { success: false, error: "MakeShopの管理画面からレビューに返信してください" };
+  }
 }
 
 export class MakeShopApiError extends Error {

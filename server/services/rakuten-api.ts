@@ -541,6 +541,82 @@ export class RakutenApiClient {
     }
   }
 
+  async getReviews(params: { productId?: string; limit?: number }): Promise<{ success: boolean; reviews?: Array<{ reviewId: string; productId?: string; productName?: string; reviewer: string; rating: number; title?: string; body: string; reviewDate: Date; reply?: string; replyDate?: Date }>; error?: string }> {
+    try {
+      const requestBody: Record<string, unknown> = {};
+      if (params.productId) {
+        requestBody.itemUrl = params.productId;
+      }
+      if (params.limit) {
+        requestBody.hits = params.limit;
+      }
+      const reviewsBaseUrl = "https://api.rms.rakuten.co.jp/es/2.0/review";
+      const url = `${reviewsBaseUrl}/search`;
+      const response = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": this.getAuthHeader(),
+        },
+        body: JSON.stringify(requestBody),
+      });
+      if (!response.ok) {
+        const errorBody = await response.text();
+        return { success: false, error: `楽天レビューAPI エラー (${response.status}): ${errorBody}` };
+      }
+      const data = await response.json() as {
+        reviews?: Array<{
+          reviewId?: string;
+          itemUrl?: string;
+          itemName?: string;
+          reviewer?: string;
+          rating?: number;
+          title?: string;
+          comment?: string;
+          reviewDatetime?: string;
+          replyComment?: string;
+          replyDatetime?: string;
+        }>;
+      };
+      const reviews = (data.reviews || []).map(r => ({
+        reviewId: r.reviewId || "",
+        productId: r.itemUrl || undefined,
+        productName: r.itemName || undefined,
+        reviewer: r.reviewer || "",
+        rating: r.rating || 0,
+        title: r.title || undefined,
+        body: r.comment || "",
+        reviewDate: r.reviewDatetime ? new Date(r.reviewDatetime) : new Date(),
+        reply: r.replyComment || undefined,
+        replyDate: r.replyDatetime ? new Date(r.replyDatetime) : undefined,
+      }));
+      return { success: true, reviews };
+    } catch (error: any) {
+      return { success: false, error: error.message || "レビューの取得に失敗しました" };
+    }
+  }
+
+  async replyToReview(params: { reviewId: string; body: string }): Promise<{ success: boolean; error?: string }> {
+    try {
+      const reviewsBaseUrl = "https://api.rms.rakuten.co.jp/es/2.0/review";
+      const response = await fetch(`${reviewsBaseUrl}/${encodeURIComponent(params.reviewId)}/reply`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": this.getAuthHeader(),
+        },
+        body: JSON.stringify({ replyComment: params.body }),
+      });
+      if (!response.ok) {
+        const errorBody = await response.text();
+        return { success: false, error: `楽天レビュー返信エラー (${response.status}): ${errorBody}` };
+      }
+      return { success: true };
+    } catch (error: any) {
+      return { success: false, error: error.message || "レビュー返信に失敗しました" };
+    }
+  }
+
   private formatDatetime(date: Date): string {
     const pad = (n: number) => n.toString().padStart(2, "0");
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;

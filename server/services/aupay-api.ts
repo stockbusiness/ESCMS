@@ -291,6 +291,14 @@ export class AuPayApiClient {
     return { success: false, error: "au PAY マーケットのメッセージングAPIには対応していません" };
   }
 
+  async getReviews(params: { productId?: string; limit?: number }): Promise<{ success: boolean; reviews?: Array<{ reviewId: string; productId?: string; productName?: string; reviewer: string; rating: number; title?: string; body: string; reviewDate: Date; reply?: string; replyDate?: Date }>; error?: string }> {
+    return { success: false, error: "au PAY マーケットのレビュー管理APIには対応していません" };
+  }
+
+  async replyToReview(params: { reviewId: string; body: string }): Promise<{ success: boolean; error?: string }> {
+    return { success: false, error: "au PAY マーケットの管理画面からレビューに返信してください" };
+  }
+
   private formatDate(date: Date): string {
     const pad = (n: number) => n.toString().padStart(2, "0");
     return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;

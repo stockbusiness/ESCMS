@@ -43,6 +43,7 @@ import {
   Upload,
   DollarSign,
   MessageSquare,
+  Star,
 } from "lucide-react";
 
 type Section = {
@@ -525,6 +526,32 @@ const sections: Section[] = [
     }
   },
   {
+    id: "reviews",
+    title: "レビュー管理",
+    icon: Star,
+    content: {
+      overview: "各ECプラットフォームのレビューを一元的に確認し、返信を行えます。取得先の店舗を選択してレビューを取得し、個別に返信できます。返信履歴はログで確認できます。",
+      steps: [
+        "サイドバーの「レビュー管理」をクリックします",
+        "「レビュー一覧」タブで「レビューを取得」ボタンをクリックします",
+        "取得先の店舗をチェックボックスで選択し、「取得する」をクリックします",
+        "取得されたレビューが一覧表示されます（評価、レビュアー、内容）",
+        "返信したいレビューの「返信」ボタンをクリックし、返信内容を入力します",
+        "「返信ログ」タブで返信履歴を確認できます"
+      ],
+      tips: [
+        "レビュー管理は管理者のみ実行できます",
+        "Shopify・楽天・BASE・Qoo10・eBay・EtsyはAPI経由でレビュー取得・返信可能です",
+        "Amazon・Yahoo!ショッピング・カラーミー・MakeShop・au PAY・メルカリ・STORES・futureshop・WIXは各プラットフォームの管理画面から確認してください",
+        "レビューへの返信はショップの信頼性向上に繋がります"
+      ],
+      warnings: [
+        "レビュー取得前に各モールのEC接続設定で認証情報が正しく設定されていることを確認してください",
+        "レビューの返信内容は公開されるため、丁寧な対応を心がけてください"
+      ]
+    }
+  },
+  {
     id: "alerts",
     title: "アラート",
     icon: Bell,
@@ -781,7 +808,7 @@ const categories: Category[] = [
     id: "ec-integration",
     label: "EC連携・データ管理",
     icon: Link2,
-    sections: sections.filter(s => ["connections", "sync", "data-sync", "inventory-push-sync", "product-listing", "price-update", "messages", "csv-import", "sku-mappings"].includes(s.id)),
+    sections: sections.filter(s => ["connections", "sync", "data-sync", "inventory-push-sync", "product-listing", "price-update", "messages", "reviews", "csv-import", "sku-mappings"].includes(s.id)),
   },
   {
     id: "extensions",

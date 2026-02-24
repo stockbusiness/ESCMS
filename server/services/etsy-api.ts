@@ -392,6 +392,56 @@ export class EtsyApiClient {
       return { success: false, error: error.message || "メッセージの取得に失敗しました" };
     }
   }
+
+  async getReviews(params: { productId?: string; limit?: number }): Promise<{ success: boolean; reviews?: Array<{ reviewId: string; productId?: string; productName?: string; reviewer: string; rating: number; title?: string; body: string; reviewDate: Date; reply?: string; replyDate?: Date }>; error?: string }> {
+    try {
+      const limit = params.limit || 25;
+      let path: string;
+      if (params.productId) {
+        path = `/shops/${this.credentials.shopId}/listings/${params.productId}/reviews?limit=${limit}`;
+      } else {
+        path = `/shops/${this.credentials.shopId}/reviews?limit=${limit}`;
+      }
+      const result = await this.makeRequest<{
+        count: number;
+        results: Array<{
+          review_id?: number;
+          listing_id?: number;
+          listing_title?: string;
+          buyer_user_id?: number;
+          rating?: number;
+          review?: string;
+          create_timestamp?: number;
+        }>;
+      }>("GET", path);
+      const reviews = (result.results || []).map(r => ({
+        reviewId: r.review_id ? String(r.review_id) : "",
+        productId: r.listing_id ? String(r.listing_id) : undefined,
+        productName: r.listing_title || undefined,
+        reviewer: r.buyer_user_id ? String(r.buyer_user_id) : "",
+        rating: r.rating || 0,
+        title: undefined,
+        body: r.review || "",
+        reviewDate: r.create_timestamp ? new Date(r.create_timestamp * 1000) : new Date(),
+        reply: undefined,
+        replyDate: undefined,
+      }));
+      return { success: true, reviews };
+    } catch (error: any) {
+      return { success: false, error: error.message || "レビューの取得に失敗しました" };
+    }
+  }
+
+  async replyToReview(params: { reviewId: string; body: string }): Promise<{ success: boolean; error?: string }> {
+    try {
+      await this.makeRequest("POST", `/shops/${this.credentials.shopId}/reviews/${params.reviewId}/reply`, {
+        message: params.body,
+      });
+      return { success: true };
+    } catch (error: any) {
+      return { success: false, error: error.message || "レビュー返信に失敗しました" };
+    }
+  }
 }
 
 export class EtsyApiError extends Error {

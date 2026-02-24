@@ -306,6 +306,14 @@ export class FutureshopApiClient {
   async getMessages(params: { orderId?: string; limit?: number }): Promise<{ success: boolean; messages?: Array<{ messageId: string; orderId?: string; from: string; to: string; subject: string; body: string; sentAt: Date; direction: "inbound" | "outbound" }>; error?: string }> {
     return { success: false, error: "futureshopのメッセージングAPIには対応していません" };
   }
+
+  async getReviews(params: { productId?: string; limit?: number }): Promise<{ success: boolean; reviews?: Array<{ reviewId: string; productId?: string; productName?: string; reviewer: string; rating: number; title?: string; body: string; reviewDate: Date; reply?: string; replyDate?: Date }>; error?: string }> {
+    return { success: false, error: "futureshopのレビュー管理APIには対応していません" };
+  }
+
+  async replyToReview(params: { reviewId: string; body: string }): Promise<{ success: boolean; error?: string }> {
+    return { success: false, error: "futureshopの管理画面からレビューに返信してください" };
+  }
 }
 
 export class FutureshopApiError extends Error {

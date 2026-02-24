@@ -409,6 +409,64 @@ export class Qoo10ApiClient {
     }
   }
 
+  async getReviews(params: { productId?: string; limit?: number }): Promise<{ success: boolean; reviews?: Array<{ reviewId: string; productId?: string; productName?: string; reviewer: string; rating: number; title?: string; body: string; reviewDate: Date; reply?: string; replyDate?: Date }>; error?: string }> {
+    try {
+      const requestParams: Record<string, string> = {
+        method: "ItemsLookup.GetItemReviews",
+      };
+      if (params.productId) {
+        requestParams.ItemCode = params.productId;
+      }
+      const result = await this.makeRequest<Array<{
+        ReviewNo?: string;
+        ItemCode?: string;
+        ItemTitle?: string;
+        BuyerID?: string;
+        Rating?: number;
+        ReviewTitle?: string;
+        ReviewContent?: string;
+        ReviewDate?: string;
+        ReplyContent?: string;
+        ReplyDate?: string;
+      }> | string>(requestParams);
+      if (!result || typeof result === "string") {
+        return { success: true, reviews: [] };
+      }
+      if (Array.isArray(result)) {
+        const items = params.limit ? result.slice(0, params.limit) : result;
+        const reviews = items.map(r => ({
+          reviewId: r.ReviewNo || "",
+          productId: r.ItemCode || undefined,
+          productName: r.ItemTitle || undefined,
+          reviewer: r.BuyerID || "",
+          rating: r.Rating || 0,
+          title: r.ReviewTitle || undefined,
+          body: r.ReviewContent || "",
+          reviewDate: r.ReviewDate ? new Date(r.ReviewDate) : new Date(),
+          reply: r.ReplyContent || undefined,
+          replyDate: r.ReplyDate ? new Date(r.ReplyDate) : undefined,
+        }));
+        return { success: true, reviews };
+      }
+      return { success: true, reviews: [] };
+    } catch (error: any) {
+      return { success: false, error: error.message || "レビューの取得に失敗しました" };
+    }
+  }
+
+  async replyToReview(params: { reviewId: string; body: string }): Promise<{ success: boolean; error?: string }> {
+    try {
+      await this.makeRequest<string | object>({
+        method: "ItemsLookup.SetReviewReply",
+        ReviewNo: params.reviewId,
+        ReplyContent: params.body,
+      });
+      return { success: true };
+    } catch (error: any) {
+      return { success: false, error: error.message || "レビュー返信に失敗しました" };
+    }
+  }
+
   private formatDate(date: Date): string {
     const pad = (n: number) => n.toString().padStart(2, "0");
     return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;

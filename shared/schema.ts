@@ -1917,3 +1917,24 @@ export const messageLogs = pgTable("message_logs", {
 export const insertMessageLogSchema = createInsertSchema(messageLogs).omit({ id: true, createdAt: true });
 export type MessageLog = typeof messageLogs.$inferSelect;
 export type InsertMessageLog = z.infer<typeof insertMessageLogSchema>;
+
+export const reviewReplyLogs = pgTable("review_reply_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  storeId: varchar("store_id").notNull().references(() => stores.id, { onDelete: "cascade" }),
+  platform: text("platform").notNull(),
+  storeName: text("store_name").notNull(),
+  reviewId: text("review_id").notNull(),
+  reviewer: text("reviewer"),
+  rating: integer("rating"),
+  reviewBody: text("review_body"),
+  replyBody: text("reply_body").notNull(),
+  action: text("action").notNull().$type<"fetch" | "reply">().default("reply"),
+  status: text("status").notNull().$type<"success" | "failed" | "unsupported">().default("success"),
+  errorMessage: text("error_message"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertReviewReplyLogSchema = createInsertSchema(reviewReplyLogs).omit({ id: true, createdAt: true });
+export type ReviewReplyLog = typeof reviewReplyLogs.$inferSelect;
+export type InsertReviewReplyLog = z.infer<typeof insertReviewReplyLogSchema>;
