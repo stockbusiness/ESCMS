@@ -553,6 +553,14 @@ export class AmazonSpApiClient {
     return marketplaceMap[platform] || "";
   }
 
+  async sendMessage(params: { orderId: string; buyerEmail?: string; subject: string; body: string }): Promise<{ success: boolean; messageId?: string; error?: string }> {
+    return { success: false, error: "Amazon Seller Centralのメッセージング機能から送信してください" };
+  }
+
+  async getMessages(params: { orderId?: string; limit?: number }): Promise<{ success: boolean; messages?: Array<{ messageId: string; orderId?: string; from: string; to: string; subject: string; body: string; sentAt: Date; direction: "inbound" | "outbound" }>; error?: string }> {
+    return { success: false, error: "Amazon Seller CentralのメッセージングAPIには対応していません" };
+  }
+
   static getRegion(platform: string): "us-east-1" | "eu-west-1" | "us-west-2" {
     const regionMap: Record<string, "us-east-1" | "eu-west-1" | "us-west-2"> = {
       amazon_jp: "us-west-2",

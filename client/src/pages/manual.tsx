@@ -42,6 +42,7 @@ import {
   ArrowUpDown,
   Upload,
   DollarSign,
+  MessageSquare,
 } from "lucide-react";
 
 type Section = {
@@ -498,6 +499,32 @@ const sections: Section[] = [
     }
   },
   {
+    id: "messages",
+    title: "メッセージ統合",
+    icon: MessageSquare,
+    content: {
+      overview: "各ECプラットフォームの購入者へメッセージを一括送信できます。注文IDに紐づけてメッセージを作成し、複数のモールへ同時に送信します。送信結果はログで確認できます。",
+      steps: [
+        "サイドバーの「メッセージ統合」をクリックします",
+        "「メッセージ作成」タブで注文ID・件名・本文を入力します",
+        "必要に応じて購入者メールアドレスを入力します",
+        "「送信先を選択」ボタンをクリックすると、送信先店舗の選択ダイアログが表示されます",
+        "送信先のモールをチェックボックスで選択し、「送信する」をクリックします",
+        "「送信ログ」タブで各送信の結果（成功/失敗/非対応）を確認できます"
+      ],
+      tips: [
+        "メッセージ送信は管理者のみ実行できます",
+        "Shopify・楽天・BASE・Qoo10・eBay・Etsy・MakeShopはAPI経由でメッセージ送信可能です",
+        "Amazon・Yahoo!ショッピング・カラーミー・au PAY・メルカリ・STORES・futureshop・WIXは各プラットフォームの管理画面から送信してください",
+        "送信ログの詳細ボタンからメッセージ内容を確認できます"
+      ],
+      warnings: [
+        "メッセージ送信前に各モールのEC接続設定で認証情報が正しく設定されていることを確認してください",
+        "各モールのAPI仕様により、メッセージの送信形式や制限が異なる場合があります"
+      ]
+    }
+  },
+  {
     id: "alerts",
     title: "アラート",
     icon: Bell,
@@ -754,7 +781,7 @@ const categories: Category[] = [
     id: "ec-integration",
     label: "EC連携・データ管理",
     icon: Link2,
-    sections: sections.filter(s => ["connections", "sync", "data-sync", "inventory-push-sync", "product-listing", "price-update", "csv-import", "sku-mappings"].includes(s.id)),
+    sections: sections.filter(s => ["connections", "sync", "data-sync", "inventory-push-sync", "product-listing", "price-update", "messages", "csv-import", "sku-mappings"].includes(s.id)),
   },
   {
     id: "extensions",

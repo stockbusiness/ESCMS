@@ -366,6 +366,52 @@ export class BaseApiClient {
       }
     );
   }
+
+  async sendMessage(params: { orderId: string; buyerEmail?: string; subject: string; body: string }): Promise<{ success: boolean; messageId?: string; error?: string }> {
+    try {
+      const result = await this.makeRequest<{ message?: { id?: string } }>("POST", `/orders/${encodeURIComponent(params.orderId)}/messages`, {
+        subject: params.subject,
+        body: params.body,
+      });
+      return { success: true, messageId: result.message?.id || `msg-${Date.now()}` };
+    } catch (error: any) {
+      return { success: false, error: error.message || "メッセージの送信に失敗しました" };
+    }
+  }
+
+  async getMessages(params: { orderId?: string; limit?: number }): Promise<{ success: boolean; messages?: Array<{ messageId: string; orderId?: string; from: string; to: string; subject: string; body: string; sentAt: Date; direction: "inbound" | "outbound" }>; error?: string }> {
+    try {
+      const limit = params.limit || 20;
+      const path = params.orderId
+        ? `/orders/${encodeURIComponent(params.orderId)}/messages?limit=${limit}`
+        : `/messages?limit=${limit}`;
+      const result = await this.makeRequest<{
+        messages?: Array<{
+          id?: string;
+          order_id?: string;
+          from?: string;
+          to?: string;
+          subject?: string;
+          body?: string;
+          created?: number;
+          direction?: string;
+        }>;
+      }>("GET", path);
+      const messages = (result.messages || []).map(msg => ({
+        messageId: msg.id || `msg-${Date.now()}`,
+        orderId: msg.order_id || undefined,
+        from: msg.from || "",
+        to: msg.to || "",
+        subject: msg.subject || "",
+        body: msg.body || "",
+        sentAt: msg.created ? new Date(msg.created * 1000) : new Date(),
+        direction: (msg.direction === "inbound" ? "inbound" : "outbound") as "inbound" | "outbound",
+      }));
+      return { success: true, messages };
+    } catch (error: any) {
+      return { success: false, error: error.message || "メッセージの取得に失敗しました" };
+    }
+  }
 }
 
 export class BaseApiError extends Error {

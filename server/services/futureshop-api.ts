@@ -298,6 +298,14 @@ export class FutureshopApiClient {
       shipped_date: shippedDate.toISOString(),
     });
   }
+
+  async sendMessage(params: { orderId: string; buyerEmail?: string; subject: string; body: string }): Promise<{ success: boolean; messageId?: string; error?: string }> {
+    return { success: false, error: "futureshopの管理画面からメッセージを送信してください" };
+  }
+
+  async getMessages(params: { orderId?: string; limit?: number }): Promise<{ success: boolean; messages?: Array<{ messageId: string; orderId?: string; from: string; to: string; subject: string; body: string; sentAt: Date; direction: "inbound" | "outbound" }>; error?: string }> {
+    return { success: false, error: "futureshopのメッセージングAPIには対応していません" };
+  }
 }
 
 export class FutureshopApiError extends Error {

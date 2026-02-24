@@ -15,6 +15,7 @@ import purchaseOrderRouter from "./purchase-order-routes";
 import inventorySyncRouter from "./inventory-sync-routes";
 import productListingRouter from "./product-listing-routes";
 import priceUpdateRouter from "./price-update-routes";
+import messageRouter from "./message-routes";
 
 export function registerSplitRoutes(app: Express) {
   app.use("/api/os/v1", osRouter);
@@ -31,6 +32,7 @@ export function registerSplitRoutes(app: Express) {
   app.use("/api/inventory-sync", inventorySyncRouter);
   app.use("/api/product-listing", productListingRouter);
   app.use("/api/price-update", priceUpdateRouter);
+  app.use("/api/messages", messageRouter);
   app.use("/api/admin", adminRouter);
   app.use("/api/support", supportRouter);
   app.use("/api/admin", adminSupportRouter);

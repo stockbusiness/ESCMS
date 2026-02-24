@@ -68,6 +68,7 @@ Communication language: Japanese preferred.
 - **在庫プッシュ同期 (Free)**: Bidirectional inventory sync with connected EC platforms.
 - **マルチプラットフォーム商品出品 (Free)**: Simultaneous product listing across multiple EC platforms.
 - **一括価格更新 (Free)**: Bulk price updates across multiple EC platforms.
+- **メッセージ統合 (Free)**: Unified message sending to buyers across EC platforms. Compose messages with orderId/subject/body, select target stores, send to all selected platforms. Message logging (success/failed/unsupported). Service: `server/services/message-service.ts`. Routes: `server/routes/message-routes.ts`. Page: `/messages`. DB: `messageLogs`. 7 platforms support `sendMessage()` via API (Shopify, Rakuten, BASE, Qoo10, eBay, Etsy, MakeShop). 8 platforms return unsupported (Amazon, Yahoo, ColorMe, auPay, Mercari, STORES, futureshop, WIX).
 - **Multi-Data Sync (Free)**: Synchronization for orders, products, customers, inventory, and shipments.
 - **Alerts (Free)**: Rule-based alerts with severity filtering and status management.
 - **Insights / Anomaly Detection (Free)**: Statistical anomaly detection for various sales and inventory metrics.

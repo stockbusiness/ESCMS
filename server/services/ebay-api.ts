@@ -418,6 +418,59 @@ export class EbayApiClient {
     return response;
   }
 
+  async sendMessage(params: { orderId: string; buyerEmail?: string; subject: string; body: string }): Promise<{ success: boolean; messageId?: string; error?: string }> {
+    try {
+      const result = await this.makeRequest<{ inquiryId?: string }>(
+        "POST",
+        `/post-order/v2/inquiry`,
+        {
+          orderId: params.orderId,
+          subject: params.subject,
+          message: params.body,
+        }
+      );
+      return { success: true, messageId: result.inquiryId || `msg-${Date.now()}` };
+    } catch (error: any) {
+      return { success: false, error: error.message || "メッセージの送信に失敗しました" };
+    }
+  }
+
+  async getMessages(params: { orderId?: string; limit?: number }): Promise<{ success: boolean; messages?: Array<{ messageId: string; orderId?: string; from: string; to: string; subject: string; body: string; sentAt: Date; direction: "inbound" | "outbound" }>; error?: string }> {
+    try {
+      const limit = params.limit || 25;
+      const queryParams = new URLSearchParams();
+      queryParams.set("limit", String(limit));
+      if (params.orderId) {
+        queryParams.set("order_id", params.orderId);
+      }
+      const result = await this.makeRequest<{
+        messages?: Array<{
+          messageId?: string;
+          orderId?: string;
+          sender?: string;
+          recipient?: string;
+          subject?: string;
+          content?: string;
+          creationDate?: string;
+          messageType?: string;
+        }>;
+      }>("GET", `/post-order/v2/message?${queryParams.toString()}`);
+      const messages = (result.messages || []).map(msg => ({
+        messageId: msg.messageId || `msg-${Date.now()}`,
+        orderId: msg.orderId || undefined,
+        from: msg.sender || "",
+        to: msg.recipient || "",
+        subject: msg.subject || "",
+        body: msg.content || "",
+        sentAt: msg.creationDate ? new Date(msg.creationDate) : new Date(),
+        direction: (msg.messageType === "INBOUND" ? "inbound" : "outbound") as "inbound" | "outbound",
+      }));
+      return { success: true, messages };
+    } catch (error: any) {
+      return { success: false, error: error.message || "メッセージの取得に失敗しました" };
+    }
+  }
+
   static getCarrierCode(carrierName: string): string {
     const carrierMap: Record<string, string> = {
       yamato: "OTHER",

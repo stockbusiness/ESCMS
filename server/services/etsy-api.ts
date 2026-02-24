@@ -340,6 +340,58 @@ export class EtsyApiClient {
       }
     );
   }
+
+  async sendMessage(params: { orderId: string; buyerEmail?: string; subject: string; body: string }): Promise<{ success: boolean; messageId?: string; error?: string }> {
+    try {
+      const receiptId = parseInt(params.orderId, 10);
+      if (isNaN(receiptId)) {
+        return { success: false, error: "Invalid receipt ID" };
+      }
+      const result = await this.makeRequest<{ message_id?: number }>(
+        "POST",
+        `/shops/${this.credentials.shopId}/receipts/${receiptId}/messages`,
+        { message: params.body }
+      );
+      return { success: true, messageId: result.message_id ? String(result.message_id) : `msg-${Date.now()}` };
+    } catch (error: any) {
+      return { success: false, error: error.message || "メッセージの送信に失敗しました" };
+    }
+  }
+
+  async getMessages(params: { orderId?: string; limit?: number }): Promise<{ success: boolean; messages?: Array<{ messageId: string; orderId?: string; from: string; to: string; subject: string; body: string; sentAt: Date; direction: "inbound" | "outbound" }>; error?: string }> {
+    try {
+      if (!params.orderId) {
+        return { success: true, messages: [] };
+      }
+      const receiptId = parseInt(params.orderId, 10);
+      if (isNaN(receiptId)) {
+        return { success: false, error: "Invalid receipt ID" };
+      }
+      const limit = params.limit || 25;
+      const result = await this.makeRequest<{
+        count: number;
+        results: Array<{
+          message_id?: number;
+          message?: string;
+          sender_user_id?: number;
+          create_timestamp?: number;
+        }>;
+      }>("GET", `/shops/${this.credentials.shopId}/receipts/${receiptId}/messages?limit=${limit}`);
+      const messages = (result.results || []).map(msg => ({
+        messageId: msg.message_id ? String(msg.message_id) : `msg-${Date.now()}`,
+        orderId: params.orderId,
+        from: msg.sender_user_id ? String(msg.sender_user_id) : "",
+        to: "",
+        subject: "",
+        body: msg.message || "",
+        sentAt: msg.create_timestamp ? new Date(msg.create_timestamp * 1000) : new Date(),
+        direction: "outbound" as "inbound" | "outbound",
+      }));
+      return { success: true, messages };
+    } catch (error: any) {
+      return { success: false, error: error.message || "メッセージの取得に失敗しました" };
+    }
+  }
 }
 
 export class EtsyApiError extends Error {

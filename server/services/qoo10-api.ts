@@ -354,6 +354,61 @@ export class Qoo10ApiClient {
     });
   }
 
+  async sendMessage(params: { orderId: string; buyerEmail?: string; subject: string; body: string }): Promise<{ success: boolean; messageId?: string; error?: string }> {
+    try {
+      await this.makeRequest<string | object>({
+        method: "ShippingBasic.SendMessage",
+        OrderNo: params.orderId,
+        Subject: params.subject,
+        Message: params.body,
+      });
+      return { success: true, messageId: `msg-${Date.now()}` };
+    } catch (error: any) {
+      return { success: false, error: error.message || "メッセージの送信に失敗しました" };
+    }
+  }
+
+  async getMessages(params: { orderId?: string; limit?: number }): Promise<{ success: boolean; messages?: Array<{ messageId: string; orderId?: string; from: string; to: string; subject: string; body: string; sentAt: Date; direction: "inbound" | "outbound" }>; error?: string }> {
+    try {
+      const requestParams: Record<string, string> = {
+        method: "ShippingBasic.GetMessageList",
+      };
+      if (params.orderId) {
+        requestParams.OrderNo = params.orderId;
+      }
+      const result = await this.makeRequest<Array<{
+        MessageNo?: string;
+        OrderNo?: string;
+        SenderID?: string;
+        ReceiverID?: string;
+        Subject?: string;
+        Message?: string;
+        SendDate?: string;
+        MessageType?: string;
+      }> | string>(requestParams);
+      if (!result || typeof result === "string") {
+        return { success: true, messages: [] };
+      }
+      if (Array.isArray(result)) {
+        const items = params.limit ? result.slice(0, params.limit) : result;
+        const messages = items.map(msg => ({
+          messageId: msg.MessageNo || `msg-${Date.now()}`,
+          orderId: msg.OrderNo || undefined,
+          from: msg.SenderID || "",
+          to: msg.ReceiverID || "",
+          subject: msg.Subject || "",
+          body: msg.Message || "",
+          sentAt: msg.SendDate ? new Date(msg.SendDate) : new Date(),
+          direction: (msg.MessageType === "inbound" ? "inbound" : "outbound") as "inbound" | "outbound",
+        }));
+        return { success: true, messages };
+      }
+      return { success: true, messages: [] };
+    } catch (error: any) {
+      return { success: false, error: error.message || "メッセージの取得に失敗しました" };
+    }
+  }
+
   private formatDate(date: Date): string {
     const pad = (n: number) => n.toString().padStart(2, "0");
     return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;

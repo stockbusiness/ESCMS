@@ -491,6 +491,56 @@ export class RakutenApiClient {
     });
   }
 
+  async sendMessage(params: { orderId: string; buyerEmail?: string; subject: string; body: string }): Promise<{ success: boolean; messageId?: string; error?: string }> {
+    try {
+      const result = await this.makeRequest<{ messageId?: string }>("POST", "/sendMessage", {
+        orderNumber: params.orderId,
+        subject: params.subject,
+        body: params.body,
+      });
+      return { success: true, messageId: result.messageId || `msg-${Date.now()}` };
+    } catch (error: any) {
+      return { success: false, error: error.message || "メッセージの送信に失敗しました" };
+    }
+  }
+
+  async getMessages(params: { orderId?: string; limit?: number }): Promise<{ success: boolean; messages?: Array<{ messageId: string; orderId?: string; from: string; to: string; subject: string; body: string; sentAt: Date; direction: "inbound" | "outbound" }>; error?: string }> {
+    try {
+      const requestBody: Record<string, unknown> = {};
+      if (params.orderId) {
+        requestBody.orderNumber = params.orderId;
+      }
+      if (params.limit) {
+        requestBody.limit = params.limit;
+      }
+      const result = await this.makeRequest<{
+        messages?: Array<{
+          messageId?: string;
+          orderNumber?: string;
+          fromAddress?: string;
+          toAddress?: string;
+          subject?: string;
+          body?: string;
+          sendDatetime?: string;
+          direction?: string;
+        }>;
+      }>("POST", "/getMessages", requestBody);
+      const messages = (result.messages || []).map(msg => ({
+        messageId: msg.messageId || `msg-${Date.now()}`,
+        orderId: msg.orderNumber || undefined,
+        from: msg.fromAddress || "",
+        to: msg.toAddress || "",
+        subject: msg.subject || "",
+        body: msg.body || "",
+        sentAt: msg.sendDatetime ? new Date(msg.sendDatetime) : new Date(),
+        direction: (msg.direction === "inbound" ? "inbound" : "outbound") as "inbound" | "outbound",
+      }));
+      return { success: true, messages };
+    } catch (error: any) {
+      return { success: false, error: error.message || "メッセージの取得に失敗しました" };
+    }
+  }
+
   private formatDatetime(date: Date): string {
     const pad = (n: number) => n.toString().padStart(2, "0");
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;

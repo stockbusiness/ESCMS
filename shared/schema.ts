@@ -1896,3 +1896,24 @@ export const priceUpdateLogs = pgTable("price_update_logs", {
 export const insertPriceUpdateLogSchema = createInsertSchema(priceUpdateLogs).omit({ id: true, createdAt: true });
 export type PriceUpdateLog = typeof priceUpdateLogs.$inferSelect;
 export type InsertPriceUpdateLog = z.infer<typeof insertPriceUpdateLogSchema>;
+
+export const messageLogs = pgTable("message_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  storeId: varchar("store_id").notNull().references(() => stores.id, { onDelete: "cascade" }),
+  orderId: varchar("order_id"),
+  platform: text("platform").notNull(),
+  storeName: text("store_name").notNull(),
+  direction: text("direction").notNull().$type<"outbound" | "inbound">().default("outbound"),
+  subject: text("subject").notNull(),
+  body: text("body").notNull(),
+  buyerEmail: text("buyer_email"),
+  status: text("status").notNull().$type<"success" | "failed" | "unsupported">().default("success"),
+  externalMessageId: text("external_message_id"),
+  errorMessage: text("error_message"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertMessageLogSchema = createInsertSchema(messageLogs).omit({ id: true, createdAt: true });
+export type MessageLog = typeof messageLogs.$inferSelect;
+export type InsertMessageLog = z.infer<typeof insertMessageLogSchema>;

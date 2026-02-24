@@ -63,6 +63,7 @@ import CommitRevSettings from "@/pages/commitrev-settings";
 import InventorySync from "@/pages/inventory-sync";
 import ProductListing from "@/pages/product-listing";
 import PriceUpdate from "@/pages/price-update";
+import Messages from "@/pages/messages";
 import NotFound from "@/pages/not-found";
 
 function AccessDenied() {
@@ -142,6 +143,7 @@ function Router() {
       <Route path="/inventory-sync">{() => <AdminOnlyGuard><InventorySync /></AdminOnlyGuard>}</Route>
       <Route path="/product-listing">{() => <AdminOnlyGuard><ProductListing /></AdminOnlyGuard>}</Route>
       <Route path="/price-update">{() => <AdminOnlyGuard><PriceUpdate /></AdminOnlyGuard>}</Route>
+      <Route path="/messages">{() => <AdminOnlyGuard><Messages /></AdminOnlyGuard>}</Route>
       <Route path="/plan" component={Plan} />
       <Route path="/support">{() => <StaffGuard pageKey="support"><Support /></StaffGuard>}</Route>
       <Route path="/support/tickets/:id">{() => <StaffGuard pageKey="support"><SupportTicketDetail /></StaffGuard>}</Route>
