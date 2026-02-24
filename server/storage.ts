@@ -1427,12 +1427,17 @@ export class DatabaseStorage implements IStorage {
       .where(eq(orders.customerId, customerId));
 
     const stats = orderStats[0];
+    let lastDate: Date | null = null;
+    if (stats?.lastOrderDate) {
+      lastDate = stats.lastOrderDate instanceof Date ? stats.lastOrderDate : new Date(stats.lastOrderDate);
+      if (isNaN(lastDate.getTime())) lastDate = null;
+    }
     await db
       .update(customers)
       .set({
         totalOrders: Number(stats?.totalOrders || 0),
         totalSpent: String(stats?.totalSpent || "0"),
-        lastOrderDate: stats?.lastOrderDate || null,
+        lastOrderDate: lastDate,
         updatedAt: new Date(),
       })
       .where(eq(customers.id, customerId));
