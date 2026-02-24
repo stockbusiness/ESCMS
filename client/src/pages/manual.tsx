@@ -40,6 +40,7 @@ import {
   UserCog,
   Shield,
   ArrowUpDown,
+  Upload,
 } from "lucide-react";
 
 type Section = {
@@ -443,6 +444,32 @@ const sections: Section[] = [
     }
   },
   {
+    id: "product-listing",
+    title: "マルチプラットフォーム商品出品",
+    icon: Upload,
+    content: {
+      overview: "ESCMSに登録した商品を、接続済みの各ECモールに一括で出品できます。出品先のモールを選択して、商品情報をまとめて送信します。出品結果はログで確認できます。",
+      steps: [
+        "サイドバーの「マルチ出品」をクリックします",
+        "「商品出品」タブで出品したい商品の「出品」ボタンをクリックします",
+        "出品先のモールをチェックボックスで選択します（複数選択可）",
+        "「出品する」ボタンをクリックすると、選択したモールに商品情報が送信されます",
+        "「出品ログ」タブで各出品の結果（成功/失敗/非対応）を確認できます"
+      ],
+      tips: [
+        "商品出品は管理者のみ実行できます",
+        "Amazon・Yahoo!ショッピング・eBay・au PAY・メルカリ・futureshopは各プラットフォームの管理画面から出品してください",
+        "Shopify・楽天・BASE・カラーミー・Qoo10・Etsy・MakeShop・STORES・WIXはAPI経由で出品可能です",
+        "SKUを設定しておくと、出品先での商品識別がスムーズになります",
+        "出品ログで外部商品IDを確認できます"
+      ],
+      warnings: [
+        "出品前に各モールのEC接続設定で認証情報が正しく設定されていることを確認してください",
+        "各モールごとに必要な商品情報（カテゴリ、画像など）が異なるため、出品が失敗する場合があります"
+      ]
+    }
+  },
+  {
     id: "alerts",
     title: "アラート",
     icon: Bell,
@@ -699,7 +726,7 @@ const categories: Category[] = [
     id: "ec-integration",
     label: "EC連携・データ管理",
     icon: Link2,
-    sections: sections.filter(s => ["connections", "sync", "data-sync", "inventory-push-sync", "csv-import", "sku-mappings"].includes(s.id)),
+    sections: sections.filter(s => ["connections", "sync", "data-sync", "inventory-push-sync", "product-listing", "csv-import", "sku-mappings"].includes(s.id)),
   },
   {
     id: "extensions",

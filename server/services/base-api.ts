@@ -305,6 +305,30 @@ export class BaseApiClient {
     }
   }
 
+  async createProduct(params: {
+    title: string;
+    description?: string;
+    price: number;
+    sku?: string;
+    quantity?: number;
+    images?: string[];
+    weight?: number;
+    currency?: string;
+  }): Promise<{ success: boolean; externalProductId?: string; error?: string }> {
+    try {
+      const response = await this.makeRequest<{ item: { item_id?: number } }>("POST", "/items", {
+        title: params.title,
+        detail: params.description || "",
+        price: params.price,
+        stock: params.quantity ?? 0,
+        identifier: params.sku || "",
+      });
+      return { success: true, externalProductId: response.item?.item_id ? String(response.item.item_id) : undefined };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
     return [];
   }

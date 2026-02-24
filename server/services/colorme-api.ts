@@ -262,6 +262,32 @@ export class ColorMeApiClient {
     }
   }
 
+  async createProduct(params: {
+    title: string;
+    description?: string;
+    price: number;
+    sku?: string;
+    quantity?: number;
+    images?: string[];
+    weight?: number;
+    currency?: string;
+  }): Promise<{ success: boolean; externalProductId?: string; error?: string }> {
+    try {
+      const response = await this.makeRequest<{ product: { id?: number } }>("POST", "/products.json", {
+        product: {
+          name: params.title,
+          model_number: params.sku || "",
+          sell_price: params.price,
+          stocks: params.quantity ?? 0,
+          expl: params.description || "",
+        },
+      });
+      return { success: true, externalProductId: response.product?.id ? String(response.product.id) : undefined };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
     return [];
   }

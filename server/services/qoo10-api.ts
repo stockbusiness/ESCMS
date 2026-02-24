@@ -253,6 +253,39 @@ export class Qoo10ApiClient {
     }
   }
 
+  async createProduct(params: {
+    title: string;
+    description?: string;
+    price: number;
+    sku?: string;
+    quantity?: number;
+    images?: string[];
+    weight?: number;
+    currency?: string;
+  }): Promise<{ success: boolean; externalProductId?: string; error?: string }> {
+    try {
+      const requestParams: Record<string, string> = {
+        method: "ItemsBasic.InsertGoodsInfo",
+        ItemTitle: params.title,
+        SellingPrice: String(params.price),
+        ItemDetail: params.description || "",
+        ItemQty: String(params.quantity ?? 0),
+        SellerCode: params.sku || "",
+      };
+      if (params.weight != null) {
+        requestParams.Weight = String(params.weight);
+      }
+      if (params.images && params.images.length > 0) {
+        requestParams.ImageUrl = params.images[0];
+      }
+      const result = await this.makeRequest<string | { ItemCode?: string }>(requestParams);
+      const externalId = typeof result === "object" && result?.ItemCode ? result.ItemCode : undefined;
+      return { success: true, externalProductId: externalId };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   async getShipments(options?: { limit?: number }): Promise<PlatformShipment[]> {
     const now = new Date();
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);

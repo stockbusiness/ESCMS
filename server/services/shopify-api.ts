@@ -536,6 +536,43 @@ export class ShopifyApiClient {
     }
   }
 
+  async createProduct(params: {
+    title: string;
+    description?: string;
+    price: number;
+    sku?: string;
+    quantity?: number;
+    images?: string[];
+    weight?: number;
+    currency?: string;
+  }): Promise<{ success: boolean; externalProductId?: string; error?: string }> {
+    try {
+      const product: Record<string, unknown> = {
+        title: params.title,
+        body_html: params.description || "",
+        variants: [
+          {
+            price: String(params.price),
+            sku: params.sku || "",
+            inventory_quantity: params.quantity ?? 0,
+            weight: params.weight,
+          },
+        ],
+      };
+      if (params.images && params.images.length > 0) {
+        product.images = params.images.map(src => ({ src }));
+      }
+      const response = await this.makeRequest<{ product: { id: number } }>(
+        "POST",
+        "/products.json",
+        { product }
+      );
+      return { success: true, externalProductId: String(response.product.id) };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   static getTrackingCompany(carrierName: string): string {
     const companyMap: Record<string, string> = {
       yamato: "Yamato Transport",

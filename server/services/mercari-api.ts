@@ -259,6 +259,19 @@ export class MercariApiClient {
     }
   }
 
+  async createProduct(params: {
+    title: string;
+    description?: string;
+    price: number;
+    sku?: string;
+    quantity?: number;
+    images?: string[];
+    weight?: number;
+    currency?: string;
+  }): Promise<{ success: boolean; externalProductId?: string; error?: string }> {
+    return { success: false, error: "メルカリでの商品出品はプラットフォーム管理画面から行ってください" };
+  }
+
   async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
     return [];
   }

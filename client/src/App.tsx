@@ -61,6 +61,7 @@ import DecisionOs from "@/pages/decision-os";
 import OsManual from "@/pages/os-manual";
 import CommitRevSettings from "@/pages/commitrev-settings";
 import InventorySync from "@/pages/inventory-sync";
+import ProductListing from "@/pages/product-listing";
 import NotFound from "@/pages/not-found";
 
 function AccessDenied() {
@@ -138,6 +139,7 @@ function Router() {
       <Route path="/os-manual">{() => <AdminOnlyGuard><OsManual /></AdminOnlyGuard>}</Route>
       <Route path="/commitrev">{() => <StaffGuard pageKey="settings"><CommitRevSettings /></StaffGuard>}</Route>
       <Route path="/inventory-sync">{() => <AdminOnlyGuard><InventorySync /></AdminOnlyGuard>}</Route>
+      <Route path="/product-listing">{() => <AdminOnlyGuard><ProductListing /></AdminOnlyGuard>}</Route>
       <Route path="/plan" component={Plan} />
       <Route path="/support">{() => <StaffGuard pageKey="support"><Support /></StaffGuard>}</Route>
       <Route path="/support/tickets/:id">{() => <StaffGuard pageKey="support"><SupportTicketDetail /></StaffGuard>}</Route>

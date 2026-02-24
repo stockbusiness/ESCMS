@@ -450,6 +450,40 @@ export class WixApiClient {
     }
   }
 
+  async createProduct(params: {
+    title: string;
+    description?: string;
+    price: number;
+    sku?: string;
+    quantity?: number;
+    images?: string[];
+    weight?: number;
+    currency?: string;
+  }): Promise<{ success: boolean; externalProductId?: string; error?: string }> {
+    try {
+      const product: Record<string, unknown> = {
+        name: params.title,
+        description: params.description || "",
+        priceData: {
+          price: params.price,
+          currency: params.currency || "JPY",
+        },
+        sku: params.sku || "",
+      };
+      if (params.weight != null) {
+        product.weight = params.weight;
+      }
+      const response = await this.makeRequest<{ product: { id?: string } }>(
+        "POST",
+        "/stores/v1/products",
+        { product }
+      );
+      return { success: true, externalProductId: response.product?.id || undefined };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   async testConnection(): Promise<boolean> {
     try {
       await this.getOrders({ limit: 1 });

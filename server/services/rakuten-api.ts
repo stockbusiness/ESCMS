@@ -329,6 +329,43 @@ export class RakutenApiClient {
     }
   }
 
+  async createProduct(params: {
+    title: string;
+    description?: string;
+    price: number;
+    sku?: string;
+    quantity?: number;
+    images?: string[];
+    weight?: number;
+    currency?: string;
+  }): Promise<{ success: boolean; externalProductId?: string; error?: string }> {
+    try {
+      const itemUrl = params.sku || `item-${Date.now()}`;
+      const itemsBaseUrl = "https://api.rms.rakuten.co.jp/es/2.0/items";
+      const response = await fetch(`${itemsBaseUrl}/manage-numbers/${encodeURIComponent(itemUrl)}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": this.getAuthHeader(),
+        },
+        body: JSON.stringify({
+          itemName: params.title,
+          itemPrice: params.price,
+          genreId: "0",
+          itemCaption: params.description || "",
+          stock: params.quantity ?? 0,
+        }),
+      });
+      if (!response.ok) {
+        const errorBody = await response.text();
+        return { success: false, error: `楽天API商品登録エラー (${response.status}): ${errorBody}` };
+      }
+      return { success: true, externalProductId: itemUrl };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
     return [];
   }

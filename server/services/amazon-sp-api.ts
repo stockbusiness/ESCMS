@@ -480,6 +480,19 @@ export class AmazonSpApiClient {
     return { success: false, error: "Amazon FBA在庫はAmazonが管理するため、外部からの在庫更新はサポートされていません。MFN（自社出荷）商品の場合はセラーセントラルで管理してください。" };
   }
 
+  async createProduct(params: {
+    title: string;
+    description?: string;
+    price: number;
+    sku?: string;
+    quantity?: number;
+    images?: string[];
+    weight?: number;
+    currency?: string;
+  }): Promise<{ success: boolean; externalProductId?: string; error?: string }> {
+    return { success: false, error: "Amazon商品出品はセラーセントラルから行ってください" };
+  }
+
   async confirmShipment(params: {
     orderId: string;
     packageDetails: {

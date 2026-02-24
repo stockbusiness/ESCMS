@@ -1860,3 +1860,21 @@ export type InventorySyncSetting = typeof inventorySyncSettings.$inferSelect;
 export type InsertInventorySyncSetting = z.infer<typeof insertInventorySyncSettingsSchema>;
 export type InventoryPushLog = typeof inventoryPushLogs.$inferSelect;
 export type InsertInventoryPushLog = z.infer<typeof insertInventoryPushLogSchema>;
+
+export const productListingLogs = pgTable("product_listing_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  storeId: varchar("store_id").notNull().references(() => stores.id, { onDelete: "cascade" }),
+  productId: varchar("product_id").references(() => products.id, { onDelete: "set null" }),
+  productTitle: text("product_title").notNull(),
+  sku: text("sku"),
+  price: text("price"),
+  externalProductId: text("external_product_id"),
+  status: text("status").notNull().$type<"success" | "failed" | "unsupported">().default("success"),
+  errorMessage: text("error_message"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertProductListingLogSchema = createInsertSchema(productListingLogs).omit({ id: true, createdAt: true });
+export type ProductListingLog = typeof productListingLogs.$inferSelect;
+export type InsertProductListingLog = z.infer<typeof insertProductListingLogSchema>;

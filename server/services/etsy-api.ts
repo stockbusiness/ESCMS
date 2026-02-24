@@ -270,6 +270,37 @@ export class EtsyApiClient {
     }
   }
 
+  async createProduct(params: {
+    title: string;
+    description?: string;
+    price: number;
+    sku?: string;
+    quantity?: number;
+    images?: string[];
+    weight?: number;
+    currency?: string;
+  }): Promise<{ success: boolean; externalProductId?: string; error?: string }> {
+    try {
+      const response = await this.makeRequest<{ listing_id?: number }>(
+        "POST",
+        `/shops/${this.credentials.shopId}/listings`,
+        {
+          title: params.title,
+          description: params.description || params.title,
+          price: params.price,
+          quantity: params.quantity ?? 1,
+          who_made: "i_did",
+          when_made: "made_to_order",
+          taxonomy_id: 1,
+          sku: [params.sku || ""],
+        }
+      );
+      return { success: true, externalProductId: response.listing_id ? String(response.listing_id) : undefined };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
     return [];
   }

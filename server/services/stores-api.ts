@@ -269,6 +269,34 @@ export class StoresApiClient {
     }
   }
 
+  async createProduct(params: {
+    title: string;
+    description?: string;
+    price: number;
+    sku?: string;
+    quantity?: number;
+    images?: string[];
+    weight?: number;
+    currency?: string;
+  }): Promise<{ success: boolean; externalProductId?: string; error?: string }> {
+    try {
+      const response = await this.makeRequest<{ product: { id?: string } }>(
+        "POST",
+        `/stores/${this.credentials.storeId}/items`,
+        {
+          name: params.title,
+          price: params.price,
+          stock: params.quantity ?? 0,
+          code: params.sku || "",
+          description: params.description || "",
+        }
+      );
+      return { success: true, externalProductId: response.product?.id || undefined };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   async getAdCosts(options?: { limit?: number }): Promise<PlatformAdCost[]> {
     return [];
   }
