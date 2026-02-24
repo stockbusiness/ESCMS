@@ -33,6 +33,11 @@ import {
   Star,
   Crown,
   Sparkles,
+  ArrowUpDown,
+  Upload,
+  DollarSign,
+  MessageSquare,
+  RotateCcw,
 } from "lucide-react";
 import { SiAmazon, SiShopify, SiWix } from "react-icons/si";
 import heroImage from "../assets/images/hero-ecommerce.png";
@@ -161,12 +166,42 @@ export default function Landing() {
     {
       icon: BookOpen,
       title: "マニュアル・FAQ",
-      description: "5カテゴリ25セクションの包括的なユーザーマニュアル。クイックスタートガイドと16件のFAQで迷わず操作。"
+      description: "5カテゴリ30セクション以上の包括的なユーザーマニュアル。クイックスタートガイドと19件のFAQで迷わず操作。"
     },
     {
       icon: Shield,
       title: "セキュリティ",
       description: "API認証情報はAES-256-GCM暗号化で保護。OAuth認証・AWS SigV4署名に対応し、安全な通信を実現。"
+    },
+    {
+      icon: ArrowUpDown,
+      title: "在庫プッシュ同期",
+      description: "在庫数の変更を各ECプラットフォームにリアルタイム反映。手動・自動の双方向同期で、売り越しリスクを最小化。"
+    },
+    {
+      icon: Upload,
+      title: "マルチプラットフォーム商品出品",
+      description: "商品情報を入力し、複数のECプラットフォームへ同時出品。店舗ごとの個別登録作業を大幅に削減。"
+    },
+    {
+      icon: DollarSign,
+      title: "一括価格更新",
+      description: "SKUと新価格を指定して複数店舗の商品価格を一括変更。セール対応やコスト変動時の即時反映に。"
+    },
+    {
+      icon: MessageSquare,
+      title: "メッセージ統合",
+      description: "各ECプラットフォームの購入者へのメッセージを一つの画面から送信。注文ID・件名・本文を入力し、選択した店舗へ一括送信。"
+    },
+    {
+      icon: Star,
+      title: "レビュー管理",
+      description: "各ECプラットフォームのレビューを一元的に確認・返信。評価・レビュアー・内容を一覧表示し、返信履歴もログで管理。"
+    },
+    {
+      icon: RotateCcw,
+      title: "返品・返金管理",
+      description: "返品・返金処理を一つの画面から実行。注文IDと理由を入力し、対象店舗を選択して処理。処理履歴はログで確認。"
     },
   ];
 
@@ -200,6 +235,12 @@ export default function Landing() {
     "簡易異常検知・依存度分析・アラートも標準搭載",
     "15分間隔の自動同期で最新データを常に維持",
     "5種類のデータ同期（注文・商品・顧客・在庫・出荷）",
+    "在庫プッシュ同期で各モールの在庫数をリアルタイム反映",
+    "マルチ出品で複数プラットフォームへ同時出品",
+    "一括価格更新で複数店舗の価格を一度に変更",
+    "メッセージ統合で各モールの購入者に一括メッセージ送信",
+    "レビュー管理で各プラットフォームのレビューを一元確認・返信",
+    "返品・返金管理で各モールの返品・返金処理を一括実行",
     "出荷登録と同時に各プラットフォームへ自動通知",
     "一括操作で日々のオペレーション工数を大幅削減",
     "マルチテナント対応で組織ごとにデータを安全に分離",
@@ -256,7 +297,7 @@ export default function Landing() {
                   概算利益・基本LTV・簡易ROASも含めた可視化レイヤーを標準搭載。
                 </p>
                 <p className="text-sm text-muted-foreground mb-8">
-                  自動同期 / 一括出荷登録 / 送り状連携 / 発注・仕入管理 / メール自動配信 / 売上分析 / 在庫管理 / 異常検知 / 依存度分析 / 公開API
+                  自動同期 / 在庫プッシュ同期 / マルチ出品 / 一括価格更新 / メッセージ統合 / レビュー管理 / 返品・返金管理 / 一括出荷登録 / 送り状連携 / 発注・仕入管理 / メール自動配信 / 売上分析
                 </p>
                 <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
                   <Link href="/auth">
