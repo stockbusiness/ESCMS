@@ -299,6 +299,14 @@ export class AuPayApiClient {
     return { success: false, error: "au PAY マーケットの管理画面からレビューに返信してください" };
   }
 
+  async processReturn(params: { orderId: string; items?: Array<{ itemId: string; quantity: number; reason?: string }>; reason?: string }): Promise<{ success: boolean; returnId?: string; error?: string }> {
+    return { success: false, error: "au PAY マーケットの返品管理APIには対応していません。管理画面から処理してください" };
+  }
+
+  async processRefund(params: { orderId: string; amount?: number; currency?: string; reason?: string }): Promise<{ success: boolean; refundId?: string; error?: string }> {
+    return { success: false, error: "au PAY マーケットの返金管理APIには対応していません。管理画面から処理してください" };
+  }
+
   private formatDate(date: Date): string {
     const pad = (n: number) => n.toString().padStart(2, "0");
     return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;

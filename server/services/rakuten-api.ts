@@ -617,6 +617,59 @@ export class RakutenApiClient {
     }
   }
 
+  async processReturn(params: { orderId: string; items?: Array<{ itemId: string; quantity: number; reason?: string }>; reason?: string }): Promise<{ success: boolean; returnId?: string; error?: string }> {
+    try {
+      const returnUrl = `${this.baseUrl}/orderReturn`;
+      const response = await fetch(returnUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": this.getAuthHeader(),
+        },
+        body: JSON.stringify({
+          orderNumber: params.orderId,
+          returnItems: params.items?.map(item => ({ itemId: item.itemId, quantity: item.quantity, reason: item.reason })),
+          reason: params.reason,
+        }),
+      });
+      if (!response.ok) {
+        const errorBody = await response.text();
+        return { success: false, error: `楽天返品処理エラー (${response.status}): ${errorBody}` };
+      }
+      const result = await response.json() as { returnId?: string };
+      return { success: true, returnId: result.returnId || `ret_${Date.now()}` };
+    } catch (error: any) {
+      return { success: false, error: error.message || "返品処理に失敗しました" };
+    }
+  }
+
+  async processRefund(params: { orderId: string; amount?: number; currency?: string; reason?: string }): Promise<{ success: boolean; refundId?: string; error?: string }> {
+    try {
+      const refundUrl = `${this.baseUrl}/orderRefund`;
+      const response = await fetch(refundUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": this.getAuthHeader(),
+        },
+        body: JSON.stringify({
+          orderNumber: params.orderId,
+          refundAmount: params.amount,
+          currency: params.currency || "JPY",
+          reason: params.reason,
+        }),
+      });
+      if (!response.ok) {
+        const errorBody = await response.text();
+        return { success: false, error: `楽天返金処理エラー (${response.status}): ${errorBody}` };
+      }
+      const result = await response.json() as { refundId?: string };
+      return { success: true, refundId: result.refundId || `ref_${Date.now()}` };
+    } catch (error: any) {
+      return { success: false, error: error.message || "返金処理に失敗しました" };
+    }
+  }
+
   private formatDatetime(date: Date): string {
     const pad = (n: number) => n.toString().padStart(2, "0");
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;

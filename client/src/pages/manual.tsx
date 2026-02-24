@@ -44,6 +44,7 @@ import {
   DollarSign,
   MessageSquare,
   Star,
+  RotateCcw,
 } from "lucide-react";
 
 type Section = {
@@ -552,6 +553,33 @@ const sections: Section[] = [
     }
   },
   {
+    id: "returns",
+    title: "返品・返金管理",
+    icon: RotateCcw,
+    content: {
+      overview: "各ECプラットフォームの返品・返金処理を一元管理できます。注文IDと理由を入力し、対象店舗を選択して返品または返金処理を実行します。処理履歴はログで確認できます。",
+      steps: [
+        "サイドバーの「返品・返金管理」をクリックします",
+        "「返品処理」または「返金処理」ボタンで処理種別を選択します",
+        "注文IDを入力します（必須）",
+        "返金処理の場合、返金額を入力できます（空欄の場合は全額返金）",
+        "理由を入力します（任意）",
+        "「送信先店舗を選択」をクリックし、対象店舗を選択して実行します",
+        "「処理ログ」タブで処理履歴を確認できます"
+      ],
+      tips: [
+        "返品・返金管理は管理者のみ実行できます",
+        "Amazon・Shopify・楽天・BASE・Qoo10・eBay・EtsyはAPI経由で返品・返金処理が可能です",
+        "Yahoo!ショッピング・カラーミー・MakeShop・au PAY・メルカリ・STORES・futureshop・WIXは各プラットフォームの管理画面から処理してください",
+        "返金額を指定しない場合は全額返金として処理されます"
+      ],
+      warnings: [
+        "返品・返金処理は元に戻すことができません。実行前に内容をよく確認してください",
+        "各モールのEC接続設定で認証情報が正しく設定されていることを確認してください"
+      ]
+    }
+  },
+  {
     id: "alerts",
     title: "アラート",
     icon: Bell,
@@ -808,7 +836,7 @@ const categories: Category[] = [
     id: "ec-integration",
     label: "EC連携・データ管理",
     icon: Link2,
-    sections: sections.filter(s => ["connections", "sync", "data-sync", "inventory-push-sync", "product-listing", "price-update", "messages", "reviews", "csv-import", "sku-mappings"].includes(s.id)),
+    sections: sections.filter(s => ["connections", "sync", "data-sync", "inventory-push-sync", "product-listing", "price-update", "messages", "reviews", "returns", "csv-import", "sku-mappings"].includes(s.id)),
   },
   {
     id: "extensions",

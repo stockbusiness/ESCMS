@@ -526,6 +526,31 @@ export class EbayApiClient {
     }
   }
 
+  async processReturn(params: { orderId: string; items?: Array<{ itemId: string; quantity: number; reason?: string }>; reason?: string }): Promise<{ success: boolean; returnId?: string; error?: string }> {
+    try {
+      const result = await this.makeRequest<{ returnId?: string; id?: string }>("POST", `/post-order/v2/return`, {
+        orderId: params.orderId,
+        returnItems: params.items?.map(item => ({ lineItemId: item.itemId, quantity: item.quantity, reason: item.reason })),
+        reason: params.reason,
+      });
+      return { success: true, returnId: result.returnId || result.id || `ret_${Date.now()}` };
+    } catch (error: any) {
+      return { success: false, error: error.message || "返品処理に失敗しました" };
+    }
+  }
+
+  async processRefund(params: { orderId: string; amount?: number; currency?: string; reason?: string }): Promise<{ success: boolean; refundId?: string; error?: string }> {
+    try {
+      const result = await this.makeRequest<{ refundId?: string; id?: string }>("POST", `/sell/finances/v1/order/${params.orderId}/refund`, {
+        amount: params.amount ? { value: String(params.amount), currency: params.currency || "USD" } : undefined,
+        reason: params.reason,
+      });
+      return { success: true, refundId: result.refundId || result.id || `ref_${Date.now()}` };
+    } catch (error: any) {
+      return { success: false, error: error.message || "返金処理に失敗しました" };
+    }
+  }
+
   static getCarrierCode(carrierName: string): string {
     const carrierMap: Record<string, string> = {
       yamato: "OTHER",

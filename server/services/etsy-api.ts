@@ -442,6 +442,31 @@ export class EtsyApiClient {
       return { success: false, error: error.message || "レビュー返信に失敗しました" };
     }
   }
+
+  async processReturn(params: { orderId: string; items?: Array<{ itemId: string; quantity: number; reason?: string }>; reason?: string }): Promise<{ success: boolean; returnId?: string; error?: string }> {
+    try {
+      const result = await this.makeRequest<{ id?: string; returnId?: string }>("POST", `/shops/${this.credentials.shopId}/receipts/${params.orderId}/returns`, {
+        items: params.items,
+        reason: params.reason,
+      });
+      return { success: true, returnId: result.id || result.returnId || `ret_${Date.now()}` };
+    } catch (error: any) {
+      return { success: false, error: error.message || "返品処理に失敗しました" };
+    }
+  }
+
+  async processRefund(params: { orderId: string; amount?: number; currency?: string; reason?: string }): Promise<{ success: boolean; refundId?: string; error?: string }> {
+    try {
+      const result = await this.makeRequest<{ id?: string; refundId?: string }>("POST", `/shops/${this.credentials.shopId}/receipts/${params.orderId}/refund`, {
+        amount: params.amount,
+        currency: params.currency || "USD",
+        reason: params.reason,
+      });
+      return { success: true, refundId: result.id || result.refundId || `ref_${Date.now()}` };
+    } catch (error: any) {
+      return { success: false, error: error.message || "返金処理に失敗しました" };
+    }
+  }
 }
 
 export class EtsyApiError extends Error {

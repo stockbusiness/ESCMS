@@ -314,6 +314,14 @@ export class FutureshopApiClient {
   async replyToReview(params: { reviewId: string; body: string }): Promise<{ success: boolean; error?: string }> {
     return { success: false, error: "futureshopの管理画面からレビューに返信してください" };
   }
+
+  async processReturn(params: { orderId: string; items?: Array<{ itemId: string; quantity: number; reason?: string }>; reason?: string }): Promise<{ success: boolean; returnId?: string; error?: string }> {
+    return { success: false, error: "futureshopの返品管理APIには対応していません。管理画面から処理してください" };
+  }
+
+  async processRefund(params: { orderId: string; amount?: number; currency?: string; reason?: string }): Promise<{ success: boolean; refundId?: string; error?: string }> {
+    return { success: false, error: "futureshopの返金管理APIには対応していません。管理画面から処理してください" };
+  }
 }
 
 export class FutureshopApiError extends Error {

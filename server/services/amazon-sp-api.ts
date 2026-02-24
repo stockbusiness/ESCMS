@@ -569,6 +569,31 @@ export class AmazonSpApiClient {
     return { success: false, error: "Amazon Seller Centralの管理画面からレビューに返信してください" };
   }
 
+  async processReturn(params: { orderId: string; items?: Array<{ itemId: string; quantity: number; reason?: string }>; reason?: string }): Promise<{ success: boolean; returnId?: string; error?: string }> {
+    try {
+      const result = await this.makeRequest<{ returnId?: string; id?: string }>("POST", `/fba/inbound/v0/returns`, {}, {
+        orderId: params.orderId,
+        items: params.items?.map(item => ({ sellerFulfillmentOrderItemId: item.itemId, quantity: item.quantity, reasonCode: item.reason })),
+        reason: params.reason,
+      });
+      return { success: true, returnId: result.returnId || result.id || `ret_${Date.now()}` };
+    } catch (error: any) {
+      return { success: false, error: error.message || "返品処理に失敗しました" };
+    }
+  }
+
+  async processRefund(params: { orderId: string; amount?: number; currency?: string; reason?: string }): Promise<{ success: boolean; refundId?: string; error?: string }> {
+    try {
+      const result = await this.makeRequest<{ refundId?: string; id?: string }>("POST", `/orders/v0/orders/${params.orderId}/refund`, {}, {
+        amount: params.amount ? { CurrencyCode: params.currency || "JPY", Amount: String(params.amount) } : undefined,
+        reason: params.reason,
+      });
+      return { success: true, refundId: result.refundId || result.id || `ref_${Date.now()}` };
+    } catch (error: any) {
+      return { success: false, error: error.message || "返金処理に失敗しました" };
+    }
+  }
+
   static getRegion(platform: string): "us-east-1" | "eu-west-1" | "us-west-2" {
     const regionMap: Record<string, "us-east-1" | "eu-west-1" | "us-west-2"> = {
       amazon_jp: "us-west-2",

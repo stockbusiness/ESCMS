@@ -677,6 +677,38 @@ export class ShopifyApiClient {
     }
   }
 
+  async processReturn(params: { orderId: string; items?: Array<{ itemId: string; quantity: number; reason?: string }>; reason?: string }): Promise<{ success: boolean; returnId?: string; error?: string }> {
+    try {
+      const result = await this.makeRequest<{ return?: { id?: string } }>("POST", `/orders/${params.orderId}/returns.json`, {
+        return: {
+          line_items: params.items?.map(item => ({ line_item_id: item.itemId, quantity: item.quantity, reason: item.reason })),
+          reason: params.reason,
+        },
+      });
+      return { success: true, returnId: result.return?.id ? String(result.return.id) : `ret_${Date.now()}` };
+    } catch (error: any) {
+      return { success: false, error: error.message || "返品処理に失敗しました" };
+    }
+  }
+
+  async processRefund(params: { orderId: string; amount?: number; currency?: string; reason?: string }): Promise<{ success: boolean; refundId?: string; error?: string }> {
+    try {
+      const refundBody: Record<string, unknown> = {
+        reason: params.reason,
+      };
+      if (params.amount != null) {
+        refundBody.transactions = [{ amount: params.amount, kind: "refund" }];
+      }
+      refundBody.currency = params.currency || "JPY";
+      const result = await this.makeRequest<{ refund?: { id?: number } }>("POST", `/orders/${params.orderId}/refunds.json`, {
+        refund: refundBody,
+      });
+      return { success: true, refundId: result.refund?.id ? String(result.refund.id) : `ref_${Date.now()}` };
+    } catch (error: any) {
+      return { success: false, error: error.message || "返金処理に失敗しました" };
+    }
+  }
+
   static getTrackingCompany(carrierName: string): string {
     const companyMap: Record<string, string> = {
       yamato: "Yamato Transport",

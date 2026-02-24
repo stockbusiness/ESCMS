@@ -1938,3 +1938,25 @@ export const reviewReplyLogs = pgTable("review_reply_logs", {
 export const insertReviewReplyLogSchema = createInsertSchema(reviewReplyLogs).omit({ id: true, createdAt: true });
 export type ReviewReplyLog = typeof reviewReplyLogs.$inferSelect;
 export type InsertReviewReplyLog = z.infer<typeof insertReviewReplyLogSchema>;
+
+export const returnRefundLogs = pgTable("return_refund_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  storeId: varchar("store_id").notNull().references(() => stores.id, { onDelete: "cascade" }),
+  platform: text("platform").notNull(),
+  storeName: text("store_name").notNull(),
+  orderId: text("order_id").notNull(),
+  action: text("action").notNull().$type<"return" | "refund">(),
+  amount: integer("amount"),
+  currency: text("currency").default("JPY"),
+  reason: text("reason"),
+  returnId: text("return_id"),
+  refundId: text("refund_id"),
+  status: text("status").notNull().$type<"success" | "failed" | "unsupported">().default("success"),
+  errorMessage: text("error_message"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertReturnRefundLogSchema = createInsertSchema(returnRefundLogs).omit({ id: true, createdAt: true });
+export type ReturnRefundLog = typeof returnRefundLogs.$inferSelect;
+export type InsertReturnRefundLog = z.infer<typeof insertReturnRefundLogSchema>;

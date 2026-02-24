@@ -467,6 +467,38 @@ export class Qoo10ApiClient {
     }
   }
 
+  async processReturn(params: { orderId: string; items?: Array<{ itemId: string; quantity: number; reason?: string }>; reason?: string }): Promise<{ success: boolean; returnId?: string; error?: string }> {
+    try {
+      const result = await this.makeRequest<string | object>({
+        method: "ShippingBasic.SetReturnRequest",
+        OrderNo: params.orderId,
+        ReturnReason: params.reason || "",
+      });
+      const returnId = typeof result === "object" && result !== null && "ReturnNo" in result ? String((result as Record<string, unknown>).ReturnNo) : `ret_${Date.now()}`;
+      return { success: true, returnId };
+    } catch (error: any) {
+      return { success: false, error: error.message || "返品処理に失敗しました" };
+    }
+  }
+
+  async processRefund(params: { orderId: string; amount?: number; currency?: string; reason?: string }): Promise<{ success: boolean; refundId?: string; error?: string }> {
+    try {
+      const requestParams: Record<string, string> = {
+        method: "ShippingBasic.SetRefundRequest",
+        OrderNo: params.orderId,
+        RefundReason: params.reason || "",
+      };
+      if (params.amount != null) {
+        requestParams.RefundAmount = String(params.amount);
+      }
+      const result = await this.makeRequest<string | object>(requestParams);
+      const refundId = typeof result === "object" && result !== null && "RefundNo" in result ? String((result as Record<string, unknown>).RefundNo) : `ref_${Date.now()}`;
+      return { success: true, refundId };
+    } catch (error: any) {
+      return { success: false, error: error.message || "返金処理に失敗しました" };
+    }
+  }
+
   private formatDate(date: Date): string {
     const pad = (n: number) => n.toString().padStart(2, "0");
     return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
