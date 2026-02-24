@@ -139,11 +139,6 @@ export default function Landing() {
       description: "SMTP連携でメールを自動送信。注文確認・発送通知・フォローアップのテンプレート管理、送信ログの確認も対応。"
     },
     {
-      icon: Key,
-      title: "公開API・APIキー管理",
-      description: "バージョニングされたREST API（/api/v1/*）。APIキー認証、権限スコープ設定、レート制限。外部システムとのデータ連携に。"
-    },
-    {
       icon: Webhook,
       title: "Webhook通知",
       description: "アラート・在庫変動等のイベントを外部システムにリアルタイム通知。HMAC-SHA256署名で改ざんを防止。リトライ機能付き。"
