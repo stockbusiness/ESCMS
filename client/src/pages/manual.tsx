@@ -39,6 +39,7 @@ import {
   Headphones,
   UserCog,
   Shield,
+  ArrowUpDown,
 } from "lucide-react";
 
 type Section = {
@@ -417,6 +418,31 @@ const sections: Section[] = [
     }
   },
   {
+    id: "inventory-push-sync",
+    title: "在庫プッシュ同期",
+    icon: ArrowUpDown,
+    content: {
+      overview: "ESCMSで在庫数を変更すると、接続済みの各ECモールに自動で在庫数を反映（プッシュ）します。店舗ごとにプッシュ同期のON/OFFを設定でき、同期結果はログで確認できます。",
+      steps: [
+        "サイドバーの「在庫プッシュ同期」をクリックします",
+        "「在庫同期設定」タブで、各店舗のプッシュ同期をON/OFFに切り替えます",
+        "プッシュ同期がONの店舗は、ESCMS側で在庫数を変更すると自動的にECモール側の在庫も更新されます",
+        "「同期ログ」タブで、各プッシュの結果（成功/失敗/スキップ）を確認できます",
+        "ログにはSKU、変更前後の在庫数、エラーメッセージなどが記録されます"
+      ],
+      tips: [
+        "在庫プッシュ同期は管理者のみ設定できます",
+        "Amazon FBAの在庫はAmazonが管理するため、プッシュ同期は非対応です",
+        "SKUが設定されていない商品はプッシュ同期の対象外になります",
+        "在庫数が変更されていない場合はプッシュがスキップされます"
+      ],
+      warnings: [
+        "各ECモールのAPIキーが正しく設定されていないと同期に失敗します。EC接続設定で認証情報をご確認ください",
+        "大量の在庫更新を行う場合、各モールのAPIレート制限に注意してください"
+      ]
+    }
+  },
+  {
     id: "alerts",
     title: "アラート",
     icon: Bell,
@@ -673,7 +699,7 @@ const categories: Category[] = [
     id: "ec-integration",
     label: "EC連携・データ管理",
     icon: Link2,
-    sections: sections.filter(s => ["connections", "sync", "data-sync", "csv-import", "sku-mappings"].includes(s.id)),
+    sections: sections.filter(s => ["connections", "sync", "data-sync", "inventory-push-sync", "csv-import", "sku-mappings"].includes(s.id)),
   },
   {
     id: "extensions",
