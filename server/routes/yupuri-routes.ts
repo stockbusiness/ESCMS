@@ -250,16 +250,17 @@ router.post("/yupuri/batches", async (req, res) => {
     }
 
     const csvContent = exportCarrierCsv("yupack_yupri", exportData);
-    const batchId = `B${new Date().toISOString().replace(/[-:T.]/g, "").slice(0, 14)}-${String(Math.floor(Math.random() * 100000)).padStart(5, "0")}`;
-    const fileName = `yupuri_${orgId.slice(0, 8)}_${batchId}_${exportData.length}.csv`;
 
     const batch = await storage.createYupuriBatch({
       organizationId: orgId,
       recordCount: exportData.length,
-      fileName,
+      fileName: "pending",
       status: "created",
       createdBy: user?.id,
     });
+
+    const fileName = `yupuri_${batch.id}.csv`;
+    await storage.updateYupuriBatchFileName(batch.id, fileName);
 
     try {
       const driveFileId = await uploadCsvToInbox(orgId, fileName, csvContent, batch.id);

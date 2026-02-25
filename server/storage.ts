@@ -488,6 +488,7 @@ export interface IStorage {
   getYupuriBatches(organizationId: string): Promise<YupuriBatch[]>;
   getYupuriBatch(id: string): Promise<YupuriBatch | undefined>;
   updateYupuriBatchStatus(id: string, status: YupuriBatchStatus, errorMessage?: string, driveFileId?: string, printedCount?: number): Promise<void>;
+  updateYupuriBatchFileName(id: string, fileName: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3786,6 +3787,12 @@ export class DatabaseStorage implements IStorage {
       updateData.resultReceivedAt = new Date();
     }
     await db.update(yupuriBatches).set(updateData).where(eq(yupuriBatches.id, id));
+  }
+
+  async updateYupuriBatchFileName(id: string, fileName: string): Promise<void> {
+    await db.update(yupuriBatches)
+      .set({ fileName, updatedAt: new Date() })
+      .where(eq(yupuriBatches.id, id));
   }
 }
 
