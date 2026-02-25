@@ -89,6 +89,8 @@ import {
   type YupuriDriveConfig, type InsertYupuriDriveConfig,
   yupuriBatches,
   type YupuriBatch, type InsertYupuriBatch, type YupuriBatchStatus,
+  carrierDriveFolders,
+  type CarrierDriveFolder, type InsertCarrierDriveFolder, type CarrierType,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, sql, gte, lte, count, sum, avg, inArray, isNull, or, ilike } from "drizzle-orm";
@@ -485,10 +487,14 @@ export interface IStorage {
 
   // YupuriR Batches
   createYupuriBatch(data: InsertYupuriBatch): Promise<YupuriBatch>;
-  getYupuriBatches(organizationId: string): Promise<YupuriBatch[]>;
+  getYupuriBatches(organizationId: string, carrierType?: string): Promise<YupuriBatch[]>;
   getYupuriBatch(id: string): Promise<YupuriBatch | undefined>;
   updateYupuriBatchStatus(id: string, status: YupuriBatchStatus, errorMessage?: string, driveFileId?: string, printedCount?: number): Promise<void>;
   updateYupuriBatchFileName(id: string, fileName: string): Promise<void>;
+
+  // Carrier Drive Folders (Yamato/Sagawa)
+  getCarrierDriveFolders(organizationId: string, carrierType: CarrierType): Promise<CarrierDriveFolder | undefined>;
+  upsertCarrierDriveFolders(data: Partial<InsertCarrierDriveFolder> & { organizationId: string; carrierType: CarrierType }): Promise<CarrierDriveFolder>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3766,9 +3772,13 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
-  async getYupuriBatches(organizationId: string): Promise<YupuriBatch[]> {
+  async getYupuriBatches(organizationId: string, carrierType?: string): Promise<YupuriBatch[]> {
+    const conditions = [eq(yupuriBatches.organizationId, organizationId)];
+    if (carrierType) {
+      conditions.push(eq(yupuriBatches.carrierType, carrierType));
+    }
     return db.select().from(yupuriBatches)
-      .where(eq(yupuriBatches.organizationId, organizationId))
+      .where(and(...conditions))
       .orderBy(desc(yupuriBatches.createdAt))
       .limit(50);
   }
@@ -3793,6 +3803,28 @@ export class DatabaseStorage implements IStorage {
     await db.update(yupuriBatches)
       .set({ fileName, updatedAt: new Date() })
       .where(eq(yupuriBatches.id, id));
+  }
+
+  async getCarrierDriveFolders(organizationId: string, carrierType: CarrierType): Promise<CarrierDriveFolder | undefined> {
+    const [config] = await db.select().from(carrierDriveFolders)
+      .where(and(
+        eq(carrierDriveFolders.organizationId, organizationId),
+        eq(carrierDriveFolders.carrierType, carrierType),
+      ));
+    return config;
+  }
+
+  async upsertCarrierDriveFolders(data: Partial<InsertCarrierDriveFolder> & { organizationId: string; carrierType: CarrierType }): Promise<CarrierDriveFolder> {
+    const existing = await this.getCarrierDriveFolders(data.organizationId, data.carrierType);
+    if (existing) {
+      const [updated] = await db.update(carrierDriveFolders)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(carrierDriveFolders.id, existing.id))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(carrierDriveFolders).values(data as any).returning();
+    return created;
   }
 }
 

@@ -1992,6 +1992,7 @@ export type YupuriBatchStatus = typeof yupuriBatchStatuses[number];
 export const yupuriBatches = pgTable("yupuri_batches", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  carrierType: text("carrier_type").default("yupuri"),
   recordCount: integer("record_count").notNull().default(0),
   fileName: text("file_name").notNull(),
   status: text("status").notNull().$type<YupuriBatchStatus>().default("created"),
@@ -2007,3 +2008,26 @@ export const yupuriBatches = pgTable("yupuri_batches", {
 export const insertYupuriBatchSchema = createInsertSchema(yupuriBatches).omit({ id: true, createdAt: true, updatedAt: true });
 export type YupuriBatch = typeof yupuriBatches.$inferSelect;
 export type InsertYupuriBatch = z.infer<typeof insertYupuriBatchSchema>;
+
+export const carrierTypes = ["yamato", "sagawa"] as const;
+export type CarrierType = typeof carrierTypes[number];
+
+export const carrierDriveFolders = pgTable("carrier_drive_folders", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  carrierType: text("carrier_type").notNull().$type<CarrierType>(),
+  rootFolderId: text("root_folder_id"),
+  inboxFolderId: text("inbox_folder_id"),
+  processingFolderId: text("processing_folder_id"),
+  doneFolderId: text("done_folder_id"),
+  errorFolderId: text("error_folder_id"),
+  resultFolderId: text("result_folder_id"),
+  logsFolderId: text("logs_folder_id"),
+  isActive: boolean("is_active").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertCarrierDriveFolderSchema = createInsertSchema(carrierDriveFolders).omit({ id: true, createdAt: true, updatedAt: true });
+export type CarrierDriveFolder = typeof carrierDriveFolders.$inferSelect;
+export type InsertCarrierDriveFolder = z.infer<typeof insertCarrierDriveFolderSchema>;
