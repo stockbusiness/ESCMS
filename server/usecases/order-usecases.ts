@@ -167,6 +167,11 @@ export async function bulkCreateShipmentsUseCase(
         continue;
       }
 
+      if (order.fulfillmentChannel === "AFN") {
+        results.push({ orderId, success: false, error: "FBA注文はAmazonが出荷を管理するため、手動出荷登録はできません" });
+        continue;
+      }
+
       const store = await storage.getStore(order.storeId);
 
       const shipment = await storage.createShipment({

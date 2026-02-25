@@ -214,6 +214,9 @@ export default function OrderDetail() {
                 {order.externalOrderId}
               </h1>
               <PlatformBadge platform={order.platform as PlatformType} />
+              {order.fulfillmentChannel === "AFN" && (
+                <span className="inline-flex items-center rounded-md bg-orange-50 px-1.5 py-0.5 text-xs font-semibold text-orange-700 ring-1 ring-inset ring-orange-600/20 dark:bg-orange-950 dark:text-orange-400 dark:ring-orange-500/30" data-testid="badge-fba">FBA</span>
+              )}
               <StatusBadge status={order.status as OrderStatus} />
             </div>
             <p className="text-muted-foreground mt-1">
@@ -221,11 +224,14 @@ export default function OrderDetail() {
             </p>
           </div>
         </div>
-        {order.status !== "shipped" && order.status !== "cancelled" && (
+        {order.status !== "shipped" && order.status !== "cancelled" && order.fulfillmentChannel !== "AFN" && (
           <Button onClick={() => setShipmentDialogOpen(true)} data-testid="button-register-shipment">
             <Truck className="mr-2 h-4 w-4" />
             出荷を登録
           </Button>
+        )}
+        {order.fulfillmentChannel === "AFN" && (
+          <span className="text-sm text-muted-foreground" data-testid="text-fba-notice">FBA注文 — Amazonが出荷を管理</span>
         )}
       </div>
 
@@ -302,9 +308,15 @@ export default function OrderDetail() {
           <CardContent className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <p className="text-xs text-muted-foreground">住所</p>
+                <p className="text-xs text-muted-foreground">住所1</p>
                 <p className="font-medium" data-testid="text-shipping-address">{order.shippingAddress || "-"}</p>
               </div>
+              {order.shippingAddress2 && (
+                <div className="sm:col-span-2">
+                  <p className="text-xs text-muted-foreground">住所2</p>
+                  <p className="font-medium" data-testid="text-shipping-address2">{order.shippingAddress2}</p>
+                </div>
+              )}
               <div>
                 <p className="text-xs text-muted-foreground">郵便番号</p>
                 <p className="font-medium" data-testid="text-shipping-postal">{order.shippingPostalCode || "-"}</p>

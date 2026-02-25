@@ -221,6 +221,7 @@ router.post("/yupuri/batches", async (req, res) => {
     const exportData: CarrierExportData[] = [];
     for (const order of orderList) {
       if (!order.externalOrderId) continue;
+      if (order.fulfillmentChannel === "AFN") continue;
       const items = await storage.getOrderItems(order.id);
       const productName = items.length > 0
         ? items.map((item) => item.productName).join("、")

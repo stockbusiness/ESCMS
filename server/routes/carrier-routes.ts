@@ -39,6 +39,10 @@ router.get("/carrier/export/:format", async (req, res) => {
         skippedOrders.push(order.id);
         continue;
       }
+      if (order.fulfillmentChannel === "AFN") {
+        skippedOrders.push(order.id);
+        continue;
+      }
       const items = await storage.getOrderItems(order.id);
       const productName = items.length > 0
         ? items.map((item) => item.productName).join("、")

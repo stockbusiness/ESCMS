@@ -492,7 +492,12 @@ export default function Orders() {
                         {order.externalOrderId}
                       </TableCell>
                       <TableCell>
-                        <PlatformBadge platform={order.platform as PlatformType} />
+                        <div className="flex items-center gap-1.5">
+                          <PlatformBadge platform={order.platform as PlatformType} />
+                          {order.fulfillmentChannel === "AFN" && (
+                            <span className="inline-flex items-center rounded-md bg-orange-50 px-1.5 py-0.5 text-[10px] font-semibold text-orange-700 ring-1 ring-inset ring-orange-600/20 dark:bg-orange-950 dark:text-orange-400 dark:ring-orange-500/30" data-testid={`badge-fba-${order.id}`}>FBA</span>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">
                         {formatShortDate(order.orderDate)}
@@ -513,7 +518,7 @@ export default function Orders() {
                               <Eye className="h-4 w-4" />
                             </Button>
                           </Link>
-                          {order.status !== "shipped" && order.status !== "cancelled" && (
+                          {order.status !== "shipped" && order.status !== "cancelled" && order.fulfillmentChannel !== "AFN" && (
                             <Button
                               variant="ghost"
                               size="icon"

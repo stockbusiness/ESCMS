@@ -34,6 +34,8 @@ Communication language: Japanese preferred.
 ### Data Storage
 - **Database**: PostgreSQL.
 - **ORM**: Drizzle ORM with `drizzle-zod`.
+- **Data Retention**: All data (orders, inventory, sync logs, change history) is stored indefinitely with no automatic purge. This allows long-term data preservation beyond EC platform limits (e.g., Amazon's 1-month order history).
+- **FBA Support**: Orders table includes `fulfillmentChannel` column (AFN=FBA, MFN=Merchant Fulfilled, null=non-Amazon). FBA orders are automatically excluded from carrier CSV export, ゆうプリR batch creation, and bulk shipment registration. UI shows FBA badge and hides shipment buttons for FBA orders. `shippingAddress2` column stores AddressLine2 from Amazon.
 
 ### OS Engine Separation
 - **Logical Separation**: OS Engine files are separated into `server/os/` with `engines/`, `usecases/`, `jobs/`, and `repositories/` subdirectories.
