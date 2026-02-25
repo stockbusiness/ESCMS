@@ -1,4 +1,5 @@
 import { Router } from "express";
+import crypto from "crypto";
 import { storage } from "../storage";
 import { getUserOrgId } from "../middleware";
 import { encryptToken } from "../encryption";
@@ -22,6 +23,27 @@ import { confirmShipmentToExternalPlatform } from "../services/shipment-service"
 import type { StoreWithConnection } from "@shared/schema";
 
 const router = Router();
+
+function signState(payload: object): string {
+  const secret = process.env.SESSION_SECRET || process.env.ENCRYPTION_KEY || "dev-state-secret";
+  const data = JSON.stringify(payload);
+  const encoded = Buffer.from(data).toString("base64");
+  const hmac = crypto.createHmac("sha256", secret).update(encoded).digest("hex");
+  return `${encoded}.${hmac}`;
+}
+
+function verifyState(state: string): object | null {
+  const secret = process.env.SESSION_SECRET || process.env.ENCRYPTION_KEY || "dev-state-secret";
+  const [encoded, hmac] = state.split(".");
+  if (!encoded || !hmac) return null;
+  const expectedHmac = crypto.createHmac("sha256", secret).update(encoded).digest("hex");
+  if (!crypto.timingSafeEqual(Buffer.from(hmac, "hex"), Buffer.from(expectedHmac, "hex"))) return null;
+  try {
+    return JSON.parse(Buffer.from(encoded, "base64").toString());
+  } catch {
+    return null;
+  }
+}
 
 router.get("/yupuri/config", async (req, res) => {
   try {
@@ -64,7 +86,8 @@ router.get("/yupuri/auth-url", async (req, res) => {
       return res.status(400).json({ error: "Google OAuth設定が未完了です。GOOGLE_CLIENT_IDとGOOGLE_CLIENT_SECRETを設定してください。" });
     }
 
-    const state = Buffer.from(JSON.stringify({ orgId })).toString("base64");
+    const nonce = crypto.randomBytes(16).toString("hex");
+    const state = signState({ orgId, nonce, ts: Date.now() });
     const url = generateGoogleAuthUrl(state);
     res.json({ url });
   } catch (error: any) {
@@ -79,7 +102,23 @@ router.get("/yupuri/oauth/callback", async (req, res) => {
       return res.status(400).json({ error: "認証コードが取得できませんでした" });
     }
 
-    const stateData = JSON.parse(Buffer.from(state as string, "base64").toString());
+    const stateData = verifyState(state as string) as { orgId?: string; ts?: number } | null;
+    if (!stateData) {
+      return res.status(403).send(`
+        <html><body style="font-family: sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0;">
+          <div style="text-align: center;"><h2>認証エラー</h2><p>不正なリクエストです。再度お試しください。</p></div>
+        </body></html>
+      `);
+    }
+
+    if (stateData.ts && Date.now() - stateData.ts > 10 * 60 * 1000) {
+      return res.status(403).send(`
+        <html><body style="font-family: sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0;">
+          <div style="text-align: center;"><h2>認証期限切れ</h2><p>認証リンクの有効期限が切れました。再度お試しください。</p></div>
+        </body></html>
+      `);
+    }
+
     const orgId = stateData.orgId;
 
     if (!orgId) {

@@ -20,6 +20,7 @@ export async function registerRoutes(
     "/auth/reset-password",
     "/stripe/webhook",
     "/inquiries",
+    "/yupuri/oauth/callback",
   ]);
 
   app.use("/api", (req: Request, res: Response, next: NextFunction) => {

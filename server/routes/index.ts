@@ -18,6 +18,7 @@ import priceUpdateRouter from "./price-update-routes";
 import messageRouter from "./message-routes";
 import reviewRouter from "./review-routes";
 import returnRefundRouter from "./return-refund-routes";
+import yupuriRouter from "./yupuri-routes";
 
 export function registerSplitRoutes(app: Express) {
   app.use("/api/os/v1", osRouter);
@@ -37,6 +38,7 @@ export function registerSplitRoutes(app: Express) {
   app.use("/api/messages", messageRouter);
   app.use("/api/reviews", reviewRouter);
   app.use("/api/returns", returnRefundRouter);
+  app.use("/api", yupuriRouter);
   app.use("/api/admin", adminRouter);
   app.use("/api/support", supportRouter);
   app.use("/api/admin", adminSupportRouter);

@@ -38,6 +38,7 @@ import {
   MessageSquare,
   Star,
   RotateCcw,
+  Printer,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -111,6 +112,7 @@ const settingsMenuItems: MenuItem[] = [
   { title: "CommitRev連携", url: "/commitrev", icon: Zap, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "プラン管理", url: "/plan", icon: CreditCard, pluginId: null, adminOnly: false, staffPageKey: "settings" },
   { title: "プラン設定管理", url: "/plan-config", icon: Shield, pluginId: null, adminOnly: true, staffPageKey: null },
+  { title: "ゆうプリR連携", url: "/yupuri-settings", icon: Printer, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "アカウント設定", url: "/settings", icon: Settings, pluginId: null, adminOnly: false, staffPageKey: "settings" },
 ];
 

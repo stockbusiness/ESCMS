@@ -750,6 +750,36 @@ const sections: Section[] = [
     }
   },
   {
+    id: "yupuri-drive",
+    title: "ゆうプリR自動化連携",
+    icon: Truck,
+    badge: "Drive連携",
+    content: {
+      overview: "Google Drive経由でゆうプリR送り状の印刷・出荷登録を自動化する機能です。ESCMSが注文データからCSVを生成してDriveにアップロードし、印刷PC（Power Automate Desktop）がCSVを取得して送り状を印刷、結果JSONをDriveに書き戻すことで、出荷登録・ステータス更新・ECプラットフォーム同期が自動実行されます。",
+      steps: [
+        "Google Cloud ConsoleでOAuth 2.0クライアントIDを作成し、環境変数（GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI）を設定します",
+        "サイドバーの設定グループ「ゆうプリR連携」をクリックします",
+        "Drive連携設定タブで「Googleアカウント接続」をクリックしてOAuth認証を完了します",
+        "「Driveフォルダ作成」ボタンでESCMS/yupuri/配下にフォルダ構成を自動作成します",
+        "バッチ管理タブで対象注文ステータスを選択し、「CSV生成 & Drive送信」をクリックします",
+        "印刷PCのPower Automate Desktopがinboxフォルダを監視し、CSVを取得してゆうプリRで印刷します",
+        "印刷完了後、PADが結果JSONをresultフォルダに出力します",
+        "バッチ管理タブの「結果をDriveから取得」ボタンで結果を取り込み、出荷登録が自動実行されます"
+      ],
+      tips: [
+        "印刷PCにはGoogle Driveデスクトップアプリ + Power Automate Desktopが必要です",
+        "CSVアップロード時は.tmpファイルで一時保存後にリネームする原子処理を採用しています",
+        "結果JSONはprocessedCount件ごとにバッチテーブルのステータスが更新されます",
+        "結果取得時に自動的に出荷登録 → 注文ステータス更新 → ECプラットフォーム追跡番号同期が実行されます"
+      ],
+      warnings: [
+        "Google OAuth認証情報の設定が必要です（Google Cloud Consoleで取得）",
+        "印刷PC側のPADフロー構築は別途セットアップが必要です",
+        "Drive APIの利用制限（1日あたりのリクエスト数）にご注意ください"
+      ]
+    }
+  },
+  {
     id: "purchase-orders",
     title: "発注・仕入管理",
     icon: ClipboardList,
@@ -830,7 +860,7 @@ const categories: Category[] = [
     id: "basics",
     label: "基本操作",
     icon: LayoutDashboard,
-    sections: sections.filter(s => ["dashboard", "orders", "shipments", "csv-export", "order-profit", "carrier-csv"].includes(s.id)),
+    sections: sections.filter(s => ["dashboard", "orders", "shipments", "csv-export", "order-profit", "carrier-csv", "yupuri-drive"].includes(s.id)),
   },
   {
     id: "ec-integration",
