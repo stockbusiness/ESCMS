@@ -78,7 +78,7 @@ Communication language: Japanese preferred.
 - **Support Tickets (Free)**: In-app support system.
 - **Member Management (Free)**: 4-tier RBAC with page-level access control.
 - **Manual Page**: Comprehensive user manual.
-- **送り状連携 (Free)**: Carrier CSV integration for major Japanese carriers.
+- **送り状連携 (Free)**: Semi-automated carrier CSV integration for major Japanese carriers (ヤマト運輸 B2, 佐川急便 e飛伝, 日本郵便 ゆうプリR). CSV import triggers automatic: shipment creation, order status update to "shipped", tracking number sync to EC platforms, change history logging. Dashboard shows processing order count badge with link to shipments page. Import result summary shows per-order platform sync status.
 - **発注・仕入管理 (Free)**: Purchase order management with supplier master, PO creation, receiving, and inventory allocation.
 - **メール自動配信 (Free)**: SMTP settings, template-based email sending, and logging.
 - **プラン設定管理 (Admin)**: Dynamic plan configuration via UI for feature flags and limits.

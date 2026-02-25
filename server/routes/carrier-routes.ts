@@ -7,6 +7,8 @@ import {
   getCarrierFormatOptions,
   type CarrierExportData,
 } from "../services/carrier-csv-service";
+import { confirmShipmentToExternalPlatform } from "../services/shipment-service";
+import type { StoreWithConnection } from "@shared/schema";
 
 const router = Router();
 
@@ -84,6 +86,8 @@ router.get("/carrier/export/:format", async (req, res) => {
 router.post("/carrier/import/:format", async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
+    const user = req.user as { id: string } | undefined;
+    const userId = user?.id || null;
     const { format } = req.params;
     const { csvContent } = req.body;
 
@@ -111,7 +115,11 @@ router.post("/carrier/import/:format", async (req, res) => {
 
     let matched = 0;
     let skipped = 0;
+    let statusUpdated = 0;
+    let platformSynced = 0;
+    let platformSyncFailed = 0;
     const errors: string[] = [];
+    const syncDetails: { orderId: string; platform: string; success: boolean; error?: string }[] = [];
 
     for (const result of results) {
       const order = orderMap.get(result.managementNumber);
@@ -121,8 +129,14 @@ router.post("/carrier/import/:format", async (req, res) => {
         continue;
       }
 
+      if (order.status === "shipped" || order.status === "cancelled") {
+        skipped++;
+        errors.push(`注文 ${result.managementNumber}: 出荷済みまたはキャンセル済みです`);
+        continue;
+      }
+
       try {
-        await storage.createShipment({
+        const shipment = await storage.createShipment({
           orderId: order.id,
           carrier,
           trackingNumber: result.trackingNumber,
@@ -130,6 +144,60 @@ router.post("/carrier/import/:format", async (req, res) => {
           syncedToExternal: false,
         });
         matched++;
+
+        const oldStatus = order.status;
+        await storage.updateOrderStatus(order.id, "shipped");
+        statusUpdated++;
+
+        storage.createChangeHistory({
+          entityType: "order",
+          entityId: order.id,
+          field: "status",
+          oldValue: oldStatus,
+          newValue: "shipped",
+          changedBy: userId,
+          metadata: { trigger: "carrier_csv_import" },
+        }).catch(err => console.error(`[ChangeHistory] Error for order ${order.id}:`, err));
+
+        try {
+          const store = await storage.getStore(order.storeId);
+          if (store) {
+            const storeWithConn = store as StoreWithConnection;
+            const externalResult = await confirmShipmentToExternalPlatform(order, storeWithConn, shipment);
+
+            if (externalResult.success) {
+              await storage.updateShipmentSyncStatus(shipment.id, true, externalResult.externalFulfillmentId);
+              platformSynced++;
+              syncDetails.push({ orderId: result.managementNumber, platform: store.platform, success: true });
+            } else {
+              platformSyncFailed++;
+              syncDetails.push({ orderId: result.managementNumber, platform: store.platform, success: false, error: externalResult.error });
+            }
+
+            await storage.createSyncLog({
+              storeId: order.storeId,
+              action: "shipment_created",
+              status: externalResult.success ? "success" : "partial",
+              message: externalResult.success
+                ? `送り状CSV取込: 出荷登録 ${result.trackingNumber}`
+                : `送り状CSV取込: 出荷登録済み、外部連携失敗 - ${externalResult.error}`,
+              details: {
+                orderId: order.id,
+                carrier,
+                trackingNumber: result.trackingNumber,
+                externalSync: externalResult.success,
+                source: "carrier_csv_import",
+              },
+              duration: null,
+            });
+          } else {
+            platformSyncFailed++;
+            syncDetails.push({ orderId: result.managementNumber, platform: "unknown", success: false, error: "店舗情報が見つかりません" });
+          }
+        } catch (syncErr: any) {
+          platformSyncFailed++;
+          syncDetails.push({ orderId: result.managementNumber, platform: "unknown", success: false, error: syncErr.message });
+        }
       } catch (err: any) {
         skipped++;
         errors.push(`注文 ${result.managementNumber}: ${err.message}`);
@@ -140,6 +208,10 @@ router.post("/carrier/import/:format", async (req, res) => {
       total: results.length,
       matched,
       skipped,
+      statusUpdated,
+      platformSynced,
+      platformSyncFailed,
+      syncDetails: syncDetails.slice(0, 20),
       errors: errors.slice(0, 10),
     });
   } catch (error: any) {

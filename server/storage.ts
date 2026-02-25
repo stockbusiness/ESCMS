@@ -141,6 +141,7 @@ export interface IStorage {
   getDashboardStats(organizationId?: string): Promise<{
     totalOrders: number;
     pendingOrders: number;
+    processingOrders: number;
     shippedOrders: number;
     todayOrders: number;
     totalRevenue: string;
@@ -796,6 +797,7 @@ export class DatabaseStorage implements IStorage {
         return {
           totalOrders: 0,
           pendingOrders: 0,
+          processingOrders: 0,
           shippedOrders: 0,
           todayOrders: 0,
           totalRevenue: "0",
@@ -810,9 +812,10 @@ export class DatabaseStorage implements IStorage {
     const storeFilter = organizationId ? eq(stores.organizationId, organizationId) : undefined;
     const syncLogFilter = storeIds ? inArray(syncLogs.storeId, storeIds) : undefined;
 
-    const [allOrders, pendingCount, shippedCount, todayCount, storesList, recentLogsList] = await Promise.all([
+    const [allOrders, pendingCount, processingCount, shippedCount, todayCount, storesList, recentLogsList] = await Promise.all([
       db.select().from(orders).where(orderFilter),
       db.select({ count: sql<number>`count(*)` }).from(orders).where(orderFilter ? and(eq(orders.status, "pending"), orderFilter) : eq(orders.status, "pending")),
+      db.select({ count: sql<number>`count(*)` }).from(orders).where(orderFilter ? and(eq(orders.status, "processing"), orderFilter) : eq(orders.status, "processing")),
       db.select({ count: sql<number>`count(*)` }).from(orders).where(orderFilter ? and(eq(orders.status, "shipped"), orderFilter) : eq(orders.status, "shipped")),
       db.select({ count: sql<number>`count(*)` }).from(orders).where(orderFilter ? and(gte(orders.orderDate, today), orderFilter) : gte(orders.orderDate, today)),
       db.select().from(stores).where(storeFilter).orderBy(desc(stores.createdAt)),
@@ -837,6 +840,7 @@ export class DatabaseStorage implements IStorage {
     return {
       totalOrders: allOrders.length,
       pendingOrders: Number(pendingCount[0]?.count ?? 0),
+      processingOrders: Number(processingCount[0]?.count ?? 0),
       shippedOrders: Number(shippedCount[0]?.count ?? 0),
       todayOrders: Number(todayCount[0]?.count ?? 0),
       totalRevenue: totalRevenue.toFixed(0),

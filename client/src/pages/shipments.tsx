@@ -31,7 +31,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Eye, Truck, Package, CheckCircle, ExternalLink, Download, Upload, Settings, FileText } from "lucide-react";
+import { Eye, Truck, Package, CheckCircle, ExternalLink, Download, Upload, Settings, FileText, AlertCircle } from "lucide-react";
 import { ManualHelpButton } from "@/components/manual-help-button";
 import { PlatformBadge } from "@/components/status-badge";
 import { formatJapaneseDate, getCarrierLabel, getTrackingUrl } from "@/lib/format";
@@ -52,6 +52,10 @@ interface ImportResult {
   total: number;
   matched: number;
   skipped: number;
+  statusUpdated: number;
+  platformSynced: number;
+  platformSyncFailed: number;
+  syncDetails: { orderId: string; platform: string; success: boolean; error?: string }[];
   errors: string[];
 }
 
@@ -93,6 +97,8 @@ export default function Shipments() {
     },
   });
 
+  const [importResult, setImportResult] = useState<ImportResult | null>(null);
+
   const importMutation = useMutation({
     mutationFn: async ({ format, csvContent }: { format: string; csvContent: string }) => {
       const res = await apiRequest("POST", `/api/carrier/import/${format}`, { csvContent });
@@ -100,9 +106,17 @@ export default function Shipments() {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/shipments"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      setImportResult(data);
+      const parts: string[] = [];
+      parts.push(`${data.matched}件の出荷を登録`);
+      if (data.statusUpdated > 0) parts.push(`${data.statusUpdated}件ステータス更新`);
+      if (data.platformSynced > 0) parts.push(`${data.platformSynced}件プラットフォーム同期成功`);
+      if (data.platformSyncFailed > 0) parts.push(`${data.platformSyncFailed}件同期失敗`);
+      if (data.skipped > 0) parts.push(`${data.skipped}件スキップ`);
       toast({
         title: "送り状CSV取込完了",
-        description: `${data.matched}件の追跡番号を登録しました（${data.skipped}件スキップ）`,
+        description: parts.join("、"),
       });
       setImportDialogOpen(false);
     },
@@ -357,32 +371,118 @@ export default function Shipments() {
             </Card>
           </div>
 
+          {importResult && (
+            <Card data-testid="card-import-result">
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <CheckCircle className="h-4 w-4 text-green-600" />
+                  取込結果サマリー
+                </CardTitle>
+                <CardDescription>
+                  CSV取込による半自動処理の結果
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid gap-3 md:grid-cols-4">
+                  <div className="flex items-center gap-2 p-3 rounded-md bg-muted/50">
+                    <Package className="h-4 w-4 text-blue-600" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">出荷登録</p>
+                      <p className="text-lg font-semibold" data-testid="text-import-matched">{importResult.matched}件</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 p-3 rounded-md bg-muted/50">
+                    <Truck className="h-4 w-4 text-green-600" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">ステータス更新</p>
+                      <p className="text-lg font-semibold" data-testid="text-import-status-updated">{importResult.statusUpdated}件</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 p-3 rounded-md bg-muted/50">
+                    <CheckCircle className="h-4 w-4 text-green-600" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">プラットフォーム同期</p>
+                      <p className="text-lg font-semibold" data-testid="text-import-synced">{importResult.platformSynced}件</p>
+                    </div>
+                  </div>
+                  {importResult.platformSyncFailed > 0 && (
+                    <div className="flex items-center gap-2 p-3 rounded-md bg-red-50 dark:bg-red-950/30">
+                      <AlertCircle className="h-4 w-4 text-red-600" />
+                      <div>
+                        <p className="text-xs text-muted-foreground">同期失敗</p>
+                        <p className="text-lg font-semibold text-red-600" data-testid="text-import-sync-failed">{importResult.platformSyncFailed}件</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {importResult.syncDetails.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-muted-foreground">プラットフォーム同期詳細</p>
+                    <div className="max-h-32 overflow-y-auto space-y-1">
+                      {importResult.syncDetails.map((d, i) => (
+                        <div key={i} className="flex items-center gap-2 text-xs">
+                          {d.success ? (
+                            <CheckCircle className="h-3 w-3 text-green-600 shrink-0" />
+                          ) : (
+                            <AlertCircle className="h-3 w-3 text-red-600 shrink-0" />
+                          )}
+                          <span className="font-mono">{d.orderId}</span>
+                          <Badge variant="outline" className="text-[10px] h-4">{d.platform}</Badge>
+                          {d.error && <span className="text-muted-foreground truncate">{d.error}</span>}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {importResult.errors.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-red-600">エラー</p>
+                    <div className="max-h-24 overflow-y-auto space-y-0.5">
+                      {importResult.errors.map((e, i) => (
+                        <p key={i} className="text-xs text-muted-foreground">{e}</p>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <Button variant="ghost" size="sm" onClick={() => setImportResult(null)} data-testid="button-dismiss-result">
+                  閉じる
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+
           <Card>
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
                 <FileText className="h-4 w-4" />
-                送り状連携の使い方
+                送り状連携の使い方（半自動化フロー）
               </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="grid gap-4 md:grid-cols-3 text-sm">
                 <div className="space-y-2">
-                  <h4 className="font-medium">1. 差出人設定</h4>
+                  <h4 className="font-medium">1. CSV出力 & ラベル印刷</h4>
                   <p className="text-muted-foreground">
-                    まず差出人（ご依頼主）の名前・住所・電話番号を設定します。この情報が送り状CSVに自動反映されます。
+                    対象注文をCSV出力し、送り状ソフト（B2、e飛伝、ゆうプリR）に取り込んでラベルを印刷します。
                   </p>
                 </div>
                 <div className="space-y-2">
-                  <h4 className="font-medium">2. CSV出力</h4>
+                  <h4 className="font-medium">2. 結果CSV取込</h4>
                   <p className="text-muted-foreground">
-                    対象ステータスの注文データを選択した送り状ソフト形式でCSV出力します。このCSVを送り状ソフト（B2、e飛伝、ゆうプリR）に取り込んで印刷します。
+                    送り状ソフトの結果CSVをアップロードすると、以下が自動実行されます。
                   </p>
                 </div>
                 <div className="space-y-2">
-                  <h4 className="font-medium">3. 追跡番号取込</h4>
-                  <p className="text-muted-foreground">
-                    送り状ソフトで発行された結果CSVをアップロードすると、追跡番号が自動的に対応する注文に紐付けられます。
-                  </p>
+                  <h4 className="font-medium">3. 自動処理内容</h4>
+                  <ul className="text-muted-foreground space-y-1 list-disc list-inside">
+                    <li>追跡番号を注文に紐付け</li>
+                    <li>注文ステータスを「発送済み」に更新</li>
+                    <li>ECプラットフォームへ追跡番号を自動同期</li>
+                    <li>変更履歴・同期ログを記録</li>
+                  </ul>
                 </div>
               </div>
             </CardContent>

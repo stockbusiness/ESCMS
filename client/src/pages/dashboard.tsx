@@ -16,6 +16,7 @@ import type { Order, Store, SyncLog } from "@shared/schema";
 interface DashboardStats {
   totalOrders: number;
   pendingOrders: number;
+  processingOrders: number;
   shippedOrders: number;
   todayOrders: number;
   totalRevenue: string;
@@ -92,6 +93,17 @@ export default function Dashboard() {
             <p className="text-xs text-muted-foreground">
               処理が必要な注文
             </p>
+            {(stats?.processingOrders ?? 0) > 0 && (
+              <Link href="/shipments">
+                <div className="mt-2 flex items-center gap-1.5 text-xs text-blue-600 hover:text-blue-800 cursor-pointer" data-testid="link-shipment-ready">
+                  <Package className="h-3.5 w-3.5" />
+                  <span>出荷待ち {stats?.processingOrders}件</span>
+                  <Badge variant="secondary" className="ml-auto h-5 px-1.5 text-[10px] bg-blue-100 text-blue-700" data-testid="badge-processing-orders">
+                    {stats?.processingOrders}
+                  </Badge>
+                </div>
+              </Link>
+            )}
           </CardContent>
         </Card>
 
