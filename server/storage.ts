@@ -85,6 +85,10 @@ import {
   type EmailLog, type InsertEmailLog,
   inventoryAllocationRules,
   type InventoryAllocationRule, type InsertInventoryAllocationRule,
+  yupuriDriveConfigs,
+  type YupuriDriveConfig, type InsertYupuriDriveConfig,
+  yupuriBatches,
+  type YupuriBatch, type InsertYupuriBatch, type YupuriBatchStatus,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, sql, gte, lte, count, sum, avg, inArray, isNull, or, ilike } from "drizzle-orm";
@@ -473,6 +477,17 @@ export interface IStorage {
   getInventoryAllocationRules(organizationId?: string): Promise<InventoryAllocationRule[]>;
   upsertInventoryAllocationRule(data: InsertInventoryAllocationRule): Promise<InventoryAllocationRule>;
   deleteInventoryAllocationRule(id: string): Promise<boolean>;
+
+  // YupuriR Drive Config
+  getYupuriDriveConfig(organizationId: string): Promise<YupuriDriveConfig | undefined>;
+  upsertYupuriDriveConfig(data: Partial<InsertYupuriDriveConfig> & { organizationId: string }): Promise<YupuriDriveConfig>;
+  updateYupuriDriveTokens(id: string, accessToken: string, expiresAt: Date): Promise<void>;
+
+  // YupuriR Batches
+  createYupuriBatch(data: InsertYupuriBatch): Promise<YupuriBatch>;
+  getYupuriBatches(organizationId: string): Promise<YupuriBatch[]>;
+  getYupuriBatch(id: string): Promise<YupuriBatch | undefined>;
+  updateYupuriBatchStatus(id: string, status: YupuriBatchStatus, errorMessage?: string, driveFileId?: string, printedCount?: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3719,6 +3734,58 @@ export class DatabaseStorage implements IStorage {
   async deleteInventoryAllocationRule(id: string): Promise<boolean> {
     const result = await db.delete(inventoryAllocationRules).where(eq(inventoryAllocationRules.id, id)).returning();
     return result.length > 0;
+  }
+
+  async getYupuriDriveConfig(organizationId: string): Promise<YupuriDriveConfig | undefined> {
+    const [config] = await db.select().from(yupuriDriveConfigs).where(eq(yupuriDriveConfigs.organizationId, organizationId));
+    return config;
+  }
+
+  async upsertYupuriDriveConfig(data: Partial<InsertYupuriDriveConfig> & { organizationId: string }): Promise<YupuriDriveConfig> {
+    const existing = await this.getYupuriDriveConfig(data.organizationId);
+    if (existing) {
+      const [updated] = await db.update(yupuriDriveConfigs)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(yupuriDriveConfigs.id, existing.id))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(yupuriDriveConfigs).values(data as any).returning();
+    return created;
+  }
+
+  async updateYupuriDriveTokens(id: string, accessToken: string, expiresAt: Date): Promise<void> {
+    await db.update(yupuriDriveConfigs)
+      .set({ googleAccessToken: accessToken, googleTokenExpiresAt: expiresAt, updatedAt: new Date() })
+      .where(eq(yupuriDriveConfigs.id, id));
+  }
+
+  async createYupuriBatch(data: InsertYupuriBatch): Promise<YupuriBatch> {
+    const [created] = await db.insert(yupuriBatches).values(data).returning();
+    return created;
+  }
+
+  async getYupuriBatches(organizationId: string): Promise<YupuriBatch[]> {
+    return db.select().from(yupuriBatches)
+      .where(eq(yupuriBatches.organizationId, organizationId))
+      .orderBy(desc(yupuriBatches.createdAt))
+      .limit(50);
+  }
+
+  async getYupuriBatch(id: string): Promise<YupuriBatch | undefined> {
+    const [batch] = await db.select().from(yupuriBatches).where(eq(yupuriBatches.id, id));
+    return batch;
+  }
+
+  async updateYupuriBatchStatus(id: string, status: YupuriBatchStatus, errorMessage?: string, driveFileId?: string, printedCount?: number): Promise<void> {
+    const updateData: any = { status, updatedAt: new Date() };
+    if (errorMessage !== undefined) updateData.errorMessage = errorMessage;
+    if (driveFileId !== undefined) updateData.driveFileId = driveFileId;
+    if (printedCount !== undefined) {
+      updateData.printedCount = printedCount;
+      updateData.resultReceivedAt = new Date();
+    }
+    await db.update(yupuriBatches).set(updateData).where(eq(yupuriBatches.id, id));
   }
 }
 

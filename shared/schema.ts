@@ -1960,3 +1960,48 @@ export const returnRefundLogs = pgTable("return_refund_logs", {
 export const insertReturnRefundLogSchema = createInsertSchema(returnRefundLogs).omit({ id: true, createdAt: true });
 export type ReturnRefundLog = typeof returnRefundLogs.$inferSelect;
 export type InsertReturnRefundLog = z.infer<typeof insertReturnRefundLogSchema>;
+
+export const yupuriDriveConfigs = pgTable("yupuri_drive_configs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  googleRefreshToken: text("google_refresh_token"),
+  googleAccessToken: text("google_access_token"),
+  googleTokenExpiresAt: timestamp("google_token_expires_at"),
+  rootFolderId: text("root_folder_id"),
+  yupuriFolderId: text("yupuri_folder_id"),
+  inboxFolderId: text("inbox_folder_id"),
+  processingFolderId: text("processing_folder_id"),
+  doneFolderId: text("done_folder_id"),
+  errorFolderId: text("error_folder_id"),
+  resultFolderId: text("result_folder_id"),
+  logsFolderId: text("logs_folder_id"),
+  isActive: boolean("is_active").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertYupuriDriveConfigSchema = createInsertSchema(yupuriDriveConfigs).omit({ id: true, createdAt: true, updatedAt: true });
+export type YupuriDriveConfig = typeof yupuriDriveConfigs.$inferSelect;
+export type InsertYupuriDriveConfig = z.infer<typeof insertYupuriDriveConfigSchema>;
+
+export const yupuriBatchStatuses = ["created", "uploading", "uploaded", "processing", "done", "error"] as const;
+export type YupuriBatchStatus = typeof yupuriBatchStatuses[number];
+
+export const yupuriBatches = pgTable("yupuri_batches", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  recordCount: integer("record_count").notNull().default(0),
+  fileName: text("file_name").notNull(),
+  status: text("status").notNull().$type<YupuriBatchStatus>().default("created"),
+  driveFileId: text("drive_file_id"),
+  createdBy: varchar("created_by"),
+  errorMessage: text("error_message"),
+  printedCount: integer("printed_count"),
+  resultReceivedAt: timestamp("result_received_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertYupuriBatchSchema = createInsertSchema(yupuriBatches).omit({ id: true, createdAt: true, updatedAt: true });
+export type YupuriBatch = typeof yupuriBatches.$inferSelect;
+export type InsertYupuriBatch = z.infer<typeof insertYupuriBatchSchema>;
