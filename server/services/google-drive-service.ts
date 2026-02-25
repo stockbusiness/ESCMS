@@ -32,7 +32,7 @@ async function findOrCreateFolder(
   name: string,
   parentId?: string
 ): Promise<string> {
-  const drive = getDriveClient(accessToken);
+  const drive = await getDriveClient(accessToken);
 
   let query = `name='${name}' and mimeType='application/vnd.google-apps.folder' and trashed=false`;
   if (parentId) {
@@ -105,7 +105,7 @@ export async function uploadCsvToInbox(
   }
 
   const accessToken = await getValidAccessToken(config);
-  const drive = getDriveClient(accessToken);
+  const drive = await getDriveClient(accessToken);
 
   await storage.updateYupuriBatchStatus(batchId, "uploading");
 
@@ -158,7 +158,7 @@ export async function pullResults(orgId: string): Promise<{
   }
 
   const accessToken = await getValidAccessToken(config);
-  const drive = getDriveClient(accessToken);
+  const drive = await getDriveClient(accessToken);
 
   const fileList = await drive.files.list({
     q: `'${config.resultFolderId}' in parents and mimeType='application/json' and trashed=false`,
@@ -223,7 +223,7 @@ export async function testDriveConnection(orgId: string): Promise<{ success: boo
     }
 
     const accessToken = await getValidAccessToken(config);
-    const drive = getDriveClient(accessToken);
+    const drive = await getDriveClient(accessToken);
 
     const about = await drive.about.get({ fields: "user" });
     return {
@@ -243,7 +243,7 @@ export async function getFolderStatus(orgId: string): Promise<{
 
   try {
     const accessToken = await getValidAccessToken(config);
-    const drive = getDriveClient(accessToken);
+    const drive = await getDriveClient(accessToken);
 
     const folderEntries = [
       { name: "inbox", id: config.inboxFolderId },

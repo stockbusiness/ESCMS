@@ -39,6 +39,7 @@ import {
   Star,
   RotateCcw,
   Printer,
+  ChevronRight,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -54,9 +55,17 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarHeader,
   SidebarFooter,
 } from "@/components/ui/sidebar";
+import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "@/components/ui/collapsible";
 
 import type { StaffPageKey } from "@shared/schema";
 
@@ -69,30 +78,81 @@ interface MenuItem {
   staffPageKey: StaffPageKey | null;
 }
 
-const escmsMenuItems: MenuItem[] = [
-  { title: "ダッシュボード", url: "/", icon: LayoutDashboard, pluginId: null, adminOnly: false, staffPageKey: "dashboard" },
-  { title: "受注一覧", url: "/orders", icon: ShoppingCart, pluginId: null, adminOnly: false, staffPageKey: "orders" },
-  { title: "出荷管理", url: "/shipments", icon: Truck, pluginId: null, adminOnly: false, staffPageKey: "shipments" },
-  { title: "顧客管理", url: "/customers", icon: Users, pluginId: null, adminOnly: false, staffPageKey: "customers" },
-  { title: "名寄せ管理", url: "/customers/merge", icon: Merge, pluginId: null, adminOnly: false, staffPageKey: "customer_merge" },
-  { title: "在庫・商品管理", url: "/products", icon: Package, pluginId: null, adminOnly: false, staffPageKey: "products" },
-  { title: "SKUマッピング", url: "/sku-mappings", icon: Link2, pluginId: null, adminOnly: false, staffPageKey: "sku_mappings" },
-  { title: "マルチ出品", url: "/product-listing", icon: Upload, pluginId: null, adminOnly: true, staffPageKey: null },
-  { title: "一括価格更新", url: "/price-update", icon: DollarSign, pluginId: null, adminOnly: true, staffPageKey: null },
-  { title: "メッセージ統合", url: "/messages", icon: MessageSquare, pluginId: null, adminOnly: true, staffPageKey: null },
-  { title: "レビュー管理", url: "/reviews", icon: Star, pluginId: null, adminOnly: true, staffPageKey: null },
-  { title: "返品・返金管理", url: "/returns", icon: RotateCcw, pluginId: null, adminOnly: true, staffPageKey: null },
-  { title: "発注・仕入管理", url: "/purchase-orders", icon: ClipboardList, pluginId: null, adminOnly: false, staffPageKey: "purchase_orders" },
-  { title: "売上分析", url: "/analytics", icon: BarChart3, pluginId: null, adminOnly: false, staffPageKey: "analytics" },
-  { title: "広告費管理", url: "/ad-costs", icon: Megaphone, pluginId: null, adminOnly: false, staffPageKey: "analytics" },
-  { title: "依存度分析", url: "/dependency-analysis", icon: GitBranch, pluginId: null, adminOnly: false, staffPageKey: "dependency_analysis" },
-  { title: "月次レポート", url: "/reports", icon: FileBarChart, pluginId: null, adminOnly: false, staffPageKey: "analytics" },
-  { title: "アラート", url: "/alerts", icon: Bell, pluginId: null, adminOnly: false, staffPageKey: "alerts" },
-  { title: "INSIGHT", url: "/insights", icon: Brain, pluginId: null, adminOnly: false, staffPageKey: "insights" },
-  { title: "自動処理ルール", url: "/automation-rules", icon: Zap, pluginId: null, adminOnly: true, staffPageKey: null },
-  { title: "メール通知", url: "/email-templates", icon: Mail, pluginId: null, adminOnly: true, staffPageKey: null },
-  { title: "Webhook管理", url: "/webhooks", icon: Webhook, pluginId: null, adminOnly: true, staffPageKey: null },
-  { title: "サポート", url: "/support", icon: HeadphonesIcon, pluginId: null, adminOnly: false, staffPageKey: "support" },
+interface MenuCategory {
+  label: string;
+  icon: any;
+  items: MenuItem[];
+  standalone?: boolean;
+}
+
+const escmsCategories: MenuCategory[] = [
+  {
+    label: "ダッシュボード",
+    icon: LayoutDashboard,
+    standalone: true,
+    items: [
+      { title: "ダッシュボード", url: "/", icon: LayoutDashboard, pluginId: null, adminOnly: false, staffPageKey: "dashboard" },
+    ],
+  },
+  {
+    label: "受注・出荷",
+    icon: ShoppingCart,
+    items: [
+      { title: "受注一覧", url: "/orders", icon: ShoppingCart, pluginId: null, adminOnly: false, staffPageKey: "orders" },
+      { title: "出荷管理", url: "/shipments", icon: Truck, pluginId: null, adminOnly: false, staffPageKey: "shipments" },
+    ],
+  },
+  {
+    label: "顧客・商品",
+    icon: Users,
+    items: [
+      { title: "顧客管理", url: "/customers", icon: Users, pluginId: null, adminOnly: false, staffPageKey: "customers" },
+      { title: "名寄せ管理", url: "/customers/merge", icon: Merge, pluginId: null, adminOnly: false, staffPageKey: "customer_merge" },
+      { title: "在庫・商品管理", url: "/products", icon: Package, pluginId: null, adminOnly: false, staffPageKey: "products" },
+      { title: "SKUマッピング", url: "/sku-mappings", icon: Link2, pluginId: null, adminOnly: false, staffPageKey: "sku_mappings" },
+      { title: "発注・仕入管理", url: "/purchase-orders", icon: ClipboardList, pluginId: null, adminOnly: false, staffPageKey: "purchase_orders" },
+    ],
+  },
+  {
+    label: "EC連携",
+    icon: Upload,
+    items: [
+      { title: "マルチ出品", url: "/product-listing", icon: Upload, pluginId: null, adminOnly: true, staffPageKey: null },
+      { title: "一括価格更新", url: "/price-update", icon: DollarSign, pluginId: null, adminOnly: true, staffPageKey: null },
+      { title: "メッセージ統合", url: "/messages", icon: MessageSquare, pluginId: null, adminOnly: true, staffPageKey: null },
+      { title: "レビュー管理", url: "/reviews", icon: Star, pluginId: null, adminOnly: true, staffPageKey: null },
+      { title: "返品・返金管理", url: "/returns", icon: RotateCcw, pluginId: null, adminOnly: true, staffPageKey: null },
+    ],
+  },
+  {
+    label: "分析・レポート",
+    icon: BarChart3,
+    items: [
+      { title: "売上分析", url: "/analytics", icon: BarChart3, pluginId: null, adminOnly: false, staffPageKey: "analytics" },
+      { title: "広告費管理", url: "/ad-costs", icon: Megaphone, pluginId: null, adminOnly: false, staffPageKey: "analytics" },
+      { title: "依存度分析", url: "/dependency-analysis", icon: GitBranch, pluginId: null, adminOnly: false, staffPageKey: "dependency_analysis" },
+      { title: "月次レポート", url: "/reports", icon: FileBarChart, pluginId: null, adminOnly: false, staffPageKey: "analytics" },
+      { title: "アラート", url: "/alerts", icon: Bell, pluginId: null, adminOnly: false, staffPageKey: "alerts" },
+      { title: "INSIGHT", url: "/insights", icon: Brain, pluginId: null, adminOnly: false, staffPageKey: "insights" },
+    ],
+  },
+  {
+    label: "自動化",
+    icon: Zap,
+    items: [
+      { title: "自動処理ルール", url: "/automation-rules", icon: Zap, pluginId: null, adminOnly: true, staffPageKey: null },
+      { title: "メール通知", url: "/email-templates", icon: Mail, pluginId: null, adminOnly: true, staffPageKey: null },
+      { title: "Webhook管理", url: "/webhooks", icon: Webhook, pluginId: null, adminOnly: true, staffPageKey: null },
+    ],
+  },
+  {
+    label: "サポート",
+    icon: HeadphonesIcon,
+    standalone: true,
+    items: [
+      { title: "サポート", url: "/support", icon: HeadphonesIcon, pluginId: null, adminOnly: false, staffPageKey: "support" },
+    ],
+  },
 ];
 
 const osMenuItems: MenuItem[] = [
@@ -138,6 +198,10 @@ function filterItems(items: MenuItem[], activePlugins: string[], isOrgAdmin: boo
   });
 }
 
+function categoryContainsLocation(category: MenuCategory, location: string) {
+  return category.items.some(item => item.url === location);
+}
+
 export function AppSidebar() {
   const [location] = useLocation();
   const { user, logout, isLoggingOut } = useAuth();
@@ -155,9 +219,17 @@ export function AppSidebar() {
   const showEscms = mode === "escms" || mode === "both";
   const showOs = mode === "os" || mode === "both";
 
-  const visibleEscmsItems = showEscms ? filterItems(escmsMenuItems, activePlugins, isOrgAdmin, isStaff, hasPageAccess) : [];
   const visibleOsItems = showOs ? filterItems(osMenuItems, activePlugins, isOrgAdmin, isStaff, hasPageAccess) : [];
   const visibleSettingsItems = filterItems(settingsMenuItems, activePlugins, isOrgAdmin, isStaff, hasPageAccess);
+
+  const visibleCategories = showEscms
+    ? escmsCategories
+        .map(cat => ({
+          ...cat,
+          items: filterItems(cat.items, activePlugins, isOrgAdmin, isStaff, hasPageAccess),
+        }))
+        .filter(cat => cat.items.length > 0)
+    : [];
 
   return (
     <Sidebar>
@@ -183,7 +255,7 @@ export function AppSidebar() {
         )}
       </SidebarHeader>
       <SidebarContent>
-        {visibleEscmsItems.length > 0 && (
+        {visibleCategories.length > 0 && (
           <SidebarGroup>
             {mode === "both" && (
               <SidebarGroupLabel>
@@ -198,20 +270,65 @@ export function AppSidebar() {
             {mode !== "both" && <SidebarGroupLabel>メインメニュー</SidebarGroupLabel>}
             <SidebarGroupContent>
               <SidebarMenu>
-                {visibleEscmsItems.map((item) => (
-                  <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={location === item.url}
-                      data-testid={`nav-${item.url.replace("/", "") || "dashboard"}`}
+                {visibleCategories.map((category) => {
+                  if (category.standalone) {
+                    const item = category.items[0];
+                    return (
+                      <SidebarMenuItem key={item.title}>
+                        <SidebarMenuButton
+                          asChild
+                          isActive={location === item.url}
+                          data-testid={`nav-${item.url.replace("/", "") || "dashboard"}`}
+                        >
+                          <Link href={item.url}>
+                            <item.icon className="h-4 w-4" />
+                            <span>{item.title}</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  }
+
+                  const isOpen = categoryContainsLocation(category, location);
+
+                  return (
+                    <Collapsible
+                      key={category.label}
+                      defaultOpen={isOpen}
+                      className="group/collapsible"
                     >
-                      <Link href={item.url}>
-                        <item.icon className="h-4 w-4" />
-                        <span>{item.title}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
+                      <SidebarMenuItem>
+                        <CollapsibleTrigger asChild>
+                          <SidebarMenuButton
+                            data-testid={`nav-category-${category.label}`}
+                          >
+                            <category.icon className="h-4 w-4" />
+                            <span>{category.label}</span>
+                            <ChevronRight className="ml-auto h-4 w-4 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
+                          </SidebarMenuButton>
+                        </CollapsibleTrigger>
+                        <CollapsibleContent>
+                          <SidebarMenuSub>
+                            {category.items.map((item) => (
+                              <SidebarMenuSubItem key={item.title}>
+                                <SidebarMenuSubButton
+                                  asChild
+                                  isActive={location === item.url}
+                                  data-testid={`nav-${item.url.replace("/", "") || "dashboard"}`}
+                                >
+                                  <Link href={item.url}>
+                                    <item.icon className="h-4 w-4" />
+                                    <span>{item.title}</span>
+                                  </Link>
+                                </SidebarMenuSubButton>
+                              </SidebarMenuSubItem>
+                            ))}
+                          </SidebarMenuSub>
+                        </CollapsibleContent>
+                      </SidebarMenuItem>
+                    </Collapsible>
+                  );
+                })}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>

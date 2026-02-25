@@ -1,12 +1,13 @@
 import { Router } from "express";
 import crypto from "crypto";
 import { storage } from "../storage";
-import { getUserOrgId } from "../middleware";
-import { encryptToken } from "../encryption";
+import { getUserOrgId, requireSystemAdmin } from "../middleware";
+import { encryptToken, decryptToken } from "../encryption";
 import {
   generateGoogleAuthUrl,
   exchangeGoogleCode,
   isGoogleDriveConfigured,
+  clearGoogleCredentialsCache,
 } from "../integrations/google-drive";
 import {
   initializeDriveFolders,
@@ -51,7 +52,7 @@ router.get("/yupuri/config", async (req, res) => {
     if (!orgId) return res.status(400).json({ error: "組織が設定されていません" });
 
     const config = await storage.getYupuriDriveConfig(orgId);
-    const googleConfigured = isGoogleDriveConfigured();
+    const googleConfigured = await isGoogleDriveConfigured();
 
     res.json({
       configured: googleConfigured,
@@ -77,18 +78,60 @@ router.get("/yupuri/config", async (req, res) => {
   }
 });
 
+router.get("/yupuri/google-credentials", requireSystemAdmin, async (req, res) => {
+  try {
+    const [clientId, clientSecret, redirectUri] = await Promise.all([
+      storage.getSystemSetting("GOOGLE_CLIENT_ID"),
+      storage.getSystemSetting("GOOGLE_CLIENT_SECRET"),
+      storage.getSystemSetting("GOOGLE_REDIRECT_URI"),
+    ]);
+
+    const envClientId = process.env.GOOGLE_CLIENT_ID;
+    const envClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+
+    res.json({
+      clientId: clientId?.value || "",
+      clientSecretSet: !!(clientId?.value && clientSecret?.value) || !!(envClientId && envClientSecret),
+      redirectUri: redirectUri?.value || "",
+      source: (envClientId && envClientSecret) ? "env" : (clientId?.value ? "db" : "none"),
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post("/yupuri/google-credentials", requireSystemAdmin, async (req, res) => {
+  try {
+    const { clientId, clientSecret, redirectUri } = req.body;
+
+    if (!clientId || !clientSecret) {
+      return res.status(400).json({ error: "Client IDとClient Secretは必須です" });
+    }
+
+    await storage.setSystemSetting("GOOGLE_CLIENT_ID", clientId, false);
+    await storage.setSystemSetting("GOOGLE_CLIENT_SECRET", encryptToken(clientSecret), true);
+    await storage.setSystemSetting("GOOGLE_REDIRECT_URI", redirectUri || "", false);
+
+    clearGoogleCredentialsCache();
+
+    res.json({ success: true });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 router.get("/yupuri/auth-url", async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
     if (!orgId) return res.status(400).json({ error: "組織が設定されていません" });
 
-    if (!isGoogleDriveConfigured()) {
+    if (!(await isGoogleDriveConfigured())) {
       return res.status(400).json({ error: "Google OAuth設定が未完了です。GOOGLE_CLIENT_IDとGOOGLE_CLIENT_SECRETを設定してください。" });
     }
 
     const nonce = crypto.randomBytes(16).toString("hex");
     const state = signState({ orgId, nonce, ts: Date.now() });
-    const url = generateGoogleAuthUrl(state);
+    const url = await generateGoogleAuthUrl(state);
     res.json({ url });
   } catch (error: any) {
     res.status(500).json({ error: error.message });

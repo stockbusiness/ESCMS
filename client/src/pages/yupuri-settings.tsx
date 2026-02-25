@@ -1,7 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useUserRole } from "@/hooks/use-user-role";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -84,12 +87,55 @@ function StatusBadge({ status }: { status: string }) {
   return <Badge variant={info.variant} data-testid={`badge-status-${status}`}>{info.label}</Badge>;
 }
 
+interface GoogleCredentials {
+  clientId: string;
+  clientSecretSet: boolean;
+  redirectUri: string;
+  source: "env" | "db" | "none";
+}
+
 export default function YupuriSettings() {
   const { toast } = useToast();
+  const { isSystemAdmin } = useUserRole();
   const [targetStatus, setTargetStatus] = useState("processing");
+  const [credForm, setCredForm] = useState({ clientId: "", clientSecret: "", redirectUri: "" });
 
   const { data: driveConfig, isLoading: configLoading } = useQuery<DriveConfig>({
     queryKey: ["/api/yupuri/config"],
+  });
+
+  const { data: googleCreds } = useQuery<GoogleCredentials>({
+    queryKey: ["/api/yupuri/google-credentials"],
+    enabled: isSystemAdmin,
+  });
+
+  useEffect(() => {
+    if (googleCreds) {
+      setCredForm(prev => ({
+        clientId: prev.clientId || googleCreds.clientId,
+        clientSecret: prev.clientSecret,
+        redirectUri: prev.redirectUri || googleCreds.redirectUri,
+      }));
+    }
+  }, [googleCreds]);
+
+  const saveCredentialsMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("POST", "/api/yupuri/google-credentials", {
+        clientId: credForm.clientId,
+        clientSecret: credForm.clientSecret,
+        redirectUri: credForm.redirectUri,
+      });
+    },
+    onSuccess: () => {
+      toast({ title: "Google OAuth設定を保存しました" });
+      queryClient.invalidateQueries({ queryKey: ["/api/yupuri/google-credentials"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/yupuri/config"] });
+      setCredForm(prev => ({ ...prev, clientSecret: "" }));
+    },
+    onError: () => {
+      toast({ title: "保存に失敗しました", variant: "destructive" });
+    },
   });
 
   const { data: folderStatus, isLoading: foldersLoading } = useQuery<FolderStatus>({
@@ -298,20 +344,83 @@ export default function YupuriSettings() {
                 </div>
               </div>
 
-              {!driveConfig?.configured && (
+              {isSystemAdmin && (
+                <Card data-testid="card-google-credentials">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-base">Google OAuth設定</CardTitle>
+                    <CardDescription>
+                      Google Cloud Consoleで作成したOAuth 2.0クライアントIDの情報を入力してください
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {googleCreds?.source === "env" && (
+                      <div className="flex items-center gap-2 p-3 bg-green-50 dark:bg-green-950 rounded-lg border border-green-200 dark:border-green-800">
+                        <CheckCircle className="h-4 w-4 text-green-600" />
+                        <p className="text-sm text-green-700 dark:text-green-300">環境変数で設定済み</p>
+                      </div>
+                    )}
+                    {googleCreds?.source !== "env" && (
+                      <>
+                        <div className="space-y-2">
+                          <Label htmlFor="google-client-id">Client ID</Label>
+                          <Input
+                            id="google-client-id"
+                            value={credForm.clientId}
+                            onChange={e => setCredForm(prev => ({ ...prev, clientId: e.target.value }))}
+                            placeholder="xxxxx.apps.googleusercontent.com"
+                            data-testid="input-google-client-id"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="google-client-secret">
+                            Client Secret
+                            {googleCreds?.clientSecretSet && (
+                              <span className="ml-2 text-xs text-muted-foreground">(設定済み・変更する場合のみ入力)</span>
+                            )}
+                          </Label>
+                          <Input
+                            id="google-client-secret"
+                            type="password"
+                            value={credForm.clientSecret}
+                            onChange={e => setCredForm(prev => ({ ...prev, clientSecret: e.target.value }))}
+                            placeholder={googleCreds?.clientSecretSet ? "••••••••" : "GOCxxxxxxx"}
+                            data-testid="input-google-client-secret"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="google-redirect-uri">Redirect URI</Label>
+                          <Input
+                            id="google-redirect-uri"
+                            value={credForm.redirectUri}
+                            onChange={e => setCredForm(prev => ({ ...prev, redirectUri: e.target.value }))}
+                            placeholder="https://your-domain.com/api/yupuri/oauth/callback"
+                            data-testid="input-google-redirect-uri"
+                          />
+                        </div>
+                        <Button
+                          onClick={() => saveCredentialsMutation.mutate()}
+                          disabled={saveCredentialsMutation.isPending || !credForm.clientId || (!credForm.clientSecret && !googleCreds?.clientSecretSet)}
+                          data-testid="button-save-google-credentials"
+                        >
+                          {saveCredentialsMutation.isPending ? (
+                            <><Loader2 className="mr-2 h-4 w-4 animate-spin" />保存中...</>
+                          ) : "設定を保存"}
+                        </Button>
+                      </>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
+              {!driveConfig?.configured && !isSystemAdmin && (
                 <div className="p-4 bg-amber-50 dark:bg-amber-950 rounded-lg border border-amber-200 dark:border-amber-800" data-testid="alert-oauth-required">
                   <div className="flex items-start gap-3">
                     <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5" />
                     <div>
                       <p className="font-medium text-amber-800 dark:text-amber-200">Google OAuth設定が必要です</p>
                       <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
-                        Google Cloud Consoleで OAuth 2.0 クライアントIDを作成し、環境変数に設定してください。
+                        システム管理者にGoogle OAuth設定を依頼してください。
                       </p>
-                      <ul className="text-sm text-amber-700 dark:text-amber-300 mt-2 space-y-1 list-disc list-inside">
-                        <li><code className="bg-amber-100 dark:bg-amber-900 px-1 rounded">GOOGLE_CLIENT_ID</code></li>
-                        <li><code className="bg-amber-100 dark:bg-amber-900 px-1 rounded">GOOGLE_CLIENT_SECRET</code></li>
-                        <li><code className="bg-amber-100 dark:bg-amber-900 px-1 rounded">GOOGLE_REDIRECT_URI</code> (例: https://your-domain.com/api/yupuri/oauth/callback)</li>
-                      </ul>
                     </div>
                   </div>
                 </div>
