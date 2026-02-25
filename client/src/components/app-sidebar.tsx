@@ -172,9 +172,7 @@ export function AppSidebar() {
           </div>
         ) : (
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary">
-              <ShoppingCart className="h-5 w-5 text-primary-foreground" />
-            </div>
+            <img src="/escms-logo.png" alt="ESCMS" className="h-9 w-auto" data-testid="img-brand-logo" />
             <div>
               <h1 className="text-base font-semibold leading-tight" data-testid="text-brand-name">ESCMS</h1>
               <p className="text-xs text-muted-foreground">EC受注一元管理</p>

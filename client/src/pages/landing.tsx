@@ -253,7 +253,7 @@ export default function Landing() {
       <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <ShoppingBag className="h-8 w-8 text-primary" />
+            <img src="/escms-logo.png" alt="ESCMS" className="h-9 w-auto" data-testid="img-logo" />
             <span className="text-xl font-bold" data-testid="text-logo">ESCMS</span>
           </div>
           <nav className="hidden md:flex items-center gap-6 text-sm">
@@ -475,7 +475,7 @@ export default function Landing() {
         <div className="container mx-auto px-4">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-2">
-              <ShoppingBag className="h-5 w-5 text-primary" />
+              <img src="/escms-logo.png" alt="ESCMS" className="h-7 w-auto" data-testid="img-footer-logo" />
               <span className="font-semibold">ESCMS</span>
             </div>
             <div className="flex flex-wrap justify-center gap-4 text-sm">
