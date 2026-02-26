@@ -94,6 +94,10 @@ function LogsSkeleton() {
   );
 }
 
+const SUPPORTED_MESSAGE_PLATFORMS = new Set([
+  "shopify", "rakuten", "base", "qoo10", "ebay", "etsy", "makeshop",
+]);
+
 export default function Messages() {
   const [activeTab, setActiveTab] = useState("compose");
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -119,6 +123,8 @@ export default function Messages() {
   });
 
   const activeStores = stores?.filter((s) => s.isActive) ?? [];
+  const supportedStores = activeStores.filter((s) => SUPPORTED_MESSAGE_PLATFORMS.has(s.platform));
+  const unsupportedStores = activeStores.filter((s) => !SUPPORTED_MESSAGE_PLATFORMS.has(s.platform));
 
   const sendMutation = useMutation({
     mutationFn: async (params: {
@@ -161,6 +167,8 @@ export default function Messages() {
   };
 
   const handleToggleStore = (storeId: string) => {
+    const store = activeStores.find(s => s.id === storeId);
+    if (store && !SUPPORTED_MESSAGE_PLATFORMS.has(store.platform)) return;
     setSelectedStoreIds((prev) =>
       prev.includes(storeId)
         ? prev.filter((id) => id !== storeId)
@@ -169,10 +177,10 @@ export default function Messages() {
   };
 
   const handleToggleAll = () => {
-    if (selectedStoreIds.length === activeStores.length) {
+    if (selectedStoreIds.length === supportedStores.length) {
       setSelectedStoreIds([]);
     } else {
-      setSelectedStoreIds(activeStores.map((s) => s.id));
+      setSelectedStoreIds(supportedStores.map((s) => s.id));
     }
   };
 
@@ -248,7 +256,7 @@ export default function Messages() {
     );
   };
 
-  const allSelected = activeStores.length > 0 && selectedStoreIds.length === activeStores.length;
+  const allSelected = supportedStores.length > 0 && selectedStoreIds.length === supportedStores.length;
 
   return (
     <div className="p-6 space-y-6">
@@ -483,32 +491,61 @@ export default function Messages() {
                     ))}
                   </div>
                 ) : activeStores.length > 0 ? (
-                  activeStores.map((store) => (
-                    <div
-                      key={store.id}
-                      className="flex items-center gap-3 rounded-md border p-3"
-                      data-testid={`store-option-${store.id}`}
-                    >
-                      <Checkbox
-                        id={`store-${store.id}`}
-                        checked={selectedStoreIds.includes(store.id)}
-                        onCheckedChange={() => handleToggleStore(store.id)}
-                        data-testid={`checkbox-store-${store.id}`}
-                      />
-                      <label
-                        htmlFor={`store-${store.id}`}
-                        className="flex flex-1 items-center gap-2 cursor-pointer"
+                  <>
+                    {supportedStores.map((store) => (
+                      <div
+                        key={store.id}
+                        className="flex items-center gap-3 rounded-md border p-3"
+                        data-testid={`store-option-${store.id}`}
                       >
-                        <Store className="h-4 w-4 text-muted-foreground" />
-                        <div>
-                          <p className="text-sm font-medium">{store.name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {platformNames[store.platform] || store.platform}
-                          </p>
+                        <Checkbox
+                          id={`store-${store.id}`}
+                          checked={selectedStoreIds.includes(store.id)}
+                          onCheckedChange={() => handleToggleStore(store.id)}
+                          data-testid={`checkbox-store-${store.id}`}
+                        />
+                        <label
+                          htmlFor={`store-${store.id}`}
+                          className="flex flex-1 items-center gap-2 cursor-pointer"
+                        >
+                          <Store className="h-4 w-4 text-muted-foreground" />
+                          <div>
+                            <p className="text-sm font-medium">{store.name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {platformNames[store.platform] || store.platform}
+                            </p>
+                          </div>
+                        </label>
+                      </div>
+                    ))}
+                    {unsupportedStores.map((store) => (
+                      <div
+                        key={store.id}
+                        className="flex items-center gap-3 rounded-md border p-3 opacity-50"
+                        data-testid={`store-option-unsupported-${store.id}`}
+                      >
+                        <Checkbox
+                          id={`store-${store.id}`}
+                          checked={false}
+                          disabled
+                          data-testid={`checkbox-store-${store.id}`}
+                        />
+                        <div className="flex flex-1 items-center gap-2">
+                          <Store className="h-4 w-4 text-muted-foreground" />
+                          <div className="flex-1">
+                            <p className="text-sm font-medium">{store.name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {platformNames[store.platform] || store.platform}
+                            </p>
+                          </div>
+                          <Badge variant="secondary" className="text-[10px] shrink-0">
+                            <AlertTriangle className="mr-1 h-3 w-3" />
+                            メッセージAPI未対応
+                          </Badge>
                         </div>
-                      </label>
-                    </div>
-                  ))
+                      </div>
+                    ))}
+                  </>
                 ) : (
                   <p className="text-sm text-muted-foreground text-center py-4">
                     有効な店舗がありません
