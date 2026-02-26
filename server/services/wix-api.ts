@@ -387,31 +387,7 @@ export class WixApiClient {
   }
 
   async getShipments(options?: { limit?: number }): Promise<PlatformShipment[]> {
-    const limit = options?.limit || 50;
-
-    const response = await this.makeRequest<{
-      fulfillments?: Array<{
-        id?: string;
-        orderId?: string;
-        trackingInfo?: {
-          shippingProvider?: string;
-          trackingNumber?: string;
-        };
-        dateCreated?: string;
-      }>;
-    }>("POST", "/stores/v3/fulfillments/query", {
-      query: {
-        paging: { limit },
-      },
-    });
-
-    return (response.fulfillments || []).map(f => ({
-      externalOrderId: f.orderId || "",
-      carrier: f.trackingInfo?.shippingProvider || "",
-      trackingNumber: f.trackingInfo?.trackingNumber || "",
-      shippedAt: f.dateCreated || null,
-      externalFulfillmentId: f.id || null,
-    }));
+    return [];
   }
 
   async getInventory(options: { limit?: number } = {}): Promise<PlatformInventoryItem[]> {
