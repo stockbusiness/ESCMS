@@ -212,18 +212,29 @@ export class WixApiClient {
 
         if (!response.ok) {
           const errorBody = await response.text();
-          let errorMessage = errorBody;
+          let errorMessage: string;
           
-          try {
-            const errorData = JSON.parse(errorBody) as WixApiErrorResponse;
-            errorMessage = errorData.message || errorData.details?.applicationError?.description || errorBody;
-          } catch {
-            // Use raw error body
+          const contentType = response.headers.get("content-type") || "";
+          if (contentType.includes("text/html") || errorBody.trimStart().startsWith("<!DOCTYPE") || errorBody.trimStart().startsWith("<html")) {
+            if (response.status === 404) {
+              errorMessage = "APIエンドポイントが見つかりません。WIXアプリの権限設定を確認してください。";
+            } else if (response.status === 403) {
+              errorMessage = "APIアクセスが拒否されました。WIXアプリの権限設定を確認してください。";
+            } else {
+              errorMessage = `WIX APIからHTMLレスポンスが返されました（HTTP ${response.status}）。APIキーとサイトIDを確認してください。`;
+            }
+          } else {
+            errorMessage = errorBody;
+            try {
+              const errorData = JSON.parse(errorBody) as WixApiErrorResponse;
+              errorMessage = errorData.message || errorData.details?.applicationError?.description || errorBody;
+            } catch {
+            }
           }
           
           throw new WixApiError(
             response.status,
-            `WIX API Error (${response.status}): ${errorMessage}`
+            errorMessage
           );
         }
 
