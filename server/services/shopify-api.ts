@@ -225,6 +225,27 @@ export class ShopifyApiClient {
             // Use raw error body
           }
 
+          const scopeMatch = errorMessage.match(/requires merchant approval for (\S+) scope/i);
+          if (scopeMatch) {
+            const scope = scopeMatch[1];
+            const scopeLabels: Record<string, string> = {
+              read_products: "商品読み取り（read_products）",
+              write_products: "商品書き込み（write_products）",
+              read_orders: "注文読み取り（read_orders）",
+              write_orders: "注文書き込み（write_orders）",
+              read_customers: "顧客読み取り（read_customers）",
+              write_customers: "顧客書き込み（write_customers）",
+              read_inventory: "在庫読み取り（read_inventory）",
+              write_inventory: "在庫書き込み（write_inventory）",
+              read_shipping: "配送読み取り（read_shipping）",
+              write_shipping: "配送書き込み（write_shipping）",
+              read_fulfillments: "フルフィルメント読み取り（read_fulfillments）",
+              write_fulfillments: "フルフィルメント書き込み（write_fulfillments）",
+            };
+            const label = scopeLabels[scope] || scope;
+            errorMessage = `APIアクセス権限が不足しています。Shopify管理画面 → 設定 → アプリと販売チャネル → アプリのAPI権限設定で「${label}」スコープを追加してください。`;
+          }
+
           throw new ShopifyApiError(
             `SHOPIFY_${response.status}`,
             errorMessage,
