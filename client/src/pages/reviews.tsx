@@ -580,12 +580,15 @@ export default function Reviews() {
                         className="flex flex-1 items-center gap-2 cursor-pointer"
                       >
                         <Store className="h-4 w-4 text-muted-foreground" />
-                        <div>
+                        <div className="flex-1">
                           <p className="text-sm font-medium">{store.name}</p>
                           <p className="text-xs text-muted-foreground">
                             {platformNames[store.platform] || store.platform}
                           </p>
                         </div>
+                        {store.platform === "shopify" && (
+                          <span className="text-[10px] text-amber-600 dark:text-amber-400">※要アプリ</span>
+                        )}
                       </label>
                     </div>
                   ))}
@@ -623,6 +626,11 @@ export default function Reviews() {
                 </p>
               )}
             </div>
+            {supportedStores.some(s => s.platform === "shopify") && (
+              <p className="text-xs text-amber-600 dark:text-amber-400 mt-2" data-testid="text-shopify-note">
+                ※ Shopifyのレビュー取得には、ストア側に「Product Reviews」等のレビューアプリのインストールが必要です。未導入の場合は取得に失敗します。
+              </p>
+            )}
           </div>
 
           <DialogFooter>
