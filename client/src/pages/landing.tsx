@@ -358,6 +358,7 @@ export default function Landing() {
                 制限なし
               </Badge>
               <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-features">すべての基盤機能</h2>
+              <p className="text-lg font-semibold text-green-600 dark:text-green-400 mb-2">全ての基盤機能は無料でご利用頂けます</p>
               <p className="text-muted-foreground max-w-2xl mx-auto">
                 データ接続、受注管理、出荷、分析、可視化まで。ESCMSの基盤機能を制限なくご利用いただけます。
               </p>
