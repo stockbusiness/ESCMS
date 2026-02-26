@@ -134,7 +134,7 @@ function Router() {
       <Route path="/settings">{() => <StaffGuard pageKey="settings"><Settings /></StaffGuard>}</Route>
       <Route path="/alerts">{() => <StaffGuard pageKey="alerts"><Alerts /></StaffGuard>}</Route>
       <Route path="/dependency-analysis">{() => <StaffGuard pageKey="dependency_analysis"><DependencyAnalysis /></StaffGuard>}</Route>
-      <Route path="/webhooks">{() => <AdminOnlyGuard><Webhooks /></AdminOnlyGuard>}</Route>
+      <Route path="/webhooks">{() => <StaffGuard pageKey="settings"><Webhooks /></StaffGuard>}</Route>
       <Route path="/insights">{() => <StaffGuard pageKey="insights"><Insights /></StaffGuard>}</Route>
       <Route path="/engine-config">{() => <AdminOnlyGuard><EngineConfig /></AdminOnlyGuard>}</Route>
       <Route path="/plan-config">{() => <AdminOnlyGuard><PlanConfig /></AdminOnlyGuard>}</Route>
@@ -144,13 +144,13 @@ function Router() {
       <Route path="/members">{() => <AdminOnlyGuard><Members /></AdminOnlyGuard>}</Route>
       <Route path="/os-manual">{() => <AdminOnlyGuard><OsManual /></AdminOnlyGuard>}</Route>
       <Route path="/commitrev">{() => <StaffGuard pageKey="settings"><CommitRevSettings /></StaffGuard>}</Route>
-      <Route path="/inventory-sync">{() => <AdminOnlyGuard><InventorySync /></AdminOnlyGuard>}</Route>
-      <Route path="/product-listing">{() => <AdminOnlyGuard><ProductListing /></AdminOnlyGuard>}</Route>
-      <Route path="/price-update">{() => <AdminOnlyGuard><PriceUpdate /></AdminOnlyGuard>}</Route>
-      <Route path="/messages">{() => <AdminOnlyGuard><Messages /></AdminOnlyGuard>}</Route>
-      <Route path="/reviews">{() => <AdminOnlyGuard><ReviewsPage /></AdminOnlyGuard>}</Route>
-      <Route path="/returns">{() => <AdminOnlyGuard><ReturnsPage /></AdminOnlyGuard>}</Route>
-      <Route path="/yupuri-settings">{() => <AdminOnlyGuard><YupuriSettings /></AdminOnlyGuard>}</Route>
+      <Route path="/inventory-sync">{() => <StaffGuard pageKey="products"><InventorySync /></StaffGuard>}</Route>
+      <Route path="/product-listing">{() => <StaffGuard pageKey="orders"><ProductListing /></StaffGuard>}</Route>
+      <Route path="/price-update">{() => <StaffGuard pageKey="orders"><PriceUpdate /></StaffGuard>}</Route>
+      <Route path="/messages">{() => <StaffGuard pageKey="orders"><Messages /></StaffGuard>}</Route>
+      <Route path="/reviews">{() => <StaffGuard pageKey="orders"><ReviewsPage /></StaffGuard>}</Route>
+      <Route path="/returns">{() => <StaffGuard pageKey="orders"><ReturnsPage /></StaffGuard>}</Route>
+      <Route path="/yupuri-settings">{() => <StaffGuard pageKey="shipments"><YupuriSettings /></StaffGuard>}</Route>
       <Route path="/plan" component={Plan} />
       <Route path="/support">{() => <StaffGuard pageKey="support"><Support /></StaffGuard>}</Route>
       <Route path="/support/tickets/:id">{() => <StaffGuard pageKey="support"><SupportTicketDetail /></StaffGuard>}</Route>
