@@ -177,7 +177,14 @@ export default function Connections() {
   const [settingsDialogOpen, setSettingsDialogOpen] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [selectedStore, setSelectedStore] = useState<StoreWithConnection | null>(null);
+  const [syncingStoreIds, setSyncingStoreIds] = useState<Set<string>>(new Set());
+  const [testingStoreIds, setTestingStoreIds] = useState<Set<string>>(new Set());
   const { toast } = useToast();
+
+  const addSyncing = (id: string) => setSyncingStoreIds(prev => new Set(prev).add(id));
+  const removeSyncing = (id: string) => setSyncingStoreIds(prev => { const next = new Set(prev); next.delete(id); return next; });
+  const addTesting = (id: string) => setTestingStoreIds(prev => new Set(prev).add(id));
+  const removeTesting = (id: string) => setTestingStoreIds(prev => { const next = new Set(prev); next.delete(id); return next; });
 
   const { data: stores, isLoading } = useQuery<StoreWithConnection[]>({
     queryKey: ["/api/stores"],
@@ -237,10 +244,10 @@ export default function Connections() {
   });
 
   const syncStoreMutation = useMutation({
+    onMutate: (storeId: string) => { addSyncing(storeId); },
     mutationFn: async (storeId: string) => {
       const response = await apiRequest("POST", `/api/stores/${storeId}/sync`);
       const data = await response.json();
-      // If backend indicates failure, throw to trigger onError
       if (!data.success) {
         const errorMessage = data.errors?.join(", ") || "同期に失敗しました";
         throw new Error(errorMessage);
@@ -264,9 +271,11 @@ export default function Connections() {
         variant: "destructive",
       });
     },
+    onSettled: (_d, _e, storeId) => { removeSyncing(storeId); },
   });
 
   const syncProductsMutation = useMutation({
+    onMutate: (storeId: string) => { addSyncing(storeId); },
     mutationFn: async (storeId: string) => {
       const response = await apiRequest("POST", `/api/stores/${storeId}/sync-products`);
       const data = await response.json();
@@ -291,9 +300,11 @@ export default function Connections() {
         variant: "destructive",
       });
     },
+    onSettled: (_d, _e, storeId) => { removeSyncing(storeId); },
   });
 
   const syncCustomersMutation = useMutation({
+    onMutate: (storeId: string) => { addSyncing(storeId); },
     mutationFn: async (storeId: string) => {
       const response = await apiRequest("POST", `/api/stores/${storeId}/sync-customers`);
       const data = await response.json();
@@ -311,9 +322,11 @@ export default function Connections() {
     onError: (error: any) => {
       toast({ title: "顧客同期エラー", description: error?.message || "顧客同期に失敗しました", variant: "destructive" });
     },
+    onSettled: (_d, _e, storeId) => { removeSyncing(storeId); },
   });
 
   const syncInventoryMutation = useMutation({
+    onMutate: (storeId: string) => { addSyncing(storeId); },
     mutationFn: async (storeId: string) => {
       const response = await apiRequest("POST", `/api/stores/${storeId}/sync-inventory`);
       const data = await response.json();
@@ -331,9 +344,11 @@ export default function Connections() {
     onError: (error: any) => {
       toast({ title: "在庫同期エラー", description: error?.message || "在庫同期に失敗しました", variant: "destructive" });
     },
+    onSettled: (_d, _e, storeId) => { removeSyncing(storeId); },
   });
 
   const syncShipmentsMutation = useMutation({
+    onMutate: (storeId: string) => { addSyncing(storeId); },
     mutationFn: async (storeId: string) => {
       const response = await apiRequest("POST", `/api/stores/${storeId}/sync-shipments`);
       const data = await response.json();
@@ -351,9 +366,11 @@ export default function Connections() {
     onError: (error: any) => {
       toast({ title: "出荷同期エラー", description: error?.message || "出荷同期に失敗しました", variant: "destructive" });
     },
+    onSettled: (_d, _e, storeId) => { removeSyncing(storeId); },
   });
 
   const syncAdCostsMutation = useMutation({
+    onMutate: (storeId: string) => { addSyncing(storeId); },
     mutationFn: async (storeId: string) => {
       const response = await apiRequest("POST", `/api/stores/${storeId}/sync-adcosts`);
       const data = await response.json();
@@ -371,11 +388,11 @@ export default function Connections() {
     onError: (error: any) => {
       toast({ title: "広告費同期エラー", description: error?.message || "広告費同期に失敗しました", variant: "destructive" });
     },
+    onSettled: (_d, _e, storeId) => { removeSyncing(storeId); },
   });
 
-  const anySyncPending = syncStoreMutation.isPending || syncProductsMutation.isPending || syncCustomersMutation.isPending || syncInventoryMutation.isPending || syncShipmentsMutation.isPending || syncAdCostsMutation.isPending;
-
   const testConnectionMutation = useMutation({
+    onMutate: (storeId: string) => { addTesting(storeId); },
     mutationFn: async (storeId: string) => {
       return apiRequest("POST", `/api/stores/${storeId}/test-connection`);
     },
@@ -393,6 +410,7 @@ export default function Connections() {
         variant: "destructive",
       });
     },
+    onSettled: (_d, _e, storeId) => { removeTesting(storeId); },
   });
 
   const handleAddStore = (data: AddStoreFormValues) => {
@@ -499,10 +517,10 @@ export default function Connections() {
                             <Button
                               variant="outline"
                               size="sm"
-                              disabled={anySyncPending}
+                              disabled={syncingStoreIds.has(store.id)}
                               data-testid={`button-sync-menu-${store.id}`}
                             >
-                              <RefreshCw className={`mr-2 h-3 w-3 ${anySyncPending ? "animate-spin" : ""}`} />
+                              <RefreshCw className={`mr-2 h-3 w-3 ${syncingStoreIds.has(store.id) ? "animate-spin" : ""}`} />
                               データ同期
                               <ChevronDown className="ml-1 h-3 w-3" />
                             </Button>
@@ -510,7 +528,7 @@ export default function Connections() {
                           <DropdownMenuContent align="start">
                             <DropdownMenuItem
                               onClick={() => syncStoreMutation.mutate(store.id)}
-                              disabled={syncStoreMutation.isPending}
+                              disabled={syncingStoreIds.has(store.id)}
                               data-testid={`button-sync-orders-${store.id}`}
                             >
                               <RefreshCw className="mr-2 h-4 w-4" />
@@ -518,7 +536,7 @@ export default function Connections() {
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() => syncProductsMutation.mutate(store.id)}
-                              disabled={syncProductsMutation.isPending}
+                              disabled={syncingStoreIds.has(store.id)}
                               data-testid={`button-sync-products-${store.id}`}
                             >
                               <Package className="mr-2 h-4 w-4" />
@@ -526,7 +544,7 @@ export default function Connections() {
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() => syncCustomersMutation.mutate(store.id)}
-                              disabled={syncCustomersMutation.isPending}
+                              disabled={syncingStoreIds.has(store.id)}
                               data-testid={`button-sync-customers-${store.id}`}
                             >
                               <Users className="mr-2 h-4 w-4" />
@@ -534,7 +552,7 @@ export default function Connections() {
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() => syncInventoryMutation.mutate(store.id)}
-                              disabled={syncInventoryMutation.isPending}
+                              disabled={syncingStoreIds.has(store.id)}
                               data-testid={`button-sync-inventory-${store.id}`}
                             >
                               <Boxes className="mr-2 h-4 w-4" />
@@ -542,7 +560,7 @@ export default function Connections() {
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() => syncShipmentsMutation.mutate(store.id)}
-                              disabled={syncShipmentsMutation.isPending}
+                              disabled={syncingStoreIds.has(store.id)}
                               data-testid={`button-sync-shipments-${store.id}`}
                             >
                               <Truck className="mr-2 h-4 w-4" />
@@ -550,7 +568,7 @@ export default function Connections() {
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() => syncAdCostsMutation.mutate(store.id)}
-                              disabled={syncAdCostsMutation.isPending}
+                              disabled={syncingStoreIds.has(store.id)}
                               data-testid={`button-sync-adcosts-${store.id}`}
                             >
                               <Megaphone className="mr-2 h-4 w-4" />
@@ -562,10 +580,10 @@ export default function Connections() {
                           variant="outline"
                           size="sm"
                           onClick={() => testConnectionMutation.mutate(store.id)}
-                          disabled={testConnectionMutation.isPending}
+                          disabled={testingStoreIds.has(store.id)}
                           data-testid={`button-test-${store.id}`}
                         >
-                          {testConnectionMutation.isPending ? (
+                          {testingStoreIds.has(store.id) ? (
                             <RefreshCw className="mr-2 h-3 w-3 animate-spin" />
                           ) : (
                             <CheckCircle className="mr-2 h-3 w-3" />
