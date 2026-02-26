@@ -160,16 +160,6 @@ export default function Landing() {
       description: "アラート・在庫変動等のイベントを外部システムにリアルタイム通知。HMAC-SHA256署名で改ざんを防止。リトライ機能付き。"
     },
     {
-      icon: Users,
-      title: "メンバー管理（4段階ロール）",
-      description: "管理者・マネージャー・スタッフ・閲覧者の4段階ロール。スタッフ・閲覧者にはページ単位のアクセス権限設定が可能。"
-    },
-    {
-      icon: Building2,
-      title: "マルチテナント・組織管理",
-      description: "組織ごとにデータを完全分離。複数の事業部門やクライアント企業をそれぞれ独立した環境で管理。"
-    },
-    {
       icon: LifeBuoy,
       title: "サポートチケット",
       description: "アプリ内からサポートチケットを送信。カテゴリ選択、ステータス追跡、スレッド形式でのやり取りに対応。"
@@ -295,19 +285,25 @@ export default function Landing() {
           <div className="container mx-auto px-4 relative">
             <div className="grid lg:grid-cols-2 gap-12 items-center">
               <div className="text-center lg:text-left">
-                <div className="mb-6">
-                  <Badge variant="secondary" className="text-sm px-3 py-1" data-testid="badge-free">
-                    <Infinity className="h-3.5 w-3.5 mr-1.5" />
-                    16プラットフォーム対応・SKU 500まで無料
+                <div className="mb-6 flex flex-wrap gap-2 justify-center lg:justify-start">
+                  <Badge className="text-sm px-4 py-1.5 bg-green-600 hover:bg-green-700 text-white" data-testid="badge-free">
+                    <Infinity className="h-4 w-4 mr-1.5" />
+                    ずっと無料
+                  </Badge>
+                  <Badge variant="secondary" className="text-sm px-3 py-1.5" data-testid="badge-platforms">
+                    16プラットフォーム対応
                   </Badge>
                 </div>
                 <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight mb-6">
                   EC受注を
                   <span className="text-primary">一元管理</span>
+                  <br />
+                  <span className="text-2xl md:text-3xl lg:text-4xl text-green-600 dark:text-green-400">基盤機能はすべて無料</span>
                 </h1>
                 <p className="text-lg md:text-xl text-muted-foreground mb-4 leading-relaxed">
-                  16以上のECプラットフォームのデータ接続・可視化・分析を一元管理。
-                  概算利益・基本LTV・簡易ROASも含めた可視化レイヤーを標準搭載。
+                  受注管理・出荷・在庫同期・配送自動化・分析まで、ECオペレーションに必要な機能を
+                  <span className="font-semibold text-foreground">無料で</span>提供。
+                  有料プランはSKU最適化・AI分析・経営判断支援のみ。
                 </p>
                 <p className="text-sm text-muted-foreground mb-8">
                   自動同期 / 在庫プッシュ同期 / マルチ出品 / 一括価格更新 / メッセージ統合 / レビュー管理 / 返品・返金管理 / 一括出荷登録 / 送り状連携 / 配送自動化 / 発注・仕入管理 / メール自動配信 / 売上分析
@@ -548,16 +544,102 @@ export default function Landing() {
           </div>
         </section>
 
+        <section id="why-free" className="py-20 bg-green-50 dark:bg-green-950/30 scroll-mt-20">
+          <div className="container mx-auto px-4">
+            <div className="max-w-3xl mx-auto">
+              <div className="text-center mb-12">
+                <Badge className="mb-4 bg-green-600 hover:bg-green-700 text-white" data-testid="badge-why-free">
+                  <Infinity className="h-3.5 w-3.5 mr-1.5" />
+                  なぜ無料なのか
+                </Badge>
+                <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-why-free">
+                  EC統合は<span className="text-green-600 dark:text-green-400">無料</span>、経営判断は有料
+                </h2>
+                <p className="text-muted-foreground">
+                  ESCMSが基盤機能を無料で提供する理由は、明確なビジネスモデルに基づいています。
+                </p>
+              </div>
+
+              <div className="space-y-6">
+                <Card data-testid="card-why-free-1">
+                  <CardContent className="p-6">
+                    <h3 className="text-lg font-semibold mb-2">データの接続・可視化はインフラであるべき</h3>
+                    <p className="text-muted-foreground text-sm leading-relaxed">
+                      ECプラットフォームへの接続、注文の一元管理、出荷登録、在庫同期といったオペレーション業務は、EC事業者にとって「水道や電気」のようなインフラです。
+                      インフラに高額な月額費用を払い続ける必要はないと私たちは考えています。
+                    </p>
+                  </CardContent>
+                </Card>
+
+                <Card data-testid="card-why-free-2">
+                  <CardContent className="p-6">
+                    <h3 className="text-lg font-semibold mb-2">無料プランで提供される機能</h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
+                      {[
+                        "16プラットフォーム接続（制限なし）",
+                        "受注管理・一括出荷登録",
+                        "5種類のデータ自動同期",
+                        "在庫プッシュ同期",
+                        "マルチ出品・一括価格更新",
+                        "配送自動化（3社対応）",
+                        "メッセージ統合・レビュー管理",
+                        "返品・返金管理",
+                        "送り状CSV連携",
+                        "発注・仕入管理",
+                        "売上トレンド・概算利益分析",
+                        "異常検知・アラート",
+                      ].map((item) => (
+                        <div key={item} className="flex items-center gap-2 text-sm">
+                          <CheckCircle className="h-4 w-4 text-green-600 shrink-0" />
+                          <span>{item}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card data-testid="card-why-free-3">
+                  <CardContent className="p-6">
+                    <h3 className="text-lg font-semibold mb-2">有料プランの価値は「判断支援」</h3>
+                    <p className="text-muted-foreground text-sm leading-relaxed">
+                      有料プランで提供されるのは、蓄積されたデータを活用した<span className="font-semibold text-foreground">経営判断の支援</span>です。
+                      SKU別の詳細利益分析、AI分析（GPT-4o）、シミュレーション、月次自動レポート、経営判断OS（6つのエンジン）など、
+                      データから「次に何をすべきか」を導き出す機能を提供します。
+                    </p>
+                    <div className="mt-4 p-4 rounded-lg bg-muted/50">
+                      <p className="text-sm font-medium text-center">
+                        データを<span className="text-green-600 dark:text-green-400">貯める・見る</span>のは無料。
+                        データを<span className="text-primary">活かす・判断する</span>のが有料。
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card data-testid="card-why-free-4">
+                  <CardContent className="p-6">
+                    <h3 className="text-lg font-semibold mb-2">データは永久保存、いつでもアップグレード可能</h3>
+                    <p className="text-muted-foreground text-sm leading-relaxed">
+                      無料プランでも、注文・在庫・顧客データはすべて永久保存されます。
+                      ECプラットフォームの履歴保持期間（例: Amazonの1ヶ月）を超えても、ESCMSにはデータが残り続けます。
+                      必要になったタイミングで有料プランにアップグレードすれば、過去データもすべて分析対象にできます。
+                    </p>
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section className="py-20">
           <div className="container mx-auto px-4 text-center">
             <h2 className="text-3xl md:text-4xl font-bold mb-4">今すぐ始めましょう</h2>
             <p className="text-muted-foreground mb-8 max-w-xl mx-auto">
-              アカウントを作成して、すぐにデータ接続を開始できます。
+              アカウントを作成して、すぐにデータ接続を開始できます。クレジットカードは不要です。
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link href="/auth">
                 <Button size="lg" className="gap-2" data-testid="button-signup">
-                  今すぐ始める
+                  無料で始める
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
