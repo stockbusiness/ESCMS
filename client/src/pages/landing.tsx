@@ -2,6 +2,14 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { 
   ShoppingBag, 
@@ -38,6 +46,9 @@ import {
   DollarSign,
   MessageSquare,
   RotateCcw,
+  Printer,
+  XCircle,
+  Minus,
 } from "lucide-react";
 import { SiAmazon, SiShopify, SiWix } from "react-icons/si";
 import heroImage from "../assets/images/hero-ecommerce.png";
@@ -127,6 +138,11 @@ export default function Landing() {
       icon: Truck,
       title: "送り状連携（3社対応）",
       description: "ヤマトB2・佐川e飛伝・日本郵便ゆうプリRに対応。送り状CSVの出力・取込で追跡番号を一括登録。差出人設定管理も搭載。"
+    },
+    {
+      icon: Printer,
+      title: "配送自動化（Google Drive連携）",
+      description: "Google Drive経由で送り状印刷を完全自動化。CSV生成→Drive送信→印刷PC自動印刷→結果取得→出荷登録・EC同期まで全自動。3社対応。"
     },
     {
       icon: ClipboardList,
@@ -242,6 +258,7 @@ export default function Landing() {
     "4段階ロールでスタッフごとにアクセス権限を最適化",
     "ノーコード自動化ルールで受注処理を省力化",
     "送り状CSV連携でヤマト・佐川・日本郵便の追跡番号を一括管理",
+    "Google Drive連携で送り状印刷から出荷登録まで完全自動化",
     "発注・仕入管理で入荷までのワークフローを完全管理",
     "SMTP連携でメール自動配信、送信ログで結果を可視化",
     "公開REST APIと Webhook通知で外部システムと連携",
@@ -259,6 +276,7 @@ export default function Landing() {
           <nav className="hidden md:flex items-center gap-6 text-sm">
             <a href="#features" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-features">機能一覧</a>
             <a href="#platforms" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-platforms">対応プラットフォーム</a>
+            <a href="#comparison" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-comparison">比較表</a>
             <a href="#benefits" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-benefits">選ばれる理由</a>
             <Link href="/manual" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-manual">マニュアル</Link>
           </nav>
@@ -292,7 +310,7 @@ export default function Landing() {
                   概算利益・基本LTV・簡易ROASも含めた可視化レイヤーを標準搭載。
                 </p>
                 <p className="text-sm text-muted-foreground mb-8">
-                  自動同期 / 在庫プッシュ同期 / マルチ出品 / 一括価格更新 / メッセージ統合 / レビュー管理 / 返品・返金管理 / 一括出荷登録 / 送り状連携 / 発注・仕入管理 / メール自動配信 / 売上分析
+                  自動同期 / 在庫プッシュ同期 / マルチ出品 / 一括価格更新 / メッセージ統合 / レビュー管理 / 返品・返金管理 / 一括出荷登録 / 送り状連携 / 配送自動化 / 発注・仕入管理 / メール自動配信 / 売上分析
                 </p>
                 <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
                   <Link href="/auth">
@@ -321,7 +339,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="platforms" className="py-16 border-y bg-muted/30">
+        <section id="platforms" className="py-16 border-y bg-muted/30 scroll-mt-20">
           <div className="container mx-auto px-4">
             <p className="text-center text-sm text-muted-foreground mb-2">対応プラットフォーム</p>
             <p className="text-center text-xs text-muted-foreground mb-8">接続数の制限はありません</p>
@@ -336,7 +354,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="features" className="py-20">
+        <section id="features" className="py-20 scroll-mt-20">
           <div className="container mx-auto px-4">
             <div className="text-center mb-16">
               <Badge variant="secondary" className="mb-4" data-testid="badge-all-free">
@@ -431,7 +449,90 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="benefits" className="py-20">
+        <section id="comparison" className="py-20 scroll-mt-20">
+          <div className="container mx-auto px-4">
+            <div className="text-center mb-12">
+              <Badge variant="secondary" className="mb-4" data-testid="badge-comparison">
+                <BarChart3 className="h-3.5 w-3.5 mr-1.5" />
+                他社との比較
+              </Badge>
+              <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-comparison">EC一元管理ツール比較</h2>
+              <p className="text-muted-foreground max-w-2xl mx-auto">
+                主要なEC一元管理ツールとの機能比較。ESCMSは多くの機能を無料プランで提供しています。
+              </p>
+            </div>
+
+            <div className="max-w-5xl mx-auto overflow-x-auto">
+              <Table data-testid="table-comparison">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="min-w-[180px]">機能</TableHead>
+                    <TableHead className="text-center min-w-[120px]">
+                      <div className="flex flex-col items-center gap-1">
+                        <span className="text-primary font-bold">ESCMS</span>
+                        <Badge variant="secondary" className="text-xs">Free含む</Badge>
+                      </div>
+                    </TableHead>
+                    <TableHead className="text-center text-muted-foreground min-w-[100px]">A社</TableHead>
+                    <TableHead className="text-center text-muted-foreground min-w-[100px]">B社</TableHead>
+                    <TableHead className="text-center text-muted-foreground min-w-[100px]">C社</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {[
+                    { feature: "対応プラットフォーム数", escms: "16以上", a: "5〜10", b: "3〜8", c: "5〜10" },
+                    { feature: "無料プランの有無", escms: true, a: false, b: false, c: "trial" },
+                    { feature: "受注管理", escms: true, a: true, b: true, c: true },
+                    { feature: "自動データ同期", escms: true, a: true, b: "partial", c: true },
+                    { feature: "在庫プッシュ同期", escms: true, a: "partial", b: false, c: "partial" },
+                    { feature: "マルチプラットフォーム出品", escms: true, a: false, b: false, c: "partial" },
+                    { feature: "一括価格更新", escms: true, a: false, b: false, c: false },
+                    { feature: "送り状連携（3社）", escms: true, a: true, b: "partial", c: true },
+                    { feature: "配送自動化（Google Drive）", escms: true, a: false, b: false, c: false },
+                    { feature: "メッセージ統合送信", escms: true, a: false, b: false, c: false },
+                    { feature: "レビュー一元管理", escms: true, a: false, b: false, c: false },
+                    { feature: "返品・返金一括処理", escms: true, a: false, b: false, c: false },
+                    { feature: "メール自動配信", escms: true, a: "partial", b: false, c: true },
+                    { feature: "発注・仕入管理", escms: true, a: false, b: false, c: "partial" },
+                    { feature: "異常検知・アラート", escms: true, a: false, b: false, c: false },
+                    { feature: "依存度分析（HHI）", escms: true, a: false, b: false, c: false },
+                    { feature: "Webhook / 公開API", escms: true, a: "partial", b: false, c: "partial" },
+                    { feature: "4段階ロール管理", escms: true, a: "partial", b: "partial", c: true },
+                    { feature: "AI分析・経営判断支援", escms: "Pro", a: false, b: false, c: false },
+                    { feature: "月額費用（最小プラン）", escms: "無料", a: "¥10,000〜", b: "¥5,000〜", c: "¥15,000〜" },
+                  ].map((row, i) => (
+                    <TableRow key={i} data-testid={`row-comparison-${i}`}>
+                      <TableCell className="font-medium">{row.feature}</TableCell>
+                      {[row.escms, row.a, row.b, row.c].map((val, j) => (
+                        <TableCell key={j} className="text-center">
+                          {val === true ? (
+                            <CheckCircle className={`h-5 w-5 mx-auto ${j === 0 ? 'text-primary' : 'text-green-500'}`} />
+                          ) : val === false ? (
+                            <XCircle className="h-5 w-5 mx-auto text-muted-foreground/40" />
+                          ) : val === "partial" ? (
+                            <Minus className="h-5 w-5 mx-auto text-amber-500" />
+                          ) : val === "trial" ? (
+                            <span className="text-xs text-muted-foreground">トライアルのみ</span>
+                          ) : (
+                            <span className={`text-xs font-medium ${j === 0 ? 'text-primary' : 'text-muted-foreground'}`}>{val as string}</span>
+                          )}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+
+            <div className="text-center mt-6">
+              <p className="text-xs text-muted-foreground">
+                ※ A社・B社・C社は一般的なEC一元管理ツールの傾向を示しています。個別のサービス名を指すものではありません。
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section id="benefits" className="py-20 scroll-mt-20">
           <div className="container mx-auto px-4">
             <div className="max-w-3xl mx-auto">
               <h2 className="text-3xl md:text-4xl font-bold text-center mb-12" data-testid="text-heading-benefits">ESCMSが選ばれる理由</h2>
