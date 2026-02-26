@@ -34,6 +34,8 @@ import {
   type EmailTemplate, type InsertEmailTemplate,
   inquiries,
   type Inquiry, type InsertInquiry,
+  applications,
+  type Application, type InsertApplication,
   type DailySummary, type InsertDailySummary,
   type ProductPerformance, type InsertProductPerformance,
   apiKeys, apiKeyUsage,
@@ -266,6 +268,12 @@ export interface IStorage {
   getInquiry(id: string): Promise<Inquiry | undefined>;
   createInquiry(inquiry: InsertInquiry): Promise<Inquiry>;
   updateInquiryStatus(id: string, status: string): Promise<Inquiry | undefined>;
+
+  // Applications (申し込み管理)
+  createApplication(data: InsertApplication): Promise<Application>;
+  getApplications(filters?: { status?: string }): Promise<Application[]>;
+  getApplicationById(id: string): Promise<Application | undefined>;
+  updateApplication(id: string, data: Partial<Application>): Promise<Application | undefined>;
 
   // Phase 2 Analytics & Aggregation
   aggregateDailySummary(organizationId: string, date: Date): Promise<DailySummary[]>;
@@ -2180,6 +2188,35 @@ export class DatabaseStorage implements IStorage {
   async updateInquiryStatus(id: string, status: string): Promise<Inquiry | undefined> {
     const [inquiry] = await db.update(inquiries).set({ status }).where(eq(inquiries.id, id)).returning();
     return inquiry;
+  }
+
+  // Applications (申し込み管理)
+  async createApplication(data: InsertApplication): Promise<Application> {
+    const [application] = await db.insert(applications).values(data as any).returning();
+    return application;
+  }
+
+  async getApplications(filters?: { status?: string }): Promise<Application[]> {
+    const conditions: any[] = [];
+    if (filters?.status) {
+      conditions.push(eq(applications.status, filters.status));
+    }
+    return db.select().from(applications)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(applications.createdAt));
+  }
+
+  async getApplicationById(id: string): Promise<Application | undefined> {
+    const [application] = await db.select().from(applications).where(eq(applications.id, id));
+    return application;
+  }
+
+  async updateApplication(id: string, data: Partial<Application>): Promise<Application | undefined> {
+    const [application] = await db.update(applications)
+      .set({ ...data, updatedAt: new Date() } as any)
+      .where(eq(applications.id, id))
+      .returning();
+    return application;
   }
 
   // SKU Mappings

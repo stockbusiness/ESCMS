@@ -309,9 +309,9 @@ export default function Landing() {
                   自動同期 / 在庫プッシュ同期 / マルチ出品 / 一括価格更新 / メッセージ統合 / レビュー管理 / 返品・返金管理 / 一括出荷登録 / 送り状連携 / 配送自動化 / 発注・仕入管理 / メール自動配信 / 売上分析
                 </p>
                 <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
-                  <Link href="/auth">
+                  <Link href="/apply">
                     <Button size="lg" className="gap-2" data-testid="button-get-started">
-                      今すぐ始める
+                      無料で申し込む
                       <ArrowRight className="h-4 w-4" />
                     </Button>
                   </Link>
@@ -638,9 +638,9 @@ export default function Landing() {
               アカウントを作成して、すぐにデータ接続を開始できます。クレジットカードは不要です。
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link href="/auth">
+              <Link href="/apply">
                 <Button size="lg" className="gap-2" data-testid="button-signup">
-                  無料で始める
+                  無料で申し込む
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>

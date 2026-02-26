@@ -67,6 +67,7 @@ import Messages from "@/pages/messages";
 import ReviewsPage from "@/pages/reviews";
 import ReturnsPage from "@/pages/returns";
 import YupuriSettings from "@/pages/yupuri-settings";
+import Apply from "@/pages/apply";
 import NotFound from "@/pages/not-found";
 
 function AccessDenied() {
@@ -231,6 +232,7 @@ function AppContent() {
       <Route path="/company" component={Company} />
       <Route path="/privacy" component={Privacy} />
       <Route path="/terms" component={Terms} />
+      <Route path="/apply" component={Apply} />
       <Route path="/auth">
         {isAuthenticated ? <Redirect to="/" /> : <AuthPage />}
       </Route>

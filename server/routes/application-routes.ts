@@ -1,0 +1,235 @@
+import { Router } from "express";
+import { z } from "zod";
+import rateLimit from "express-rate-limit";
+import { storage } from "../storage";
+import { requireAuth, requireSystemAdmin } from "../middleware";
+import { commitrevConfigs } from "@shared/schema";
+import * as commitrevService from "../services/commitrev-service";
+import { db } from "../db";
+import { eq } from "drizzle-orm";
+import crypto from "crypto";
+
+const router = Router();
+
+const applicationFormSchema = z.object({
+  companyName: z.string().min(1, "会社名を入力してください"),
+  contactName: z.string().min(1, "担当者名を入力してください"),
+  email: z.string().email("有効なメールアドレスを入力してください"),
+  phone: z.string().optional().nullable(),
+  platforms: z.array(z.string()).optional().nullable(),
+  monthlyOrderVolume: z.string().optional().nullable(),
+  message: z.string().optional().nullable(),
+});
+
+async function sendCommitRevEvent(eventType: string, idempotencyKey: string, payload: Record<string, any>) {
+  try {
+    const activeConfig = await db.query.commitrevConfigs.findFirst({
+      where: eq(commitrevConfigs.isActive, true),
+    });
+    if (activeConfig) {
+      await commitrevService.sendEvent(activeConfig.organizationId, {
+        event_type: eventType,
+        idempotency_key: idempotencyKey,
+        event_time: new Date().toISOString(),
+        product_code: "escms",
+        payload,
+      });
+    }
+  } catch (err) {
+    console.error(`CommitRev ${eventType} event failed:`, err);
+  }
+}
+
+const applicationRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "申し込みの送信回数が上限に達しました。しばらくお待ちください。" },
+});
+
+router.post("/applications", applicationRateLimit, async (req, res) => {
+  try {
+    const parsed = applicationFormSchema.safeParse(req.body);
+    if (!parsed.success) {
+      const errors = parsed.error.flatten().fieldErrors;
+      const firstError = Object.values(errors).flat()[0] || "入力内容を確認してください";
+      return res.status(400).json({ error: firstError });
+    }
+
+    const application = await storage.createApplication(parsed.data);
+
+    await sendCommitRevEvent("lead_created", `app_${application.id}`, {
+      application_id: application.id,
+      company_name: application.companyName,
+      email: application.email,
+    });
+
+    res.status(201).json(application);
+  } catch (error) {
+    console.error("Failed to create application:", error);
+    res.status(500).json({ error: "申し込みの送信に失敗しました" });
+  }
+});
+
+router.get("/admin/applications", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const status = req.query.status as string | undefined;
+    const applications = await storage.getApplications(status ? { status } : undefined);
+    res.json(applications);
+  } catch (error) {
+    console.error("Failed to fetch applications:", error);
+    res.status(500).json({ error: "申し込み一覧の取得に失敗しました" });
+  }
+});
+
+router.get("/admin/applications/:id", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const application = await storage.getApplicationById(req.params.id);
+    if (!application) {
+      return res.status(404).json({ error: "申し込みが見つかりません" });
+    }
+    res.json(application);
+  } catch (error) {
+    console.error("Failed to fetch application:", error);
+    res.status(500).json({ error: "申し込み詳細の取得に失敗しました" });
+  }
+});
+
+router.patch("/admin/applications/:id", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const updateSchema = z.object({
+      status: z.enum(["applied", "meeting_scheduled", "contracted", "rejected"]).optional(),
+      meetingNote: z.string().optional().nullable(),
+      meetingDate: z.string().optional().nullable(),
+      rejectedReason: z.string().optional().nullable(),
+    });
+
+    const parsed = updateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: "入力内容を確認してください" });
+    }
+
+    const updateData: any = { ...parsed.data };
+    if (parsed.data.meetingDate) {
+      updateData.meetingDate = new Date(parsed.data.meetingDate);
+    }
+    if (parsed.data.status === "rejected") {
+      updateData.rejectedAt = new Date();
+    }
+
+    const application = await storage.updateApplication(req.params.id, updateData);
+    if (!application) {
+      return res.status(404).json({ error: "申し込みが見つかりません" });
+    }
+    res.json(application);
+  } catch (error) {
+    console.error("Failed to update application:", error);
+    res.status(500).json({ error: "申し込みの更新に失敗しました" });
+  }
+});
+
+router.post("/admin/applications/:id/contract", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const application = await storage.getApplicationById(req.params.id);
+    if (!application) {
+      return res.status(404).json({ error: "申し込みが見つかりません" });
+    }
+
+    if (application.status === "contracted") {
+      return res.status(400).json({ error: "この申し込みは既に成約済みです" });
+    }
+
+    const existingUser = await storage.getUserByEmail(application.email.toLowerCase());
+    if (existingUser) {
+      return res.status(400).json({ error: "このメールアドレスは既にアカウントが存在します" });
+    }
+
+    const org = await storage.createOrganization({
+      name: application.companyName,
+      slug: application.companyName.toLowerCase().replace(/[^a-z0-9]/g, "-").replace(/-+/g, "-").substring(0, 50) || `org-${Date.now()}`,
+    });
+
+    const tempPassword = crypto.randomBytes(12).toString("base64url");
+    const bcrypt = await import("bcrypt");
+    const hashedPassword = await bcrypt.hash(tempPassword, 10);
+
+    const nameParts = application.contactName.split(/\s+/);
+    const lastName = nameParts[0] || application.contactName;
+    const firstName = nameParts.slice(1).join(" ") || "";
+
+    const newUser = await storage.createUser({
+      email: application.email.toLowerCase(),
+      password: hashedPassword,
+      firstName: firstName || lastName,
+      lastName: lastName,
+    });
+
+    await storage.addOrganizationMember({
+      organizationId: org.id,
+      userId: newUser.id,
+      role: "org_admin",
+    });
+
+    await storage.updateApplication(req.params.id, {
+      status: "contracted",
+      contractedAt: new Date(),
+      createdUserId: newUser.id,
+      createdOrgId: org.id,
+    } as any);
+
+    let emailSent = false;
+    try {
+      const smtpSetting = await storage.getSmtpSetting(org.id);
+      if (smtpSetting) {
+        const { EmailService } = await import("../services/email-service");
+        const loginUrl = `${req.protocol}://${req.get("host")}/auth`;
+        await EmailService.sendEmail(
+          org.id,
+          application.email,
+          "【ESCMS】アカウントが作成されました",
+          `
+          <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2>ESCMSへようこそ</h2>
+            <p>${application.contactName} 様</p>
+            <p>ESCMSのアカウントが作成されました。以下の情報でログインしてください。</p>
+            <div style="background: #f5f5f5; padding: 16px; border-radius: 8px; margin: 16px 0;">
+              <p><strong>メールアドレス:</strong> ${application.email}</p>
+              <p><strong>初期パスワード:</strong> ${tempPassword}</p>
+            </div>
+            <p>ログイン後、パスワードを変更してください。</p>
+            <p><a href="${loginUrl}" style="display: inline-block; padding: 12px 24px; background: #2563eb; color: white; text-decoration: none; border-radius: 8px;">ログインする</a></p>
+          </div>
+          `,
+        );
+        emailSent = true;
+      }
+    } catch (err) {
+      console.error("Failed to send invitation email:", err);
+    }
+
+    await sendCommitRevEvent("contract_signed", `contract_${application.id}`, {
+      application_id: application.id,
+      company_name: application.companyName,
+      email: application.email,
+      organization_id: org.id,
+      user_id: newUser.id,
+    });
+
+    res.json({
+      success: true,
+      emailSent,
+      tempPassword: emailSent ? undefined : tempPassword,
+      userId: newUser.id,
+      organizationId: org.id,
+      message: emailSent
+        ? "アカウントを作成し、招待メールを送信しました"
+        : "アカウントを作成しました。招待メールの送信にはSMTP設定が必要です。",
+    });
+  } catch (error) {
+    console.error("Failed to contract application:", error);
+    res.status(500).json({ error: "成約処理に失敗しました" });
+  }
+});
+
+export default router;

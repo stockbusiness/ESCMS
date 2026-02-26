@@ -85,6 +85,7 @@ Communication language: Japanese preferred.
 - **発注・仕入管理 (Free)**: Purchase order management with supplier master, PO creation, receiving, and inventory allocation.
 - **メール自動配信 (Free)**: SMTP settings, template-based email sending, and logging.
 - **プラン設定管理 (Admin)**: Dynamic plan configuration via UI for feature flags and limits.
+- **申し込みワークフロー (Free→面談→成約)**: Gated signup flow. Public apply form at `/apply` collects company info, EC platform usage, and requirements. Admin manages applications via admin page "申し込み管理" tab with status tracking (applied → meeting_scheduled → contracted → rejected). "成約" action auto-creates organization + user account + org_admin membership, optionally sends invitation email via SMTP. CommitRev integration sends `lead_created` on application submit and `contract_signed` on contract. Rate-limited (5 per 15min). LP CTA buttons link to `/apply`. DB: `applications` table. Routes: `server/routes/application-routes.ts`. Public endpoint: `POST /api/applications`. Admin endpoints: `/api/admin/applications/*`. Frontend: `client/src/pages/apply.tsx`, admin tab in `client/src/pages/admin.tsx`. Calendly/external booking URL configurable via `VITE_MEETING_BOOKING_URL` env var.
 
 ## External Dependencies
 

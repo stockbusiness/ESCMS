@@ -20,6 +20,7 @@ export async function registerRoutes(
     "/auth/reset-password",
     "/stripe/webhook",
     "/inquiries",
+    "/applications",
     "/yupuri/oauth/callback",
   ]);
 

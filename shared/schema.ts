@@ -587,6 +587,28 @@ export const inquiries = pgTable("inquiries", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+// 無料申し込みテーブル
+export const applications = pgTable("applications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyName: text("company_name").notNull(),
+  contactName: text("contact_name").notNull(),
+  email: text("email").notNull(),
+  phone: text("phone"),
+  platforms: text("platforms").array(),
+  monthlyOrderVolume: text("monthly_order_volume"),
+  message: text("message"),
+  status: text("status").notNull().default("applied"),
+  meetingNote: text("meeting_note"),
+  meetingDate: timestamp("meeting_date"),
+  contractedAt: timestamp("contracted_at"),
+  rejectedAt: timestamp("rejected_at"),
+  rejectedReason: text("rejected_reason"),
+  createdUserId: varchar("created_user_id"),
+  createdOrgId: varchar("created_org_id"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 // リレーション定義
 export const organizationsRelations = relations(organizations, ({ many }) => ({
   members: many(organizationMembers),
@@ -792,6 +814,7 @@ export const insertEmailTemplateSchema = createInsertSchema(emailTemplates).omit
 export const insertSystemSettingSchema = createInsertSchema(systemSettings);
 export const insertSubscriptionSchema = createInsertSchema(subscriptions).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertInquirySchema = createInsertSchema(inquiries).omit({ id: true, createdAt: true, status: true });
+export const insertApplicationSchema = createInsertSchema(applications).omit({ id: true, createdAt: true, updatedAt: true, status: true, meetingNote: true, meetingDate: true, contractedAt: true, rejectedAt: true, rejectedReason: true, createdUserId: true, createdOrgId: true });
 export const insertDailySummarySchema = createInsertSchema(dailySummaries).omit({ id: true, createdAt: true });
 export const insertProductPerformanceSchema = createInsertSchema(productPerformance).omit({ id: true, createdAt: true });
 export const insertSkuMappingSchema = createInsertSchema(skuMappings).omit({ id: true, createdAt: true, updatedAt: true });
@@ -857,6 +880,9 @@ export type InsertSubscription = z.infer<typeof insertSubscriptionSchema>;
 
 export type Inquiry = typeof inquiries.$inferSelect;
 export type InsertInquiry = z.infer<typeof insertInquirySchema>;
+
+export type Application = typeof applications.$inferSelect;
+export type InsertApplication = z.infer<typeof insertApplicationSchema>;
 
 export type SkuMapping = typeof skuMappings.$inferSelect;
 export type InsertSkuMapping = z.infer<typeof insertSkuMappingSchema>;

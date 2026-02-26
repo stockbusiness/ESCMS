@@ -12,12 +12,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check, MessageSquare, Brain } from "lucide-react";
+import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check, MessageSquare, Brain, FileText, ClipboardList, Calendar, Ban, Handshake, Copy } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { format } from "date-fns";
 import { ja } from "date-fns/locale";
-import type { Organization, User as UserType, OrganizationMember, Plugin, Inquiry } from "@shared/schema";
+import type { Organization, User as UserType, OrganizationMember, Plugin, Inquiry, Application } from "@shared/schema";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
 type MemberWithUser = OrganizationMember & { user?: UserType };
 
@@ -346,6 +347,82 @@ function AdminPage() {
     },
   });
 
+  // Applications
+  const [selectedApplication, setSelectedApplication] = useState<Application | null>(null);
+  const [showApplicationDetail, setShowApplicationDetail] = useState(false);
+  const [applicationStatusFilter, setApplicationStatusFilter] = useState<string>("all");
+  const [applicationMeetingNote, setApplicationMeetingNote] = useState("");
+  const [applicationMeetingDate, setApplicationMeetingDate] = useState("");
+  const [applicationRejectReason, setApplicationRejectReason] = useState("");
+  const [contractResult, setContractResult] = useState<{ tempPassword?: string; emailSent: boolean; message: string } | null>(null);
+
+  const { data: applicationsList = [], isLoading: applicationsLoading } = useQuery<Application[]>({
+    queryKey: ["/api/admin/applications", applicationStatusFilter],
+    queryFn: async () => {
+      const url = applicationStatusFilter === "all"
+        ? "/api/admin/applications"
+        : `/api/admin/applications?status=${applicationStatusFilter}`;
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch applications");
+      return res.json();
+    },
+    enabled: isSystemAdmin,
+  });
+
+  const updateApplicationMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Record<string, any> }) => {
+      const res = await apiRequest("PATCH", `/api/admin/applications/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/applications"] });
+      toast({ title: "申し込みを更新しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "更新に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const contractApplicationMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("POST", `/api/admin/applications/${id}/contract`);
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/applications"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/organizations"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+      setContractResult(data);
+    },
+    onError: (error: any) => {
+      toast({ title: "エラー", description: error?.message || "成約処理に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const openApplicationDetail = (app: Application) => {
+    setSelectedApplication(app);
+    setApplicationMeetingNote(app.meetingNote || "");
+    setApplicationMeetingDate(app.meetingDate ? new Date(app.meetingDate).toISOString().slice(0, 16) : "");
+    setApplicationRejectReason("");
+    setContractResult(null);
+    setShowApplicationDetail(true);
+  };
+
+  const getApplicationStatusBadge = (status: string) => {
+    switch (status) {
+      case "applied":
+        return <Badge variant="secondary" data-testid={`badge-status-${status}`}><ClipboardList className="h-3 w-3 mr-1" />申し込み</Badge>;
+      case "meeting_scheduled":
+        return <Badge className="bg-blue-600 hover:bg-blue-700 text-white" data-testid={`badge-status-${status}`}><Calendar className="h-3 w-3 mr-1" />面談予定</Badge>;
+      case "contracted":
+        return <Badge className="bg-green-600 hover:bg-green-700 text-white" data-testid={`badge-status-${status}`}><Handshake className="h-3 w-3 mr-1" />成約</Badge>;
+      case "rejected":
+        return <Badge variant="destructive" data-testid={`badge-status-${status}`}><Ban className="h-3 w-3 mr-1" />却下</Badge>;
+      default:
+        return <Badge variant="secondary">{status}</Badge>;
+    }
+  };
+
   // Helper functions
   const openEditOrgDialog = (org: Organization) => {
     setEditingOrg(org);
@@ -453,6 +530,13 @@ function AdminPage() {
             問い合わせ
             {inquiriesList.filter(i => i.status === "unread").length > 0 && (
               <Badge variant="destructive" className="ml-1">{inquiriesList.filter(i => i.status === "unread").length}</Badge>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="applications" className="gap-2" data-testid="tab-applications">
+            <FileText className="w-4 h-4" />
+            申し込み管理
+            {applicationsList.filter(a => a.status === "applied").length > 0 && (
+              <Badge variant="destructive" className="ml-1">{applicationsList.filter(a => a.status === "applied").length}</Badge>
             )}
           </TabsTrigger>
         </TabsList>
@@ -1239,7 +1323,336 @@ function AdminPage() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        <TabsContent value="applications" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between flex-wrap gap-4">
+                <div>
+                  <CardTitle className="text-lg">申し込み管理</CardTitle>
+                  <CardDescription>{applicationsList.length}件の申し込み</CardDescription>
+                </div>
+                <Select value={applicationStatusFilter} onValueChange={setApplicationStatusFilter}>
+                  <SelectTrigger className="w-[160px]" data-testid="select-application-filter">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">すべて</SelectItem>
+                    <SelectItem value="applied">申し込み</SelectItem>
+                    <SelectItem value="meeting_scheduled">面談予定</SelectItem>
+                    <SelectItem value="contracted">成約</SelectItem>
+                    <SelectItem value="rejected">却下</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {applicationsLoading ? (
+                <div className="flex justify-center p-8">
+                  <Loader2 className="h-6 w-6 animate-spin" />
+                </div>
+              ) : applicationsList.length === 0 ? (
+                <p className="text-muted-foreground text-sm text-center py-8">申し込みはありません</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>ステータス</TableHead>
+                        <TableHead>会社名</TableHead>
+                        <TableHead>担当者</TableHead>
+                        <TableHead>メール</TableHead>
+                        <TableHead>月間注文数</TableHead>
+                        <TableHead>申し込み日</TableHead>
+                        <TableHead>操作</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {applicationsList.map((app) => (
+                        <TableRow key={app.id} data-testid={`row-application-${app.id}`}>
+                          <TableCell>{getApplicationStatusBadge(app.status)}</TableCell>
+                          <TableCell className="font-medium">{app.companyName}</TableCell>
+                          <TableCell>{app.contactName}</TableCell>
+                          <TableCell className="text-sm">{app.email}</TableCell>
+                          <TableCell className="text-sm">{app.monthlyOrderVolume || "-"}</TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {format(new Date(app.createdAt), "yyyy/MM/dd HH:mm", { locale: ja })}
+                          </TableCell>
+                          <TableCell>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => openApplicationDetail(app)}
+                              data-testid={`button-view-application-${app.id}`}
+                            >
+                              <Eye className="h-3.5 w-3.5 mr-1" />
+                              詳細
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
       </Tabs>
+
+      {/* Application Detail Dialog */}
+      <Dialog open={showApplicationDetail} onOpenChange={setShowApplicationDetail}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>申し込み詳細</DialogTitle>
+            <DialogDescription>
+              {selectedApplication?.companyName} — {selectedApplication && getApplicationStatusBadge(selectedApplication.status)}
+            </DialogDescription>
+          </DialogHeader>
+          {selectedApplication && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label className="text-xs text-muted-foreground">会社名</Label>
+                  <p className="font-medium" data-testid="text-app-company">{selectedApplication.companyName}</p>
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">担当者名</Label>
+                  <p className="font-medium" data-testid="text-app-contact">{selectedApplication.contactName}</p>
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">メールアドレス</Label>
+                  <p className="text-sm" data-testid="text-app-email">{selectedApplication.email}</p>
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">電話番号</Label>
+                  <p className="text-sm">{selectedApplication.phone || "-"}</p>
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">月間注文件数</Label>
+                  <p className="text-sm">{selectedApplication.monthlyOrderVolume || "-"}</p>
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">申し込み日</Label>
+                  <p className="text-sm">{format(new Date(selectedApplication.createdAt), "yyyy/MM/dd HH:mm", { locale: ja })}</p>
+                </div>
+              </div>
+
+              {selectedApplication.platforms && selectedApplication.platforms.length > 0 && (
+                <div>
+                  <Label className="text-xs text-muted-foreground">利用中プラットフォーム</Label>
+                  <div className="flex flex-wrap gap-1.5 mt-1">
+                    {selectedApplication.platforms.map((p) => (
+                      <Badge key={p} variant="secondary" className="text-xs">{p}</Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {selectedApplication.message && (
+                <div>
+                  <Label className="text-xs text-muted-foreground">課題・要望</Label>
+                  <p className="text-sm mt-1 whitespace-pre-wrap p-3 bg-muted/50 rounded-md">{selectedApplication.message}</p>
+                </div>
+              )}
+
+              {selectedApplication.status !== "contracted" && selectedApplication.status !== "rejected" && (
+                <>
+                  <div className="space-y-3 border-t pt-4">
+                    <div>
+                      <Label>面談日時</Label>
+                      <Input
+                        type="datetime-local"
+                        value={applicationMeetingDate}
+                        onChange={(e) => setApplicationMeetingDate(e.target.value)}
+                        data-testid="input-meeting-date"
+                      />
+                    </div>
+                    <div>
+                      <Label>メモ</Label>
+                      <Textarea
+                        value={applicationMeetingNote}
+                        onChange={(e) => setApplicationMeetingNote(e.target.value)}
+                        placeholder="面談メモ、社内共有事項など"
+                        rows={3}
+                        data-testid="textarea-meeting-note"
+                      />
+                    </div>
+                    <div className="flex gap-2 flex-wrap">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          updateApplicationMutation.mutate({
+                            id: selectedApplication.id,
+                            data: {
+                              status: "meeting_scheduled",
+                              meetingNote: applicationMeetingNote,
+                              meetingDate: applicationMeetingDate || null,
+                            },
+                          });
+                        }}
+                        disabled={updateApplicationMutation.isPending}
+                        data-testid="button-schedule-meeting"
+                      >
+                        <Calendar className="h-3.5 w-3.5 mr-1" />
+                        面談予定に変更
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          updateApplicationMutation.mutate({
+                            id: selectedApplication.id,
+                            data: { meetingNote: applicationMeetingNote },
+                          });
+                        }}
+                        disabled={updateApplicationMutation.isPending}
+                        data-testid="button-save-note"
+                      >
+                        <Save className="h-3.5 w-3.5 mr-1" />
+                        メモを保存
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="flex gap-2 border-t pt-4">
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button className="bg-green-600 hover:bg-green-700 text-white gap-1" data-testid="button-contract">
+                          <Handshake className="h-4 w-4" />
+                          成約
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>成約処理を実行しますか？</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            以下の処理が自動実行されます：<br />
+                            ・組織「{selectedApplication.companyName}」を作成<br />
+                            ・ユーザーアカウントを作成（{selectedApplication.email}）<br />
+                            ・組織管理者ロールを付与<br />
+                            ・招待メールを送信（SMTP設定済みの場合）
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>キャンセル</AlertDialogCancel>
+                          <AlertDialogAction
+                            onClick={() => contractApplicationMutation.mutate(selectedApplication.id)}
+                            className="bg-green-600 hover:bg-green-700"
+                            data-testid="button-confirm-contract"
+                          >
+                            成約を実行
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button variant="destructive" className="gap-1" data-testid="button-reject">
+                          <Ban className="h-4 w-4" />
+                          却下
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>この申し込みを却下しますか？</AlertDialogTitle>
+                          <AlertDialogDescription>却下理由を入力してください。</AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <Textarea
+                          value={applicationRejectReason}
+                          onChange={(e) => setApplicationRejectReason(e.target.value)}
+                          placeholder="却下理由"
+                          rows={3}
+                          data-testid="textarea-reject-reason"
+                        />
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>キャンセル</AlertDialogCancel>
+                          <AlertDialogAction
+                            onClick={() => {
+                              updateApplicationMutation.mutate({
+                                id: selectedApplication.id,
+                                data: { status: "rejected", rejectedReason: applicationRejectReason },
+                              });
+                              setShowApplicationDetail(false);
+                            }}
+                            data-testid="button-confirm-reject"
+                          >
+                            却下する
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  </div>
+                </>
+              )}
+
+              {contractResult && (
+                <div className="border-t pt-4">
+                  <div className="p-4 rounded-lg bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Check className="h-5 w-5 text-green-600" />
+                      <p className="font-medium text-green-800 dark:text-green-200">{contractResult.message}</p>
+                    </div>
+                    {contractResult.tempPassword && (
+                      <div className="mt-3 p-3 bg-white dark:bg-background rounded border">
+                        <p className="text-sm text-muted-foreground mb-1">初期パスワード（お客様にお伝えください）:</p>
+                        <div className="flex items-center gap-2">
+                          <code className="text-sm font-mono bg-muted px-2 py-1 rounded" data-testid="text-temp-password">
+                            {contractResult.tempPassword}
+                          </code>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              navigator.clipboard.writeText(contractResult.tempPassword!);
+                              toast({ title: "コピーしました" });
+                            }}
+                            data-testid="button-copy-password"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {selectedApplication.status === "contracted" && selectedApplication.createdOrgId && (
+                <div className="border-t pt-4">
+                  <div className="p-3 rounded-lg bg-muted/50">
+                    <p className="text-sm"><span className="text-muted-foreground">作成済みユーザーID:</span> {selectedApplication.createdUserId}</p>
+                    <p className="text-sm"><span className="text-muted-foreground">作成済み組織ID:</span> {selectedApplication.createdOrgId}</p>
+                    {selectedApplication.contractedAt && (
+                      <p className="text-sm"><span className="text-muted-foreground">成約日:</span> {format(new Date(selectedApplication.contractedAt), "yyyy/MM/dd HH:mm", { locale: ja })}</p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {selectedApplication.status === "rejected" && (
+                <div className="border-t pt-4">
+                  <div className="p-3 rounded-lg bg-destructive/10">
+                    <p className="text-sm"><span className="text-muted-foreground">却下理由:</span> {selectedApplication.rejectedReason || "-"}</p>
+                    {selectedApplication.rejectedAt && (
+                      <p className="text-sm"><span className="text-muted-foreground">却下日:</span> {format(new Date(selectedApplication.rejectedAt), "yyyy/MM/dd HH:mm", { locale: ja })}</p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {selectedApplication.meetingNote && selectedApplication.status !== "applied" && (
+                <div className="border-t pt-4">
+                  <Label className="text-xs text-muted-foreground">メモ</Label>
+                  <p className="text-sm mt-1 whitespace-pre-wrap">{selectedApplication.meetingNote}</p>
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Edit Organization Dialog */}
       <Dialog open={showEditOrgDialog} onOpenChange={setShowEditOrgDialog}>
