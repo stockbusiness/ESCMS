@@ -299,6 +299,157 @@ router.delete("/sku-mappings/:id", requireAuth, async (req, res) => {
   }
 });
 
+const VALID_PLATFORMS = [
+  "amazon_jp", "amazon_us", "shopify", "wix", "rakuten", "yahoo_shopping",
+  "base", "stores_jp", "color_me", "makeshop", "futureshop", "qoo10",
+  "ebay", "etsy", "au_pay", "mercari_shops",
+];
+
+function parseCsvLine(line: string): string[] {
+  const cols: string[] = [];
+  let current = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"' && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        current += ch;
+      }
+    } else {
+      if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ",") {
+        cols.push(current.trim());
+        current = "";
+      } else {
+        current += ch;
+      }
+    }
+  }
+  cols.push(current.trim());
+  return cols;
+}
+
+router.post("/sku-mappings/bulk-import", requireAuth, async (req, res) => {
+  try {
+    const user = req.user as { id: string };
+    const memberships = await storage.getMembershipsByUser(user.id);
+    if (memberships.length === 0) return res.status(403).json({ error: "組織に所属していません" });
+    const orgId = memberships[0].organizationId;
+
+    const { csvText } = req.body;
+    if (!csvText || typeof csvText !== "string") {
+      return res.status(400).json({ error: "CSVデータが必要です" });
+    }
+
+    const lines = csvText.split("\n").map(l => l.trim()).filter(l => l && !l.startsWith("#"));
+    if (lines.length === 0) return res.status(400).json({ error: "CSVデータが空です" });
+
+    const firstLine = lines[0].toLowerCase();
+    const hasHeader = firstLine.includes("sku") || firstLine.includes("プラットフォーム") || firstLine.includes("platform");
+    const dataLines = hasHeader ? lines.slice(1) : lines;
+
+    let created = 0;
+    let skipped = 0;
+    const errors: string[] = [];
+    const stores = await storage.getStores(orgId);
+
+    for (let i = 0; i < dataLines.length; i++) {
+      const cols = parseCsvLine(dataLines[i]);
+      if (cols.length < 3) {
+        errors.push(`行${i + 1}: 列が不足しています（内部SKU, プラットフォーム, 外部SKU が必要）`);
+        continue;
+      }
+
+      const [internalSku, platform, externalSku, externalProductName] = cols;
+
+      if (!internalSku || !platform || !externalSku) {
+        errors.push(`行${i + 1}: 必須項目が空です`);
+        continue;
+      }
+
+      if (!VALID_PLATFORMS.includes(platform)) {
+        errors.push(`行${i + 1}: プラットフォーム「${platform}」は無効です`);
+        continue;
+      }
+
+      const product = await storage.getProductBySkuAndOrg(internalSku, orgId);
+      if (!product) {
+        errors.push(`行${i + 1}: 内部SKU「${internalSku}」に一致する商品が見つかりません`);
+        continue;
+      }
+
+      const matchingStore = stores.find(s => s.platform === platform);
+      const existing = await storage.findSkuMappingExact(product.id, platform, externalSku, matchingStore?.id || null);
+      if (existing) {
+        skipped++;
+        continue;
+      }
+
+      await storage.createSkuMapping({
+        productId: product.id,
+        platform: platform as any,
+        externalSku,
+        storeId: matchingStore?.id || null,
+        externalProductName: externalProductName || null,
+      });
+      created++;
+    }
+
+    res.json({ success: true, created, skipped, errorCount: errors.length, errors });
+  } catch (error) {
+    console.error("Failed to bulk import SKU mappings:", error);
+    res.status(500).json({ error: "CSV一括インポートに失敗しました" });
+  }
+});
+
+router.post("/sku-mappings/auto-match", requireAuth, async (req, res) => {
+  try {
+    const user = req.user as { id: string };
+    const memberships = await storage.getMembershipsByUser(user.id);
+    if (memberships.length === 0) return res.status(403).json({ error: "組織に所属していません" });
+    const orgId = memberships[0].organizationId;
+
+    const allProducts = await storage.getProducts({ organizationId: orgId });
+    const stores = await storage.getStores(orgId);
+    const productsWithSku = allProducts.filter(p => p.sku && p.sku.trim() !== "");
+
+    let created = 0;
+    let skipped = 0;
+
+    for (const store of stores) {
+      const platform = store.platform;
+      for (const product of productsWithSku) {
+        const sku = product.sku!.trim();
+        const existing = await storage.findSkuMappingExact(product.id, platform, sku, store.id);
+        if (existing) {
+          skipped++;
+          continue;
+        }
+
+        await storage.createSkuMapping({
+          productId: product.id,
+          platform: platform as any,
+          externalSku: sku,
+          storeId: store.id,
+          externalProductName: product.name || null,
+        });
+        created++;
+      }
+    }
+
+    res.json({ success: true, created, skipped });
+  } catch (error) {
+    console.error("Failed to auto-match SKU mappings:", error);
+    res.status(500).json({ error: "自動マッチングに失敗しました" });
+  }
+});
+
 // Customer Identifiers - Get for a customer
 router.get("/customers/:customerId/identifiers", requireAuth, async (req, res) => {
   try {

@@ -303,6 +303,7 @@ export interface IStorage {
   updateSkuMapping(id: string, data: Partial<InsertSkuMapping>): Promise<SkuMapping | undefined>;
   deleteSkuMapping(id: string): Promise<boolean>;
   findProductByExternalSku(externalSku: string, platform: string, storeId?: string): Promise<Product | undefined>;
+  findSkuMappingExact(productId: string, platform: string, externalSku: string, storeId?: string | null): Promise<SkuMapping | undefined>;
 
   // Customer Identifiers
   getCustomerIdentifiers(customerId: string): Promise<CustomerIdentifier[]>;
@@ -2249,6 +2250,19 @@ export class DatabaseStorage implements IStorage {
   async deleteSkuMapping(id: string): Promise<boolean> {
     const result = await db.delete(skuMappings).where(eq(skuMappings.id, id));
     return (result.rowCount ?? 0) > 0;
+  }
+
+  async findSkuMappingExact(productId: string, platform: string, externalSku: string, storeId?: string | null): Promise<SkuMapping | undefined> {
+    const conditions = [
+      eq(skuMappings.productId, productId),
+      eq(skuMappings.platform, platform as any),
+      eq(skuMappings.externalSku, externalSku),
+    ];
+    if (storeId) {
+      conditions.push(eq(skuMappings.storeId, storeId));
+    }
+    const [result] = await db.select().from(skuMappings).where(and(...conditions)).limit(1);
+    return result;
   }
 
   async findProductByExternalSku(externalSku: string, platform: string, storeId?: string): Promise<Product | undefined> {

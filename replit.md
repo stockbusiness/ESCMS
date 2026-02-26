@@ -14,7 +14,7 @@ Communication language: Japanese preferred.
 - **Multi-Tenant Architecture**: Supports organizations with a 4-tier role-based access control system.
 - **Japanese-First Design**: UI, formatting, and typography optimized for the Japanese user experience.
 - **Modular Service Layer**: Dedicated services for EC platform APIs, synchronization, shipments, automation, and scheduling.
-- **EC Data OS Features**: Includes SKU mappings, customer identifiers, change history, order profit calculation, LTV analytics, and advanced decision engines.
+- **EC Data OS Features**: Includes SKU mappings (with CSV bulk import and auto-matching), customer identifiers, change history, order profit calculation, LTV analytics, and advanced decision engines.
 - **Public API Infrastructure**: Versioned REST API (`/api/v1/*`) with API key authentication, permission scoping, and rate limiting.
 - **Freemium Plan System**: Differentiated feature sets across Free, Standard, and Pro tiers, enabling data connection/visualization, detailed profit analysis, AI analysis, simulations, and automated reports.
 

@@ -30,7 +30,8 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Link2, Plus, Edit, Trash2, Search, Package } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { Link2, Plus, Edit, Trash2, Search, Package, Upload, Wand2, Download, FileText } from "lucide-react";
 import { ManualHelpButton } from "@/components/manual-help-button";
 import { useUserRole } from "@/hooks/use-user-role";
 import type { Store, Product, PlatformType } from "@shared/schema";
@@ -112,6 +113,10 @@ const platformOptions: { value: string; label: string }[] = [
 export default function SkuMappings() {
   const [search, setSearch] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [csvDialogOpen, setCsvDialogOpen] = useState(false);
+  const [autoMatchDialogOpen, setAutoMatchDialogOpen] = useState(false);
+  const [csvText, setCsvText] = useState("");
+  const [importResult, setImportResult] = useState<{ created: number; skipped: number; errorCount: number; errors: string[] } | null>(null);
   const [editingMapping, setEditingMapping] = useState<SkuMappingWithRelations | null>(null);
   const [formData, setFormData] = useState<MappingFormData>(emptyFormData);
   const [deleteTarget, setDeleteTarget] = useState<SkuMappingWithRelations | null>(null);
@@ -170,6 +175,63 @@ export default function SkuMappings() {
       toast({ title: "エラー", description: "SKUマッピングの削除に失敗しました", variant: "destructive" });
     },
   });
+
+  const csvImportMutation = useMutation({
+    mutationFn: async (csvData: string) => {
+      const res = await apiRequest("POST", "/api/sku-mappings/bulk-import", { csvText: csvData });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/sku-mappings/org"] });
+      setImportResult(data);
+      if (data.created > 0) {
+        toast({ title: `${data.created}件のマッピングを追加しました` });
+      }
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "CSV一括インポートに失敗しました", variant: "destructive" });
+    },
+  });
+
+  const autoMatchMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/sku-mappings/auto-match");
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/sku-mappings/org"] });
+      setAutoMatchDialogOpen(false);
+      if (data.created > 0) {
+        toast({ title: `${data.created}件のマッピングを自動作成しました`, description: `${data.skipped}件は既存のため除外` });
+      } else {
+        toast({ title: "新規マッピングはありませんでした", description: `${data.skipped}件は既にマッピング済み` });
+      }
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "自動マッチングに失敗しました", variant: "destructive" });
+    },
+  });
+
+  const handleCsvFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setCsvText(ev.target?.result as string || "");
+    };
+    reader.readAsText(file);
+  };
+
+  const downloadCsvTemplate = () => {
+    const template = "内部SKU,プラットフォーム,外部SKU,外部商品名\nSKU001,amazon_jp,ASIN-B001,商品A\nSKU002,shopify,SHOP-001,商品B\n";
+    const blob = new Blob(["\uFEFF" + template], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "sku_mapping_template.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const closeDialog = () => {
     setDialogOpen(false);
@@ -244,7 +306,15 @@ export default function SkuMappings() {
             </p>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
+          <Button variant="outline" onClick={() => { setAutoMatchDialogOpen(true); }} data-testid="button-auto-match">
+            <Wand2 className="mr-2 h-4 w-4" />
+            自動マッチング
+          </Button>
+          <Button variant="outline" onClick={() => { setCsvDialogOpen(true); setImportResult(null); setCsvText(""); }} data-testid="button-csv-import">
+            <Upload className="mr-2 h-4 w-4" />
+            CSV一括インポート
+          </Button>
           <Button onClick={handleAddClick} data-testid="button-add-mapping">
             <Plus className="mr-2 h-4 w-4" />
             マッピング追加
@@ -456,6 +526,107 @@ export default function SkuMappings() {
           setDeleteTarget(null);
         }}
       />
+
+      <Dialog open={csvDialogOpen} onOpenChange={(open) => { if (!open) { setCsvDialogOpen(false); setImportResult(null); setCsvText(""); } }}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>CSV一括インポート</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="text-sm text-muted-foreground space-y-1">
+              <p>CSVファイルまたはテキストで一括登録できます。</p>
+              <p>フォーマット: <code className="bg-muted px-1 rounded">内部SKU, プラットフォーム, 外部SKU, 外部商品名(任意)</code></p>
+              <p className="text-xs">プラットフォーム名: amazon_jp, amazon_us, shopify, wix, rakuten, yahoo_shopping, base, stores_jp, color_me, makeshop, qoo10, ebay, etsy, futureshop, au_pay, mercari_shops</p>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={downloadCsvTemplate} data-testid="button-download-template">
+                <Download className="mr-2 h-3 w-3" />
+                テンプレートDL
+              </Button>
+              <label>
+                <Button variant="outline" size="sm" asChild>
+                  <span>
+                    <FileText className="mr-2 h-3 w-3" />
+                    ファイル選択
+                  </span>
+                </Button>
+                <input type="file" accept=".csv,.txt" onChange={handleCsvFileUpload} className="hidden" data-testid="input-csv-file" />
+              </label>
+            </div>
+            <Textarea
+              placeholder={"内部SKU,プラットフォーム,外部SKU,外部商品名\nSKU001,amazon_jp,ASIN-B001,商品A"}
+              value={csvText}
+              onChange={(e) => setCsvText(e.target.value)}
+              rows={8}
+              className="font-mono text-sm"
+              data-testid="textarea-csv"
+            />
+            {importResult && (
+              <div className="rounded-md border p-3 space-y-2">
+                <div className="flex gap-4 text-sm">
+                  <span className="text-green-600 dark:text-green-400">追加: {importResult.created}件</span>
+                  <span className="text-muted-foreground">スキップ: {importResult.skipped}件</span>
+                  {importResult.errorCount > 0 && (
+                    <span className="text-red-600 dark:text-red-400">エラー: {importResult.errorCount}件</span>
+                  )}
+                </div>
+                {importResult.errors.length > 0 && (
+                  <div className="text-xs text-red-600 dark:text-red-400 max-h-32 overflow-y-auto space-y-1">
+                    {importResult.errors.map((err, i) => (
+                      <p key={i}>{err}</p>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            <Button
+              onClick={() => csvImportMutation.mutate(csvText)}
+              disabled={csvImportMutation.isPending || !csvText.trim()}
+              className="w-full"
+              data-testid="button-execute-import"
+            >
+              {csvImportMutation.isPending ? "インポート中..." : "インポート実行"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={autoMatchDialogOpen} onOpenChange={setAutoMatchDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>SKU自動マッチング</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="text-sm text-muted-foreground space-y-2">
+              <p>登録済みの商品と接続中の各店舗を照合し、<strong>内部SKUが一致する</strong>商品を自動的にマッピングします。</p>
+              <p>既にマッピング済みの組み合わせはスキップされます。</p>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                onClick={() => autoMatchMutation.mutate()}
+                disabled={autoMatchMutation.isPending}
+                className="flex-1"
+                data-testid="button-execute-auto-match"
+              >
+                {autoMatchMutation.isPending ? (
+                  <>
+                    <Wand2 className="mr-2 h-4 w-4 animate-spin" />
+                    マッチング中...
+                  </>
+                ) : (
+                  <>
+                    <Wand2 className="mr-2 h-4 w-4" />
+                    自動マッチング実行
+                  </>
+                )}
+              </Button>
+              <Button variant="outline" onClick={() => setAutoMatchDialogOpen(false)}>
+                キャンセル
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
