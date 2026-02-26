@@ -49,6 +49,10 @@ import {
   Printer,
   XCircle,
   Minus,
+  FileText,
+  Calendar,
+  Handshake,
+  Rocket,
 } from "lucide-react";
 import { SiAmazon, SiShopify, SiWix } from "react-icons/si";
 import heroImage from "../assets/images/hero-ecommerce.png";
@@ -267,6 +271,7 @@ export default function Landing() {
             <a href="#features" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-features">機能一覧</a>
             <a href="#platforms" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-platforms">対応プラットフォーム</a>
             <a href="#comparison" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-comparison">比較表</a>
+            <a href="#flow" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-flow">ご利用の流れ</a>
             <a href="#benefits" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-benefits">選ばれる理由</a>
             <Link href="/manual" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-manual">マニュアル</Link>
           </nav>
@@ -540,6 +545,80 @@ export default function Landing() {
                     <p className="text-sm">{item}</p>
                   </div>
                 ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="flow" className="py-20 bg-muted/30 scroll-mt-20">
+          <div className="container mx-auto px-4">
+            <div className="max-w-4xl mx-auto">
+              <div className="text-center mb-12">
+                <Badge variant="secondary" className="mb-4" data-testid="badge-flow">
+                  <ClipboardList className="h-3.5 w-3.5 mr-1.5" />
+                  ご利用の流れ
+                </Badge>
+                <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-flow">
+                  無料申し込みから利用開始まで
+                </h2>
+                <p className="text-muted-foreground">
+                  簡単な申し込みと面談を経て、すぐにご利用を開始いただけます。
+                </p>
+              </div>
+
+              <div className="grid md:grid-cols-4 gap-6">
+                {[
+                  {
+                    step: "01",
+                    icon: FileText,
+                    title: "無料お申し込み",
+                    description: "フォームに会社情報・利用中のECプラットフォーム・ご要望を入力して送信。所要時間は約2分です。",
+                    color: "text-blue-600 dark:text-blue-400",
+                    bg: "bg-blue-50 dark:bg-blue-950/30",
+                  },
+                  {
+                    step: "02",
+                    icon: Calendar,
+                    title: "面談",
+                    description: "担当者がEC運用の課題をヒアリング。ESCMSの最適な活用方法をご提案します。オンライン面談も可能です。",
+                    color: "text-amber-600 dark:text-amber-400",
+                    bg: "bg-amber-50 dark:bg-amber-950/30",
+                  },
+                  {
+                    step: "03",
+                    icon: Handshake,
+                    title: "成約・アカウント発行",
+                    description: "面談後、ご利用が決定しましたらアカウントを即日発行。ログイン情報をメールでお届けします。",
+                    color: "text-green-600 dark:text-green-400",
+                    bg: "bg-green-50 dark:bg-green-950/30",
+                  },
+                  {
+                    step: "04",
+                    icon: Rocket,
+                    title: "利用開始",
+                    description: "ECプラットフォームを接続してデータの自動同期を開始。すべての基盤機能がすぐにご利用いただけます。",
+                    color: "text-primary",
+                    bg: "bg-primary/5",
+                  },
+                ].map((item) => (
+                  <div key={item.step} className="text-center" data-testid={`card-flow-step-${item.step}`}>
+                    <div className={`w-16 h-16 rounded-2xl ${item.bg} flex items-center justify-center mx-auto mb-4`}>
+                      <item.icon className={`h-7 w-7 ${item.color}`} />
+                    </div>
+                    <div className={`text-xs font-bold ${item.color} mb-1`}>STEP {item.step}</div>
+                    <h3 className="font-semibold mb-2">{item.title}</h3>
+                    <p className="text-sm text-muted-foreground leading-relaxed">{item.description}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="text-center mt-10">
+                <Link href="/apply">
+                  <Button size="lg" className="gap-2" data-testid="button-apply-flow">
+                    無料で申し込む
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </Link>
               </div>
             </div>
           </div>
