@@ -117,11 +117,11 @@ const escmsCategories: MenuCategory[] = [
     label: "EC連携",
     icon: Upload,
     items: [
-      { title: "マルチ出品", url: "/product-listing", icon: Upload, pluginId: null, adminOnly: true, staffPageKey: null },
-      { title: "一括価格更新", url: "/price-update", icon: DollarSign, pluginId: null, adminOnly: true, staffPageKey: null },
-      { title: "メッセージ統合", url: "/messages", icon: MessageSquare, pluginId: null, adminOnly: true, staffPageKey: null },
-      { title: "レビュー管理", url: "/reviews", icon: Star, pluginId: null, adminOnly: true, staffPageKey: null },
-      { title: "返品・返金管理", url: "/returns", icon: RotateCcw, pluginId: null, adminOnly: true, staffPageKey: null },
+      { title: "マルチ出品", url: "/product-listing", icon: Upload, pluginId: null, adminOnly: false, staffPageKey: "orders" },
+      { title: "一括価格更新", url: "/price-update", icon: DollarSign, pluginId: null, adminOnly: false, staffPageKey: "orders" },
+      { title: "メッセージ統合", url: "/messages", icon: MessageSquare, pluginId: null, adminOnly: false, staffPageKey: "orders" },
+      { title: "レビュー管理", url: "/reviews", icon: Star, pluginId: null, adminOnly: false, staffPageKey: "orders" },
+      { title: "返品・返金管理", url: "/returns", icon: RotateCcw, pluginId: null, adminOnly: false, staffPageKey: "orders" },
     ],
   },
   {
@@ -140,17 +140,17 @@ const escmsCategories: MenuCategory[] = [
     label: "自動化",
     icon: Zap,
     items: [
-      { title: "自動処理ルール", url: "/automation-rules", icon: Zap, pluginId: null, adminOnly: true, staffPageKey: null },
-      { title: "メール通知", url: "/email-templates", icon: Mail, pluginId: null, adminOnly: true, staffPageKey: null },
-      { title: "Webhook管理", url: "/webhooks", icon: Webhook, pluginId: null, adminOnly: true, staffPageKey: null },
+      { title: "自動処理ルール", url: "/automation-rules", icon: Zap, pluginId: null, adminOnly: false, staffPageKey: "orders" },
+      { title: "メール通知", url: "/email-templates", icon: Mail, pluginId: null, adminOnly: false, staffPageKey: "settings" },
+      { title: "Webhook管理", url: "/webhooks", icon: Webhook, pluginId: null, adminOnly: false, staffPageKey: "settings" },
     ],
   },
   {
     label: "サポート",
     icon: HeadphonesIcon,
-    standalone: true,
     items: [
       { title: "サポート", url: "/support", icon: HeadphonesIcon, pluginId: null, adminOnly: false, staffPageKey: "support" },
+      { title: "マニュアル", url: "/manual", icon: BookOpen, pluginId: null, adminOnly: false, staffPageKey: "support" },
     ],
   },
 ];
@@ -165,14 +165,14 @@ const osMenuItems: MenuItem[] = [
 
 const settingsMenuItems: MenuItem[] = [
   { title: "EC接続設定", url: "/connections", icon: Link2, pluginId: null, adminOnly: false, staffPageKey: "settings" },
-  { title: "在庫プッシュ同期", url: "/inventory-sync", icon: ArrowUpDown, pluginId: null, adminOnly: true, staffPageKey: null },
+  { title: "在庫プッシュ同期", url: "/inventory-sync", icon: ArrowUpDown, pluginId: null, adminOnly: false, staffPageKey: "products" },
   { title: "同期ログ", url: "/logs", icon: History, pluginId: null, adminOnly: false, staffPageKey: "sync_logs" },
   { title: "メンバー管理", url: "/members", icon: UserCog, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "プラグイン設定", url: "/plugin-settings", icon: Puzzle, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "CommitRev連携", url: "/commitrev", icon: Zap, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "プラン管理", url: "/plan", icon: CreditCard, pluginId: null, adminOnly: false, staffPageKey: "settings" },
   { title: "プラン設定管理", url: "/plan-config", icon: Shield, pluginId: null, adminOnly: true, staffPageKey: null },
-  { title: "送り状自動化", url: "/yupuri-settings", icon: Printer, pluginId: null, adminOnly: true, staffPageKey: null },
+  { title: "送り状自動化", url: "/yupuri-settings", icon: Printer, pluginId: null, adminOnly: false, staffPageKey: "shipments" },
   { title: "アカウント設定", url: "/settings", icon: Settings, pluginId: null, adminOnly: false, staffPageKey: "settings" },
 ];
 
