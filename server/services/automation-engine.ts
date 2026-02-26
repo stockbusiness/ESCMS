@@ -1,5 +1,7 @@
 import { storage } from "../storage";
 import type { Order, AutomationRule } from "@shared/schema";
+import { EmailService } from "./email-service";
+import { dispatchWebhook } from "./webhook-service";
 
 interface RuleCondition {
   field: string;
@@ -84,6 +86,104 @@ async function executeAction(action: RuleAction, order: Order): Promise<boolean>
           console.log(`[Automation] Order ${order.id}: note added`);
         }
         return true;
+
+      case "send_email": {
+        if (!order.customerEmail) {
+          console.warn(`[Automation] Order ${order.id}: no customer email, skipping send_email`);
+          return false;
+        }
+        const store = await storage.getStore(order.storeId);
+        const organizationId = store?.organizationId;
+        if (!organizationId) {
+          console.warn(`[Automation] Order ${order.id}: no organization found, skipping send_email`);
+          return false;
+        }
+        const subject = action.value || `Order ${order.externalOrderId} notification`;
+        const bodyHtml = `<p>${action.value}</p><p>Order ID: ${order.externalOrderId}</p><p>Customer: ${order.customerName}</p>`;
+        await EmailService.sendEmail(organizationId, order.customerEmail, subject, bodyHtml);
+        console.log(`[Automation] Order ${order.id}: email sent to ${order.customerEmail}`);
+        return true;
+      }
+
+      case "add_tag": {
+        const tagValue = action.value?.trim();
+        if (!tagValue) {
+          console.warn(`[Automation] Order ${order.id}: empty tag value, skipping add_tag`);
+          return false;
+        }
+        const currentOrderForTag = await storage.getOrder(order.id);
+        if (currentOrderForTag) {
+          const existingNotes = (currentOrderForTag as any).notes || "";
+          const timestamp = new Date().toLocaleString("ja-JP");
+          const tagNote = existingNotes
+            ? `${existingNotes}\n[${timestamp}] [TAG: ${tagValue}]`
+            : `[${timestamp}] [TAG: ${tagValue}]`;
+          await storage.updateOrder(order.id, { notes: tagNote } as any);
+          console.log(`[Automation] Order ${order.id}: tag "${tagValue}" added`);
+        }
+        return true;
+      }
+
+      case "notify_webhook": {
+        const webhookUrl = action.value?.trim();
+        if (!webhookUrl) {
+          console.warn(`[Automation] Order ${order.id}: no webhook URL, skipping notify_webhook`);
+          return false;
+        }
+        try {
+          const parsedUrl = new URL(webhookUrl);
+          if (!["https:", "http:"].includes(parsedUrl.protocol)) {
+            console.warn(`[Automation] Order ${order.id}: invalid webhook URL protocol: ${parsedUrl.protocol}`);
+            return false;
+          }
+          const hostname = parsedUrl.hostname;
+          if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "0.0.0.0" || hostname.startsWith("10.") || hostname.startsWith("192.168.") || hostname.startsWith("172.") || hostname === "::1") {
+            console.warn(`[Automation] Order ${order.id}: webhook URL points to private network, blocked`);
+            return false;
+          }
+        } catch {
+          console.warn(`[Automation] Order ${order.id}: invalid webhook URL format`);
+          return false;
+        }
+        const storeForWebhook = await storage.getStore(order.storeId);
+        const orgId = storeForWebhook?.organizationId;
+        if (orgId) {
+          await dispatchWebhook(orgId, "automation.triggered", {
+            orderId: order.id,
+            externalOrderId: order.externalOrderId,
+            platform: order.platform,
+            status: order.status,
+            totalAmount: order.totalAmount,
+            customerName: order.customerName,
+            webhookTarget: webhookUrl,
+          });
+          console.log(`[Automation] Order ${order.id}: webhook notification dispatched`);
+        } else {
+          try {
+            await fetch(webhookUrl, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                event: "automation.triggered",
+                timestamp: new Date().toISOString(),
+                data: {
+                  orderId: order.id,
+                  externalOrderId: order.externalOrderId,
+                  platform: order.platform,
+                  status: order.status,
+                  totalAmount: order.totalAmount,
+                  customerName: order.customerName,
+                },
+              }),
+            });
+            console.log(`[Automation] Order ${order.id}: direct webhook sent to ${webhookUrl}`);
+          } catch (err) {
+            console.error(`[Automation] Order ${order.id}: webhook failed to ${webhookUrl}`, err);
+            return false;
+          }
+        }
+        return true;
+      }
 
       default:
         console.warn(`[Automation] Unknown action type: ${action.type}`);

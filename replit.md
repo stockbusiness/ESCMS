@@ -51,15 +51,15 @@ Communication language: Japanese preferred.
 - **Visual Cues**: Branded sidebar sections, header indicators for OS pages, and dashboard quick-access cards.
 
 ### Key Features
-- **Inventory Management**: CRUD for products, stock tracking, low-stock alerts, and CSV import with flexible column mapping.
-- **Automation Rules**: No-code rule builder for order processing.
+- **Inventory Management**: CRUD for products, stock tracking, low-stock alerts, CSV import with flexible column mapping, and CSV bulk inventory update (`POST /api/products/bulk-inventory-update`).
+- **Automation Rules**: No-code rule builder for order processing with 4 action types: `change_status`, `add_note`, `send_email`, `add_tag`, `notify_webhook` (with SSRF protection). Service: `server/services/automation-engine.ts`.
 - **Advanced Analytics**: Platform comparison, revenue trends, product performance, with CSV export.
 - **Decision Engine**: Rule-based and statistical anomaly detection for profit, revenue, and stockout risks.
 - **Inventory History Layer**: Daily snapshots for turnover/sell-through and stockout detection.
 - **Dependency Analysis**: Calculates concentration using HHI for various entities.
 - **Webhook Infrastructure**: HMAC-signed event delivery with retry logic.
 - **AI Analysis (Pro)**: OpenAI GPT-4o powered analysis for sales trends and optimization.
-- **Ad Cost Management (Standard+)**: CRUD for advertising costs.
+- **Ad Cost Management (Standard+)**: CRUD for advertising costs with CSV bulk import (`POST /api/analytics/ad-costs/bulk-import`) and template CSV download.
 - **Inventory Optimization (Pro)**: ABC analysis, reorder points, and recommendations.
 - **Monthly Auto Reports (Pro)**: Automated report generation.
 - **EC判断OS (Pro)**: Comprehensive business decision OS with 6 core engines, log event tracking, meeting PDF export, and feedback mechanisms.

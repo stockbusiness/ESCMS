@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,6 +40,10 @@ import {
   PackagePlus,
   Archive,
   Upload,
+  FileText,
+  Loader2,
+  CheckCircle,
+  Download,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 import { ManualHelpButton } from "@/components/manual-help-button";
@@ -128,6 +132,7 @@ export default function Products() {
   const [inventoryStoreId, setInventoryStoreId] = useState("");
   const [inventoryQuantity, setInventoryQuantity] = useState("");
   const [csvImportOpen, setCsvImportOpen] = useState(false);
+  const [bulkInventoryOpen, setBulkInventoryOpen] = useState(false);
   const { toast } = useToast();
   const { isOrgAdmin } = useUserRole();
 
@@ -292,7 +297,15 @@ export default function Products() {
             在庫・商品管理
           </h1>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
+          <Button
+            variant="outline"
+            onClick={() => setBulkInventoryOpen(true)}
+            data-testid="button-bulk-inventory-update"
+          >
+            <PackagePlus className="mr-2 h-4 w-4" />
+            在庫一括更新
+          </Button>
           <Button
             variant="outline"
             onClick={() => setCsvImportOpen(true)}
@@ -574,6 +587,11 @@ export default function Products() {
         open={csvImportOpen}
         onOpenChange={setCsvImportOpen}
       />
+
+      <BulkInventoryDialog
+        open={bulkInventoryOpen}
+        onOpenChange={setBulkInventoryOpen}
+      />
     </div>
   );
 }
@@ -690,6 +708,285 @@ function ProductForm({
         {isPending ? "処理中..." : submitLabel}
       </Button>
     </div>
+  );
+}
+
+function parseCsvLine(line: string): string[] {
+  const fields: string[] = [];
+  let current = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i];
+    if (inQuotes) {
+      if (char === '"') {
+        if (i + 1 < line.length && line[i + 1] === '"') {
+          current += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        current += char;
+      }
+    } else {
+      if (char === '"') {
+        inQuotes = true;
+      } else if (char === ",") {
+        fields.push(current.trim());
+        current = "";
+      } else {
+        current += char;
+      }
+    }
+  }
+  fields.push(current.trim());
+  return fields;
+}
+
+interface BulkInventoryResult {
+  success: number;
+  skipped: number;
+  failed: number;
+  errors: string[];
+}
+
+function BulkInventoryDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const [step, setStep] = useState<"upload" | "preview" | "result">("upload");
+  const [parsedRows, setParsedRows] = useState<{ sku: string; storeName: string; quantity: string }[]>([]);
+  const [result, setResult] = useState<BulkInventoryResult | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { toast } = useToast();
+
+  const resetState = useCallback(() => {
+    setStep("upload");
+    setParsedRows([]);
+    setResult(null);
+    setIsUploading(false);
+  }, []);
+
+  const handleOpenChange = useCallback((val: boolean) => {
+    if (!val) resetState();
+    onOpenChange(val);
+  }, [onOpenChange, resetState]);
+
+  const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const text = ev.target?.result as string;
+      if (!text) return;
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l);
+      if (lines.length === 0) {
+        toast({ title: "CSVファイルが空です", variant: "destructive" });
+        return;
+      }
+
+      const firstLine = lines[0].toLowerCase();
+      const hasHeader = firstLine.includes("sku") || firstLine.includes("数量") || firstLine.includes("quantity");
+      const dataLines = hasHeader ? lines.slice(1) : lines;
+
+      const rows: { sku: string; storeName: string; quantity: string }[] = [];
+      for (const line of dataLines) {
+        const cols = parseCsvLine(line);
+        if (cols.length < 2) continue;
+        rows.push({
+          sku: cols[0] || "",
+          storeName: cols.length >= 3 ? (cols[1] || "") : "",
+          quantity: cols.length >= 3 ? (cols[2] || "") : (cols[1] || ""),
+        });
+      }
+
+      if (rows.length === 0) {
+        toast({ title: "有効なデータ行がありません", variant: "destructive" });
+        return;
+      }
+
+      setParsedRows(rows);
+      setStep("preview");
+    };
+    reader.readAsText(file);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }, [toast]);
+
+  const handleSubmit = useCallback(async () => {
+    setIsUploading(true);
+    try {
+      const res = await apiRequest("POST", "/api/products/bulk-inventory-update", { rows: parsedRows });
+      const data: BulkInventoryResult = await res.json();
+      setResult(data);
+      setStep("result");
+      queryClient.invalidateQueries({ queryKey: ["/api/products"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/products/stats"] });
+      toast({
+        title: "在庫一括更新完了",
+        description: `成功: ${data.success}件, スキップ: ${data.skipped}件, 失敗: ${data.failed}件`,
+      });
+    } catch {
+      toast({ title: "在庫一括更新に失敗しました", variant: "destructive" });
+    } finally {
+      setIsUploading(false);
+    }
+  }, [parsedRows, toast]);
+
+  const handleDownloadTemplate = useCallback(() => {
+    const bom = "\uFEFF";
+    const csv = bom + "SKU,店舗名,数量\nSKU-001,,100\nSKU-002,Amazon店舗,50\nSKU-003,楽天店舗,30\n";
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "在庫一括更新テンプレート.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }, []);
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>在庫一括更新（CSV）</DialogTitle>
+        </DialogHeader>
+
+        {step === "upload" && (
+          <div className="space-y-4">
+            <div className="text-sm text-muted-foreground space-y-1">
+              <p>CSVファイルで複数商品の在庫数を一括で更新できます。</p>
+              <p>フォーマット: <span className="font-mono text-foreground">SKU, 店舗名(任意), 数量</span></p>
+              <p>店舗名を省略すると共通在庫として更新されます。</p>
+            </div>
+            <Button
+              variant="outline"
+              onClick={handleDownloadTemplate}
+              data-testid="button-download-inventory-template"
+            >
+              <Download className="mr-2 h-4 w-4" />
+              テンプレートCSVをダウンロード
+            </Button>
+            <div
+              className="border-2 border-dashed rounded-md p-8 text-center cursor-pointer"
+              onClick={() => fileInputRef.current?.click()}
+              data-testid="dropzone-bulk-inventory"
+            >
+              <Upload className="mx-auto h-10 w-10 text-muted-foreground/50 mb-3" />
+              <p className="text-sm font-medium">CSVファイルを選択</p>
+              <p className="text-xs text-muted-foreground mt-1">クリックしてファイルを選択してください</p>
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".csv,.txt"
+              className="hidden"
+              onChange={handleFileSelect}
+              data-testid="input-bulk-inventory-file"
+            />
+          </div>
+        )}
+
+        {step === "preview" && (
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <FileText className="h-4 w-4 text-muted-foreground" />
+              <span className="text-sm" data-testid="text-preview-count">{parsedRows.length}件のデータを検出</span>
+            </div>
+            <div className="overflow-x-auto max-h-[300px] overflow-y-auto border rounded-md">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>SKU</TableHead>
+                    <TableHead>店舗名</TableHead>
+                    <TableHead className="text-right">数量</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {parsedRows.slice(0, 50).map((row, idx) => (
+                    <TableRow key={idx} data-testid={`row-preview-${idx}`}>
+                      <TableCell className="font-mono text-sm">{row.sku || "-"}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground">{row.storeName || "共通在庫"}</TableCell>
+                      <TableCell className="text-right font-mono text-sm">{row.quantity}</TableCell>
+                    </TableRow>
+                  ))}
+                  {parsedRows.length > 50 && (
+                    <TableRow>
+                      <TableCell colSpan={3} className="text-center text-sm text-muted-foreground">
+                        ...他 {parsedRows.length - 50} 件
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+            <div className="flex gap-2 justify-end">
+              <Button variant="outline" onClick={resetState} data-testid="button-cancel-bulk-inventory">
+                戻る
+              </Button>
+              <Button onClick={handleSubmit} disabled={isUploading} data-testid="button-submit-bulk-inventory">
+                {isUploading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    更新中...
+                  </>
+                ) : (
+                  `${parsedRows.length}件を一括更新`
+                )}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {step === "result" && result && (
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <CheckCircle className="h-5 w-5 text-emerald-500" />
+              <span className="font-medium" data-testid="text-result-title">更新完了</span>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <Card>
+                <CardContent className="pt-4 text-center">
+                  <div className="text-2xl font-bold text-emerald-600" data-testid="text-result-success">{result.success}</div>
+                  <div className="text-xs text-muted-foreground">成功</div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="pt-4 text-center">
+                  <div className="text-2xl font-bold text-muted-foreground" data-testid="text-result-skipped">{result.skipped}</div>
+                  <div className="text-xs text-muted-foreground">スキップ</div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="pt-4 text-center">
+                  <div className="text-2xl font-bold text-destructive" data-testid="text-result-failed">{result.failed}</div>
+                  <div className="text-xs text-muted-foreground">失敗</div>
+                </CardContent>
+              </Card>
+            </div>
+            {result.errors.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex items-center gap-1">
+                  <AlertTriangle className="h-4 w-4 text-amber-500" />
+                  <span className="text-sm font-medium">エラー詳細</span>
+                </div>
+                <div className="max-h-[150px] overflow-y-auto border rounded-md p-3 space-y-1">
+                  {result.errors.map((err, idx) => (
+                    <p key={idx} className="text-xs text-muted-foreground" data-testid={`text-error-${idx}`}>{err}</p>
+                  ))}
+                </div>
+              </div>
+            )}
+            <Button onClick={() => handleOpenChange(false)} className="w-full" data-testid="button-close-bulk-inventory">
+              閉じる
+            </Button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 

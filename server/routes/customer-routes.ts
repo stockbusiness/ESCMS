@@ -157,6 +157,76 @@ router.post("/customers/merge", async (req, res) => {
     }
   });
 
+router.get("/customers/auto-merge/preview", requireOrgAdmin, async (req, res) => {
+    try {
+      const orgId = await getUserOrgId(req);
+      if (!orgId) return res.status(403).json({ error: "組織情報が取得できません" });
+      const candidates = await storage.getDuplicateCandidates(orgId);
+      const totalGroups = candidates.length;
+      const totalDuplicates = candidates.reduce((sum, g) => sum + g.duplicates.length, 0);
+      const groups = candidates.map(g => ({
+        targetName: g.customer.canonicalName,
+        targetEmail: g.customer.email,
+        targetPhone: g.customer.phone,
+        targetId: g.customer.id,
+        duplicateCount: g.duplicates.length,
+        duplicates: g.duplicates.map(d => ({
+          id: d.id,
+          name: d.canonicalName,
+          email: d.email,
+          phone: d.phone,
+          totalOrders: d.totalOrders,
+        })),
+      }));
+      res.json({ totalGroups, totalDuplicates, groups });
+    } catch (error) {
+      console.error("Failed to preview auto-merge:", error);
+      res.status(500).json({ error: "自動マージのプレビューに失敗しました" });
+    }
+  });
+
+router.post("/customers/auto-merge", requireOrgAdmin, async (req, res) => {
+    try {
+      const orgId = await getUserOrgId(req);
+      if (!orgId) return res.status(403).json({ error: "組織情報が取得できません" });
+      const candidates = await storage.getDuplicateCandidates(orgId);
+      if (candidates.length === 0) {
+        return res.json({ success: true, mergedGroups: 0, mergedCustomers: 0, errors: 0 });
+      }
+
+      let mergedGroups = 0;
+      let mergedCustomers = 0;
+      let errors = 0;
+
+      for (const group of candidates) {
+        for (const dup of group.duplicates) {
+          try {
+            if (orgId) {
+              const targetCustomer = await storage.getCustomer(group.customer.id);
+              const sourceCustomer = await storage.getCustomer(dup.id);
+              if (!targetCustomer || targetCustomer.organizationId !== orgId ||
+                  !sourceCustomer || sourceCustomer.organizationId !== orgId) {
+                errors++;
+                continue;
+              }
+            }
+            await storage.mergeCustomers(group.customer.id, dup.id);
+            mergedCustomers++;
+          } catch (err) {
+            console.error(`Failed to merge customer ${dup.id} into ${group.customer.id}:`, err);
+            errors++;
+          }
+        }
+        mergedGroups++;
+      }
+
+      res.json({ success: true, mergedGroups, mergedCustomers, errors });
+    } catch (error) {
+      console.error("Failed to auto-merge customers:", error);
+      res.status(500).json({ error: "顧客の自動マージに失敗しました" });
+    }
+  });
+
 router.post("/customers/backfill", async (req, res) => {
     try {
       const orgId = await getUserOrgId(req);

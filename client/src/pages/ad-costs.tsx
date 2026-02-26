@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Plus, Pencil, Trash2, DollarSign, TrendingUp, Loader2 } from "lucide-react";
+import { Plus, Pencil, Trash2, DollarSign, TrendingUp, Loader2, Upload, Download } from "lucide-react";
 
 const platformLabels: Record<string, string> = {
   amazon_jp: "Amazon JP",
@@ -58,6 +58,39 @@ function formatDate(date: string | Date): string {
   return new Date(date).toLocaleDateString("ja-JP");
 }
 
+function downloadCsvTemplate() {
+  const bom = "\uFEFF";
+  const header = "キャンペーン名,プラットフォーム,金額,開始日,終了日,メモ";
+  const example = "楽天スーパーSALE広告,rakuten,50000,2026-01-01,2026-01-31,セール期間の広告費";
+  const csvContent = bom + header + "\n" + example + "\n";
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "ad_costs_template.csv";
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function parseCsvText(text: string): { campaignName: string; platform: string; costAmount: string; periodStart: string; periodEnd: string; note: string }[] {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length < 2) return [];
+  const rows: { campaignName: string; platform: string; costAmount: string; periodStart: string; periodEnd: string; note: string }[] = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cols = lines[i].split(",").map((c) => c.trim());
+    if (cols.length < 5) continue;
+    rows.push({
+      campaignName: cols[0] || "",
+      platform: cols[1] || "",
+      costAmount: cols[2] || "",
+      periodStart: cols[3] || "",
+      periodEnd: cols[4] || "",
+      note: cols[5] || "",
+    });
+  }
+  return rows;
+}
+
 export default function AdCosts() {
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -65,6 +98,8 @@ export default function AdCosts() {
   const [filterPlatform, setFilterPlatform] = useState<string>("");
   const [filterDateFrom, setFilterDateFrom] = useState("");
   const [filterDateTo, setFilterDateTo] = useState("");
+  const [csvDialogOpen, setCsvDialogOpen] = useState(false);
+  const [csvPreview, setCsvPreview] = useState<{ campaignName: string; platform: string; costAmount: string; periodStart: string; periodEnd: string; note: string }[]>([]);
 
   const queryParams = new URLSearchParams();
   if (filterPlatform && filterPlatform !== "all") queryParams.set("platform", filterPlatform);
@@ -151,6 +186,37 @@ export default function AdCosts() {
     },
   });
 
+  const bulkImportMutation = useMutation({
+    mutationFn: async (rows: { campaignName: string; platform: string; costAmount: string; periodStart: string; periodEnd: string; note: string }[]) => {
+      const res = await apiRequest("POST", "/api/analytics/ad-costs/bulk-import", { rows });
+      return res.json();
+    },
+    onSuccess: (data: { success: number; skipped: number; errors: string[] }) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/analytics/ad-costs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/analytics/ad-cost-summary"] });
+      const errorMsg = data.errors.length > 0 ? `\nエラー: ${data.errors.slice(0, 5).join(", ")}` : "";
+      toast({ title: "一括インポート完了", description: `成功: ${data.success}件 / 重複スキップ: ${data.skipped}件 / エラー: ${data.errors.length}件${errorMsg}` });
+      setCsvDialogOpen(false);
+      setCsvPreview([]);
+    },
+    onError: (error: Error) => {
+      toast({ title: "エラー", description: error.message, variant: "destructive" });
+    },
+  });
+
+  function handleCsvFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const text = event.target?.result as string;
+      const rows = parseCsvText(text);
+      setCsvPreview(rows);
+    };
+    reader.readAsText(file, "UTF-8");
+    e.target.value = "";
+  }
+
   function closeDialog() {
     setDialogOpen(false);
     setEditingCost(null);
@@ -189,10 +255,20 @@ export default function AdCosts() {
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <h1 className="text-2xl font-bold" data-testid="text-page-title">広告費管理</h1>
-        <Button onClick={openCreateDialog} data-testid="button-add-ad-cost">
-          <Plus className="h-4 w-4 mr-1" />
-          広告費を追加
-        </Button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button variant="outline" onClick={downloadCsvTemplate} data-testid="button-download-template">
+            <Download className="h-4 w-4 mr-1" />
+            テンプレートCSV
+          </Button>
+          <Button variant="outline" onClick={() => { setCsvPreview([]); setCsvDialogOpen(true); }} data-testid="button-csv-import">
+            <Upload className="h-4 w-4 mr-1" />
+            CSV一括インポート
+          </Button>
+          <Button onClick={openCreateDialog} data-testid="button-add-ad-cost">
+            <Plus className="h-4 w-4 mr-1" />
+            広告費を追加
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -467,6 +543,69 @@ export default function AdCosts() {
               </DialogFooter>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={csvDialogOpen} onOpenChange={(open) => { if (!open) { setCsvDialogOpen(false); setCsvPreview([]); } else setCsvDialogOpen(true); }}>
+        <DialogContent className="max-w-2xl" data-testid="dialog-csv-import">
+          <DialogHeader>
+            <DialogTitle data-testid="text-csv-dialog-title">広告費CSV一括インポート</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="text-sm text-muted-foreground">
+              CSVフォーマット: キャンペーン名, プラットフォーム, 金額, 開始日, 終了日, メモ(任意)
+            </div>
+            <Input
+              type="file"
+              accept=".csv"
+              onChange={handleCsvFileSelect}
+              data-testid="input-csv-file"
+            />
+            {csvPreview.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-sm font-medium" data-testid="text-csv-preview-count">{csvPreview.length}件のデータを検出しました</div>
+                <div className="max-h-[300px] overflow-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>キャンペーン名</TableHead>
+                        <TableHead>プラットフォーム</TableHead>
+                        <TableHead className="text-right">金額</TableHead>
+                        <TableHead>開始日</TableHead>
+                        <TableHead>終了日</TableHead>
+                        <TableHead>メモ</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {csvPreview.map((row, idx) => (
+                        <TableRow key={idx} data-testid={`row-csv-preview-${idx}`}>
+                          <TableCell>{row.campaignName}</TableCell>
+                          <TableCell>{platformLabels[row.platform] || row.platform || "-"}</TableCell>
+                          <TableCell className="text-right">{row.costAmount}</TableCell>
+                          <TableCell>{row.periodStart}</TableCell>
+                          <TableCell>{row.periodEnd}</TableCell>
+                          <TableCell className="max-w-[150px] truncate">{row.note || "-"}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => { setCsvDialogOpen(false); setCsvPreview([]); }} data-testid="button-csv-cancel">
+              キャンセル
+            </Button>
+            <Button
+              disabled={csvPreview.length === 0 || bulkImportMutation.isPending}
+              onClick={() => bulkImportMutation.mutate(csvPreview)}
+              data-testid="button-csv-submit"
+            >
+              {bulkImportMutation.isPending && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}
+              インポート実行 ({csvPreview.length}件)
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

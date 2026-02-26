@@ -325,6 +325,86 @@ router.get("/ad-cost-summary", requireAuth, async (req, res) => {
   }
 });
 
+router.post("/ad-costs/bulk-import", requireAuth, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(401).json({ error: "組織が見つかりません" });
+    const orgPlan = await getUserOrgPlan(req);
+    if (!orgPlan?.limits.adCostAllocation) {
+      return res.status(403).json({ error: "広告費管理はStandard以上のプランで利用できます", requirePlan: "standard" });
+    }
+
+    const { rows } = req.body;
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return res.status(400).json({ error: "インポートデータが空です" });
+    }
+
+    const results = { success: 0, skipped: 0, errors: [] as string[] };
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      try {
+        const campaignName = (row.campaignName || "").trim();
+        const platform = (row.platform || "").trim() || null;
+        const costAmount = (row.costAmount || "").toString().trim();
+        const periodStart = (row.periodStart || "").trim();
+        const periodEnd = (row.periodEnd || "").trim();
+        const note = (row.note || "").trim() || null;
+
+        if (!campaignName || !costAmount || !periodStart || !periodEnd) {
+          results.errors.push(`行${i + 1}: 必須項目が不足しています`);
+          continue;
+        }
+
+        if (isNaN(parseFloat(costAmount))) {
+          results.errors.push(`行${i + 1}: 金額が不正です`);
+          continue;
+        }
+
+        const startDate = new Date(periodStart);
+        const endDate = new Date(periodEnd);
+        if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
+          results.errors.push(`行${i + 1}: 日付が不正です`);
+          continue;
+        }
+
+        const existingCosts = await storage.getAdCosts(orgId, {});
+        const isDuplicate = existingCosts.some(
+          (c: any) =>
+            c.campaignName === campaignName &&
+            new Date(c.periodStart).toISOString().split("T")[0] === startDate.toISOString().split("T")[0] &&
+            new Date(c.periodEnd).toISOString().split("T")[0] === endDate.toISOString().split("T")[0]
+        );
+
+        if (isDuplicate) {
+          results.skipped++;
+          continue;
+        }
+
+        const parsed = insertAdCostSchema.parse({
+          organizationId: orgId,
+          campaignName,
+          platform,
+          costAmount,
+          currency: "JPY",
+          periodStart: startDate.toISOString(),
+          periodEnd: endDate.toISOString(),
+          note,
+        });
+        await storage.createAdCost(parsed);
+        results.success++;
+      } catch (e: any) {
+        results.errors.push(`行${i + 1}: ${e.message || "登録エラー"}`);
+      }
+    }
+
+    res.json(results);
+  } catch (error) {
+    console.error("Failed to bulk import ad costs:", error);
+    res.status(500).json({ error: "広告費の一括インポートに失敗しました" });
+  }
+});
+
 // 月次レポートAPI（Pro）
 router.get("/reports", requireAuth, async (req, res) => {
   try {

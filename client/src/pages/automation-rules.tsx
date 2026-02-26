@@ -53,6 +53,9 @@ const operatorLabels: Record<string, string> = {
 const actionTypeLabels: Record<string, string> = {
   change_status: "ステータス変更",
   add_note: "メモ追加",
+  send_email: "メール送信",
+  add_tag: "タグ追加",
+  notify_webhook: "Webhook通知",
 };
 
 interface RuleFormData {
@@ -520,12 +523,22 @@ export default function AutomationRules() {
                     <SelectContent>
                       <SelectItem value="change_status">ステータス変更</SelectItem>
                       <SelectItem value="add_note">メモ追加</SelectItem>
+                      <SelectItem value="send_email">メール送信</SelectItem>
+                      <SelectItem value="add_tag">タグ追加</SelectItem>
+                      <SelectItem value="notify_webhook">Webhook通知</SelectItem>
                     </SelectContent>
                   </Select>
                   <Input
                     value={action.value}
                     onChange={(e) => updateAction(index, "value", e.target.value)}
-                    placeholder={action.type === "change_status" ? "例: processing" : "メモ内容を入力"}
+                    placeholder={
+                      action.type === "change_status" ? "例: processing" :
+                      action.type === "add_note" ? "メモ内容を入力" :
+                      action.type === "send_email" ? "メール件名/本文を入力" :
+                      action.type === "add_tag" ? "タグ名を入力" :
+                      action.type === "notify_webhook" ? "Webhook URLを入力" :
+                      "値を入力"
+                    }
                     className="flex-1 min-w-[160px]"
                     data-testid={`input-action-value-${index}`}
                   />

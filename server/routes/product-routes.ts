@@ -102,17 +102,27 @@ router.post("/products/import-csv", requireAuth, async (req, res) => {
           if (!isNaN(parsed)) productData.costPrice = String(parsed);
         }
 
+        const quantityValue = row.quantity !== undefined && row.quantity !== null && String(row.quantity).trim() !== ""
+          ? parseInt(String(row.quantity).replace(/[,、]/g, "").trim(), 10)
+          : null;
+
         if (productData.sku) {
           const match = await storage.getProductBySkuAndOrg(productData.sku, orgId);
           if (match) {
             const { organizationId, ...updateData } = productData;
             await storage.updateProduct(match.id, updateData);
+            if (quantityValue !== null && !isNaN(quantityValue) && quantityValue >= 0) {
+              await storage.updateInventory(match.id, null, quantityValue);
+            }
             updated++;
             continue;
           }
         }
 
-        await storage.createProduct(productData);
+        const newProduct = await storage.createProduct(productData);
+        if (quantityValue !== null && !isNaN(quantityValue) && quantityValue >= 0) {
+          await storage.updateInventory(newProduct.id, null, quantityValue);
+        }
         imported++;
       } catch (err) {
         errors.push(`行${i + 1}: ${err instanceof Error ? err.message : String(err)}`);
@@ -221,6 +231,80 @@ router.put("/products/:productId/inventory", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Failed to update inventory:", error);
     res.status(400).json({ error: "在庫の更新に失敗しました" });
+  }
+});
+
+router.post("/products/bulk-inventory-update", requireAuth, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) {
+      return res.status(403).json({ error: "組織に所属していません" });
+    }
+
+    const { rows } = req.body;
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return res.status(400).json({ error: "更新データがありません" });
+    }
+
+    if (rows.length > 5000) {
+      return res.status(400).json({ error: "一度に更新できるのは5000件までです" });
+    }
+
+    const stores = await storage.getStores(orgId);
+    let success = 0;
+    let skipped = 0;
+    let failed = 0;
+    const errors: string[] = [];
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      try {
+        const sku = String(row.sku || "").trim();
+        if (!sku) {
+          skipped++;
+          continue;
+        }
+
+        const quantity = parseInt(String(row.quantity), 10);
+        if (isNaN(quantity) || quantity < 0) {
+          errors.push(`行${i + 1}: 数量が不正です（SKU: ${sku}）`);
+          failed++;
+          continue;
+        }
+
+        const product = await storage.getProductBySkuAndOrg(sku, orgId);
+        if (!product) {
+          errors.push(`行${i + 1}: SKU「${sku}」に一致する商品が見つかりません`);
+          failed++;
+          continue;
+        }
+
+        let storeId: string | null = null;
+        const storeName = String(row.storeName || "").trim();
+        if (storeName) {
+          const matchedStore = stores.find(
+            (s) => s.name === storeName || s.name.toLowerCase() === storeName.toLowerCase()
+          );
+          if (!matchedStore) {
+            errors.push(`行${i + 1}: 店舗「${storeName}」が見つかりません（SKU: ${sku}）`);
+            failed++;
+            continue;
+          }
+          storeId = matchedStore.id;
+        }
+
+        await storage.updateInventory(product.id, storeId, quantity);
+        success++;
+      } catch (err) {
+        errors.push(`行${i + 1}: ${err instanceof Error ? err.message : String(err)}`);
+        failed++;
+      }
+    }
+
+    res.json({ success, skipped, failed, errors });
+  } catch (error) {
+    console.error("Failed to bulk update inventory:", error);
+    res.status(500).json({ error: "在庫一括更新に失敗しました" });
   }
 });
 

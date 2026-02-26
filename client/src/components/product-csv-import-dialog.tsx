@@ -46,6 +46,7 @@ const PRODUCT_FIELDS = [
   { key: "category", label: "カテゴリ" },
   { key: "unitPrice", label: "販売価格" },
   { key: "costPrice", label: "原価" },
+  { key: "quantity", label: "在庫数" },
   { key: "description", label: "説明" },
 ] as const;
 
@@ -72,6 +73,10 @@ const ASP_PRESETS: Record<string, { name: string; mappings: Record<string, Produ
       "item_number": "sku",
       "item_price": "unitPrice",
       "genre_name": "category",
+      "在庫数": "quantity",
+      "在庫": "quantity",
+      "stock": "quantity",
+      "quantity": "quantity",
     },
   },
   yahoo: {
@@ -95,6 +100,10 @@ const ASP_PRESETS: Record<string, { name: string; mappings: Record<string, Produ
       "caption": "description",
       "explanation": "description",
       "商品説明": "description",
+      "在庫数": "quantity",
+      "在庫": "quantity",
+      "stock": "quantity",
+      "quantity": "quantity",
     },
   },
   amazon: {
@@ -117,6 +126,10 @@ const ASP_PRESETS: Record<string, { name: string; mappings: Record<string, Produ
       "item-description": "description",
       "product-description": "description",
       "商品説明": "description",
+      "quantity": "quantity",
+      "在庫数": "quantity",
+      "在庫": "quantity",
+      "stock": "quantity",
     },
   },
   shopify: {
@@ -135,6 +148,10 @@ const ASP_PRESETS: Record<string, { name: string; mappings: Record<string, Produ
       "variant cost": "costPrice",
       "body (html)": "description",
       "body": "description",
+      "variant inventory qty": "quantity",
+      "inventory qty": "quantity",
+      "quantity": "quantity",
+      "在庫数": "quantity",
     },
   },
   base: {
@@ -151,6 +168,10 @@ const ASP_PRESETS: Record<string, { name: string; mappings: Record<string, Produ
       "price": "unitPrice",
       "説明": "description",
       "detail": "description",
+      "在庫数": "quantity",
+      "在庫": "quantity",
+      "stock": "quantity",
+      "quantity": "quantity",
     },
   },
   colorme: {
@@ -172,6 +193,10 @@ const ASP_PRESETS: Record<string, { name: string; mappings: Record<string, Produ
       "説明": "description",
       "説明(pc)": "description",
       "expl": "description",
+      "在庫数": "quantity",
+      "在庫": "quantity",
+      "stock": "quantity",
+      "quantity": "quantity",
     },
   },
   qoo10: {
@@ -188,6 +213,10 @@ const ASP_PRESETS: Record<string, { name: string; mappings: Record<string, Produ
       "sell_price": "unitPrice",
       "商品説明": "description",
       "item_detail": "description",
+      "在庫数": "quantity",
+      "在庫": "quantity",
+      "stock": "quantity",
+      "quantity": "quantity",
     },
   },
   makeshop: {
@@ -201,6 +230,10 @@ const ASP_PRESETS: Record<string, { name: string; mappings: Record<string, Produ
       "販売価格": "unitPrice",
       "原価": "costPrice",
       "商品説明": "description",
+      "在庫数": "quantity",
+      "在庫": "quantity",
+      "stock": "quantity",
+      "quantity": "quantity",
     },
   },
   generic: {
@@ -239,6 +272,12 @@ const ASP_PRESETS: Record<string, { name: string; mappings: Record<string, Produ
       "説明": "description",
       "description": "description",
       "商品説明": "description",
+      "在庫数": "quantity",
+      "在庫": "quantity",
+      "stock": "quantity",
+      "quantity": "quantity",
+      "数量": "quantity",
+      "inventory": "quantity",
     },
   },
 };
@@ -433,6 +472,7 @@ export function ProductCsvImportDialog({ open, onOpenChange }: ProductCsvImportD
           category: mapped.category || null,
           unitPrice: mapped.unitPrice || null,
           costPrice: mapped.costPrice || null,
+          quantity: mapped.quantity || null,
           description: mapped.description || null,
         };
       }).filter(p => p.name.trim() !== "");

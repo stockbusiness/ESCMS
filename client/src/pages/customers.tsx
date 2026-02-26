@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
-import { Users, Search, RefreshCw, Copy, TrendingUp, Repeat, GitMerge, AlertTriangle, CheckCircle, ChevronLeft, ChevronRight, Upload, Download } from "lucide-react";
+import { Users, Search, RefreshCw, Copy, TrendingUp, Repeat, GitMerge, AlertTriangle, CheckCircle, ChevronLeft, ChevronRight, Upload, Download, Wand2 } from "lucide-react";
 import { ManualHelpButton } from "@/components/manual-help-button";
 import { useUserRole } from "@/hooks/use-user-role";
 import { formatCurrency, formatShortDate } from "@/lib/format";
@@ -62,6 +62,32 @@ interface TrendDataPoint {
   count: number;
 }
 
+interface AutoMergePreview {
+  totalGroups: number;
+  totalDuplicates: number;
+  groups: {
+    targetName: string;
+    targetEmail: string | null;
+    targetPhone: string | null;
+    targetId: string;
+    duplicateCount: number;
+    duplicates: {
+      id: string;
+      name: string;
+      email: string | null;
+      phone: string | null;
+      totalOrders: number;
+    }[];
+  }[];
+}
+
+interface AutoMergeResult {
+  success: boolean;
+  mergedGroups: number;
+  mergedCustomers: number;
+  errors: number;
+}
+
 type CustomerWithStatus = Customer & { mergeStatus: string; mergedSourceCount: number };
 
 export default function Customers() {
@@ -72,6 +98,8 @@ export default function Customers() {
   const [duplicatesDialogOpen, setDuplicatesDialogOpen] = useState(false);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [trendPeriod, setTrendPeriod] = useState<"monthly" | "yearly">("monthly");
+  const [autoMergeDialogOpen, setAutoMergeDialogOpen] = useState(false);
+  const [autoMergeResult, setAutoMergeResult] = useState<AutoMergeResult | null>(null);
   const { toast } = useToast();
   const { isOrgAdmin } = useUserRole();
 
@@ -162,6 +190,40 @@ export default function Customers() {
     },
   });
 
+  const { data: autoMergePreview, isLoading: autoMergePreviewLoading } = useQuery<AutoMergePreview>({
+    queryKey: ["/api/customers/auto-merge/preview"],
+    queryFn: async () => {
+      const res = await fetch("/api/customers/auto-merge/preview", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch auto-merge preview");
+      return res.json();
+    },
+    enabled: autoMergeDialogOpen && !autoMergeResult,
+  });
+
+  const autoMergeMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/customers/auto-merge");
+      return res.json() as Promise<AutoMergeResult>;
+    },
+    onSuccess: (data) => {
+      setAutoMergeResult(data);
+      queryClient.invalidateQueries({ queryKey: ["/api/customers"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/customers/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/customers/duplicates/candidates"] });
+      toast({
+        title: "一括マージ完了",
+        description: `${data.mergedCustomers}件の重複顧客を統合しました`,
+      });
+    },
+    onError: () => {
+      toast({
+        title: "エラー",
+        description: "自動マージに失敗しました",
+        variant: "destructive",
+      });
+    },
+  });
+
   const statusCounts = customers ? {
     all: total,
     normal: customers.filter(c => c.mergeStatus === "normal").length,
@@ -209,6 +271,14 @@ export default function Customers() {
           >
             <RefreshCw className={`mr-2 h-4 w-4 ${backfillMutation.isPending ? "animate-spin" : ""}`} />
             一括紐付け
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => { setAutoMergeResult(null); setAutoMergeDialogOpen(true); }}
+            data-testid="button-auto-merge"
+          >
+            <Wand2 className="mr-2 h-4 w-4" />
+            重複自動検出・一括マージ
           </Button>
           <Link href="/customers/merge">
             <Button variant="outline" data-testid="button-goto-merge">
@@ -498,6 +568,132 @@ export default function Customers() {
         onOpenChange={setCsvImportOpen}
         type="customers"
       />
+
+      <Dialog open={autoMergeDialogOpen} onOpenChange={(open) => { setAutoMergeDialogOpen(open); if (!open) setAutoMergeResult(null); }}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle data-testid="text-auto-merge-title">
+              {autoMergeResult ? "一括マージ結果" : "重複自動検出・一括マージ"}
+            </DialogTitle>
+            <DialogDescription>
+              {autoMergeResult
+                ? "マージ処理が完了しました"
+                : "メールアドレスまたは電話番号が一致する顧客を自動的にマージします"}
+            </DialogDescription>
+          </DialogHeader>
+
+          {autoMergeResult ? (
+            <div className="space-y-4" data-testid="auto-merge-result">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Card>
+                  <CardContent className="pt-4">
+                    <div className="text-center">
+                      <p className="text-2xl font-bold" data-testid="text-merged-groups">{autoMergeResult.mergedGroups}</p>
+                      <p className="text-sm text-muted-foreground">グループ</p>
+                    </div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="pt-4">
+                    <div className="text-center">
+                      <p className="text-2xl font-bold" data-testid="text-merged-customers">{autoMergeResult.mergedCustomers}</p>
+                      <p className="text-sm text-muted-foreground">統合された顧客</p>
+                    </div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="pt-4">
+                    <div className="text-center">
+                      <p className="text-2xl font-bold" data-testid="text-merge-errors">{autoMergeResult.errors}</p>
+                      <p className="text-sm text-muted-foreground">エラー</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+              <div className="flex justify-end">
+                <Button onClick={() => setAutoMergeDialogOpen(false)} data-testid="button-close-result">
+                  閉じる
+                </Button>
+              </div>
+            </div>
+          ) : autoMergePreviewLoading ? (
+            <div className="space-y-4">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <Skeleton key={i} className="h-16 w-full" />
+              ))}
+            </div>
+          ) : !autoMergePreview || autoMergePreview.totalGroups === 0 ? (
+            <div className="py-8 text-center text-muted-foreground" data-testid="text-no-duplicates">
+              重複の可能性がある顧客は見つかりませんでした
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 flex-wrap text-sm">
+                <Badge variant="secondary" data-testid="badge-preview-groups">
+                  {autoMergePreview.totalGroups}グループ
+                </Badge>
+                <Badge variant="secondary" data-testid="badge-preview-duplicates">
+                  {autoMergePreview.totalDuplicates}件の重複
+                </Badge>
+              </div>
+
+              <div className="space-y-3 max-h-[40vh] overflow-y-auto">
+                {autoMergePreview.groups.map((group, gi) => (
+                  <div key={gi} className="border rounded-md p-3 space-y-2" data-testid={`auto-merge-group-${gi}`}>
+                    <p className="text-sm font-medium flex items-center gap-2 flex-wrap">
+                      <GitMerge className="h-3.5 w-3.5 text-muted-foreground" />
+                      {group.targetName}
+                      {group.targetEmail && <span className="text-muted-foreground text-xs">{group.targetEmail}</span>}
+                    </p>
+                    <div className="pl-5 space-y-1">
+                      {group.duplicates.map((dup) => (
+                        <div key={dup.id} className="flex items-center gap-2 flex-wrap text-sm text-muted-foreground">
+                          <span>{dup.name}</span>
+                          {dup.email && <span className="text-xs">{dup.email}</span>}
+                          {dup.phone && <span className="text-xs">{dup.phone}</span>}
+                          <span className="text-xs">({dup.totalOrders}件)</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex items-center justify-between gap-4 pt-2">
+                <p className="text-sm text-muted-foreground">
+                  {autoMergePreview.totalDuplicates}件の重複顧客を{autoMergePreview.totalGroups}グループに統合します
+                </p>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => setAutoMergeDialogOpen(false)}
+                    data-testid="button-cancel-auto-merge"
+                  >
+                    キャンセル
+                  </Button>
+                  <Button
+                    onClick={() => autoMergeMutation.mutate()}
+                    disabled={autoMergeMutation.isPending}
+                    data-testid="button-execute-auto-merge"
+                  >
+                    {autoMergeMutation.isPending ? (
+                      <>
+                        <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                        マージ中...
+                      </>
+                    ) : (
+                      <>
+                        <Wand2 className="mr-2 h-4 w-4" />
+                        一括マージ実行
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={duplicatesDialogOpen} onOpenChange={setDuplicatesDialogOpen}>
         <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
