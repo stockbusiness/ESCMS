@@ -12,13 +12,55 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check, MessageSquare, Brain, FileText, ClipboardList, Calendar, Ban, Handshake, Copy } from "lucide-react";
+import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check, MessageSquare, Brain, FileText, ClipboardList, Calendar, Ban, Handshake, Copy, TrendingUp, BarChart3, AlertTriangle, ArrowUpRight, Store, Package, ShoppingCart, DollarSign, Activity, X, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { format } from "date-fns";
 import { ja } from "date-fns/locale";
 import type { Organization, User as UserType, OrganizationMember, Plugin, Inquiry, Application } from "@shared/schema";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Progress } from "@/components/ui/progress";
+
+interface TenantUpsellSignal {
+  type: string;
+  label: string;
+  severity: "high" | "medium" | "low";
+  description: string;
+  recommendation: string;
+}
+
+interface TenantHealth {
+  id: string;
+  name: string;
+  planType: string;
+  planStartedAt: string | null;
+  isActive: boolean;
+  createdAt: string;
+  skuCount: number;
+  skuLimit: number;
+  skuUsageRate: number;
+  storeCount: number;
+  monthlyOrders: number;
+  prevMonthOrders: number;
+  orderGrowthRate: number | null;
+  monthlyRevenue: number;
+  lastSyncAt: string | null;
+  featureBlockCount: number;
+  upsellSignals: TenantUpsellSignal[];
+  upsellScore: number;
+}
+
+interface TenantHealthResponse {
+  summary: {
+    totalTenants: number;
+    byPlan: { free: number; standard: number; pro: number };
+    upsellCandidates: number;
+    totalMonthlyOrders: number;
+    totalMonthlyRevenue: number;
+  };
+  tenants: TenantHealth[];
+}
 
 type MemberWithUser = OrganizationMember & { user?: UserType };
 
@@ -65,6 +107,9 @@ function AdminPage() {
   const [stripeSecretKey, setStripeSecretKey] = useState("");
   const [stripeWebhookSecret, setStripeWebhookSecret] = useState("");
   const [openaiApiKey, setOpenaiApiKey] = useState("");
+
+  const [tenantPlanFilter, setTenantPlanFilter] = useState<string>("all");
+  const [selectedTenant, setSelectedTenant] = useState<TenantHealth | null>(null);
 
   const { data: isAdminData, isLoading: adminCheckLoading } = useQuery<{ isSystemAdmin: boolean }>({
     queryKey: ["/api/user/is-admin"],
@@ -119,6 +164,16 @@ function AdminPage() {
     queryKey: ["/api/admin/settings/openai"],
     enabled: isSystemAdmin,
   });
+
+  const { data: tenantHealthData, isLoading: tenantHealthLoading } = useQuery<TenantHealthResponse>({
+    queryKey: ["/api/admin/tenant-health"],
+    enabled: isSystemAdmin,
+    staleTime: 60 * 1000,
+  });
+
+  const filteredTenants = (tenantHealthData?.tenants ?? []).filter(t =>
+    tenantPlanFilter === "all" || t.planType === tenantPlanFilter
+  );
 
   const createOrgMutation = useMutation({
     mutationFn: async (data: { name: string; description?: string }) => {
@@ -537,6 +592,13 @@ function AdminPage() {
             申し込み管理
             {applicationsList.filter(a => a.status === "applied").length > 0 && (
               <Badge variant="destructive" className="ml-1">{applicationsList.filter(a => a.status === "applied").length}</Badge>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="tenant-analysis" className="gap-2" data-testid="tab-tenant-analysis">
+            <BarChart3 className="w-4 h-4" />
+            テナント分析
+            {(tenantHealthData?.summary?.upsellCandidates ?? 0) > 0 && (
+              <Badge className="ml-1 bg-amber-500">{tenantHealthData?.summary?.upsellCandidates}</Badge>
             )}
           </TabsTrigger>
         </TabsList>
@@ -1398,7 +1460,331 @@ function AdminPage() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        <TabsContent value="tenant-analysis" className="space-y-4">
+          {tenantHealthLoading ? (
+            <div className="flex items-center justify-center p-12">
+              <Loader2 className="w-6 h-6 animate-spin mr-2" />
+              <span>テナント分析データを読み込み中...</span>
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                <Card data-testid="card-total-tenants">
+                  <CardContent className="pt-4 pb-3 px-4">
+                    <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
+                      <Building2 className="w-3.5 h-3.5" />
+                      テナント総数
+                    </div>
+                    <div className="text-2xl font-bold">{tenantHealthData?.summary?.totalTenants ?? 0}</div>
+                  </CardContent>
+                </Card>
+                <Card data-testid="card-plan-breakdown">
+                  <CardContent className="pt-4 pb-3 px-4">
+                    <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
+                      <Package className="w-3.5 h-3.5" />
+                      プラン内訳
+                    </div>
+                    <div className="flex gap-2 text-sm">
+                      <Badge variant="outline">Free {tenantHealthData?.summary?.byPlan?.free ?? 0}</Badge>
+                      <Badge variant="secondary">Std {tenantHealthData?.summary?.byPlan?.standard ?? 0}</Badge>
+                      <Badge>Pro {tenantHealthData?.summary?.byPlan?.pro ?? 0}</Badge>
+                    </div>
+                  </CardContent>
+                </Card>
+                <Card data-testid="card-upsell-candidates">
+                  <CardContent className="pt-4 pb-3 px-4">
+                    <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
+                      <TrendingUp className="w-3.5 h-3.5" />
+                      アップセル推奨
+                    </div>
+                    <div className="text-2xl font-bold text-amber-600">{tenantHealthData?.summary?.upsellCandidates ?? 0}</div>
+                  </CardContent>
+                </Card>
+                <Card data-testid="card-total-orders">
+                  <CardContent className="pt-4 pb-3 px-4">
+                    <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
+                      <ShoppingCart className="w-3.5 h-3.5" />
+                      月間注文合計
+                    </div>
+                    <div className="text-2xl font-bold">{(tenantHealthData?.summary?.totalMonthlyOrders ?? 0).toLocaleString()}</div>
+                  </CardContent>
+                </Card>
+                <Card data-testid="card-total-revenue">
+                  <CardContent className="pt-4 pb-3 px-4">
+                    <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
+                      <DollarSign className="w-3.5 h-3.5" />
+                      月間売上合計
+                    </div>
+                    <div className="text-2xl font-bold">¥{(tenantHealthData?.summary?.totalMonthlyRevenue ?? 0).toLocaleString()}</div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              <Card>
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="text-lg">テナント一覧</CardTitle>
+                      <CardDescription>アップセルスコア順に表示</CardDescription>
+                    </div>
+                    <Select value={tenantPlanFilter} onValueChange={setTenantPlanFilter}>
+                      <SelectTrigger className="w-[140px]" data-testid="select-plan-filter">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">すべて</SelectItem>
+                        <SelectItem value="free">Free</SelectItem>
+                        <SelectItem value="standard">Standard</SelectItem>
+                        <SelectItem value="pro">Pro</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {filteredTenants.length === 0 ? (
+                    <p className="text-center text-muted-foreground py-8">該当するテナントがありません</p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>テナント名</TableHead>
+                            <TableHead>プラン</TableHead>
+                            <TableHead>SKU使用率</TableHead>
+                            <TableHead className="text-center">店舗数</TableHead>
+                            <TableHead className="text-right">月間注文</TableHead>
+                            <TableHead className="text-right">月間売上</TableHead>
+                            <TableHead className="text-center">スコア</TableHead>
+                            <TableHead className="text-center">シグナル</TableHead>
+                            <TableHead></TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {filteredTenants.map((tenant) => (
+                            <TableRow
+                              key={tenant.id}
+                              className="cursor-pointer hover:bg-muted/50"
+                              onClick={() => setSelectedTenant(tenant)}
+                              data-testid={`row-tenant-${tenant.id}`}
+                            >
+                              <TableCell>
+                                <div className="font-medium">{tenant.name}</div>
+                                {!tenant.isActive && <Badge variant="outline" className="text-red-500 text-xs mt-0.5">無効</Badge>}
+                              </TableCell>
+                              <TableCell>
+                                <Badge variant={tenant.planType === "pro" ? "default" : tenant.planType === "standard" ? "secondary" : "outline"}>
+                                  {tenant.planType === "free" ? "Free" : tenant.planType === "standard" ? "Standard" : "Pro"}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>
+                                {tenant.skuLimit > 0 ? (
+                                  <div className="flex items-center gap-2 min-w-[100px]">
+                                    <Progress
+                                      value={tenant.skuUsageRate}
+                                      className={`h-2 flex-1 ${tenant.skuUsageRate >= 80 ? "[&>div]:bg-amber-500" : ""} ${tenant.skuUsageRate >= 95 ? "[&>div]:bg-red-500" : ""}`}
+                                    />
+                                    <span className="text-xs text-muted-foreground w-8">{tenant.skuUsageRate}%</span>
+                                  </div>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">無制限</span>
+                                )}
+                              </TableCell>
+                              <TableCell className="text-center">{tenant.storeCount}</TableCell>
+                              <TableCell className="text-right">
+                                <div>{tenant.monthlyOrders.toLocaleString()}</div>
+                                {tenant.orderGrowthRate !== null && (
+                                  <span className={`text-xs ${tenant.orderGrowthRate >= 150 ? "text-green-600" : "text-muted-foreground"}`}>
+                                    {tenant.orderGrowthRate >= 100 ? "+" : ""}{tenant.orderGrowthRate - 100}%
+                                  </span>
+                                )}
+                              </TableCell>
+                              <TableCell className="text-right">¥{tenant.monthlyRevenue.toLocaleString()}</TableCell>
+                              <TableCell className="text-center">
+                                {tenant.upsellScore > 0 ? (
+                                  <Badge className={`${tenant.upsellScore >= 60 ? "bg-red-500" : tenant.upsellScore >= 30 ? "bg-amber-500" : "bg-blue-500"}`}>
+                                    {tenant.upsellScore}
+                                  </Badge>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">-</span>
+                                )}
+                              </TableCell>
+                              <TableCell className="text-center">
+                                {tenant.upsellSignals.length > 0 ? (
+                                  <div className="flex items-center justify-center gap-0.5">
+                                    {tenant.upsellSignals.filter(s => s.severity === "high").length > 0 && (
+                                      <AlertTriangle className="w-4 h-4 text-red-500" />
+                                    )}
+                                    <span className="text-xs">{tenant.upsellSignals.length}</span>
+                                  </div>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">-</span>
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                <ChevronRight className="w-4 h-4 text-muted-foreground" />
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </>
+          )}
+        </TabsContent>
       </Tabs>
+
+      <Sheet open={!!selectedTenant} onOpenChange={(open) => !open && setSelectedTenant(null)}>
+        <SheetContent className="w-[450px] sm:max-w-[450px] overflow-y-auto" data-testid="sheet-tenant-detail">
+          {selectedTenant && (
+            <>
+              <SheetHeader>
+                <SheetTitle className="text-xl">{selectedTenant.name}</SheetTitle>
+                <SheetDescription>テナント詳細・アップセル分析</SheetDescription>
+              </SheetHeader>
+
+              <div className="mt-6 space-y-6">
+                <div className="space-y-3">
+                  <h3 className="text-sm font-semibold text-muted-foreground flex items-center gap-1.5">
+                    <Building2 className="w-4 h-4" />
+                    基本情報
+                  </h3>
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <span className="text-muted-foreground">プラン</span>
+                      <div className="mt-0.5">
+                        <Badge variant={selectedTenant.planType === "pro" ? "default" : selectedTenant.planType === "standard" ? "secondary" : "outline"}>
+                          {selectedTenant.planType === "free" ? "Free" : selectedTenant.planType === "standard" ? "Standard" : "Pro"}
+                        </Badge>
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">ステータス</span>
+                      <div className="mt-0.5">
+                        <Badge variant={selectedTenant.isActive ? "default" : "destructive"}>
+                          {selectedTenant.isActive ? "有効" : "無効"}
+                        </Badge>
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">プラン開始</span>
+                      <div className="mt-0.5 font-medium">
+                        {selectedTenant.planStartedAt ? format(new Date(selectedTenant.planStartedAt), "yyyy/MM/dd", { locale: ja }) : "-"}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">作成日</span>
+                      <div className="mt-0.5 font-medium">
+                        {format(new Date(selectedTenant.createdAt), "yyyy/MM/dd", { locale: ja })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <h3 className="text-sm font-semibold text-muted-foreground flex items-center gap-1.5">
+                    <Activity className="w-4 h-4" />
+                    利用状況
+                  </h3>
+                  <div className="space-y-3">
+                    <div>
+                      <div className="flex justify-between text-sm mb-1">
+                        <span>SKU使用率</span>
+                        <span>{selectedTenant.skuCount} / {selectedTenant.skuLimit > 0 ? selectedTenant.skuLimit : "∞"}</span>
+                      </div>
+                      {selectedTenant.skuLimit > 0 && (
+                        <Progress
+                          value={selectedTenant.skuUsageRate}
+                          className={`h-2.5 ${selectedTenant.skuUsageRate >= 80 ? "[&>div]:bg-amber-500" : ""} ${selectedTenant.skuUsageRate >= 95 ? "[&>div]:bg-red-500" : ""}`}
+                        />
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 text-sm">
+                      <div className="bg-muted/50 rounded-lg p-3">
+                        <div className="text-muted-foreground text-xs flex items-center gap-1"><Store className="w-3 h-3" />接続店舗</div>
+                        <div className="text-lg font-bold mt-0.5">{selectedTenant.storeCount}</div>
+                      </div>
+                      <div className="bg-muted/50 rounded-lg p-3">
+                        <div className="text-muted-foreground text-xs flex items-center gap-1"><ShoppingCart className="w-3 h-3" />月間注文</div>
+                        <div className="text-lg font-bold mt-0.5">{selectedTenant.monthlyOrders.toLocaleString()}</div>
+                        {selectedTenant.orderGrowthRate !== null && (
+                          <div className={`text-xs ${selectedTenant.orderGrowthRate >= 150 ? "text-green-600 font-medium" : "text-muted-foreground"}`}>
+                            前月比 {selectedTenant.orderGrowthRate >= 100 ? "+" : ""}{selectedTenant.orderGrowthRate - 100}%
+                          </div>
+                        )}
+                      </div>
+                      <div className="bg-muted/50 rounded-lg p-3">
+                        <div className="text-muted-foreground text-xs flex items-center gap-1"><DollarSign className="w-3 h-3" />月間売上</div>
+                        <div className="text-lg font-bold mt-0.5">¥{selectedTenant.monthlyRevenue.toLocaleString()}</div>
+                      </div>
+                      <div className="bg-muted/50 rounded-lg p-3">
+                        <div className="text-muted-foreground text-xs flex items-center gap-1"><Activity className="w-3 h-3" />最終同期</div>
+                        <div className="text-sm font-medium mt-0.5">
+                          {selectedTenant.lastSyncAt ? format(new Date(selectedTenant.lastSyncAt), "MM/dd HH:mm", { locale: ja }) : "未同期"}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {selectedTenant.upsellSignals.length > 0 && (
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-semibold text-muted-foreground flex items-center gap-1.5">
+                      <TrendingUp className="w-4 h-4" />
+                      アップセルシグナル
+                      <Badge className="bg-amber-500 ml-auto">{selectedTenant.upsellScore}pt</Badge>
+                    </h3>
+                    <div className="space-y-2">
+                      {selectedTenant.upsellSignals.map((signal, idx) => (
+                        <div key={idx} className="border rounded-lg p-3 space-y-1" data-testid={`signal-${signal.type}`}>
+                          <div className="flex items-center gap-2">
+                            <AlertTriangle className={`w-4 h-4 ${signal.severity === "high" ? "text-red-500" : signal.severity === "medium" ? "text-amber-500" : "text-blue-500"}`} />
+                            <span className="font-medium text-sm">{signal.label}</span>
+                            <Badge variant="outline" className={`text-xs ml-auto ${signal.severity === "high" ? "border-red-300 text-red-600" : signal.severity === "medium" ? "border-amber-300 text-amber-600" : "border-blue-300 text-blue-600"}`}>
+                              {signal.severity === "high" ? "高" : signal.severity === "medium" ? "中" : "低"}
+                            </Badge>
+                          </div>
+                          <p className="text-xs text-muted-foreground">{signal.description}</p>
+                          <div className="flex items-start gap-1.5 mt-1 bg-muted/50 rounded p-2">
+                            <ArrowUpRight className="w-3.5 h-3.5 text-primary mt-0.5 flex-shrink-0" />
+                            <p className="text-xs text-primary">{signal.recommendation}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {selectedTenant.upsellSignals.length === 0 && (
+                  <div className="text-center py-6 text-muted-foreground">
+                    <Check className="w-8 h-8 mx-auto mb-2 text-green-500" />
+                    <p className="text-sm">現在アップセルシグナルはありません</p>
+                  </div>
+                )}
+
+                {selectedTenant.planType !== "pro" && selectedTenant.upsellScore > 0 && (
+                  <div className="border-t pt-4">
+                    <h3 className="text-sm font-semibold mb-2">推奨アクション</h3>
+                    <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
+                      <p className="text-sm font-medium">
+                        {selectedTenant.planType === "free" ? "→ Standardプランへのアップグレード提案" : "→ Proプランへのアップグレード提案"}
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {selectedTenant.planType === "free"
+                          ? "自動化ルール、詳細分析、広告費管理などが利用可能になります"
+                          : "AI分析、月次自動レポート、API連携、判断OSが利用可能になります"}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
 
       {/* Application Detail Dialog */}
       <Dialog open={showApplicationDetail} onOpenChange={setShowApplicationDetail}>

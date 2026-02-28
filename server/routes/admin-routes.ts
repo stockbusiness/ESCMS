@@ -2,6 +2,11 @@ import { Router } from "express";
 import { z } from "zod";
 import { storage } from "../storage";
 import { requireAuth, requireSystemAdmin } from "../middleware";
+import { db } from "../db";
+import { orders, stores, usageCounters, billingEvents, syncLogs } from "@shared/schema";
+import { eq, sql, gte, and, desc } from "drizzle-orm";
+import { defaultPlanLimits } from "@shared/schema";
+import type { PlanType } from "@shared/schema";
 
 const router = Router();
 
@@ -240,6 +245,233 @@ router.delete("/users/:id", requireAuth, requireSystemAdmin, async (req, res) =>
   } catch (error) {
     console.error("Failed to delete user:", error);
     res.status(500).json({ error: "ユーザーの削除に失敗しました" });
+  }
+});
+
+interface UpsellSignal {
+  type: string;
+  label: string;
+  severity: "high" | "medium" | "low";
+  description: string;
+  recommendation: string;
+}
+
+function calculateUpsellSignals(
+  planType: PlanType,
+  skuCount: number,
+  skuLimit: number,
+  storeCount: number,
+  monthlyOrders: number,
+  prevMonthOrders: number,
+  monthlyRevenue: number,
+  featureBlockCount: number
+): UpsellSignal[] {
+  const signals: UpsellSignal[] = [];
+
+  if (planType === "pro") return signals;
+
+  if (skuLimit > 0 && skuCount > 0) {
+    const usage = skuCount / skuLimit;
+    if (usage >= 0.8) {
+      signals.push({
+        type: "sku_limit_approaching",
+        label: "SKU上限接近",
+        severity: usage >= 0.95 ? "high" : "medium",
+        description: `SKU使用率 ${Math.round(usage * 100)}%（${skuCount}/${skuLimit}）`,
+        recommendation: planType === "free" ? "Standardプランへのアップグレードを提案" : "Proプランへのアップグレードを提案",
+      });
+    }
+  }
+
+  if (prevMonthOrders > 0 && monthlyOrders > 0) {
+    const growthRate = monthlyOrders / prevMonthOrders;
+    const threshold = planType === "free" ? 1.5 : 2.0;
+    if (growthRate >= threshold) {
+      signals.push({
+        type: "order_growth",
+        label: "注文数急増",
+        severity: growthRate >= 2.0 ? "high" : "medium",
+        description: `前月比 ${Math.round(growthRate * 100)}%（${prevMonthOrders}→${monthlyOrders}件）`,
+        recommendation: "ビジネス成長に合わせた上位プラン提案のタイミング",
+      });
+    }
+  }
+
+  if (planType === "free" && storeCount >= 3) {
+    signals.push({
+      type: "multi_store",
+      label: "マルチストア運用",
+      severity: storeCount >= 5 ? "high" : "medium",
+      description: `${storeCount}店舗を接続中`,
+      recommendation: "多店舗運用の効率化にStandardプランの自動化機能を提案",
+    });
+  }
+
+  const revenueThreshold = planType === "free" ? 1000000 : 5000000;
+  if (monthlyRevenue >= revenueThreshold) {
+    signals.push({
+      type: "revenue_threshold",
+      label: "売上規模拡大",
+      severity: monthlyRevenue >= revenueThreshold * 2 ? "high" : "medium",
+      description: `月間売上 ¥${Math.round(monthlyRevenue).toLocaleString()}`,
+      recommendation: planType === "free"
+        ? "売上規模に対してStandard以上の分析機能が有効"
+        : "Proプランの高度な分析・AI機能で更なる利益最大化を提案",
+    });
+  }
+
+  if (featureBlockCount > 0) {
+    signals.push({
+      type: "feature_blocked",
+      label: "上位機能アクセス試行",
+      severity: featureBlockCount >= 5 ? "high" : featureBlockCount >= 2 ? "medium" : "low",
+      description: `直近30日で${featureBlockCount}回の機能制限到達`,
+      recommendation: "ニーズのある機能を含むプランへのアップグレードを提案",
+    });
+  }
+
+  return signals;
+}
+
+function calculateUpsellScore(signals: UpsellSignal[]): number {
+  let score = 0;
+  for (const s of signals) {
+    if (s.severity === "high") score += 30;
+    else if (s.severity === "medium") score += 20;
+    else score += 10;
+  }
+  return Math.min(score, 100);
+}
+
+router.get("/tenant-health", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const allOrgs = await storage.getOrganizations();
+    const now = new Date();
+    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const sixtyDaysAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
+
+    const [storeCountsRaw, skuCountsRaw, orderStatsRaw, prevOrderStatsRaw, revenueRaw, lastSyncRaw, featureBlocksRaw] = await Promise.all([
+      db.select({
+        organizationId: stores.organizationId,
+        cnt: sql<number>`count(*)::int`,
+      }).from(stores).groupBy(stores.organizationId),
+
+      db.select({
+        organizationId: usageCounters.organizationId,
+        currentSkuCount: usageCounters.currentSkuCount,
+      }).from(usageCounters),
+
+      db.select({
+        organizationId: stores.organizationId,
+        cnt: sql<number>`count(*)::int`,
+      }).from(orders)
+        .innerJoin(stores, eq(orders.storeId, stores.id))
+        .where(gte(orders.orderDate, thirtyDaysAgo))
+        .groupBy(stores.organizationId),
+
+      db.select({
+        organizationId: stores.organizationId,
+        cnt: sql<number>`count(*)::int`,
+      }).from(orders)
+        .innerJoin(stores, eq(orders.storeId, stores.id))
+        .where(and(gte(orders.orderDate, sixtyDaysAgo), sql`${orders.orderDate} < ${thirtyDaysAgo}`))
+        .groupBy(stores.organizationId),
+
+      db.select({
+        organizationId: stores.organizationId,
+        total: sql<string>`COALESCE(SUM(CAST(${orders.totalAmount} AS DECIMAL)), 0)`,
+      }).from(orders)
+        .innerJoin(stores, eq(orders.storeId, stores.id))
+        .where(gte(orders.orderDate, thirtyDaysAgo))
+        .groupBy(stores.organizationId),
+
+      db.select({
+        organizationId: stores.organizationId,
+        lastSync: sql<Date>`max(${syncLogs.createdAt})`,
+      }).from(syncLogs)
+        .innerJoin(stores, eq(syncLogs.storeId, stores.id))
+        .groupBy(stores.organizationId),
+
+      db.select({
+        organizationId: billingEvents.organizationId,
+        cnt: sql<number>`count(*)::int`,
+      }).from(billingEvents)
+        .where(and(
+          gte(billingEvents.triggeredAt, thirtyDaysAgo),
+          sql`${billingEvents.triggerType} IN ('feature_lock', 'sku_limit', 'mall_limit', 'csv_limit')`,
+        ))
+        .groupBy(billingEvents.organizationId),
+    ]);
+
+    const storeMap = new Map(storeCountsRaw.map(r => [r.organizationId, r.cnt]));
+    const skuMap = new Map(skuCountsRaw.map(r => [r.organizationId, r.currentSkuCount]));
+    const orderMap = new Map(orderStatsRaw.map(r => [r.organizationId, r.cnt]));
+    const prevOrderMap = new Map(prevOrderStatsRaw.map(r => [r.organizationId, r.cnt]));
+    const revenueMap = new Map(revenueRaw.map(r => [r.organizationId, parseFloat(r.total || "0")]));
+    const lastSyncMap = new Map(lastSyncRaw.map(r => [r.organizationId, r.lastSync]));
+    const featureBlockMap = new Map(featureBlocksRaw.map(r => [r.organizationId, r.cnt]));
+
+    const tenants = allOrgs.map(org => {
+      const planType = (org.planType || "free") as PlanType;
+      const limits = defaultPlanLimits[planType];
+      const skuCount = skuMap.get(org.id) ?? 0;
+      const skuLimit = limits.skuLimit;
+      const storeCount = storeMap.get(org.id) ?? 0;
+      const monthlyOrders = orderMap.get(org.id) ?? 0;
+      const prevMonthOrders = prevOrderMap.get(org.id) ?? 0;
+      const monthlyRevenue = revenueMap.get(org.id) ?? 0;
+      const lastSyncAt = lastSyncMap.get(org.id) ?? null;
+      const featureBlockCount = featureBlockMap.get(org.id) ?? 0;
+
+      const skuUsageRate = skuLimit > 0 ? Math.round((skuCount / skuLimit) * 100) : 0;
+      const orderGrowthRate = prevMonthOrders > 0 ? Math.round((monthlyOrders / prevMonthOrders) * 100) : null;
+
+      const upsellSignals = calculateUpsellSignals(
+        planType, skuCount, skuLimit, storeCount,
+        monthlyOrders, prevMonthOrders, monthlyRevenue, featureBlockCount
+      );
+      const upsellScore = calculateUpsellScore(upsellSignals);
+
+      return {
+        id: org.id,
+        name: org.name,
+        planType,
+        planStartedAt: org.planStartedAt,
+        isActive: org.isActive,
+        createdAt: org.createdAt,
+        skuCount,
+        skuLimit,
+        skuUsageRate,
+        storeCount,
+        monthlyOrders,
+        prevMonthOrders,
+        orderGrowthRate,
+        monthlyRevenue: Math.round(monthlyRevenue),
+        lastSyncAt,
+        featureBlockCount,
+        upsellSignals,
+        upsellScore,
+      };
+    });
+
+    tenants.sort((a, b) => b.upsellScore - a.upsellScore);
+
+    const summary = {
+      totalTenants: tenants.length,
+      byPlan: {
+        free: tenants.filter(t => t.planType === "free").length,
+        standard: tenants.filter(t => t.planType === "standard").length,
+        pro: tenants.filter(t => t.planType === "pro").length,
+      },
+      upsellCandidates: tenants.filter(t => t.upsellScore > 0).length,
+      totalMonthlyOrders: tenants.reduce((s, t) => s + t.monthlyOrders, 0),
+      totalMonthlyRevenue: tenants.reduce((s, t) => s + t.monthlyRevenue, 0),
+    };
+
+    res.json({ summary, tenants });
+  } catch (error) {
+    console.error("Failed to get tenant health:", error);
+    res.status(500).json({ error: "テナント分析データの取得に失敗しました" });
   }
 });
 
