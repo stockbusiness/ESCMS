@@ -8,10 +8,16 @@ import { requireAuth, requireSystemAdmin } from "../middleware";
 const router = Router();
 
 const UPLOADS_DIR = path.resolve(process.cwd(), "uploads", "downloads");
+const CHUNKS_DIR = path.resolve(process.cwd(), "uploads", "chunks");
 const ALLOWED_CATEGORIES = new Set(["yupuri"]);
+const MAX_TOTAL_SIZE = 500 * 1024 * 1024;
+const MAX_CHUNK_SIZE = 50 * 1024 * 1024;
 
 if (!fs.existsSync(UPLOADS_DIR)) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+}
+if (!fs.existsSync(CHUNKS_DIR)) {
+  fs.mkdirSync(CHUNKS_DIR, { recursive: true });
 }
 
 function validateCategory(req: Request, res: Response, next: NextFunction) {
@@ -21,6 +27,177 @@ function validateCategory(req: Request, res: Response, next: NextFunction) {
   }
   next();
 }
+
+const chunkUpload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, CHUNKS_DIR),
+    filename: (_req, file, cb) => {
+      cb(null, `chunk_${Date.now()}_${Math.random().toString(36).slice(2)}`);
+    },
+  }),
+  limits: { fileSize: MAX_CHUNK_SIZE },
+});
+
+function handleChunkUpload(req: Request, res: Response, next: NextFunction) {
+  chunkUpload.single("chunk")(req, res, (err: any) => {
+    if (err instanceof MulterError) {
+      if (err.code === "LIMIT_FILE_SIZE") {
+        return res.status(400).json({ error: "チャンクサイズが上限を超えています" });
+      }
+      return res.status(400).json({ error: `アップロードエラー: ${err.message}` });
+    }
+    if (err) {
+      return res.status(400).json({ error: err.message });
+    }
+    next();
+  });
+}
+
+router.post(
+  "/admin/downloads/upload-chunk",
+  requireAuth,
+  requireSystemAdmin,
+  handleChunkUpload,
+  async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "チャンクデータがありません" });
+      }
+
+      const uploadId = req.body.uploadId as string;
+      const chunkIndex = parseInt(req.body.chunkIndex as string, 10);
+      const totalChunks = parseInt(req.body.totalChunks as string, 10);
+
+      if (!uploadId || isNaN(chunkIndex) || isNaN(totalChunks)) {
+        fs.unlinkSync(req.file.path);
+        return res.status(400).json({ error: "uploadId, chunkIndex, totalChunksは必須です" });
+      }
+
+      const safeUploadId = uploadId.replace(/[^a-zA-Z0-9_\-]/g, "");
+      const chunkDir = path.join(CHUNKS_DIR, safeUploadId);
+      if (!fs.existsSync(chunkDir)) {
+        fs.mkdirSync(chunkDir, { recursive: true });
+      }
+
+      const chunkPath = path.join(chunkDir, `chunk_${chunkIndex}`);
+      fs.renameSync(req.file.path, chunkPath);
+
+      const existing = fs.readdirSync(chunkDir).filter(f => f.startsWith("chunk_"));
+
+      res.json({
+        success: true,
+        chunkIndex,
+        received: existing.length,
+        totalChunks,
+        complete: existing.length >= totalChunks,
+      });
+    } catch (error) {
+      console.error("Chunk upload error:", error);
+      res.status(500).json({ error: "チャンクのアップロードに失敗しました" });
+    }
+  }
+);
+
+router.post(
+  "/admin/downloads/upload-complete",
+  requireAuth,
+  requireSystemAdmin,
+  async (req, res) => {
+    try {
+      const { uploadId, totalChunks, originalFilename, category, description, version } = req.body;
+
+      if (!uploadId || !totalChunks || !originalFilename) {
+        return res.status(400).json({ error: "必須パラメータが不足しています" });
+      }
+
+      const cat = category || "yupuri";
+      if (!ALLOWED_CATEGORIES.has(cat)) {
+        return res.status(400).json({ error: "無効なカテゴリです" });
+      }
+
+      const allowed = [".zip", ".exe", ".msi"];
+      const ext = path.extname(originalFilename).toLowerCase();
+      if (!allowed.includes(ext)) {
+        return res.status(400).json({ error: "ZIP、EXE、MSIファイルのみアップロード可能です" });
+      }
+
+      const safeUploadId = uploadId.replace(/[^a-zA-Z0-9_\-]/g, "");
+      const chunkDir = path.join(CHUNKS_DIR, safeUploadId);
+
+      if (!fs.existsSync(chunkDir)) {
+        return res.status(400).json({ error: "チャンクデータが見つかりません" });
+      }
+
+      const chunks = fs.readdirSync(chunkDir).filter(f => f.startsWith("chunk_"));
+      if (chunks.length < totalChunks) {
+        return res.status(400).json({ error: `チャンクが不足しています (${chunks.length}/${totalChunks})` });
+      }
+
+      const baseName = path.basename(originalFilename, ext);
+      const safeName = baseName.replace(/[^a-zA-Z0-9_\-]/g, "_");
+      const timestamp = Date.now();
+      const storedFilename = `${safeName}_${timestamp}${ext}`;
+      const finalPath = path.join(UPLOADS_DIR, storedFilename);
+
+      const writeStream = fs.createWriteStream(finalPath);
+      for (let i = 0; i < totalChunks; i++) {
+        const chunkPath = path.join(chunkDir, `chunk_${i}`);
+        if (!fs.existsSync(chunkPath)) {
+          writeStream.close();
+          if (fs.existsSync(finalPath)) fs.unlinkSync(finalPath);
+          fs.rmSync(chunkDir, { recursive: true, force: true });
+          return res.status(400).json({ error: `チャンク ${i} が見つかりません` });
+        }
+        const data = fs.readFileSync(chunkPath);
+        writeStream.write(data);
+      }
+
+      await new Promise<void>((resolve, reject) => {
+        writeStream.on("finish", resolve);
+        writeStream.on("error", reject);
+        writeStream.end();
+      });
+
+      const fileSize = fs.statSync(finalPath).size;
+      if (fileSize > MAX_TOTAL_SIZE) {
+        fs.unlinkSync(finalPath);
+        fs.rmSync(chunkDir, { recursive: true, force: true });
+        return res.status(400).json({ error: "合計ファイルサイズが500MBを超えています" });
+      }
+
+      fs.rmSync(chunkDir, { recursive: true, force: true });
+
+      const oldMeta = await storage.getSystemSetting(`download_${cat}`);
+      if (oldMeta?.value) {
+        try {
+          const oldData = JSON.parse(oldMeta.value);
+          if (oldData.storedFilename) {
+            const oldPath = path.join(UPLOADS_DIR, oldData.storedFilename);
+            if (fs.existsSync(oldPath)) {
+              fs.unlinkSync(oldPath);
+            }
+          }
+        } catch {}
+      }
+
+      const meta = {
+        originalFilename,
+        storedFilename,
+        size: fileSize,
+        description: description || "",
+        version: version || "",
+        uploadedAt: new Date().toISOString(),
+      };
+
+      await storage.setSystemSetting(`download_${cat}`, JSON.stringify(meta), false);
+
+      res.json({ success: true, meta });
+    } catch (error) {
+      console.error("Upload complete error:", error);
+      res.status(500).json({ error: "ファイルの結合に失敗しました" });
+    }
+  }
+);
 
 const upload = multer({
   storage: multer.diskStorage({
@@ -33,7 +210,7 @@ const upload = multer({
       cb(null, `${safeName}_${timestamp}${ext}`);
     },
   }),
-  limits: { fileSize: 500 * 1024 * 1024 },
+  limits: { fileSize: MAX_CHUNK_SIZE },
   fileFilter: (_req, file, cb) => {
     const allowed = [".zip", ".exe", ".msi"];
     const ext = path.extname(file.originalname).toLowerCase();
@@ -49,7 +226,7 @@ function handleMulterUpload(req: Request, res: Response, next: NextFunction) {
   upload.single("file")(req, res, (err: any) => {
     if (err instanceof MulterError) {
       if (err.code === "LIMIT_FILE_SIZE") {
-        return res.status(400).json({ error: "ファイルサイズが500MBを超えています" });
+        return res.status(400).json({ error: "ファイルサイズが上限を超えています。チャンクアップロードを使用してください。" });
       }
       return res.status(400).json({ error: `アップロードエラー: ${err.message}` });
     }
