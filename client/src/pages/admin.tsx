@@ -116,7 +116,18 @@ interface ABMetricsResponse {
 
 type MemberWithUser = OrganizationMember & { user?: UserType };
 
-function AdminPage() {
+const sectionTitles: Record<string, { title: string; description: string }> = {
+  organizations: { title: "テナント管理", description: "組織とメンバーの管理" },
+  users: { title: "ユーザー管理", description: "システム全体のユーザーを管理" },
+  plugins: { title: "プラグイン管理", description: "プラグインの設定と管理" },
+  settings: { title: "システム設定", description: "API設定・外部連携・ダウンロード管理" },
+  inquiries: { title: "問い合わせ管理", description: "お問い合わせの確認と対応" },
+  applications: { title: "申し込み管理", description: "申し込みの確認と成約処理" },
+  "tenant-analysis": { title: "テナント分析", description: "テナントの利用状況とアップセル候補の分析" },
+  "upsell-monitor": { title: "アップセルモニター", description: "自動オファーの監視とA/Bテスト分析" },
+};
+
+function AdminPage({ section = "organizations" }: { section?: string }) {
   const { user } = useAuth();
   const { toast } = useToast();
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
@@ -744,65 +755,21 @@ function AdminPage() {
 
   const selectedOrg = organizations.find(o => o.id === selectedOrgId);
 
+  const sectionInfo = sectionTitles[section] || sectionTitles.organizations;
+
   return (
     <div className="h-full overflow-auto p-6">
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2" data-testid="text-admin-title">
             <Shield className="w-6 h-6" />
-            管理者ダッシュボード
+            {sectionInfo.title}
           </h1>
-          <p className="text-muted-foreground">組織とユーザーの管理</p>
+          <p className="text-muted-foreground">{sectionInfo.description}</p>
         </div>
       </div>
 
-      <Tabs defaultValue="organizations" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="organizations" className="gap-2" data-testid="tab-organizations">
-            <Building2 className="w-4 h-4" />
-            組織管理
-          </TabsTrigger>
-          <TabsTrigger value="users" className="gap-2" data-testid="tab-users">
-            <Users className="w-4 h-4" />
-            ユーザー一覧
-          </TabsTrigger>
-          <TabsTrigger value="plugins" className="gap-2" data-testid="tab-plugins">
-            <Puzzle className="w-4 h-4" />
-            プラグイン管理
-          </TabsTrigger>
-          <TabsTrigger value="settings" className="gap-2" data-testid="tab-settings">
-            <Settings className="w-4 h-4" />
-            システム設定
-          </TabsTrigger>
-          <TabsTrigger value="inquiries" className="gap-2" data-testid="tab-inquiries">
-            <MessageSquare className="w-4 h-4" />
-            問い合わせ
-            {inquiriesList.filter(i => i.status === "unread").length > 0 && (
-              <Badge variant="destructive" className="ml-1">{inquiriesList.filter(i => i.status === "unread").length}</Badge>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="applications" className="gap-2" data-testid="tab-applications">
-            <FileText className="w-4 h-4" />
-            申し込み管理
-            {applicationsList.filter(a => a.status === "applied").length > 0 && (
-              <Badge variant="destructive" className="ml-1">{applicationsList.filter(a => a.status === "applied").length}</Badge>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="tenant-analysis" className="gap-2" data-testid="tab-tenant-analysis">
-            <BarChart3 className="w-4 h-4" />
-            テナント分析
-            {(tenantHealthData?.summary?.upsellCandidates ?? 0) > 0 && (
-              <Badge className="ml-1 bg-amber-500">{tenantHealthData?.summary?.upsellCandidates}</Badge>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="upsell-monitor" className="gap-2" data-testid="tab-upsell-monitor">
-            <Zap className="w-4 h-4" />
-            アップセルモニター
-            {(upsellDashboardData?.ranking?.filter(r => r.alertFired).length ?? 0) > 0 && (
-              <Badge variant="destructive" className="ml-1">{upsellDashboardData?.ranking?.filter(r => r.alertFired).length}</Badge>
-            )}
-          </TabsTrigger>
-        </TabsList>
+      <Tabs value={section} className="space-y-4">
 
         <TabsContent value="organizations" className="space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

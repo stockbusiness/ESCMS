@@ -40,6 +40,9 @@ import {
   RotateCcw,
   Printer,
   ChevronRight,
+  Building2,
+  FileText,
+  TrendingUp,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -171,9 +174,47 @@ const settingsMenuItems: MenuItem[] = [
   { title: "プラグイン設定", url: "/plugin-settings", icon: Puzzle, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "CommitRev連携", url: "/commitrev", icon: Zap, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "プラン管理", url: "/plan", icon: CreditCard, pluginId: null, adminOnly: false, staffPageKey: "settings" },
-  { title: "プラン設定管理", url: "/plan-config", icon: Shield, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "送り状自動化", url: "/yupuri-settings", icon: Printer, pluginId: null, adminOnly: false, staffPageKey: "shipments" },
   { title: "アカウント設定", url: "/settings", icon: Settings, pluginId: null, adminOnly: false, staffPageKey: "settings" },
+];
+
+const adminCategories: MenuCategory[] = [
+  {
+    label: "テナント管理",
+    icon: Building2,
+    items: [
+      { title: "テナント一覧", url: "/admin", icon: Building2, pluginId: null, adminOnly: false, staffPageKey: null },
+      { title: "ユーザー管理", url: "/admin/users", icon: Users, pluginId: null, adminOnly: false, staffPageKey: null },
+      { title: "申込管理", url: "/admin/applications", icon: FileText, pluginId: null, adminOnly: false, staffPageKey: null },
+    ],
+  },
+  {
+    label: "運用設定",
+    icon: Settings,
+    items: [
+      { title: "プラグイン管理", url: "/admin/plugins", icon: Puzzle, pluginId: null, adminOnly: false, staffPageKey: null },
+      { title: "プラン設定管理", url: "/plan-config", icon: Shield, pluginId: null, adminOnly: false, staffPageKey: null },
+      { title: "システム設定", url: "/admin/settings", icon: Settings2, pluginId: null, adminOnly: false, staffPageKey: null },
+      { title: "CommitRev連携", url: "/commitrev", icon: Zap, pluginId: null, adminOnly: false, staffPageKey: null },
+    ],
+  },
+  {
+    label: "分析",
+    icon: TrendingUp,
+    items: [
+      { title: "テナント分析", url: "/admin/tenant-analysis", icon: BarChart3, pluginId: null, adminOnly: false, staffPageKey: null },
+      { title: "アップセルモニター", url: "/admin/upsell-monitor", icon: Zap, pluginId: null, adminOnly: false, staffPageKey: null },
+    ],
+  },
+  {
+    label: "サポート",
+    icon: HeadphonesIcon,
+    items: [
+      { title: "問い合わせ", url: "/admin/inquiries", icon: MessageSquare, pluginId: null, adminOnly: false, staffPageKey: null },
+      { title: "チケット管理", url: "/admin/tickets", icon: Ticket, pluginId: null, adminOnly: false, staffPageKey: null },
+      { title: "サポートメニュー", url: "/admin/support-menus", icon: CreditCard, pluginId: null, adminOnly: false, staffPageKey: null },
+    ],
+  },
 ];
 
 function getRoleBadge(role: string) {
@@ -200,6 +241,68 @@ function filterItems(items: MenuItem[], activePlugins: string[], isOrgAdmin: boo
 
 function categoryContainsLocation(category: MenuCategory, location: string) {
   return category.items.some(item => item.url === location);
+}
+
+function renderCategories(categories: MenuCategory[], location: string) {
+  return categories.map((category) => {
+    if (category.standalone) {
+      const item = category.items[0];
+      return (
+        <SidebarMenuItem key={item.title}>
+          <SidebarMenuButton
+            asChild
+            isActive={location === item.url}
+            data-testid={`nav-${item.url.replace("/", "") || "dashboard"}`}
+          >
+            <Link href={item.url}>
+              <item.icon className="h-4 w-4" />
+              <span>{item.title}</span>
+            </Link>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      );
+    }
+
+    const isOpen = categoryContainsLocation(category, location);
+
+    return (
+      <Collapsible
+        key={category.label}
+        defaultOpen={isOpen}
+        className="group/collapsible"
+      >
+        <SidebarMenuItem>
+          <CollapsibleTrigger asChild>
+            <SidebarMenuButton
+              data-testid={`nav-category-${category.label}`}
+            >
+              <category.icon className="h-4 w-4" />
+              <span>{category.label}</span>
+              <ChevronRight className="ml-auto h-4 w-4 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
+            </SidebarMenuButton>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <SidebarMenuSub>
+              {category.items.map((item) => (
+                <SidebarMenuSubItem key={item.title}>
+                  <SidebarMenuSubButton
+                    asChild
+                    isActive={location === item.url}
+                    data-testid={`nav-${item.url.replace(/^\//, "").replace(/\//g, "-") || "dashboard"}`}
+                  >
+                    <Link href={item.url}>
+                      <item.icon className="h-4 w-4" />
+                      <span>{item.title}</span>
+                    </Link>
+                  </SidebarMenuSubButton>
+                </SidebarMenuSubItem>
+              ))}
+            </SidebarMenuSub>
+          </CollapsibleContent>
+        </SidebarMenuItem>
+      </Collapsible>
+    );
+  });
 }
 
 export function AppSidebar() {
@@ -234,7 +337,17 @@ export function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader className="p-4">
-        {mode === "os" ? (
+        {isSystemAdmin ? (
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-destructive">
+              <Shield className="h-5 w-5 text-destructive-foreground" />
+            </div>
+            <div>
+              <h1 className="text-base font-semibold leading-tight" data-testid="text-brand-name">ESCMS Admin</h1>
+              <p className="text-xs text-muted-foreground">システム管理</p>
+            </div>
+          </div>
+        ) : mode === "os" ? (
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-md" style={{ background: "hsl(var(--os-primary))" }}>
               <Activity className="h-5 w-5" style={{ color: "hsl(var(--os-primary-foreground))" }} />
@@ -255,30 +368,19 @@ export function AppSidebar() {
         )}
       </SidebarHeader>
       <SidebarContent>
-        {visibleCategories.length > 0 && (
-          <SidebarGroup>
-            {mode === "both" && (
-              <SidebarGroupLabel>
-                <div className="flex items-center gap-1.5">
-                  <div className="flex h-4 w-4 items-center justify-center rounded bg-primary">
-                    <ShoppingCart className="h-2.5 w-2.5 text-primary-foreground" />
-                  </div>
-                  <span>ESCMS</span>
-                </div>
-              </SidebarGroupLabel>
-            )}
-            {mode !== "both" && <SidebarGroupLabel>メインメニュー</SidebarGroupLabel>}
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {visibleCategories.map((category) => {
-                  if (category.standalone) {
-                    const item = category.items[0];
-                    return (
+        {isSystemAdmin ? (
+          <>
+            {adminCategories.map((category) => (
+              <SidebarGroup key={category.label}>
+                <SidebarGroupLabel>{category.label}</SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    {category.items.map((item) => (
                       <SidebarMenuItem key={item.title}>
                         <SidebarMenuButton
                           asChild
                           isActive={location === item.url}
-                          data-testid={`nav-${item.url.replace("/", "") || "dashboard"}`}
+                          data-testid={`nav-${item.url.replace(/^\//, "").replace(/\//g, "-") || "admin"}`}
                         >
                           <Link href={item.url}>
                             <item.icon className="h-4 w-4" />
@@ -286,147 +388,90 @@ export function AppSidebar() {
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
-                    );
-                  }
+                    ))}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            ))}
+          </>
+        ) : (
+          <>
+            {visibleCategories.length > 0 && (
+              <SidebarGroup>
+                {mode === "both" && (
+                  <SidebarGroupLabel>
+                    <div className="flex items-center gap-1.5">
+                      <div className="flex h-4 w-4 items-center justify-center rounded bg-primary">
+                        <ShoppingCart className="h-2.5 w-2.5 text-primary-foreground" />
+                      </div>
+                      <span>ESCMS</span>
+                    </div>
+                  </SidebarGroupLabel>
+                )}
+                {mode !== "both" && <SidebarGroupLabel>メインメニュー</SidebarGroupLabel>}
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    {renderCategories(visibleCategories, location)}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            )}
 
-                  const isOpen = categoryContainsLocation(category, location);
-
-                  return (
-                    <Collapsible
-                      key={category.label}
-                      defaultOpen={isOpen}
-                      className="group/collapsible"
-                    >
-                      <SidebarMenuItem>
-                        <CollapsibleTrigger asChild>
-                          <SidebarMenuButton
-                            data-testid={`nav-category-${category.label}`}
-                          >
-                            <category.icon className="h-4 w-4" />
-                            <span>{category.label}</span>
-                            <ChevronRight className="ml-auto h-4 w-4 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-                          </SidebarMenuButton>
-                        </CollapsibleTrigger>
-                        <CollapsibleContent>
-                          <SidebarMenuSub>
-                            {category.items.map((item) => (
-                              <SidebarMenuSubItem key={item.title}>
-                                <SidebarMenuSubButton
-                                  asChild
-                                  isActive={location === item.url}
-                                  data-testid={`nav-${item.url.replace("/", "") || "dashboard"}`}
-                                >
-                                  <Link href={item.url}>
-                                    <item.icon className="h-4 w-4" />
-                                    <span>{item.title}</span>
-                                  </Link>
-                                </SidebarMenuSubButton>
-                              </SidebarMenuSubItem>
-                            ))}
-                          </SidebarMenuSub>
-                        </CollapsibleContent>
+            {visibleOsItems.length > 0 && (
+              <SidebarGroup>
+                <SidebarGroupLabel>
+                  <div className="flex items-center gap-1.5">
+                    <div className="flex h-4 w-4 items-center justify-center rounded" style={{ background: "hsl(var(--os-primary))" }}>
+                      <Activity className="h-2.5 w-2.5" style={{ color: "hsl(var(--os-primary-foreground))" }} />
+                    </div>
+                    <span>{mode === "os" ? "メインメニュー" : "EC判断OS"}</span>
+                    {mode === "both" && <Badge variant="outline" className="text-[9px] px-1 py-0 ml-1">Pro</Badge>}
+                  </div>
+                </SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    {visibleOsItems.map((item) => (
+                      <SidebarMenuItem key={item.title}>
+                        <SidebarMenuButton
+                          asChild
+                          isActive={location === item.url}
+                          data-testid={`nav-${item.url.replace("/", "")}`}
+                        >
+                          <Link href={item.url}>
+                            <item.icon className="h-4 w-4" />
+                            <span>{item.title}</span>
+                          </Link>
+                        </SidebarMenuButton>
                       </SidebarMenuItem>
-                    </Collapsible>
-                  );
-                })}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        )}
+                    ))}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            )}
 
-        {visibleOsItems.length > 0 && (
-          <SidebarGroup>
-            <SidebarGroupLabel>
-              <div className="flex items-center gap-1.5">
-                <div className="flex h-4 w-4 items-center justify-center rounded" style={{ background: "hsl(var(--os-primary))" }}>
-                  <Activity className="h-2.5 w-2.5" style={{ color: "hsl(var(--os-primary-foreground))" }} />
-                </div>
-                <span>{mode === "os" ? "メインメニュー" : "EC判断OS"}</span>
-                {mode === "both" && <Badge variant="outline" className="text-[9px] px-1 py-0 ml-1">Pro</Badge>}
-              </div>
-            </SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {visibleOsItems.map((item) => (
-                  <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={location === item.url}
-                      data-testid={`nav-${item.url.replace("/", "")}`}
-                    >
-                      <Link href={item.url}>
-                        <item.icon className="h-4 w-4" />
-                        <span>{item.title}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
+            <SidebarGroup>
+              <SidebarGroupLabel>設定</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {visibleSettingsItems.map((item) => (
+                    <SidebarMenuItem key={item.title}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={location === item.url}
+                        data-testid={`nav-${item.url.replace("/", "")}`}
+                      >
+                        <Link href={item.url}>
+                          <item.icon className="h-4 w-4" />
+                          <span>{item.title}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          </>
         )}
-
-        <SidebarGroup>
-          <SidebarGroupLabel>設定</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {visibleSettingsItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={location === item.url}
-                    data-testid={`nav-${item.url.replace("/", "")}`}
-                  >
-                    <Link href={item.url}>
-                      <item.icon className="h-4 w-4" />
-                      <span>{item.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-              {isSystemAdmin && (
-                <>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={location === "/admin"}
-                      data-testid="nav-admin"
-                    >
-                      <Link href="/admin">
-                        <Shield className="h-4 w-4" />
-                        <span>管理者</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={location === "/admin/tickets"}
-                      data-testid="nav-admin-tickets"
-                    >
-                      <Link href="/admin/tickets">
-                        <Ticket className="h-4 w-4" />
-                        <span>チケット管理</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={location === "/admin/support-menus"}
-                      data-testid="nav-admin-support-menus"
-                    >
-                      <Link href="/admin/support-menus">
-                        <CreditCard className="h-4 w-4" />
-                        <span>サポートメニュー</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                </>
-              )}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="p-4">
         <div className="flex flex-col gap-3">

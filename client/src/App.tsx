@@ -110,6 +110,21 @@ function AdminOnlyGuard({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function SystemAdminGuard({ children }: { children: React.ReactNode }) {
+  const { isSystemAdmin, isLoading } = useUserRole();
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+  if (!isSystemAdmin) {
+    return <AccessDenied />;
+  }
+  return <>{children}</>;
+}
+
 function Router() {
   return (
     <Switch>
@@ -123,7 +138,14 @@ function Router() {
       <Route path="/shipments">{() => <StaffGuard pageKey="shipments"><Shipments /></StaffGuard>}</Route>
       <Route path="/purchase-orders">{() => <StaffGuard pageKey="purchase_orders"><PurchaseOrders /></StaffGuard>}</Route>
       <Route path="/logs">{() => <StaffGuard pageKey="sync_logs"><SyncLogs /></StaffGuard>}</Route>
-      <Route path="/admin">{() => <AdminOnlyGuard><Admin /></AdminOnlyGuard>}</Route>
+      <Route path="/admin/users">{() => <SystemAdminGuard><Admin section="users" /></SystemAdminGuard>}</Route>
+      <Route path="/admin/plugins">{() => <SystemAdminGuard><Admin section="plugins" /></SystemAdminGuard>}</Route>
+      <Route path="/admin/settings">{() => <SystemAdminGuard><Admin section="settings" /></SystemAdminGuard>}</Route>
+      <Route path="/admin/inquiries">{() => <SystemAdminGuard><Admin section="inquiries" /></SystemAdminGuard>}</Route>
+      <Route path="/admin/applications">{() => <SystemAdminGuard><Admin section="applications" /></SystemAdminGuard>}</Route>
+      <Route path="/admin/tenant-analysis">{() => <SystemAdminGuard><Admin section="tenant-analysis" /></SystemAdminGuard>}</Route>
+      <Route path="/admin/upsell-monitor">{() => <SystemAdminGuard><Admin section="upsell-monitor" /></SystemAdminGuard>}</Route>
+      <Route path="/admin">{() => <SystemAdminGuard><Admin section="organizations" /></SystemAdminGuard>}</Route>
       <Route path="/products">{() => <StaffGuard pageKey="products"><Products /></StaffGuard>}</Route>
       <Route path="/sku-mappings">{() => <StaffGuard pageKey="sku_mappings"><SkuMappings /></StaffGuard>}</Route>
       <Route path="/plugin-settings">{() => <AdminOnlyGuard><PluginSettings /></AdminOnlyGuard>}</Route>
@@ -155,8 +177,8 @@ function Router() {
       <Route path="/plan" component={Plan} />
       <Route path="/support">{() => <StaffGuard pageKey="support"><Support /></StaffGuard>}</Route>
       <Route path="/support/tickets/:id">{() => <StaffGuard pageKey="support"><SupportTicketDetail /></StaffGuard>}</Route>
-      <Route path="/admin/tickets">{() => <AdminOnlyGuard><AdminTickets /></AdminOnlyGuard>}</Route>
-      <Route path="/admin/support-menus">{() => <AdminOnlyGuard><AdminSupportMenus /></AdminOnlyGuard>}</Route>
+      <Route path="/admin/tickets">{() => <SystemAdminGuard><AdminTickets /></SystemAdminGuard>}</Route>
+      <Route path="/admin/support-menus">{() => <SystemAdminGuard><AdminSupportMenus /></SystemAdminGuard>}</Route>
       <Route component={NotFound} />
     </Switch>
   );

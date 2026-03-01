@@ -11,7 +11,7 @@ Communication language: Japanese preferred.
 
 ### Core Design Principles
 - **Monorepo Structure**: Organized development with `client/`, `server/`, `shared/` directories.
-- **Multi-Tenant Architecture**: Supports organizations with a 4-tier role-based access control system (system_admin, org_admin, staff, member) with page-level permissions.
+- **Multi-Tenant Architecture**: Supports organizations with a 4-tier role-based access control system (system_admin, org_admin, staff, member) with page-level permissions. System admins see a dedicated admin-only sidebar (テナント管理, 運用設定, 分析, サポート categories) instead of regular ESCMS menus. Admin page uses route-based sections (`/admin`, `/admin/users`, `/admin/plugins`, `/admin/settings`, `/admin/inquiries`, `/admin/applications`, `/admin/tenant-analysis`, `/admin/upsell-monitor`).
 - **Japanese-First Design**: UI, formatting, and typography optimized for the Japanese user experience.
 - **Modular Service Layer**: Dedicated services for EC platform APIs, synchronization, shipments, automation, and scheduling.
 - **EC Data OS Features**: Includes SKU mappings, customer identifiers, change history, order profit calculation, LTV analytics, and advanced decision engines.
