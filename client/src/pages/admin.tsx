@@ -178,6 +178,7 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
   const [uploadVersion, setUploadVersion] = useState("");
   const [uploadDescription, setUploadDescription] = useState("");
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
 
   const [tenantPlanFilter, setTenantPlanFilter] = useState<string>("all");
   const [selectedTenant, setSelectedTenant] = useState<TenantHealth | null>(null);
@@ -265,21 +266,53 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
     const file = e.target.files?.[0];
     if (!file) return;
     setIsUploading(true);
+    setUploadProgress(0);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("category", "yupuri");
-      formData.append("version", uploadVersion);
-      formData.append("description", uploadDescription);
-      const res = await fetch("/api/admin/downloads/upload", {
+      const CHUNK_SIZE = 10 * 1024 * 1024;
+      const totalChunks = Math.ceil(file.size / CHUNK_SIZE);
+      const uploadId = `upload_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+
+      for (let i = 0; i < totalChunks; i++) {
+        const start = i * CHUNK_SIZE;
+        const end = Math.min(start + CHUNK_SIZE, file.size);
+        const chunk = file.slice(start, end);
+
+        const formData = new FormData();
+        formData.append("chunk", chunk);
+        formData.append("uploadId", uploadId);
+        formData.append("chunkIndex", String(i));
+        formData.append("totalChunks", String(totalChunks));
+
+        const res = await fetch("/api/admin/downloads/upload-chunk", {
+          method: "POST",
+          body: formData,
+          credentials: "include",
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ error: "チャンクアップロード失敗" }));
+          throw new Error(err.error || "アップロードに失敗しました");
+        }
+        setUploadProgress(Math.round(((i + 1) / totalChunks) * 100));
+      }
+
+      const completeRes = await fetch("/api/admin/downloads/upload-complete", {
         method: "POST",
-        body: formData,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          uploadId,
+          totalChunks,
+          originalFilename: file.name,
+          category: "yupuri",
+          description: uploadDescription,
+          version: uploadVersion,
+        }),
         credentials: "include",
       });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || "アップロードに失敗しました");
+      if (!completeRes.ok) {
+        const err = await completeRes.json().catch(() => ({ error: "結合失敗" }));
+        throw new Error(err.error || "ファイルの結合に失敗しました");
       }
+
       toast({ title: "ファイルをアップロードしました" });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/downloads/yupuri"] });
       setUploadVersion("");
@@ -288,6 +321,7 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
       toast({ title: error.message || "アップロードエラー", variant: "destructive" });
     } finally {
       setIsUploading(false);
+      setUploadProgress(0);
       e.target.value = "";
     }
   };
@@ -1651,7 +1685,7 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                       data-testid="button-upload-yupuri"
                     >
                       <Upload className="w-4 h-4 mr-2" />
-                      {isUploading ? "アップロード中..." : "ZIPファイルを選択"}
+                      {isUploading ? `アップロード中... ${uploadProgress}%` : "ZIPファイルを選択"}
                     </Button>
                     <input
                       id="upload-file"
@@ -1663,6 +1697,15 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                     />
                     <span className="text-xs text-muted-foreground">ZIP / EXE / MSI（最大500MB）</span>
                   </div>
+                  {isUploading && (
+                    <div className="w-full bg-muted rounded-full h-2 mt-2">
+                      <div
+                        className="bg-primary h-2 rounded-full transition-all duration-300"
+                        style={{ width: `${uploadProgress}%` }}
+                        data-testid="progress-upload"
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
             </CardContent>
