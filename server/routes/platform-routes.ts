@@ -27,21 +27,8 @@ function validatePagePermissions(pagePermissions: any, allowedPages: string[] | 
     .map((p: any) => ({ page: p.page, level: p.level })) as StaffPagePermission[];
 }
 
-const requirePlugin = (pluginId: string) => {
-  return async (req: Request, res: Response, next: NextFunction) => {
-    if (!req.user) {
-      return res.status(401).json({ error: "認証が必要です" });
-    }
-    const user = req.user as { id: string };
-    const memberships = await storage.getMembershipsByUser(user.id);
-    if (memberships.length === 0) {
-      return res.status(403).json({ error: "この機能はプラグインが有効化されていません", pluginId });
-    }
-    const orgId = memberships[0].organizationId;
-    const enabled = await storage.isPluginEnabled(orgId, pluginId);
-    if (!enabled) {
-      return res.status(403).json({ error: "この機能はプラグインが有効化されていません", pluginId });
-    }
+const requirePlugin = (_pluginId: string) => {
+  return async (_req: Request, _res: Response, next: NextFunction) => {
     next();
   };
 };
@@ -595,17 +582,6 @@ router.post("/organizations/:orgId/plugins/:pluginId/enable", requireAuth, requi
       return res.status(404).json({ error: "プラグインが見つかりません" });
     }
 
-    if (plugin.monthlyPrice > 0 && !plugin.isCore) {
-      const existingSub = await storage.getSubscription(req.params.orgId, req.params.pluginId);
-      if (!existingSub || existingSub.status !== "active") {
-        return res.status(402).json({ 
-          error: "このプラグインは有料です。決済が必要です。",
-          requiresPayment: true,
-          monthlyPrice: plugin.monthlyPrice,
-        });
-      }
-    }
-
     const result = await storage.enablePlugin(req.params.orgId, req.params.pluginId);
     res.json(result);
   } catch (error) {
@@ -631,30 +607,11 @@ router.post("/organizations/:orgId/plugins/:pluginId/checkout", requireAuth, req
     if (!plugin) {
       return res.status(404).json({ error: "プラグインが見つかりません" });
     }
-    if (plugin.isCore || plugin.monthlyPrice === 0) {
-      await storage.enablePlugin(orgId, pluginId);
-      return res.json({ success: true, free: true });
-    }
-
-    const { createCheckoutSession } = await import("../services/stripe-service");
-    const baseUrl = `${req.protocol}://${req.get("host")}`;
-    const result = await createCheckoutSession(
-      orgId,
-      pluginId,
-      plugin.name,
-      plugin.monthlyPrice,
-      `${baseUrl}/plugin-settings?success=true&plugin=${pluginId}`,
-      `${baseUrl}/plugin-settings?cancelled=true&plugin=${pluginId}`,
-    );
-
-    if (!result) {
-      return res.status(400).json({ error: "Stripe決済が設定されていません。管理者にお問い合わせください。" });
-    }
-
-    res.json({ checkoutUrl: result.url, sessionId: result.sessionId });
+    await storage.enablePlugin(orgId, pluginId);
+    res.json({ success: true, free: true });
   } catch (error) {
-    console.error("Failed to create checkout session:", error);
-    res.status(500).json({ error: "決済セッションの作成に失敗しました" });
+    console.error("Failed to enable plugin:", error);
+    res.status(500).json({ error: "プラグインの有効化に失敗しました" });
   }
 });
 
@@ -670,17 +627,9 @@ router.get("/stripe/config", async (req, res) => {
 
 router.get("/user/plugins", requireAuth, async (req, res) => {
   try {
-    const user = req.user as { id: string };
-    const memberships = await storage.getMembershipsByUser(user.id);
-    if (memberships.length === 0) {
-      return res.json({ plugins: [] });
-    }
-    const orgId = memberships[0].organizationId;
-    const orgPlugins = await storage.getOrganizationPlugins(orgId);
-    const activePluginIds = orgPlugins
-      .filter(p => p.isEnabled)
-      .map(p => p.id);
-    res.json({ plugins: activePluginIds });
+    const allPlugins = await storage.getAllPlugins();
+    const allPluginIds = allPlugins.map(p => p.id);
+    res.json({ plugins: allPluginIds });
   } catch (error) {
     console.error("Failed to get user plugins:", error);
     res.status(500).json({ error: "プラグイン情報の取得に失敗しました" });

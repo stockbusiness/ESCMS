@@ -949,6 +949,14 @@ export class DatabaseStorage implements IStorage {
 
   async createOrganization(org: InsertOrganization): Promise<Organization> {
     const [newOrg] = await db.insert(organizations).values(org).returning();
+    const allPlugins = await db.select().from(plugins);
+    for (const plugin of allPlugins) {
+      await db.insert(organizationPlugins).values({
+        organizationId: newOrg.id,
+        pluginId: plugin.id,
+        isActive: true,
+      }).onConflictDoNothing();
+    }
     return newOrg;
   }
 
