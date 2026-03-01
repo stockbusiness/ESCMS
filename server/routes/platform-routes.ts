@@ -545,6 +545,84 @@ router.get("/admin/settings/amazon-sp-api", requireAuth, requireSystemAdmin, asy
   }
 });
 
+router.put("/admin/settings/smtp", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const { host, port, secure, username, password, fromEmail, fromName } = req.body;
+    const { encryptToken } = await import("../encryption");
+
+    if (host) await storage.setSystemSetting("smtp_host", host, false);
+    if (port !== undefined) await storage.setSystemSetting("smtp_port", String(port), false);
+    if (secure !== undefined) await storage.setSystemSetting("smtp_secure", String(secure), false);
+    if (username) await storage.setSystemSetting("smtp_username", username, false);
+    if (password) {
+      const encrypted = encryptToken(password);
+      await storage.setSystemSetting("smtp_password", encrypted, true);
+    }
+    if (fromEmail) await storage.setSystemSetting("smtp_from_email", fromEmail, false);
+    if (fromName) await storage.setSystemSetting("smtp_from_name", fromName, false);
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to save default SMTP settings:", error);
+    res.status(500).json({ error: "デフォルトSMTP設定の保存に失敗しました" });
+  }
+});
+
+router.get("/admin/settings/smtp", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const host = await storage.getSystemSetting("smtp_host");
+    const port = await storage.getSystemSetting("smtp_port");
+    const secure = await storage.getSystemSetting("smtp_secure");
+    const username = await storage.getSystemSetting("smtp_username");
+    const password = await storage.getSystemSetting("smtp_password");
+    const fromEmail = await storage.getSystemSetting("smtp_from_email");
+    const fromName = await storage.getSystemSetting("smtp_from_name");
+
+    res.json({
+      host: host?.value || "",
+      port: port?.value ? parseInt(port.value) : 587,
+      secure: secure?.value === "true",
+      username: username?.value || "",
+      hasPassword: !!password?.value,
+      fromEmail: fromEmail?.value || "",
+      fromName: fromName?.value || "",
+    });
+  } catch (error) {
+    console.error("Failed to get default SMTP settings:", error);
+    res.status(500).json({ error: "デフォルトSMTP設定の取得に失敗しました" });
+  }
+});
+
+router.post("/admin/settings/smtp/test", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const { decryptToken } = await import("../encryption");
+    const nodemailer = await import("nodemailer");
+
+    const host = await storage.getSystemSetting("smtp_host");
+    const port = await storage.getSystemSetting("smtp_port");
+    const secure = await storage.getSystemSetting("smtp_secure");
+    const username = await storage.getSystemSetting("smtp_username");
+    const password = await storage.getSystemSetting("smtp_password");
+
+    if (!host?.value || !username?.value || !password?.value) {
+      return res.status(400).json({ error: "SMTP設定が不完全です" });
+    }
+
+    const decryptedPassword = decryptToken(password.value);
+    const transporter = nodemailer.default.createTransport({
+      host: host.value,
+      port: port?.value ? parseInt(port.value) : 587,
+      secure: secure?.value === "true",
+      auth: { user: username.value, pass: decryptedPassword },
+    });
+
+    await transporter.verify();
+    res.json({ success: true });
+  } catch (error: any) {
+    res.status(400).json({ error: `接続テスト失敗: ${error.message}` });
+  }
+});
+
 router.get("/settings/amazon-sp-api/status", requireAuth, async (req, res) => {
   try {
     const { decryptToken } = await import("../encryption");

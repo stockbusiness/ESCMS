@@ -72,7 +72,7 @@ Communication language: Japanese preferred.
 - **送り状連携 (Free)**: Semi-automated carrier CSV integration (ヤマト運輸 B2, 佐川急便 e飛伝, 日本郵便 ゆうプリR) for shipment creation, status updates, and tracking number sync.
 - **送り状自動化連携 (Free)**: Google Drive-based full automation for shipping labels across ゆうプリR, ヤマトB2クラウド, 佐川e飛伝, integrating with external EXEs/PADs and polling results for auto-shipment creation and tracking sync.
 - **発注・仕入管理 (Free)**: Purchase order management with supplier master, PO creation, receiving, and inventory allocation.
-- **メール自動配信 (Free)**: SMTP settings, template-based email sending, and logging.
+- **メール自動配信 (Free)**: Dual-level SMTP settings (system default + tenant override), template-based email sending, and logging. System admin configures default SMTP in `/admin/settings`. Tenants can override with their own SMTP in `/email-templates`. EmailService automatically falls back to system default when tenant has no SMTP configured. Service: `server/services/email-service.ts`. System SMTP stored in `system_settings` table (keys: `smtp_host`, `smtp_port`, `smtp_secure`, `smtp_username`, `smtp_password`, `smtp_from_email`, `smtp_from_name`). Tenant SMTP stored in `smtp_settings` table.
 - **テナントアップセル分析 (Admin)**: Tenant health dashboard with upsell signal auto-detection based on SKU usage, store count, orders/revenue, and feature blocking.
 - **アップセルモニター (Admin)**: Real-time upsell monitoring with automated offer system based on 12 trigger conditions, scoring engine, in-app notifications, and A/B testing.
 - **プラン設定管理 (Admin)**: Dynamic plan configuration via UI for feature flags and limits.

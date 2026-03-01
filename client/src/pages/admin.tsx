@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check, MessageSquare, Brain, FileText, ClipboardList, Calendar, Ban, Handshake, Copy, TrendingUp, BarChart3, AlertTriangle, ArrowUpRight, Store, Package, ShoppingCart, DollarSign, Activity, X, ChevronRight, Zap, MousePointerClick, XCircle, ShieldCheck, Upload, Download } from "lucide-react";
+import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check, MessageSquare, Brain, FileText, ClipboardList, Calendar, Ban, Handshake, Copy, TrendingUp, BarChart3, AlertTriangle, ArrowUpRight, Store, Package, ShoppingCart, DollarSign, Activity, X, ChevronRight, Zap, MousePointerClick, XCircle, ShieldCheck, Upload, Download, Mail, Send } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { format } from "date-fns";
@@ -175,6 +175,14 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
   const [spApiAwsAccessKeyId, setSpApiAwsAccessKeyId] = useState("");
   const [spApiAwsSecretAccessKey, setSpApiAwsSecretAccessKey] = useState("");
 
+  const [smtpHost, setSmtpHost] = useState("");
+  const [smtpPort, setSmtpPort] = useState(587);
+  const [smtpSecure, setSmtpSecure] = useState(false);
+  const [smtpUsername, setSmtpUsername] = useState("");
+  const [smtpPassword, setSmtpPassword] = useState("");
+  const [smtpFromEmail, setSmtpFromEmail] = useState("");
+  const [smtpFromName, setSmtpFromName] = useState("");
+
   const [uploadVersion, setUploadVersion] = useState("");
   const [uploadDescription, setUploadDescription] = useState("");
   const [isUploading, setIsUploading] = useState(false);
@@ -254,6 +262,11 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
 
   const { data: amazonSpApiSettings } = useQuery<{ hasClientId: boolean; hasClientSecret: boolean; hasAwsAccessKeyId: boolean; hasAwsSecretAccessKey: boolean; clientIdPreview: string | null; awsAccessKeyIdPreview: string | null }>({
     queryKey: ["/api/admin/settings/amazon-sp-api"],
+    enabled: isSystemAdmin,
+  });
+
+  const { data: smtpSettings, refetch: refetchSmtpSettings } = useQuery<{ host: string; port: number; secure: boolean; username: string; hasPassword: boolean; fromEmail: string; fromName: string }>({
+    queryKey: ["/api/admin/settings/smtp"],
     enabled: isSystemAdmin,
   });
 
@@ -606,6 +619,34 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
     },
     onError: () => {
       toast({ title: "エラー", description: "設定の保存に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const saveSmtpSettingsMutation = useMutation({
+    mutationFn: async (data: { host: string; port: number; secure: boolean; username: string; password?: string; fromEmail: string; fromName: string }) => {
+      const res = await apiRequest("PUT", "/api/admin/settings/smtp", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/settings/smtp"] });
+      toast({ title: "デフォルトSMTP設定を保存しました" });
+      setSmtpPassword("");
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "SMTP設定の保存に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const testSmtpMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/admin/settings/smtp/test");
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "SMTP接続テスト成功" });
+    },
+    onError: (error: any) => {
+      toast({ title: "SMTP接続テスト失敗", description: error.message, variant: "destructive" });
     },
   });
 
@@ -1590,6 +1631,139 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                 >
                   <Save className="w-4 h-4 mr-2" />
                   {saveAmazonSpApiSettingsMutation.isPending ? "保存中..." : "設定を保存"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Mail className="w-5 h-5" />
+                デフォルトSMTP設定
+              </CardTitle>
+              <CardDescription>
+                システム全体のデフォルトメール送信設定です。テナントが個別にSMTP設定をしていない場合、この設定が使用されます。
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex flex-wrap gap-3 mb-4">
+                <Badge variant={smtpSettings?.host ? "default" : "secondary"} data-testid="badge-smtp-host-status">
+                  {smtpSettings?.host ? <Check className="w-3 h-3 mr-1" /> : null}
+                  ホスト: {smtpSettings?.host ? "設定済み" : "未設定"}
+                </Badge>
+                <Badge variant={smtpSettings?.hasPassword ? "default" : "secondary"} data-testid="badge-smtp-password-status">
+                  {smtpSettings?.hasPassword ? <Check className="w-3 h-3 mr-1" /> : null}
+                  パスワード: {smtpSettings?.hasPassword ? "設定済み" : "未設定"}
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="smtp-host">SMTPホスト</Label>
+                  <Input
+                    id="smtp-host"
+                    placeholder={smtpSettings?.host || "smtp.example.com"}
+                    value={smtpHost}
+                    onChange={(e) => setSmtpHost(e.target.value)}
+                    data-testid="input-smtp-host"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="smtp-port">ポート</Label>
+                  <Input
+                    id="smtp-port"
+                    type="number"
+                    placeholder={String(smtpSettings?.port || 587)}
+                    value={smtpPort}
+                    onChange={(e) => setSmtpPort(parseInt(e.target.value) || 587)}
+                    data-testid="input-smtp-port"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="smtp-username">ユーザー名</Label>
+                  <Input
+                    id="smtp-username"
+                    placeholder={smtpSettings?.username || "user@example.com"}
+                    value={smtpUsername}
+                    onChange={(e) => setSmtpUsername(e.target.value)}
+                    data-testid="input-smtp-username"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="smtp-password">パスワード</Label>
+                  <Input
+                    id="smtp-password"
+                    type="password"
+                    placeholder={smtpSettings?.hasPassword ? "設定済み（変更する場合のみ入力）" : "パスワードを入力"}
+                    value={smtpPassword}
+                    onChange={(e) => setSmtpPassword(e.target.value)}
+                    data-testid="input-smtp-password"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="smtp-from-email">送信元メールアドレス</Label>
+                  <Input
+                    id="smtp-from-email"
+                    placeholder={smtpSettings?.fromEmail || "noreply@example.com"}
+                    value={smtpFromEmail}
+                    onChange={(e) => setSmtpFromEmail(e.target.value)}
+                    data-testid="input-smtp-from-email"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="smtp-from-name">送信者名</Label>
+                  <Input
+                    id="smtp-from-name"
+                    placeholder={smtpSettings?.fromName || "ESCMS"}
+                    value={smtpFromName}
+                    onChange={(e) => setSmtpFromName(e.target.value)}
+                    data-testid="input-smtp-from-name"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center gap-4">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="smtp-secure"
+                    checked={smtpSecure}
+                    onChange={(e) => setSmtpSecure(e.target.checked)}
+                    className="rounded"
+                    data-testid="checkbox-smtp-secure"
+                  />
+                  <Label htmlFor="smtp-secure">SSL/TLS接続を使用</Label>
+                </div>
+              </div>
+
+              <div className="flex gap-2">
+                <Button
+                  onClick={() => {
+                    saveSmtpSettingsMutation.mutate({
+                      host: smtpHost || smtpSettings?.host || "",
+                      port: smtpPort || smtpSettings?.port || 587,
+                      secure: smtpSecure,
+                      username: smtpUsername || smtpSettings?.username || "",
+                      password: smtpPassword || undefined,
+                      fromEmail: smtpFromEmail || smtpSettings?.fromEmail || "",
+                      fromName: smtpFromName || smtpSettings?.fromName || "",
+                    });
+                  }}
+                  disabled={saveSmtpSettingsMutation.isPending}
+                  data-testid="button-save-smtp"
+                >
+                  <Save className="w-4 h-4 mr-2" />
+                  {saveSmtpSettingsMutation.isPending ? "保存中..." : "SMTP設定を保存"}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => testSmtpMutation.mutate()}
+                  disabled={testSmtpMutation.isPending || !smtpSettings?.host}
+                  data-testid="button-test-smtp"
+                >
+                  <Send className="w-4 h-4 mr-2" />
+                  {testSmtpMutation.isPending ? "テスト中..." : "接続テスト"}
                 </Button>
               </div>
             </CardContent>

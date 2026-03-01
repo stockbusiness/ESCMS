@@ -1,26 +1,66 @@
 import nodemailer from "nodemailer";
 import { storage } from "../storage";
 
-export class EmailService {
-  static async sendEmail(orgId: string, to: string, subject: string, bodyHtml: string, templateId?: string) {
-    const smtpSetting = await storage.getSmtpSetting(orgId);
-    if (!smtpSetting) {
-      throw new Error("SMTP設定が見つかりません");
-    }
-
-    const transporter = nodemailer.createTransport({
+async function getSmtpConfig(orgId: string) {
+  const smtpSetting = await storage.getSmtpSetting(orgId);
+  if (smtpSetting && smtpSetting.isActive) {
+    return {
       host: smtpSetting.host,
       port: smtpSetting.port,
       secure: smtpSetting.secure,
+      username: smtpSetting.username,
+      password: smtpSetting.password,
+      fromEmail: smtpSetting.fromEmail,
+      fromName: smtpSetting.fromName,
+      source: "tenant" as const,
+    };
+  }
+
+  const { decryptToken } = await import("../encryption");
+  const host = await storage.getSystemSetting("smtp_host");
+  const port = await storage.getSystemSetting("smtp_port");
+  const secure = await storage.getSystemSetting("smtp_secure");
+  const username = await storage.getSystemSetting("smtp_username");
+  const password = await storage.getSystemSetting("smtp_password");
+  const fromEmail = await storage.getSystemSetting("smtp_from_email");
+  const fromName = await storage.getSystemSetting("smtp_from_name");
+
+  if (host?.value && username?.value && password?.value) {
+    return {
+      host: host.value,
+      port: port?.value ? parseInt(port.value) : 587,
+      secure: secure?.value === "true",
+      username: username.value,
+      password: decryptToken(password.value),
+      fromEmail: fromEmail?.value || username.value,
+      fromName: fromName?.value || "ESCMS",
+      source: "system" as const,
+    };
+  }
+
+  return null;
+}
+
+export class EmailService {
+  static async sendEmail(orgId: string, to: string, subject: string, bodyHtml: string, templateId?: string) {
+    const config = await getSmtpConfig(orgId);
+    if (!config) {
+      throw new Error("SMTP設定が見つかりません。システム管理者にデフォルトSMTPの設定を依頼するか、組織のSMTP設定を行ってください。");
+    }
+
+    const transporter = nodemailer.createTransport({
+      host: config.host,
+      port: config.port,
+      secure: config.secure,
       auth: {
-        user: smtpSetting.username,
-        pass: smtpSetting.password,
+        user: config.username,
+        pass: config.password,
       },
     });
 
     try {
       await transporter.sendMail({
-        from: smtpSetting.fromEmail,
+        from: config.fromName ? `"${config.fromName}" <${config.fromEmail}>` : config.fromEmail,
         to,
         subject,
         html: bodyHtml,
@@ -35,7 +75,7 @@ export class EmailService {
         errorMessage: null,
       });
 
-      return { success: true };
+      return { success: true, source: config.source };
     } catch (error: any) {
       await storage.createEmailLog({
         organizationId: orgId,
@@ -69,22 +109,22 @@ export class EmailService {
   }
 
   static async testConnection(orgId: string) {
-    const smtpSetting = await storage.getSmtpSetting(orgId);
-    if (!smtpSetting) {
+    const config = await getSmtpConfig(orgId);
+    if (!config) {
       throw new Error("SMTP設定が見つかりません");
     }
 
     const transporter = nodemailer.createTransport({
-      host: smtpSetting.host,
-      port: smtpSetting.port,
-      secure: smtpSetting.secure,
+      host: config.host,
+      port: config.port,
+      secure: config.secure,
       auth: {
-        user: smtpSetting.username,
-        pass: smtpSetting.password,
+        user: config.username,
+        pass: config.password,
       },
     });
 
     await transporter.verify();
-    return { success: true };
+    return { success: true, source: config.source };
   }
 }
