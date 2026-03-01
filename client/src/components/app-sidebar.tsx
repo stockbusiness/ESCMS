@@ -195,6 +195,7 @@ const adminCategories: MenuCategory[] = [
       { title: "プラグイン管理", url: "/admin/plugins", icon: Puzzle, pluginId: null, adminOnly: false, staffPageKey: null },
       { title: "プラン設定管理", url: "/plan-config", icon: Shield, pluginId: null, adminOnly: false, staffPageKey: null },
       { title: "システム設定", url: "/admin/settings", icon: Settings2, pluginId: null, adminOnly: false, staffPageKey: null },
+      { title: "送り状自動化", url: "/yupuri-settings", icon: Printer, pluginId: null, adminOnly: false, staffPageKey: null },
       { title: "CommitRev連携", url: "/commitrev", icon: Zap, pluginId: null, adminOnly: false, staffPageKey: null },
     ],
   },
