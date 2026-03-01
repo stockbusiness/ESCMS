@@ -10,14 +10,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { UserCog, Trash2, Loader2, ShieldAlert, Shield, User, Settings2, UserCheck } from "lucide-react";
+import { UserCog, Trash2, Loader2, ShieldAlert, Shield, User, Settings2, UserCheck, Eye, Pencil, KeyRound } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { format } from "date-fns";
 import { ja } from "date-fns/locale";
 import { useState } from "react";
 import { useLocation } from "wouter";
-import type { OrganizationMember, User as UserType, StaffPageKey } from "@shared/schema";
-import { staffPageKeys, staffPageLabels } from "@shared/schema";
+import type { OrganizationMember, User as UserType, StaffPageKey, StaffPermissionLevel, StaffPagePermission } from "@shared/schema";
+import { staffPageKeys, staffPageLabels, staffPermissionLevelLabels } from "@shared/schema";
 
 type MemberWithUser = OrganizationMember & { user?: UserType };
 
@@ -41,9 +41,31 @@ function getRoleDescription(role: string) {
     case "org_admin":
       return "ストア・メンバー・プラグイン等の管理権限";
     case "staff":
-      return "指定された画面のみ閲覧可能（読み取り専用）";
+      return "指定された画面ごとに閲覧・編集・フルアクセスを設定可能";
     default:
       return "全画面の閲覧・注文処理等の基本操作";
+  }
+}
+
+function getPermissionLevelIcon(level: StaffPermissionLevel) {
+  switch (level) {
+    case "view":
+      return <Eye className="h-3 w-3" />;
+    case "edit":
+      return <Pencil className="h-3 w-3" />;
+    case "full":
+      return <KeyRound className="h-3 w-3" />;
+  }
+}
+
+function getPermissionLevelBadgeVariant(level: StaffPermissionLevel): "secondary" | "default" | "destructive" {
+  switch (level) {
+    case "view":
+      return "secondary";
+    case "edit":
+      return "default";
+    case "full":
+      return "destructive";
   }
 }
 
@@ -56,6 +78,7 @@ export default function MembersPage() {
   const [confirmDeleteName, setConfirmDeleteName] = useState("");
   const [editingStaffMember, setEditingStaffMember] = useState<MemberWithUser | null>(null);
   const [selectedPages, setSelectedPages] = useState<StaffPageKey[]>([]);
+  const [pagePermissions, setPagePermissions] = useState<Record<StaffPageKey, StaffPermissionLevel>>({} as Record<StaffPageKey, StaffPermissionLevel>);
 
   if (roleLoading) {
     return (
@@ -75,10 +98,11 @@ export default function MembersPage() {
   });
 
   const updateRoleMutation = useMutation({
-    mutationFn: async ({ id, role, allowedPages }: { id: string; role: string; allowedPages?: StaffPageKey[] }) => {
+    mutationFn: async ({ id, role, allowedPages, pagePerms }: { id: string; role: string; allowedPages?: StaffPageKey[]; pagePerms?: StaffPagePermission[] }) => {
       const body: any = { role };
       if (role === "staff" && allowedPages) {
         body.allowedPages = allowedPages;
+        body.pagePermissions = pagePerms || [];
       }
       const res = await apiRequest("PATCH", `/api/org/members/${id}/role`, body);
       return res.json();
@@ -93,8 +117,8 @@ export default function MembersPage() {
   });
 
   const updateAllowedPagesMutation = useMutation({
-    mutationFn: async ({ id, allowedPages }: { id: string; allowedPages: StaffPageKey[] }) => {
-      const res = await apiRequest("PATCH", `/api/org/members/${id}/allowed-pages`, { allowedPages });
+    mutationFn: async ({ id, allowedPages, pagePerms }: { id: string; allowedPages: StaffPageKey[]; pagePerms: StaffPagePermission[] }) => {
+      const res = await apiRequest("PATCH", `/api/org/members/${id}/allowed-pages`, { allowedPages, pagePermissions: pagePerms });
       return res.json();
     },
     onSuccess: () => {
@@ -123,12 +147,37 @@ export default function MembersPage() {
 
   const [pendingStaffRoleChange, setPendingStaffRoleChange] = useState<string | null>(null);
 
+  const buildPagePermsFromState = (): StaffPagePermission[] => {
+    return selectedPages.map(page => ({
+      page,
+      level: pagePermissions[page] || "view",
+    }));
+  };
+
+  const loadPermissionsFromMember = (member: MemberWithUser) => {
+    const existingPerms = (member as any).pagePermissions as StaffPagePermission[] | null;
+    const existingPages = ((member as any).allowedPages as StaffPageKey[]) || [];
+    const permMap: Record<string, StaffPermissionLevel> = {};
+    if (existingPerms && Array.isArray(existingPerms)) {
+      existingPerms.forEach(p => {
+        permMap[p.page] = p.level;
+      });
+    }
+    existingPages.forEach(page => {
+      if (!permMap[page]) {
+        permMap[page] = "view";
+      }
+    });
+    return permMap as Record<StaffPageKey, StaffPermissionLevel>;
+  };
+
   const handleRoleChange = (memberId: string, newRole: string) => {
     if (newRole === "staff") {
       const member = members?.find(m => m.id === memberId);
       if (member) {
         const currentPages = ((member as any).allowedPages as StaffPageKey[]) || ["dashboard"];
         setSelectedPages(currentPages);
+        setPagePermissions(loadPermissionsFromMember(member));
         setEditingStaffMember(member);
         setPendingStaffRoleChange(memberId);
       }
@@ -140,32 +189,69 @@ export default function MembersPage() {
   const handleOpenPageSettings = (member: MemberWithUser) => {
     const currentPages = ((member as any).allowedPages as StaffPageKey[]) || [];
     setSelectedPages([...currentPages]);
+    setPagePermissions(loadPermissionsFromMember(member));
     setEditingStaffMember(member);
     setPendingStaffRoleChange(null);
   };
 
   const handlePageToggle = (pageKey: StaffPageKey) => {
-    setSelectedPages(prev =>
-      prev.includes(pageKey)
-        ? prev.filter(p => p !== pageKey)
-        : [...prev, pageKey]
-    );
+    setSelectedPages(prev => {
+      if (prev.includes(pageKey)) {
+        return prev.filter(p => p !== pageKey);
+      } else {
+        if (!pagePermissions[pageKey]) {
+          setPagePermissions(prev => ({ ...prev, [pageKey]: "view" }));
+        }
+        return [...prev, pageKey];
+      }
+    });
+  };
+
+  const handlePermissionLevelChange = (pageKey: StaffPageKey, level: StaffPermissionLevel) => {
+    setPagePermissions(prev => ({ ...prev, [pageKey]: level }));
   };
 
   const handleSavePages = () => {
+    const pagePerms = buildPagePermsFromState();
     if (editingStaffMember && pendingStaffRoleChange) {
       updateRoleMutation.mutate(
-        { id: editingStaffMember.id, role: "staff", allowedPages: selectedPages },
+        { id: editingStaffMember.id, role: "staff", allowedPages: selectedPages, pagePerms },
         { onSuccess: () => { setEditingStaffMember(null); setPendingStaffRoleChange(null); } }
       );
     } else if (editingStaffMember) {
-      updateAllowedPagesMutation.mutate({ id: editingStaffMember.id, allowedPages: selectedPages });
+      updateAllowedPagesMutation.mutate({ id: editingStaffMember.id, allowedPages: selectedPages, pagePerms });
     }
   };
 
   const handleCancelStaffDialog = () => {
     setPendingStaffRoleChange(null);
     setEditingStaffMember(null);
+  };
+
+  const handleSelectAllWithLevel = (level: StaffPermissionLevel) => {
+    setSelectedPages([...staffPageKeys]);
+    const newPerms: Record<string, StaffPermissionLevel> = {};
+    staffPageKeys.forEach(key => { newPerms[key] = level; });
+    setPagePermissions(newPerms as Record<StaffPageKey, StaffPermissionLevel>);
+  };
+
+  const getPermissionSummary = (member: MemberWithUser) => {
+    const perms = (member as any).pagePermissions as StaffPagePermission[] | null;
+    const pages = ((member as any).allowedPages as StaffPageKey[]) || [];
+    if (!perms || perms.length === 0) {
+      return { view: pages.length, edit: 0, full: 0, total: pages.length };
+    }
+    const summary = { view: 0, edit: 0, full: 0, total: pages.length };
+    perms.forEach(p => {
+      if (p.level === "view") summary.view++;
+      else if (p.level === "edit") summary.edit++;
+      else if (p.level === "full") summary.full++;
+    });
+    const counted = summary.view + summary.edit + summary.full;
+    if (counted < pages.length) {
+      summary.view += pages.length - counted;
+    }
+    return summary;
   };
 
   if (isLoading) {
@@ -208,8 +294,8 @@ export default function MembersPage() {
               <p className="text-sm text-muted-foreground mt-2">{getRoleDescription("staff")}</p>
               <ul className="text-xs text-muted-foreground list-disc list-inside space-y-0.5 mt-1">
                 <li>管理者が指定した画面のみアクセス可能</li>
-                <li>データの閲覧のみ（編集不可）</li>
-                <li>アクセス画面は個別に設定可能</li>
+                <li>画面ごとに閲覧のみ・編集可・フルアクセスを選択</li>
+                <li>フルアクセスは削除操作も含む</li>
               </ul>
             </div>
             <div className="space-y-1">
@@ -259,7 +345,7 @@ export default function MembersPage() {
                 const isCurrentUser = member.userId === (user as any)?.id;
                 const isSystemAdmin = member.role === "system_admin";
                 const canModify = !isCurrentUser && !isSystemAdmin;
-                const memberAllowedPages = ((member as any).allowedPages as StaffPageKey[]) || [];
+                const permSummary = member.role === "staff" ? getPermissionSummary(member) : null;
 
                 return (
                   <TableRow key={member.id} data-testid={`row-member-${member.id}`}>
@@ -293,11 +379,26 @@ export default function MembersPage() {
                       )}
                     </TableCell>
                     <TableCell>
-                      {member.role === "staff" ? (
+                      {member.role === "staff" && permSummary ? (
                         <div className="flex items-center gap-2">
-                          <span className="text-xs text-muted-foreground" data-testid={`text-page-count-${member.id}`}>
-                            {memberAllowedPages.length}画面
-                          </span>
+                          <div className="flex items-center gap-1" data-testid={`text-page-count-${member.id}`}>
+                            <span className="text-xs text-muted-foreground">{permSummary.total}画面</span>
+                            {permSummary.view > 0 && (
+                              <Badge variant="secondary" className="text-[10px] px-1 py-0 gap-0.5">
+                                <Eye className="h-2.5 w-2.5" />{permSummary.view}
+                              </Badge>
+                            )}
+                            {permSummary.edit > 0 && (
+                              <Badge variant="default" className="text-[10px] px-1 py-0 gap-0.5">
+                                <Pencil className="h-2.5 w-2.5" />{permSummary.edit}
+                              </Badge>
+                            )}
+                            {permSummary.full > 0 && (
+                              <Badge variant="destructive" className="text-[10px] px-1 py-0 gap-0.5">
+                                <KeyRound className="h-2.5 w-2.5" />{permSummary.full}
+                              </Badge>
+                            )}
+                          </div>
                           {canModify && (
                             <Button
                               size="sm"
@@ -351,11 +452,11 @@ export default function MembersPage() {
       </Card>
 
       <Dialog open={!!editingStaffMember} onOpenChange={(open) => { if (!open) handleCancelStaffDialog(); }}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Settings2 className="h-5 w-5" />
-              スタッフ画面アクセス設定
+              スタッフ権限設定
             </DialogTitle>
           </DialogHeader>
           {editingStaffMember && (
@@ -364,36 +465,94 @@ export default function MembersPage() {
                 <span className="font-medium text-foreground">
                   {editingStaffMember.user?.lastName} {editingStaffMember.user?.firstName}
                 </span>{" "}
-                がアクセスできる画面を選択してください
+                のアクセス画面と権限レベルを設定してください
               </div>
-              <div className="grid gap-2 max-h-[400px] overflow-y-auto">
-                {staffPageKeys.map((pageKey) => (
-                  <label
-                    key={pageKey}
-                    className="flex items-center gap-3 p-2 rounded-md hover-elevate cursor-pointer"
-                    data-testid={`checkbox-page-${pageKey}`}
-                  >
-                    <Checkbox
-                      checked={selectedPages.includes(pageKey)}
-                      onCheckedChange={() => handlePageToggle(pageKey)}
-                    />
-                    <span className="text-sm">{staffPageLabels[pageKey]}</span>
-                  </label>
-                ))}
+              <div className="flex items-center gap-2 text-xs text-muted-foreground border rounded-md p-2">
+                <Badge variant="secondary" className="text-[10px] px-1.5 py-0 gap-1">
+                  <Eye className="h-2.5 w-2.5" />閲覧のみ
+                </Badge>
+                <Badge variant="default" className="text-[10px] px-1.5 py-0 gap-1">
+                  <Pencil className="h-2.5 w-2.5" />編集可
+                </Badge>
+                <Badge variant="destructive" className="text-[10px] px-1.5 py-0 gap-1">
+                  <KeyRound className="h-2.5 w-2.5" />フルアクセス
+                </Badge>
+              </div>
+              <div className="grid gap-1 max-h-[400px] overflow-y-auto">
+                {staffPageKeys.map((pageKey) => {
+                  const isSelected = selectedPages.includes(pageKey);
+                  const currentLevel = pagePermissions[pageKey] || "view";
+                  return (
+                    <div
+                      key={pageKey}
+                      className={`flex items-center gap-3 p-2 rounded-md transition-colors ${isSelected ? "bg-muted/50" : ""}`}
+                      data-testid={`permission-row-${pageKey}`}
+                    >
+                      <Checkbox
+                        checked={isSelected}
+                        onCheckedChange={() => handlePageToggle(pageKey)}
+                        data-testid={`checkbox-page-${pageKey}`}
+                      />
+                      <span className="text-sm flex-1 min-w-0">{staffPageLabels[pageKey]}</span>
+                      {isSelected && (
+                        <Select
+                          value={currentLevel}
+                          onValueChange={(val) => handlePermissionLevelChange(pageKey, val as StaffPermissionLevel)}
+                          data-testid={`select-permission-${pageKey}`}
+                        >
+                          <SelectTrigger className="w-[130px] h-7 text-xs" data-testid={`select-trigger-permission-${pageKey}`}>
+                            <div className="flex items-center gap-1">
+                              {getPermissionLevelIcon(currentLevel)}
+                              <SelectValue />
+                            </div>
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="view">
+                              <div className="flex items-center gap-1.5">
+                                <Eye className="h-3 w-3" />閲覧のみ
+                              </div>
+                            </SelectItem>
+                            <SelectItem value="edit">
+                              <div className="flex items-center gap-1.5">
+                                <Pencil className="h-3 w-3" />編集可
+                              </div>
+                            </SelectItem>
+                            <SelectItem value="full">
+                              <div className="flex items-center gap-1.5">
+                                <KeyRound className="h-3 w-3" />フルアクセス
+                              </div>
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
               <div className="flex items-center gap-2 flex-wrap">
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => setSelectedPages([...staffPageKeys])}
-                  data-testid="button-select-all-pages"
+                  onClick={() => handleSelectAllWithLevel("view")}
+                  data-testid="button-select-all-view"
                 >
-                  すべて選択
+                  全て閲覧のみ
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => setSelectedPages([])}
+                  onClick={() => handleSelectAllWithLevel("edit")}
+                  data-testid="button-select-all-edit"
+                >
+                  全て編集可
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setSelectedPages([]);
+                    setPagePermissions({} as Record<StaffPageKey, StaffPermissionLevel>);
+                  }}
                   data-testid="button-deselect-all-pages"
                 >
                   すべて解除
@@ -408,10 +567,10 @@ export default function MembersPage() {
             </Button>
             <Button
               onClick={handleSavePages}
-              disabled={updateAllowedPagesMutation.isPending}
+              disabled={updateAllowedPagesMutation.isPending || updateRoleMutation.isPending}
               data-testid="button-save-pages"
             >
-              {updateAllowedPagesMutation.isPending ? (
+              {(updateAllowedPagesMutation.isPending || updateRoleMutation.isPending) ? (
                 <Loader2 className="h-4 w-4 animate-spin mr-1" />
               ) : null}
               保存

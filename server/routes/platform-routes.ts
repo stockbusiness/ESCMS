@@ -3,7 +3,7 @@ import express from "express";
 import { storage } from "../storage";
 import { requireAuth, requireOrgAdmin, requireSystemAdmin, getUserOrgId, getUserOrgRole, getUserOrgPlan } from "../middleware";
 import { isAuthenticated } from "../auth";
-import { insertPluginSchema, insertInquirySchema, type PlanType, type PlanLimitsType, type PlanDisplayInfoType } from "@shared/schema";
+import { insertPluginSchema, insertInquirySchema, type PlanType, type PlanLimitsType, type PlanDisplayInfoType, staffPageKeys, staffPermissionLevels, type StaffPagePermission } from "@shared/schema";
 import { getPlanConfig, loadPlanConfigs, updatePlanConfig, resetPlanConfig, seedPlanConfigs } from "../services/plan-config-service";
 import { z } from "zod";
 import { createApiV1Router, generateApiKey } from "../api-v1";
@@ -11,6 +11,21 @@ import { importCustomersUseCase, importOrdersUseCase, exportOrdersCsv, exportCus
 import { handleUseCaseError } from "../usecases/helpers/error-handler";
 
 const router = Router();
+
+function validatePagePermissions(pagePermissions: any, allowedPages: string[] | null): StaffPagePermission[] | null {
+  if (!pagePermissions || !Array.isArray(pagePermissions)) return null;
+  const validPageSet = new Set(staffPageKeys as readonly string[]);
+  const validLevelSet = new Set(staffPermissionLevels as readonly string[]);
+  const allowedSet = new Set(allowedPages || []);
+  return pagePermissions
+    .filter((p: any) =>
+      p && typeof p === "object" &&
+      typeof p.page === "string" && validPageSet.has(p.page) &&
+      typeof p.level === "string" && validLevelSet.has(p.level) &&
+      allowedSet.has(p.page)
+    )
+    .map((p: any) => ({ page: p.page, level: p.level })) as StaffPagePermission[];
+}
 
 const requirePlugin = (pluginId: string) => {
   return async (req: Request, res: Response, next: NextFunction) => {
@@ -206,10 +221,13 @@ router.get("/user/role", requireAuth, async (req, res) => {
     const info = await getUserOrgRole(req);
     const isSystemAdmin = await storage.isSystemAdmin(user.id);
     const role = isSystemAdmin ? "system_admin" : (info?.role || "member");
+    const pagePermissions = role === "staff" ? (info?.pagePermissions || null) : null;
+    const allowedPages = role === "staff" ? (info?.allowedPages || []) : null;
     res.json({
       role,
       organizationId: info?.orgId || null,
-      allowedPages: role === "staff" ? (info?.allowedPages || []) : null,
+      allowedPages,
+      pagePermissions,
     });
   } catch (error) {
     console.error("Failed to get user role:", error);
@@ -266,7 +284,7 @@ router.patch("/org/members/:id/role", requireAuth, requireOrgAdmin, async (req, 
     if (!orgId) {
       return res.status(400).json({ error: "組織に所属していません" });
     }
-    const { role, allowedPages } = req.body;
+    const { role, allowedPages, pagePermissions } = req.body;
     if (!role) {
       return res.status(400).json({ error: "ロールは必須です" });
     }
@@ -285,7 +303,13 @@ router.patch("/org/members/:id/role", requireAuth, requireOrgAdmin, async (req, 
     if (targetMember.role === "system_admin") {
       return res.status(403).json({ error: "システム管理者のロールは変更できません" });
     }
-    const updated = await storage.updateMemberRole(req.params.id, role, role === "staff" ? (allowedPages || []) : null);
+    const validatedPerms = validatePagePermissions(pagePermissions, allowedPages);
+    const updated = await storage.updateMemberRole(
+      req.params.id,
+      role,
+      role === "staff" ? (allowedPages || []) : null,
+      role === "staff" ? validatedPerms : null
+    );
     res.json(updated);
   } catch (error) {
     console.error("Failed to update member role:", error);
@@ -299,7 +323,7 @@ router.patch("/org/members/:id/allowed-pages", requireAuth, requireOrgAdmin, asy
     if (!orgId) {
       return res.status(400).json({ error: "組織に所属していません" });
     }
-    const { allowedPages } = req.body;
+    const { allowedPages, pagePermissions } = req.body;
     if (!Array.isArray(allowedPages)) {
       return res.status(400).json({ error: "allowedPagesは配列である必要があります" });
     }
@@ -311,7 +335,8 @@ router.patch("/org/members/:id/allowed-pages", requireAuth, requireOrgAdmin, asy
     if (targetMember.role !== "staff") {
       return res.status(400).json({ error: "スタッフ権限のメンバーのみページ権限を設定できます" });
     }
-    const updated = await storage.updateMemberAllowedPages(req.params.id, allowedPages);
+    const validatedPerms = validatePagePermissions(pagePermissions, allowedPages);
+    const updated = await storage.updateMemberAllowedPages(req.params.id, allowedPages, validatedPerms);
     res.json(updated);
   } catch (error) {
     console.error("Failed to update allowed pages:", error);

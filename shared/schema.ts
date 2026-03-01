@@ -22,6 +22,21 @@ export type SyncStatus = typeof syncStatuses[number];
 export const userRoles = ["system_admin", "org_admin", "staff", "member"] as const;
 export type UserRole = typeof userRoles[number];
 
+// スタッフ権限レベル
+export const staffPermissionLevels = ["view", "edit", "full"] as const;
+export type StaffPermissionLevel = typeof staffPermissionLevels[number];
+
+export const staffPermissionLevelLabels: Record<StaffPermissionLevel, string> = {
+  view: "閲覧のみ",
+  edit: "編集可",
+  full: "フルアクセス",
+};
+
+export type StaffPagePermission = {
+  page: StaffPageKey;
+  level: StaffPermissionLevel;
+};
+
 // スタッフがアクセス可能なページキー
 export const staffPageKeys = [
   "dashboard",
@@ -282,6 +297,7 @@ export const organizationMembers = pgTable("organization_members", {
   organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   role: text("role").notNull().$type<UserRole>().default("member"),
   allowedPages: jsonb("allowed_pages").$type<StaffPageKey[]>(),
+  pagePermissions: jsonb("page_permissions").$type<StaffPagePermission[]>(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

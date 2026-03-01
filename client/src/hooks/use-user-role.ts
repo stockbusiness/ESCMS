@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "./use-auth";
-import type { StaffPageKey } from "@shared/schema";
+import type { StaffPageKey, StaffPagePermission, StaffPermissionLevel } from "@shared/schema";
 
 interface UserRoleData {
   role: "system_admin" | "org_admin" | "staff" | "member";
   organizationId: string | null;
   allowedPages: StaffPageKey[] | null;
+  pagePermissions: StaffPagePermission[] | null;
 }
 
 export function useUserRole() {
@@ -19,7 +20,7 @@ export function useUserRole() {
     queryFn: async () => {
       const res = await fetch("/api/user/role", { credentials: "include" });
       if (!res.ok) {
-        if (res.status === 401) return { role: "member" as const, organizationId: null, allowedPages: null };
+        if (res.status === 401) return { role: "member" as const, organizationId: null, allowedPages: null, pagePermissions: null };
         throw new Error("Failed to get user role");
       }
       return res.json();
@@ -28,6 +29,17 @@ export function useUserRole() {
 
   const role = data?.role || "member";
   const allowedPages = data?.allowedPages || null;
+  const pagePermissions = data?.pagePermissions || null;
+
+  const getPermissionLevel = (pageKey: StaffPageKey): StaffPermissionLevel | null => {
+    if (role !== "staff") return "full";
+    if (!allowedPages?.includes(pageKey)) return null;
+    if (pagePermissions) {
+      const perm = pagePermissions.find(p => p.page === pageKey);
+      if (perm) return perm.level;
+    }
+    return "view";
+  };
 
   return {
     role,
@@ -37,9 +49,19 @@ export function useUserRole() {
     isStaff: role === "staff",
     isMember: role === "member",
     allowedPages,
+    pagePermissions,
     hasPageAccess: (pageKey: StaffPageKey) => {
       if (role !== "staff") return true;
       return allowedPages?.includes(pageKey) || false;
+    },
+    getPermissionLevel,
+    canEdit: (pageKey: StaffPageKey) => {
+      const level = getPermissionLevel(pageKey);
+      return level === "edit" || level === "full";
+    },
+    canDelete: (pageKey: StaffPageKey) => {
+      const level = getPermissionLevel(pageKey);
+      return level === "full";
     },
     isLoading,
   };

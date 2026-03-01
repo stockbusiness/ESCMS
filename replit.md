@@ -11,7 +11,7 @@ Communication language: Japanese preferred.
 
 ### Core Design Principles
 - **Monorepo Structure**: Organized development with `client/`, `server/`, `shared/` directories.
-- **Multi-Tenant Architecture**: Supports organizations with a 4-tier role-based access control system.
+- **Multi-Tenant Architecture**: Supports organizations with a 4-tier role-based access control system (system_admin, org_admin, staff, member). Staff role supports per-page permission levels (view/edit/full) stored in `pagePermissions` JSONB column on `organization_members`.
 - **Japanese-First Design**: UI, formatting, and typography optimized for the Japanese user experience.
 - **Modular Service Layer**: Dedicated services for EC platform APIs, synchronization, shipments, automation, and scheduling.
 - **EC Data OS Features**: Includes SKU mappings (with CSV bulk import and auto-matching), customer identifiers, change history, order profit calculation, LTV analytics, and advanced decision engines.
