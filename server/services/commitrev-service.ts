@@ -17,6 +17,10 @@ export interface CommitRevTrackPayload {
   landing_url?: string;
 }
 
+export const COMMITREV_ENDPOINT_URL = "https://commitrev.com";
+export const COMMITREV_WEBHOOK_PATH = "/v1/webhooks/escms";
+export const COMMITREV_FULL_ENDPOINT = `${COMMITREV_ENDPOINT_URL}${COMMITREV_WEBHOOK_PATH}`;
+
 function generateHmacSignature(body: string, secret: string): string {
   return crypto.createHmac("sha256", secret).update(body).digest("hex");
 }
@@ -51,7 +55,7 @@ async function sendToCommitRev(
     return { success: false, error: "CommitRev連携が無効になっています" };
   }
 
-  const url = `${config.endpointUrl.replace(/\/$/, "")}${endpoint}`;
+  const url = `${COMMITREV_ENDPOINT_URL}${endpoint}`;
   const bodyStr = JSON.stringify(body);
   const signature = generateHmacSignature(bodyStr, config.hmacSecretDecrypted);
 
@@ -165,7 +169,7 @@ async function sendWebhookToCommitRev(
     }
   }
 
-  const url = `${config.endpointUrl.replace(/\/$/, "")}/v1/webhooks/escms`;
+  const url = COMMITREV_FULL_ENDPOINT;
   const bodyStr = JSON.stringify(payload);
   const signature = generateHmacSignature(bodyStr, config.hmacSecretDecrypted);
 

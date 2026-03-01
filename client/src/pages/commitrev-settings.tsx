@@ -51,8 +51,9 @@ import {
   RotateCcw,
 } from "lucide-react";
 
+const COMMITREV_ENDPOINT = "https://commitrev.com/v1/webhooks/escms";
+
 const configSchema = z.object({
-  endpointUrl: z.string().url("有効なURLを入力してください").min(1, "エンドポイントURLは必須です"),
   tenantId: z.string().min(1, "テナントIDは必須です"),
   hmacSecret: z.string(),
   isActive: z.boolean(),
@@ -107,7 +108,6 @@ export default function CommitRevSettings() {
   const form = useForm<ConfigFormValues>({
     resolver: zodResolver(configSchema),
     defaultValues: {
-      endpointUrl: "",
       tenantId: "",
       hmacSecret: "",
       isActive: true,
@@ -115,7 +115,6 @@ export default function CommitRevSettings() {
     },
     values: config?.configured
       ? {
-          endpointUrl: config.endpointUrl || "",
           tenantId: config.tenantId || "",
           hmacSecret: config.hasHmacSecret ? "••••••••••••••••" : "",
           isActive: config.isActive ?? true,
@@ -145,7 +144,7 @@ export default function CommitRevSettings() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/commitrev/config"] });
-      form.reset({ endpointUrl: "", tenantId: "", hmacSecret: "", isActive: true, enabledEvents: ["order.completed", "order.refunded"] });
+      form.reset({ tenantId: "", hmacSecret: "", isActive: true, enabledEvents: ["order.completed", "order.refunded"] });
       toast({ title: "削除完了", description: "CommitRev連携設定を削除しました" });
     },
     onError: (error: any) => {
@@ -191,7 +190,6 @@ export default function CommitRevSettings() {
 
   const onSubmit = (data: ConfigFormValues) => {
     const payload: any = {
-      endpointUrl: data.endpointUrl,
       tenantId: data.tenantId,
       isActive: data.isActive,
       enabledEvents: data.enabledEvents,
@@ -240,30 +238,22 @@ export default function CommitRevSettings() {
               接続設定
             </CardTitle>
             <CardDescription>
-              CommitRevのエンドポイントURL、テナントID、HMAC秘密鍵を設定します
+              テナントID、HMAC秘密鍵を設定します
             </CardDescription>
           </CardHeader>
           <CardContent>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                <FormField
-                  control={form.control}
-                  name="endpointUrl"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>エンドポイントURL</FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="https://commitrev.com"
-                          data-testid="input-endpoint-url"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormDescription>CommitRevのベースURL</FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <div className="space-y-2">
+                  <FormLabel>エンドポイントURL</FormLabel>
+                  <Input
+                    value={COMMITREV_ENDPOINT}
+                    disabled
+                    data-testid="input-endpoint-url"
+                    className="bg-muted"
+                  />
+                  <p className="text-xs text-muted-foreground">固定URL（変更不可）</p>
+                </div>
 
                 <FormField
                   control={form.control}
