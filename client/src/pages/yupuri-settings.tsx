@@ -1067,7 +1067,7 @@ export default function YupuriSettings() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Download className="h-5 w-5" />
-                ゆうプリR デスクトップアプリ
+                ESCMS送り状デスクトップアプリ
               </CardTitle>
               <CardDescription>送り状自動化に使用するデスクトップアプリをダウンロードできます</CardDescription>
             </CardHeader>

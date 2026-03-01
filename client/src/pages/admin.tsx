@@ -1602,11 +1602,11 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                 ダウンロードファイル管理
               </CardTitle>
               <CardDescription>
-                クライアントがダウンロードできるファイル（ゆうプリRデスクトップアプリ等）を管理します
+                クライアントがダウンロードできるファイル（ESCMS送り状デスクトップアプリ等）を管理します
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="font-medium text-sm">ゆうプリR デスクトップアプリ</div>
+              <div className="font-medium text-sm">ESCMS送り状デスクトップアプリ</div>
               {yupuriDownloadInfo?.available ? (
                 <div className="rounded-lg border p-4 space-y-3">
                   <div className="flex items-center justify-between">
