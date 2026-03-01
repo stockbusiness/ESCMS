@@ -18,7 +18,8 @@ export async function testPlatformConnection(
         awsSecretAccessKey: creds.awsSecretAccessKey,
         sellerId: creds.sellerId,
       });
-      await client.getOrders({ maxResultsPerPage: 1 });
+      const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      await client.getOrders({ maxResultsPerPage: 1, createdAfter: oneDayAgo });
       break;
     }
     case "shopify": {
