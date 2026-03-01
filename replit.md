@@ -100,3 +100,6 @@ Communication language: Japanese preferred.
 - メルカリShops (Mercari API)
 - STORES (STORES API)
 - futureshop (futureshop API)
+
+### System-Level SP-API Credentials
+Amazon SP-API app credentials (Client ID, Client Secret, AWS Access Key, AWS Secret Key) can be configured system-wide via admin settings (`/api/admin/settings/amazon-sp-api`). When configured, tenants only need to provide Seller ID and Refresh Token to connect their Amazon stores. Stored in `system_settings` table with encryption for secrets. Credential merging happens in `mergeSystemAmazonCredentials()` in `server/services/sync-service.ts`. Connection wizard auto-detects via `/api/settings/amazon-sp-api/status` and simplifies the flow.

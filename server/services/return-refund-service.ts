@@ -8,6 +8,7 @@ import {
   type StoreWithConnection,
 } from "@shared/schema";
 import { sendOrderRefundedWebhook } from "./commitrev-service";
+import { mergeSystemAmazonCredentials } from "./sync-service";
 
 import { createAmazonClient } from "./amazon-sp-api";
 import { createShopifyClient } from "./shopify-api";
@@ -185,7 +186,10 @@ async function processActionOnStore(
     return result;
   }
 
-  const decryptedCreds = decryptCredentials(credentials);
+  let decryptedCreds = decryptCredentials(credentials);
+  if (store.platform === "amazon_jp" || store.platform === "amazon_us") {
+    decryptedCreds = await mergeSystemAmazonCredentials(decryptedCreds);
+  }
   const client = createPlatformClient(store.platform, decryptedCreds);
   const methodName = action === "return" ? "processReturn" : "processRefund";
 

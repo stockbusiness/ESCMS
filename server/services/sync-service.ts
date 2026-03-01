@@ -67,7 +67,13 @@ export async function syncStoreOrders(store: StoreWithConnection): Promise<SyncR
     };
   }
   
-  if (!hasValidCredentials(store.platform as PlatformType, credentials)) {
+  let decryptedCreds = decryptCredentials(credentials);
+
+  if (store.platform === "amazon_jp" || store.platform === "amazon_us") {
+    decryptedCreds = await mergeSystemAmazonCredentials(decryptedCreds);
+  }
+
+  if (!hasValidCredentials(store.platform as PlatformType, decryptedCreds)) {
     return {
       success: false,
       ordersCount: 0,
@@ -75,8 +81,6 @@ export async function syncStoreOrders(store: StoreWithConnection): Promise<SyncR
       errors: ["認証情報が不完全です。必要なすべての項目を入力してください。"],
     };
   }
-
-  const decryptedCreds = decryptCredentials(credentials);
 
   try {
     if (store.platform === "amazon_jp" || store.platform === "amazon_us") {
@@ -179,6 +183,44 @@ function decryptCredentials(credentials: Record<string, string>): Record<string,
   }
   
   return decrypted;
+}
+
+export async function mergeSystemAmazonCredentials(credentials: Record<string, string>): Promise<Record<string, string>> {
+  const merged = { ...credentials };
+  
+  if (merged.clientId && merged.clientSecret && merged.awsAccessKeyId && merged.awsSecretAccessKey) {
+    return merged;
+  }
+
+  try {
+    const [clientIdSetting, clientSecretSetting, awsKeySetting, awsSecretSetting] = await Promise.all([
+      storage.getSystemSetting("sp_api_client_id"),
+      storage.getSystemSetting("sp_api_client_secret"),
+      storage.getSystemSetting("sp_api_aws_access_key"),
+      storage.getSystemSetting("sp_api_aws_secret_key"),
+    ]);
+
+    if (!merged.clientId && clientIdSetting?.value) {
+      merged.clientId = clientIdSetting.value;
+    }
+    if (!merged.clientSecret && clientSecretSetting?.value) {
+      merged.clientSecret = clientSecretSetting.isEncrypted
+        ? (decryptToken(clientSecretSetting.value) || clientSecretSetting.value)
+        : clientSecretSetting.value;
+    }
+    if (!merged.awsAccessKeyId && awsKeySetting?.value) {
+      merged.awsAccessKeyId = awsKeySetting.value;
+    }
+    if (!merged.awsSecretAccessKey && awsSecretSetting?.value) {
+      merged.awsSecretAccessKey = awsSecretSetting.isEncrypted
+        ? (decryptToken(awsSecretSetting.value) || awsSecretSetting.value)
+        : awsSecretSetting.value;
+    }
+  } catch (error) {
+    console.error("[sync] Failed to load system Amazon SP-API credentials:", error);
+  }
+
+  return merged;
 }
 
 async function syncAmazonOrders(
@@ -646,7 +688,13 @@ export async function syncStoreProducts(store: StoreWithConnection): Promise<Pro
     };
   }
 
-  if (!hasValidCredentials(store.platform as PlatformType, credentials)) {
+  let decryptedCreds = decryptCredentials(credentials);
+
+  if (store.platform === "amazon_jp" || store.platform === "amazon_us") {
+    decryptedCreds = await mergeSystemAmazonCredentials(decryptedCreds);
+  }
+
+  if (!hasValidCredentials(store.platform as PlatformType, decryptedCreds)) {
     return {
       success: false,
       totalCount: 0,
@@ -655,8 +703,6 @@ export async function syncStoreProducts(store: StoreWithConnection): Promise<Pro
       errors: ["認証情報が不完全です。必要なすべての項目を入力してください。"],
     };
   }
-
-  const decryptedCreds = decryptCredentials(credentials);
 
   try {
     const products = await fetchPlatformProducts(store.platform as string, decryptedCreds);
@@ -923,7 +969,11 @@ export async function syncStoreInventory(store: StoreWithConnection): Promise<In
   if (!credentials || Object.keys(credentials).length === 0) {
     return { success: false, totalCount: 0, updatedCount: 0, skippedCount: 0, errors: ["認証情報が設定されていません"] };
   }
-  if (!hasValidCredentials(store.platform as PlatformType, credentials)) {
+  let decryptedCredsInv = decryptCredentials(credentials);
+  if (store.platform === "amazon_jp" || store.platform === "amazon_us") {
+    decryptedCredsInv = await mergeSystemAmazonCredentials(decryptedCredsInv);
+  }
+  if (!hasValidCredentials(store.platform as PlatformType, decryptedCredsInv)) {
     return { success: false, totalCount: 0, updatedCount: 0, skippedCount: 0, errors: ["認証情報が不完全です"] };
   }
   const orgId = store.organizationId;
@@ -931,9 +981,8 @@ export async function syncStoreInventory(store: StoreWithConnection): Promise<In
     return { success: false, totalCount: 0, updatedCount: 0, skippedCount: 0, errors: ["店舗に組織が紐づいていません"] };
   }
 
-  const decryptedCreds = decryptCredentials(credentials);
   try {
-    const client = createPlatformClient(store.platform as string, decryptedCreds);
+    const client = createPlatformClient(store.platform as string, decryptedCredsInv);
     if (!client) return { success: true, totalCount: 0, updatedCount: 0, skippedCount: 0, errors: [] };
     const inventoryItems: PlatformInventoryItem[] = await client.getInventory({ limit: 200 });
 

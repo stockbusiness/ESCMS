@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   Dialog,
   DialogContent,
@@ -27,6 +27,7 @@ import { Progress } from "@/components/ui/progress";
 import { 
   Loader2, 
   CheckCircle2, 
+  Check,
   XCircle, 
   ExternalLink, 
   ArrowRight, 
@@ -770,6 +771,12 @@ function AmazonWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
     ? "https://sellercentral.amazon.co.jp" 
     : "https://sellercentral.amazon.com";
 
+  const { data: spApiStatus } = useQuery<{ systemCredentialsConfigured: boolean }>({
+    queryKey: ["/api/settings/amazon-sp-api/status"],
+    enabled: open,
+  });
+  const systemCredsConfigured = spApiStatus?.systemCredentialsConfigured ?? false;
+
   const step1Form = useForm({
     resolver: zodResolver(amazonStep1Schema),
     defaultValues: { sellerId: "" },
@@ -807,7 +814,11 @@ function AmazonWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
 
   const handleStep1Submit = (data: { sellerId: string }) => {
     setCredentials(prev => ({ ...prev, sellerId: data.sellerId }));
-    setStep("step1");
+    if (systemCredsConfigured) {
+      setStep("step3");
+    } else {
+      setStep("step1");
+    }
   };
 
   const handleStep2Submit = (data: { clientId: string; clientSecret: string }) => {
@@ -835,7 +846,7 @@ function AmazonWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
         description: `${marketplaceName}との接続が完了しました`,
       });
     } catch (error) {
-      setStep("step4");
+      setStep("step3");
       let errorMessage = "認証情報を確認してください";
       if (error instanceof Error) {
         errorMessage = error.message;
@@ -849,13 +860,21 @@ function AmazonWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
   };
 
   const getProgress = () => {
+    if (systemCredsConfigured) {
+      switch (step) {
+        case "intro": return 0;
+        case "step3": return 50;
+        case "verify": return 85;
+        case "complete": return 100;
+        default: return 0;
+      }
+    }
     switch (step) {
       case "intro": return 0;
       case "step1": return 20;
       case "step2": return 40;
       case "step3": return 60;
-      case "step4": return 80;
-      case "verify": return 95;
+      case "verify": return 85;
       case "complete": return 100;
       default: return 0;
     }
@@ -889,7 +908,9 @@ function AmazonWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
             {marketplaceName} 接続ウィザード
           </DialogTitle>
           <DialogDescription>
-            ステップに沿って設定を進めてください（約30分〜1時間）
+            {systemCredsConfigured
+              ? "Seller IDとRefresh Tokenの2ステップで接続できます"
+              : "ステップに沿って設定を進めてください（約30分〜1時間）"}
           </DialogDescription>
         </DialogHeader>
 
@@ -897,6 +918,15 @@ function AmazonWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
 
         {step === "intro" && (
           <div className="space-y-4">
+            {systemCredsConfigured && (
+              <Alert>
+                <Check className="h-4 w-4" />
+                <AlertTitle>簡易接続モード</AlertTitle>
+                <AlertDescription>
+                  ESCMSアプリの認証情報はシステム側で設定済みです。Seller IDとRefresh Tokenのみで接続できます。
+                </AlertDescription>
+              </Alert>
+            )}
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Seller IDを確認</CardTitle>
@@ -1118,13 +1148,13 @@ function AmazonWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm">3</span>
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm">{systemCredsConfigured ? "2" : "3"}</span>
                   Refresh Tokenを取得
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
                 <ol className="list-decimal pl-5 space-y-2 text-muted-foreground">
-                  <li>Seller Centralの「アプリ開発」でアプリを選択</li>
+                  <li>Seller Centralの「アプリ開発」でESCMSアプリを選択</li>
                   <li>「アプリを承認」をクリック</li>
                   <li>権限を確認して「承認」</li>
                   <li>表示されるRefresh Tokenをコピー</li>
@@ -1159,7 +1189,7 @@ function AmazonWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
                   )}
                 />
                 <div className="flex justify-between">
-                  <Button variant="outline" type="button" onClick={() => setStep("step2")} data-testid="button-wizard-back-amazon-step3">
+                  <Button variant="outline" type="button" onClick={() => setStep(systemCredsConfigured ? "intro" : "step2")} data-testid="button-wizard-back-amazon-step3">
                     <ArrowLeft className="mr-2 h-4 w-4" />
                     戻る
                   </Button>

@@ -159,6 +159,10 @@ function AdminPage() {
   const [stripeSecretKey, setStripeSecretKey] = useState("");
   const [stripeWebhookSecret, setStripeWebhookSecret] = useState("");
   const [openaiApiKey, setOpenaiApiKey] = useState("");
+  const [spApiClientId, setSpApiClientId] = useState("");
+  const [spApiClientSecret, setSpApiClientSecret] = useState("");
+  const [spApiAwsAccessKeyId, setSpApiAwsAccessKeyId] = useState("");
+  const [spApiAwsSecretAccessKey, setSpApiAwsSecretAccessKey] = useState("");
 
   const [tenantPlanFilter, setTenantPlanFilter] = useState<string>("all");
   const [selectedTenant, setSelectedTenant] = useState<TenantHealth | null>(null);
@@ -229,6 +233,11 @@ function AdminPage() {
 
   const { data: openaiSettings } = useQuery<{ hasApiKey: boolean; apiKeyPreview: string | null }>({
     queryKey: ["/api/admin/settings/openai"],
+    enabled: isSystemAdmin,
+  });
+
+  const { data: amazonSpApiSettings } = useQuery<{ hasClientId: boolean; hasClientSecret: boolean; hasAwsAccessKeyId: boolean; hasAwsSecretAccessKey: boolean; clientIdPreview: string | null; awsAccessKeyIdPreview: string | null }>({
+    queryKey: ["/api/admin/settings/amazon-sp-api"],
     enabled: isSystemAdmin,
   });
 
@@ -496,6 +505,20 @@ function AdminPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/settings/openai"] });
       toast({ title: "OpenAI設定を保存しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "設定の保存に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const saveAmazonSpApiSettingsMutation = useMutation({
+    mutationFn: async (data: { clientId?: string; clientSecret?: string; awsAccessKeyId?: string; awsSecretAccessKey?: string }) => {
+      const res = await apiRequest("PUT", "/api/admin/settings/amazon-sp-api", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/settings/amazon-sp-api"] });
+      toast({ title: "Amazon SP-API設定を保存しました" });
     },
     onError: () => {
       toast({ title: "エラー", description: "設定の保存に失敗しました", variant: "destructive" });
@@ -1413,6 +1436,106 @@ function AdminPage() {
                 >
                   <Save className="w-4 h-4 mr-2" />
                   {saveOpenaiSettingsMutation.isPending ? "保存中..." : "設定を保存"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Store className="w-5 h-5" />
+                Amazon SP-API設定
+              </CardTitle>
+              <CardDescription>
+                ESCMSアプリのSP-API認証情報を一括管理します。設定すると、テナントはSeller IDとRefresh Tokenのみで接続できます。
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex flex-wrap gap-3 mb-4">
+                <Badge variant={amazonSpApiSettings?.hasClientId ? "default" : "secondary"} data-testid="badge-spapi-clientid">
+                  {amazonSpApiSettings?.hasClientId ? <Check className="w-3 h-3 mr-1" /> : null}
+                  Client ID: {amazonSpApiSettings?.hasClientId ? "設定済み" : "未設定"}
+                </Badge>
+                <Badge variant={amazonSpApiSettings?.hasClientSecret ? "default" : "secondary"} data-testid="badge-spapi-clientsecret">
+                  {amazonSpApiSettings?.hasClientSecret ? <Check className="w-3 h-3 mr-1" /> : null}
+                  Client Secret: {amazonSpApiSettings?.hasClientSecret ? "設定済み" : "未設定"}
+                </Badge>
+                <Badge variant={amazonSpApiSettings?.hasAwsAccessKeyId ? "default" : "secondary"} data-testid="badge-spapi-awskey">
+                  {amazonSpApiSettings?.hasAwsAccessKeyId ? <Check className="w-3 h-3 mr-1" /> : null}
+                  AWS Access Key: {amazonSpApiSettings?.hasAwsAccessKeyId ? "設定済み" : "未設定"}
+                </Badge>
+                <Badge variant={amazonSpApiSettings?.hasAwsSecretAccessKey ? "default" : "secondary"} data-testid="badge-spapi-awssecret">
+                  {amazonSpApiSettings?.hasAwsSecretAccessKey ? <Check className="w-3 h-3 mr-1" /> : null}
+                  AWS Secret Key: {amazonSpApiSettings?.hasAwsSecretAccessKey ? "設定済み" : "未設定"}
+                </Badge>
+              </div>
+
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="spapi-clientid">LWA Client ID</Label>
+                  <Input
+                    id="spapi-clientid"
+                    placeholder={amazonSpApiSettings?.hasClientId ? `${amazonSpApiSettings.clientIdPreview}（変更する場合のみ入力）` : "amzn1.application-oa2-client.xxx"}
+                    value={spApiClientId}
+                    onChange={(e) => setSpApiClientId(e.target.value)}
+                    data-testid="input-spapi-client-id"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="spapi-clientsecret">LWA Client Secret</Label>
+                  <Input
+                    id="spapi-clientsecret"
+                    type="password"
+                    placeholder={amazonSpApiSettings?.hasClientSecret ? "設定済み（変更する場合のみ入力）" : "Client Secret"}
+                    value={spApiClientSecret}
+                    onChange={(e) => setSpApiClientSecret(e.target.value)}
+                    data-testid="input-spapi-client-secret"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="spapi-awskey">AWS Access Key ID</Label>
+                  <Input
+                    id="spapi-awskey"
+                    placeholder={amazonSpApiSettings?.hasAwsAccessKeyId ? `${amazonSpApiSettings.awsAccessKeyIdPreview}（変更する場合のみ入力）` : "AKIAxxxxxxxx"}
+                    value={spApiAwsAccessKeyId}
+                    onChange={(e) => setSpApiAwsAccessKeyId(e.target.value)}
+                    data-testid="input-spapi-aws-access-key"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="spapi-awssecret">AWS Secret Access Key</Label>
+                  <Input
+                    id="spapi-awssecret"
+                    type="password"
+                    placeholder={amazonSpApiSettings?.hasAwsSecretAccessKey ? "設定済み（変更する場合のみ入力）" : "AWS Secret Key"}
+                    value={spApiAwsSecretAccessKey}
+                    onChange={(e) => setSpApiAwsSecretAccessKey(e.target.value)}
+                    data-testid="input-spapi-aws-secret-key"
+                  />
+                </div>
+                <Button
+                  onClick={() => {
+                    const data: Record<string, string> = {};
+                    if (spApiClientId) data.clientId = spApiClientId;
+                    if (spApiClientSecret) data.clientSecret = spApiClientSecret;
+                    if (spApiAwsAccessKeyId) data.awsAccessKeyId = spApiAwsAccessKeyId;
+                    if (spApiAwsSecretAccessKey) data.awsSecretAccessKey = spApiAwsSecretAccessKey;
+                    if (Object.keys(data).length === 0) {
+                      toast({ title: "変更がありません", variant: "destructive" });
+                      return;
+                    }
+                    saveAmazonSpApiSettingsMutation.mutate(data);
+                    setSpApiClientId("");
+                    setSpApiClientSecret("");
+                    setSpApiAwsAccessKeyId("");
+                    setSpApiAwsSecretAccessKey("");
+                  }}
+                  disabled={saveAmazonSpApiSettingsMutation.isPending || (!spApiClientId && !spApiClientSecret && !spApiAwsAccessKeyId && !spApiAwsSecretAccessKey)}
+                  data-testid="button-save-spapi-settings"
+                >
+                  <Save className="w-4 h-4 mr-2" />
+                  {saveAmazonSpApiSettingsMutation.isPending ? "保存中..." : "設定を保存"}
                 </Button>
               </div>
             </CardContent>

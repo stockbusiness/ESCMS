@@ -511,6 +511,73 @@ router.get("/admin/settings/openai", requireAuth, requireSystemAdmin, async (req
   }
 });
 
+router.put("/admin/settings/amazon-sp-api", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const { clientId, clientSecret, awsAccessKeyId, awsSecretAccessKey } = req.body;
+    const { encryptToken } = await import("../encryption");
+
+    if (clientId !== undefined) {
+      await storage.setSystemSetting("sp_api_client_id", clientId || null, false);
+    }
+    if (clientSecret !== undefined) {
+      const encrypted = clientSecret ? encryptToken(clientSecret) : null;
+      await storage.setSystemSetting("sp_api_client_secret", encrypted as string | null, true);
+    }
+    if (awsAccessKeyId !== undefined) {
+      await storage.setSystemSetting("sp_api_aws_access_key", awsAccessKeyId || null, false);
+    }
+    if (awsSecretAccessKey !== undefined) {
+      const encrypted = awsSecretAccessKey ? encryptToken(awsSecretAccessKey) : null;
+      await storage.setSystemSetting("sp_api_aws_secret_key", encrypted as string | null, true);
+    }
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to update Amazon SP-API settings:", error);
+    res.status(500).json({ error: "Amazon SP-API設定の更新に失敗しました" });
+  }
+});
+
+router.get("/admin/settings/amazon-sp-api", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const clientId = await storage.getSystemSetting("sp_api_client_id");
+    const clientSecret = await storage.getSystemSetting("sp_api_client_secret");
+    const awsAccessKeyId = await storage.getSystemSetting("sp_api_aws_access_key");
+    const awsSecretAccessKey = await storage.getSystemSetting("sp_api_aws_secret_key");
+    res.json({
+      hasClientId: !!clientId?.value,
+      hasClientSecret: !!clientSecret?.value,
+      hasAwsAccessKeyId: !!awsAccessKeyId?.value,
+      hasAwsSecretAccessKey: !!awsSecretAccessKey?.value,
+      clientIdPreview: clientId?.value ? clientId.value.substring(0, 20) + "..." : null,
+      awsAccessKeyIdPreview: awsAccessKeyId?.value ? awsAccessKeyId.value.substring(0, 8) + "..." : null,
+    });
+  } catch (error) {
+    console.error("Failed to get Amazon SP-API settings:", error);
+    res.status(500).json({ error: "Amazon SP-API設定の取得に失敗しました" });
+  }
+});
+
+router.get("/settings/amazon-sp-api/status", requireAuth, async (req, res) => {
+  try {
+    const { decryptToken } = await import("../encryption");
+    const clientId = await storage.getSystemSetting("sp_api_client_id");
+    const clientSecret = await storage.getSystemSetting("sp_api_client_secret");
+    const awsAccessKeyId = await storage.getSystemSetting("sp_api_aws_access_key");
+    const awsSecretAccessKey = await storage.getSystemSetting("sp_api_aws_secret_key");
+
+    const hasClientId = !!(clientId?.value);
+    const hasAwsAccessKeyId = !!(awsAccessKeyId?.value);
+    const hasClientSecret = !!(clientSecret?.value && (clientSecret.isEncrypted ? decryptToken(clientSecret.value) : clientSecret.value));
+    const hasAwsSecretAccessKey = !!(awsSecretAccessKey?.value && (awsSecretAccessKey.isEncrypted ? decryptToken(awsSecretAccessKey.value) : awsSecretAccessKey.value));
+
+    const isConfigured = hasClientId && hasClientSecret && hasAwsAccessKeyId && hasAwsSecretAccessKey;
+    res.json({ systemCredentialsConfigured: isConfigured });
+  } catch (error) {
+    res.json({ systemCredentialsConfigured: false });
+  }
+});
+
 router.get("/organizations/:orgId/plugins", requireAuth, requireOrgMembership, async (req, res) => {
   try {
     const orgPlugins = await storage.getOrganizationPlugins(req.params.orgId);
