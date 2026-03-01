@@ -447,6 +447,7 @@ export const products = pgTable("products", {
   unitPrice: decimal("unit_price", { precision: 12, scale: 2 }),
   costPrice: decimal("cost_price", { precision: 12, scale: 2 }),
   imageUrl: text("image_url"),
+  commitrevProductCode: text("commitrev_product_code"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -1604,6 +1605,7 @@ export const commitrevConfigs = pgTable("commitrev_configs", {
   endpointUrl: text("endpoint_url").notNull(),
   tenantId: text("tenant_id").notNull(),
   hmacSecret: text("hmac_secret").notNull(),
+  enabledEvents: text("enabled_events").array().notNull().default(sql`ARRAY['order.completed','order.refunded']`),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -1631,6 +1633,7 @@ export const commitrevEventLogs = pgTable("commitrev_event_logs", {
   responseBody: text("response_body"),
   status: text("status").notNull().$type<"success" | "failed" | "pending">().default("pending"),
   errorMessage: text("error_message"),
+  retryCount: integer("retry_count").notNull().default(0),
   duration: integer("duration"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

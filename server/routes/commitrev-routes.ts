@@ -2,7 +2,7 @@ import { Router } from "express";
 import { storage } from "../storage";
 import { getUserOrgId } from "../middleware";
 import { encryptToken, decryptToken } from "../encryption";
-import { sendEvent, sendTrack, testConnection, getDecryptedConfig } from "../services/commitrev-service";
+import { sendEvent, sendTrack, testConnection, getDecryptedConfig, testWebhookConnection, retryWebhookFromLog } from "../services/commitrev-service";
 
 const router = Router();
 
@@ -22,6 +22,7 @@ router.get("/commitrev/config", async (req, res) => {
       tenantId: config.tenantId,
       isActive: config.isActive,
       hasHmacSecret: !!config.hmacSecret,
+      enabledEvents: config.enabledEvents || ["order.completed", "order.refunded"],
       updatedAt: config.updatedAt,
     });
   } catch (error) {
@@ -35,7 +36,7 @@ router.put("/commitrev/config", async (req, res) => {
     const orgId = await getUserOrgId(req);
     if (!orgId) return res.status(403).json({ error: "組織に所属していません" });
 
-    const { endpointUrl, tenantId, hmacSecret, isActive } = req.body;
+    const { endpointUrl, tenantId, hmacSecret, isActive, enabledEvents } = req.body;
 
     if (!endpointUrl || !tenantId) {
       return res.status(400).json({ error: "エンドポイントURL、テナントIDは必須です" });
@@ -51,13 +52,17 @@ router.put("/commitrev/config", async (req, res) => {
       ? encryptToken(hmacSecret) as string
       : existing!.hmacSecret;
 
-    const config = await storage.upsertCommitrevConfig({
+    const configData: any = {
       organizationId: orgId,
       endpointUrl: endpointUrl.trim(),
       tenantId: tenantId.toString().trim(),
       hmacSecret: encryptedSecret,
       isActive: isActive !== false,
-    });
+    };
+    if (Array.isArray(enabledEvents)) {
+      configData.enabledEvents = enabledEvents;
+    }
+    const config = await storage.upsertCommitrevConfig(configData);
 
     res.json({
       success: true,
@@ -136,6 +141,33 @@ router.post("/commitrev/send-event", async (req, res) => {
   } catch (error) {
     console.error("Failed to send CommitRev event:", error);
     res.status(500).json({ error: "CommitRevイベント送信に失敗しました" });
+  }
+});
+
+router.post("/commitrev/test-webhook", async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(403).json({ error: "組織に所属していません" });
+
+    const result = await testWebhookConnection(orgId);
+    res.json(result);
+  } catch (error) {
+    console.error("Failed to test CommitRev webhook:", error);
+    res.status(500).json({ error: "CommitRev Webhookテスト送信に失敗しました" });
+  }
+});
+
+router.post("/commitrev/retry/:logId", async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(403).json({ error: "組織に所属していません" });
+
+    const { logId } = req.params;
+    const result = await retryWebhookFromLog(orgId, logId);
+    res.json(result);
+  } catch (error) {
+    console.error("Failed to retry CommitRev webhook:", error);
+    res.status(500).json({ error: "CommitRev Webhook再送に失敗しました" });
   }
 });
 

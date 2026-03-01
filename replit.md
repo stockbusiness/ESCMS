@@ -55,7 +55,7 @@ Communication language: Japanese preferred.
 - **Explainable AI (Pro)**: Template-based natural language explanations for Decision OS results.
 - **Decision Simulator (Pro)**: Scenario projection engine.
 - **Growth Alert Teaser (Free/Standard)**: Dashboard teaser for estimated opportunity loss.
-- **CommitRev Integration**: Partner tracking system for event transmission.
+- **CommitRev連携**: Partner tracking system with webhook integration. Supports `order.completed` and `order.refunded` events sent to CommitRev (`/v1/webhooks/escms`) with HMAC-SHA256 signing, `X-Event-Type` header, exponential backoff retry (1s→4s→16s, max 3 retries), and per-event enable/disable. Auto-fires on order shipped/completed status change and refund processing. Products mapped via `commitrevProductCode` column. Admin UI: connection settings, enabled event checkboxes, test webhook send, log viewer with status filter and manual retry. DB: `commitrev_configs` (with `enabledEvents` array), `commitrev_event_logs` (with `retryCount`). Service: `server/services/commitrev-service.ts`. Routes: `server/routes/commitrev-routes.ts`. Frontend: `client/src/pages/commitrev-settings.tsx`. Auto-fire hooks: `server/usecases/order-usecases.ts`, `server/services/return-refund-service.ts`.
 - **在庫プッシュ同期 (Free)**: Bidirectional inventory sync with connected EC platforms.
 - **マルチプラットフォーム商品出品 (Free)**: Simultaneous product listing across multiple EC platforms.
 - **一括価格更新 (Free)**: Bulk price updates across multiple EC platforms.

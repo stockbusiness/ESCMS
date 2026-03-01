@@ -3,6 +3,30 @@ import { z } from "zod";
 import { getOrderWithOwnershipCheck, NotFoundError, ValidationError } from "./helpers/ownership-guards";
 import { onOrderStatusChanged } from "../services/automation-engine";
 import { confirmShipmentToExternalPlatform } from "../services/shipment-service";
+import { sendOrderCompletedWebhook } from "../services/commitrev-service";
+
+async function fireOrderCompletedWebhook(orgId: string, orderId: string): Promise<void> {
+  const order = await storage.getOrder(orderId);
+  if (!order) return;
+
+  const items = await storage.getOrderItems(orderId);
+  if (!items || items.length === 0) return;
+
+  for (const item of items) {
+    if (!item.sku) continue;
+    const product = await storage.getProductBySkuAndOrg(item.sku, orgId);
+    if (!product || !product.commitrevProductCode) continue;
+
+    sendOrderCompletedWebhook(orgId, {
+      orderId: order.externalOrderId || order.id,
+      productCode: product.commitrevProductCode,
+      customerEmail: order.customerEmail || "",
+      customerName: order.customerName,
+      totalAmount: Number(order.totalAmount),
+      currency: order.currency,
+    }).catch(err => console.error(`[CommitRev] order.completed webhook error for order ${orderId}:`, err));
+  }
+}
 
 export async function bulkUpdateOrderStatusUseCase(
   orgId: string | null | undefined,
@@ -46,6 +70,10 @@ export async function bulkUpdateOrderStatusUseCase(
     const order = await storage.getOrder(orderId);
     if (order) {
       onOrderStatusChanged(order).catch(err => console.error(`[Automation] Error for order ${orderId}:`, err));
+    }
+
+    if ((status === "shipped" || status === "completed") && orgId && oldStatus !== status) {
+      fireOrderCompletedWebhook(orgId, orderId).catch(err => console.error(`[CommitRev] Error for order ${orderId}:`, err));
     }
   }
 
@@ -119,6 +147,15 @@ export async function createShipmentUseCase(
     },
     duration: null,
   });
+
+  if (orgId) {
+    fireOrderCompletedWebhook(orgId, orderId).catch(err => console.error(`[CommitRev] Error for order ${orderId}:`, err));
+  } else {
+    const storeForOrg = await storage.getStore(order.storeId);
+    if (storeForOrg?.organizationId) {
+      fireOrderCompletedWebhook(storeForOrg.organizationId, orderId).catch(err => console.error(`[CommitRev] Error for order ${orderId}:`, err));
+    }
+  }
 
   return {
     ...shipment,
@@ -217,6 +254,12 @@ export async function bulkCreateShipmentsUseCase(
           },
           duration: null,
         });
+      }
+
+      if (orgId) {
+        fireOrderCompletedWebhook(orgId, orderId).catch(err => console.error(`[CommitRev] Error for order ${orderId}:`, err));
+      } else if (store?.organizationId) {
+        fireOrderCompletedWebhook(store.organizationId, orderId).catch(err => console.error(`[CommitRev] Error for order ${orderId}:`, err));
       }
 
       results.push({ orderId, success: true });

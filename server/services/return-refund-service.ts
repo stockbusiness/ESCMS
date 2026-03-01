@@ -7,6 +7,7 @@ import {
   type ReturnRefundLog,
   type StoreWithConnection,
 } from "@shared/schema";
+import { sendOrderRefundedWebhook } from "./commitrev-service";
 
 import { createAmazonClient } from "./amazon-sp-api";
 import { createShopifyClient } from "./shopify-api";
@@ -134,6 +135,34 @@ export async function processRefundOnStores(
   for (const store of targetStores) {
     const result = await processActionOnStore(organizationId, store, orderId, "refund", params);
     results.push(result);
+
+    if (result.success && result.refundId) {
+      (async () => {
+        try {
+          const order = await storage.getOrder(orderId);
+          if (!order) return;
+          const items = await storage.getOrderItems(orderId);
+          if (!items || items.length === 0) return;
+
+          for (const item of items) {
+            if (!item.sku) continue;
+            const product = await storage.getProductBySkuAndOrg(item.sku, organizationId);
+            if (!product || !product.commitrevProductCode) continue;
+
+            await sendOrderRefundedWebhook(organizationId, {
+              refundId: result.refundId!,
+              productCode: product.commitrevProductCode,
+              customerEmail: order.customerEmail || "",
+              refundAmount: params.amount || Number(order.totalAmount),
+              originalOrderId: order.externalOrderId || order.id,
+              reason: params.reason,
+            });
+          }
+        } catch (err) {
+          console.error(`[CommitRev] order.refunded webhook error for order ${orderId}:`, err);
+        }
+      })();
+    }
   }
 
   return results;

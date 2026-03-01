@@ -66,6 +66,7 @@ interface ProductFormData {
   unitPrice: string;
   costPrice: string;
   description: string;
+  commitrevProductCode: string;
 }
 
 const emptyFormData: ProductFormData = {
@@ -76,6 +77,7 @@ const emptyFormData: ProductFormData = {
   unitPrice: "",
   costPrice: "",
   description: "",
+  commitrevProductCode: "",
 };
 
 const categories = [
@@ -233,6 +235,7 @@ export default function Products() {
       unitPrice: formData.unitPrice || null,
       costPrice: formData.costPrice || null,
       description: formData.description || null,
+      commitrevProductCode: formData.commitrevProductCode || null,
     });
   };
 
@@ -248,6 +251,7 @@ export default function Products() {
         unitPrice: formData.unitPrice || null,
         costPrice: formData.costPrice || null,
         description: formData.description || null,
+        commitrevProductCode: formData.commitrevProductCode || null,
       },
     });
   };
@@ -262,6 +266,7 @@ export default function Products() {
       unitPrice: product.unitPrice || "",
       costPrice: product.costPrice || "",
       description: product.description || "",
+      commitrevProductCode: product.commitrevProductCode || "",
     });
     setEditDialogOpen(true);
   };
@@ -697,6 +702,16 @@ function ProductForm({
           onChange={(e) => setFormData({ ...formData, description: e.target.value })}
           placeholder="商品の説明"
           data-testid="input-product-description"
+        />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="product-commitrev-code">CommitRevプロダクトコード</Label>
+        <Input
+          id="product-commitrev-code"
+          value={formData.commitrevProductCode}
+          onChange={(e) => setFormData({ ...formData, commitrevProductCode: e.target.value })}
+          placeholder="CommitRev連携用のプロダクトコード"
+          data-testid="input-product-commitrev-code"
         />
       </div>
       <Button

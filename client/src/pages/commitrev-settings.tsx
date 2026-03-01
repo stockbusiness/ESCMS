@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Form,
   FormControl,
@@ -20,6 +21,13 @@ import {
   FormMessage,
   FormDescription,
 } from "@/components/ui/form";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -40,6 +48,7 @@ import {
   Trash2,
   Zap,
   ExternalLink,
+  RotateCcw,
 } from "lucide-react";
 
 const configSchema = z.object({
@@ -47,6 +56,7 @@ const configSchema = z.object({
   tenantId: z.string().min(1, "テナントIDは必須です"),
   hmacSecret: z.string(),
   isActive: z.boolean(),
+  enabledEvents: z.array(z.string()),
 });
 
 type ConfigFormValues = z.infer<typeof configSchema>;
@@ -57,6 +67,7 @@ interface CommitrevConfig {
   tenantId?: string;
   isActive?: boolean;
   hasHmacSecret?: boolean;
+  enabledEvents?: string[];
   updatedAt?: string;
 }
 
@@ -69,14 +80,21 @@ interface CommitrevEventLog {
   responseBody: string | null;
   status: "success" | "failed" | "pending";
   errorMessage: string | null;
+  retryCount?: number;
   duration: number | null;
   createdAt: string;
 }
+
+const availableEvents = [
+  { value: "order.completed", label: "注文完了 (order.completed)" },
+  { value: "order.refunded", label: "返金処理 (order.refunded)" },
+];
 
 export default function CommitRevSettings() {
   const { toast } = useToast();
   const [showSecret, setShowSecret] = useState(false);
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
+  const [logStatusFilter, setLogStatusFilter] = useState<string>("all");
 
   const { data: config, isLoading: configLoading } = useQuery<CommitrevConfig>({
     queryKey: ["/api/commitrev/config"],
@@ -93,6 +111,7 @@ export default function CommitRevSettings() {
       tenantId: "",
       hmacSecret: "",
       isActive: true,
+      enabledEvents: ["order.completed", "order.refunded"],
     },
     values: config?.configured
       ? {
@@ -100,6 +119,7 @@ export default function CommitRevSettings() {
           tenantId: config.tenantId || "",
           hmacSecret: config.hasHmacSecret ? "••••••••••••••••" : "",
           isActive: config.isActive ?? true,
+          enabledEvents: config.enabledEvents || ["order.completed", "order.refunded"],
         }
       : undefined,
   });
@@ -125,7 +145,7 @@ export default function CommitRevSettings() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/commitrev/config"] });
-      form.reset({ endpointUrl: "", tenantId: "", hmacSecret: "", isActive: true });
+      form.reset({ endpointUrl: "", tenantId: "", hmacSecret: "", isActive: true, enabledEvents: ["order.completed", "order.refunded"] });
       toast({ title: "削除完了", description: "CommitRev連携設定を削除しました" });
     },
     onError: (error: any) => {
@@ -133,21 +153,39 @@ export default function CommitRevSettings() {
     },
   });
 
-  const testMutation = useMutation({
+  const testWebhookMutation = useMutation({
     mutationFn: async () => {
-      const response = await apiRequest("POST", "/api/commitrev/test");
+      const response = await apiRequest("POST", "/api/commitrev/test-webhook");
       return response.json();
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/commitrev/logs"] });
       if (data.success) {
-        toast({ title: "接続成功", description: "CommitRevへの接続テストが成功しました" });
+        toast({ title: "テスト送信成功", description: "CommitRevへのWebhookテスト送信が成功しました" });
       } else {
-        toast({ title: "接続失敗", description: data.error || "CommitRevへの接続テストに失敗しました", variant: "destructive" });
+        toast({ title: "テスト送信失敗", description: data.error || "CommitRevへのWebhookテスト送信に失敗しました", variant: "destructive" });
       }
     },
     onError: (error: any) => {
-      toast({ title: "テストエラー", description: error?.message || "接続テストに失敗しました", variant: "destructive" });
+      toast({ title: "テストエラー", description: error?.message || "Webhookテスト送信に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const retryMutation = useMutation({
+    mutationFn: async (logId: string) => {
+      const response = await apiRequest("POST", `/api/commitrev/retry/${logId}`);
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/commitrev/logs"] });
+      if (data.success) {
+        toast({ title: "再送成功", description: "Webhookの再送が成功しました" });
+      } else {
+        toast({ title: "再送失敗", description: data.error || "Webhookの再送に失敗しました", variant: "destructive" });
+      }
+    },
+    onError: (error: any) => {
+      toast({ title: "再送エラー", description: error?.message || "Webhookの再送に失敗しました", variant: "destructive" });
     },
   });
 
@@ -156,12 +194,18 @@ export default function CommitRevSettings() {
       endpointUrl: data.endpointUrl,
       tenantId: data.tenantId,
       isActive: data.isActive,
+      enabledEvents: data.enabledEvents,
     };
     if (data.hmacSecret && !data.hmacSecret.startsWith("••")) {
       payload.hmacSecret = data.hmacSecret;
     }
     saveMutation.mutate(payload);
   };
+
+  const filteredLogs = logs?.filter((log) => {
+    if (logStatusFilter === "all") return true;
+    return log.status === logStatusFilter;
+  });
 
   if (configLoading) {
     return (
@@ -291,6 +335,40 @@ export default function CommitRevSettings() {
                   )}
                 />
 
+                <FormField
+                  control={form.control}
+                  name="enabledEvents"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>送信対象イベント</FormLabel>
+                      <FormDescription>CommitRevに自動送信するイベントを選択します</FormDescription>
+                      <div className="space-y-2 mt-2">
+                        {availableEvents.map((event) => (
+                          <div key={event.value} className="flex items-center gap-2">
+                            <Checkbox
+                              id={`event-${event.value}`}
+                              checked={field.value?.includes(event.value)}
+                              onCheckedChange={(checked) => {
+                                const current = field.value || [];
+                                if (checked) {
+                                  field.onChange([...current, event.value]);
+                                } else {
+                                  field.onChange(current.filter((v: string) => v !== event.value));
+                                }
+                              }}
+                              data-testid={`checkbox-event-${event.value}`}
+                            />
+                            <label htmlFor={`event-${event.value}`} className="text-sm cursor-pointer">
+                              {event.label}
+                            </label>
+                          </div>
+                        ))}
+                      </div>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
                 <div className="flex items-center gap-2 flex-wrap pt-2">
                   <Button type="submit" disabled={saveMutation.isPending} data-testid="button-save-config">
                     {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -301,13 +379,13 @@ export default function CommitRevSettings() {
                       <Button
                         type="button"
                         variant="outline"
-                        disabled={testMutation.isPending}
-                        onClick={() => testMutation.mutate()}
-                        data-testid="button-test-connection"
+                        disabled={testWebhookMutation.isPending}
+                        onClick={() => testWebhookMutation.mutate()}
+                        data-testid="button-test-webhook"
                       >
-                        {testMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        {testWebhookMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         <Send className="mr-2 h-4 w-4" />
-                        接続テスト
+                        Webhookテスト送信
                       </Button>
                       <Button
                         type="button"
@@ -355,18 +433,20 @@ export default function CommitRevSettings() {
             </div>
             <Separator />
             <div>
-              <p className="font-medium text-foreground mb-1">4. 接続テスト</p>
-              <p>設定保存後、「接続テスト」ボタンでCommitRevとの通信を確認します</p>
+              <p className="font-medium text-foreground mb-1">4. 送信対象イベントを選択</p>
+              <p>order.completed（注文完了）とorder.refunded（返金処理）から送信するイベントを選択します</p>
             </div>
             <Separator />
             <div>
-              <p className="font-medium text-foreground mb-1">対応イベント</p>
+              <p className="font-medium text-foreground mb-1">5. Webhookテスト送信</p>
+              <p>設定保存後、「Webhookテスト送信」ボタンでダミーデータを使って通信を確認します</p>
+            </div>
+            <Separator />
+            <div>
+              <p className="font-medium text-foreground mb-1">対応Webhookイベント</p>
               <div className="flex flex-wrap gap-1 mt-1">
-                <Badge variant="outline">click_recorded</Badge>
-                <Badge variant="outline">lead_created</Badge>
-                <Badge variant="outline">contract_signed</Badge>
-                <Badge variant="outline">payment_received</Badge>
-                <Badge variant="outline">refund_issued</Badge>
+                <Badge variant="outline">order.completed</Badge>
+                <Badge variant="outline">order.refunded</Badge>
               </div>
             </div>
           </CardContent>
@@ -375,20 +455,35 @@ export default function CommitRevSettings() {
 
       <Card data-testid="card-logs">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Clock className="h-5 w-5" />
-            送信ログ
-          </CardTitle>
-          <CardDescription>CommitRevへのイベント送信履歴</CardDescription>
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Clock className="h-5 w-5" />
+                送信ログ
+              </CardTitle>
+              <CardDescription className="mt-1">CommitRevへのイベント送信履歴</CardDescription>
+            </div>
+            <Select value={logStatusFilter} onValueChange={setLogStatusFilter}>
+              <SelectTrigger className="w-[140px]" data-testid="select-log-status-filter">
+                <SelectValue placeholder="フィルタ" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">全件</SelectItem>
+                <SelectItem value="success">成功</SelectItem>
+                <SelectItem value="failed">失敗</SelectItem>
+                <SelectItem value="pending">処理中</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </CardHeader>
         <CardContent>
           {logsLoading ? (
             <div className="flex items-center justify-center py-8">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
             </div>
-          ) : !logs || logs.length === 0 ? (
+          ) : !filteredLogs || filteredLogs.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground" data-testid="text-no-logs">
-              送信ログはまだありません
+              {logStatusFilter === "all" ? "送信ログはまだありません" : `${logStatusFilter === "success" ? "成功" : logStatusFilter === "failed" ? "失敗" : "処理中"}のログはありません`}
             </div>
           ) : (
             <div className="rounded-md border overflow-x-auto">
@@ -399,12 +494,14 @@ export default function CommitRevSettings() {
                     <TableHead>イベント種別</TableHead>
                     <TableHead>エンドポイント</TableHead>
                     <TableHead>レスポンス</TableHead>
+                    <TableHead>リトライ</TableHead>
                     <TableHead>時間</TableHead>
                     <TableHead>日時</TableHead>
+                    <TableHead>操作</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {logs.map((log) => (
+                  {filteredLogs.map((log) => (
                     <TableRow
                       key={log.id}
                       className="cursor-pointer hover-elevate"
@@ -436,10 +533,34 @@ export default function CommitRevSettings() {
                         )}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
+                        {log.retryCount != null ? log.retryCount : 0}
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">
                         {log.duration ? `${log.duration}ms` : "-"}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                         {new Date(log.createdAt).toLocaleString("ja-JP")}
+                      </TableCell>
+                      <TableCell>
+                        {log.status === "failed" && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={retryMutation.isPending}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              retryMutation.mutate(log.id);
+                            }}
+                            data-testid={`button-retry-${log.id}`}
+                          >
+                            {retryMutation.isPending ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <RotateCcw className="h-3 w-3" />
+                            )}
+                            <span className="ml-1">再送</span>
+                          </Button>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))}
