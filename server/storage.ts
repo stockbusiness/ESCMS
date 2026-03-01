@@ -1728,17 +1728,17 @@ export class DatabaseStorage implements IStorage {
     const defaultPlugins = [
       { id: "dashboard", name: "ダッシュボード", description: "売上・注文推移チャート、統計カード表示", category: "core", monthlyPrice: 0, isCore: true, sortOrder: 0 },
       { id: "orders", name: "受注管理", description: "全ECプラットフォームの注文一覧・詳細表示・CSV出力", category: "core", monthlyPrice: 0, isCore: true, sortOrder: 1 },
-      { id: "amazon_jp", name: "Amazon JP連携", description: "Amazon.co.jpの注文同期・出荷連携", category: "ec_integration", monthlyPrice: 1500, isCore: false, sortOrder: 10 },
-      { id: "amazon_us", name: "Amazon US連携", description: "Amazon.comの注文同期・出荷連携", category: "ec_integration", monthlyPrice: 1500, isCore: false, sortOrder: 11 },
-      { id: "shopify", name: "Shopify連携", description: "Shopifyストアの注文同期・フルフィルメント連携", category: "ec_integration", monthlyPrice: 1500, isCore: false, sortOrder: 12 },
-      { id: "wix", name: "WIX連携", description: "WIX eCommerceの注文同期", category: "ec_integration", monthlyPrice: 1500, isCore: false, sortOrder: 13 },
-      { id: "customer_management", name: "顧客管理（名寄せ）", description: "顧客の自動マッチング・統合・分析", category: "operations", monthlyPrice: 2000, isCore: false, sortOrder: 20 },
-      { id: "shipment_management", name: "出荷管理", description: "出荷登録・追跡・外部プラットフォーム連携", category: "operations", monthlyPrice: 1000, isCore: false, sortOrder: 21 },
+      { id: "amazon_jp", name: "Amazon JP連携", description: "Amazon.co.jpの注文同期・出荷連携", category: "ec_integration", monthlyPrice: 0, isCore: false, sortOrder: 10 },
+      { id: "amazon_us", name: "Amazon US連携", description: "Amazon.comの注文同期・出荷連携", category: "ec_integration", monthlyPrice: 0, isCore: false, sortOrder: 11 },
+      { id: "shopify", name: "Shopify連携", description: "Shopifyストアの注文同期・フルフィルメント連携", category: "ec_integration", monthlyPrice: 0, isCore: false, sortOrder: 12 },
+      { id: "wix", name: "WIX連携", description: "WIX eCommerceの注文同期", category: "ec_integration", monthlyPrice: 0, isCore: false, sortOrder: 13 },
+      { id: "customer_management", name: "顧客管理（名寄せ）", description: "顧客の自動マッチング・統合・分析", category: "operations", monthlyPrice: 0, isCore: false, sortOrder: 20 },
+      { id: "shipment_management", name: "出荷管理", description: "出荷登録・追跡・外部プラットフォーム連携", category: "operations", monthlyPrice: 0, isCore: false, sortOrder: 21 },
       { id: "sync_logs", name: "同期ログ", description: "同期履歴の確認・エラー監視", category: "operations", monthlyPrice: 0, isCore: false, sortOrder: 22 },
-      { id: "inventory_management", name: "在庫・商品管理", description: "商品マスタ管理・在庫数管理・低在庫アラート", category: "operations", monthlyPrice: 1500, isCore: false, sortOrder: 23 },
-      { id: "automation_rules", name: "自動処理ルール", description: "条件に基づく受注ステータス自動変更・通知ルール設定", category: "automation", monthlyPrice: 2000, isCore: false, sortOrder: 30 },
-      { id: "email_automation", name: "メール自動通知", description: "注文確認・出荷通知・フォローアップメールの自動送信", category: "automation", monthlyPrice: 1500, isCore: false, sortOrder: 31 },
-      { id: "advanced_analytics", name: "売上・利益分析", description: "プラットフォーム別比較・期間指定レポート・CSVエクスポート", category: "analytics", monthlyPrice: 2000, isCore: false, sortOrder: 40 },
+      { id: "inventory_management", name: "在庫・商品管理", description: "商品マスタ管理・在庫数管理・低在庫アラート", category: "operations", monthlyPrice: 0, isCore: false, sortOrder: 23 },
+      { id: "automation_rules", name: "自動処理ルール", description: "条件に基づく受注ステータス自動変更・通知ルール設定", category: "automation", monthlyPrice: 0, isCore: false, sortOrder: 30 },
+      { id: "email_automation", name: "メール自動通知", description: "注文確認・出荷通知・フォローアップメールの自動送信", category: "automation", monthlyPrice: 0, isCore: false, sortOrder: 31 },
+      { id: "advanced_analytics", name: "売上・利益分析", description: "プラットフォーム別比較・期間指定レポート・CSVエクスポート", category: "analytics", monthlyPrice: 0, isCore: false, sortOrder: 40 },
     ];
 
     for (const plugin of defaultPlugins) {
