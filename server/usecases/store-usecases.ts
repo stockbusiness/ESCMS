@@ -3,7 +3,7 @@ import { insertStoreSchema, type PlanType } from "@shared/schema";
 import { encryptCredentials, decryptCredentials } from "./helpers/credential-helpers";
 import { getStoreWithOwnershipCheck, NotFoundError, ValidationError, PlanLimitError } from "./helpers/ownership-guards";
 import { testPlatformConnection } from "./helpers/connection-dispatch";
-import { syncStoreOrders, syncStoreProducts, syncStoreCustomers, syncStoreInventory, syncStoreShipments, syncStoreAdCosts } from "../services/sync-service";
+import { syncStoreOrders, syncStoreProducts, syncStoreCustomers, syncStoreInventory, syncStoreShipments, syncStoreAdCosts, mergeSystemAmazonCredentials } from "../services/sync-service";
 import { WixApiError } from "../services/wix-api";
 import { AmazonSpApiError } from "../services/amazon-sp-api";
 import { ShopifyApiError } from "../services/shopify-api";
@@ -106,7 +106,11 @@ export async function testConnectionUseCase(
     throw new ValidationError("認証情報が設定されていません");
   }
 
-  const creds = decryptCredentials(rawCreds);
+  let creds = decryptCredentials(rawCreds);
+
+  if (store.platform === "amazon_jp" || store.platform === "amazon_us") {
+    creds = await mergeSystemAmazonCredentials(creds);
+  }
 
   try {
     await testPlatformConnection(store.platform, creds);
