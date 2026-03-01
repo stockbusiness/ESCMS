@@ -667,6 +667,10 @@ export default function YupuriSettings() {
     enabled: isSystemAdmin,
   });
 
+  const { data: downloadInfo } = useQuery<{ available: boolean; filename?: string; size?: number; version?: string; description?: string; uploadedAt?: string }>({
+    queryKey: ["/api/downloads/yupuri/info"],
+  });
+
   useEffect(() => {
     if (googleCreds) {
       setCredForm(prev => ({
@@ -764,6 +768,10 @@ export default function YupuriSettings() {
           <TabsTrigger value="flow" data-testid="tab-flow" className="gap-1.5">
             <Info className="h-3.5 w-3.5" />
             フロー説明
+          </TabsTrigger>
+          <TabsTrigger value="download" data-testid="tab-download" className="gap-1.5">
+            <Download className="h-3.5 w-3.5" />
+            アプリDL
           </TabsTrigger>
         </TabsList>
 
@@ -1050,6 +1058,78 @@ export default function YupuriSettings() {
                   </ul>
                 </div>
               </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="download" className="space-y-4">
+          <Card data-testid="card-yupuri-download">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Download className="h-5 w-5" />
+                ゆうプリR デスクトップアプリ
+              </CardTitle>
+              <CardDescription>送り状自動化に使用するデスクトップアプリをダウンロードできます</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {downloadInfo?.available ? (
+                <div className="space-y-4">
+                  <div className="rounded-lg border p-4 space-y-3">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle className="h-5 w-5 text-green-500" />
+                      <span className="font-medium">ダウンロード可能</span>
+                      {downloadInfo.version && (
+                        <Badge variant="outline" data-testid="badge-dl-version">v{downloadInfo.version}</Badge>
+                      )}
+                    </div>
+                    <div className="text-sm text-muted-foreground space-y-1">
+                      <p data-testid="text-dl-filename">ファイル名: {downloadInfo.filename}</p>
+                      {downloadInfo.size && (
+                        <p>サイズ: {(downloadInfo.size / 1024 / 1024).toFixed(1)} MB</p>
+                      )}
+                      {downloadInfo.description && <p>{downloadInfo.description}</p>}
+                      {downloadInfo.uploadedAt && (
+                        <p>更新日: {new Date(downloadInfo.uploadedAt).toLocaleDateString("ja-JP")}</p>
+                      )}
+                    </div>
+                  </div>
+                  <Button
+                    className="w-full"
+                    onClick={async () => {
+                      try {
+                        const res = await fetch("/api/downloads/yupuri", { credentials: "include" });
+                        if (!res.ok) {
+                          const err = await res.json().catch(() => ({ error: "ダウンロードに失敗しました" }));
+                          toast({ title: err.error || "ダウンロードに失敗しました", variant: "destructive" });
+                          return;
+                        }
+                        const blob = await res.blob();
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement("a");
+                        a.href = url;
+                        a.download = downloadInfo.filename || "download.zip";
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                        URL.revokeObjectURL(url);
+                      } catch {
+                        toast({ title: "ダウンロードに失敗しました", variant: "destructive" });
+                      }
+                    }}
+                    data-testid="button-download-yupuri"
+                  >
+                    <Download className="w-4 h-4 mr-2" />
+                    ダウンロード
+                  </Button>
+                </div>
+              ) : (
+                <div className="rounded-lg border border-dashed p-6 text-center space-y-2">
+                  <AlertCircle className="h-8 w-8 mx-auto text-muted-foreground" />
+                  <p className="text-muted-foreground text-sm">
+                    現在ダウンロードファイルは準備中です。管理者にお問い合わせください。
+                  </p>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>

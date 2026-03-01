@@ -103,3 +103,6 @@ Communication language: Japanese preferred.
 
 ### System-Level SP-API Credentials
 Amazon SP-API app credentials (Client ID, Client Secret, AWS Access Key, AWS Secret Key) can be configured system-wide via admin settings (`/api/admin/settings/amazon-sp-api`). When configured, tenants only need to provide Seller ID and Refresh Token to connect their Amazon stores. Stored in `system_settings` table with encryption for secrets. Credential merging happens in `mergeSystemAmazonCredentials()` in `server/services/sync-service.ts`. Connection wizard auto-detects via `/api/settings/amazon-sp-api/status` and simplifies the flow.
+
+### ダウンロードファイル管理
+System admins can upload files (ZIP/EXE/MSI, max 500MB) for client download via admin settings → ダウンロードファイル管理. Metadata stored in `system_settings` as `download_{category}`. Files stored in `uploads/downloads/`. Routes: `server/routes/download-routes.ts`. Admin upload: `POST /api/admin/downloads/upload` (multipart). Admin info: `GET /api/admin/downloads/:category`. Admin delete: `DELETE /api/admin/downloads/:category`. Client download: `GET /api/downloads/:category`. Client info: `GET /api/downloads/:category/info`. Currently supports `yupuri` category for ゆうプリR desktop app. Download link available in yupuri-settings page under "アプリDL" tab.

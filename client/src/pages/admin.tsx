@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check, MessageSquare, Brain, FileText, ClipboardList, Calendar, Ban, Handshake, Copy, TrendingUp, BarChart3, AlertTriangle, ArrowUpRight, Store, Package, ShoppingCart, DollarSign, Activity, X, ChevronRight, Zap, MousePointerClick, XCircle, ShieldCheck } from "lucide-react";
+import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check, MessageSquare, Brain, FileText, ClipboardList, Calendar, Ban, Handshake, Copy, TrendingUp, BarChart3, AlertTriangle, ArrowUpRight, Store, Package, ShoppingCart, DollarSign, Activity, X, ChevronRight, Zap, MousePointerClick, XCircle, ShieldCheck, Upload, Download } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { format } from "date-fns";
@@ -164,6 +164,10 @@ function AdminPage() {
   const [spApiAwsAccessKeyId, setSpApiAwsAccessKeyId] = useState("");
   const [spApiAwsSecretAccessKey, setSpApiAwsSecretAccessKey] = useState("");
 
+  const [uploadVersion, setUploadVersion] = useState("");
+  const [uploadDescription, setUploadDescription] = useState("");
+  const [isUploading, setIsUploading] = useState(false);
+
   const [tenantPlanFilter, setTenantPlanFilter] = useState<string>("all");
   const [selectedTenant, setSelectedTenant] = useState<TenantHealth | null>(null);
 
@@ -239,6 +243,55 @@ function AdminPage() {
   const { data: amazonSpApiSettings } = useQuery<{ hasClientId: boolean; hasClientSecret: boolean; hasAwsAccessKeyId: boolean; hasAwsSecretAccessKey: boolean; clientIdPreview: string | null; awsAccessKeyIdPreview: string | null }>({
     queryKey: ["/api/admin/settings/amazon-sp-api"],
     enabled: isSystemAdmin,
+  });
+
+  const { data: yupuriDownloadInfo } = useQuery<{ available: boolean; originalFilename?: string; size?: number; version?: string; description?: string; uploadedAt?: string }>({
+    queryKey: ["/api/admin/downloads/yupuri"],
+    enabled: isSystemAdmin,
+  });
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("category", "yupuri");
+      formData.append("version", uploadVersion);
+      formData.append("description", uploadDescription);
+      const res = await fetch("/api/admin/downloads/upload", {
+        method: "POST",
+        body: formData,
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || "アップロードに失敗しました");
+      }
+      toast({ title: "ファイルをアップロードしました" });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/downloads/yupuri"] });
+      setUploadVersion("");
+      setUploadDescription("");
+    } catch (error: any) {
+      toast({ title: error.message || "アップロードエラー", variant: "destructive" });
+    } finally {
+      setIsUploading(false);
+      e.target.value = "";
+    }
+  };
+
+  const deleteDownloadMutation = useMutation({
+    mutationFn: async (category: string) => {
+      await apiRequest("DELETE", `/api/admin/downloads/${category}`);
+    },
+    onSuccess: () => {
+      toast({ title: "ファイルを削除しました" });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/downloads/yupuri"] });
+    },
+    onError: () => {
+      toast({ title: "削除に失敗しました", variant: "destructive" });
+    },
   });
 
   const { data: tenantHealthData, isLoading: tenantHealthLoading } = useQuery<TenantHealthResponse>({
@@ -1537,6 +1590,113 @@ function AdminPage() {
                   <Save className="w-4 h-4 mr-2" />
                   {saveAmazonSpApiSettingsMutation.isPending ? "保存中..." : "設定を保存"}
                 </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Download className="w-5 h-5" />
+                ダウンロードファイル管理
+              </CardTitle>
+              <CardDescription>
+                クライアントがダウンロードできるファイル（ゆうプリRデスクトップアプリ等）を管理します
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="font-medium text-sm">ゆうプリR デスクトップアプリ</div>
+              {yupuriDownloadInfo?.available ? (
+                <div className="rounded-lg border p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="default" data-testid="badge-yupuri-uploaded">
+                          <Check className="w-3 h-3 mr-1" />
+                          アップロード済み
+                        </Badge>
+                        {yupuriDownloadInfo.version && (
+                          <Badge variant="outline" data-testid="badge-yupuri-version">v{yupuriDownloadInfo.version}</Badge>
+                        )}
+                      </div>
+                      <p className="text-sm text-muted-foreground" data-testid="text-yupuri-filename">
+                        {yupuriDownloadInfo.originalFilename}
+                        {yupuriDownloadInfo.size ? ` (${(yupuriDownloadInfo.size / 1024 / 1024).toFixed(1)} MB)` : ""}
+                      </p>
+                      {yupuriDownloadInfo.description && (
+                        <p className="text-sm text-muted-foreground">{yupuriDownloadInfo.description}</p>
+                      )}
+                      {yupuriDownloadInfo.uploadedAt && (
+                        <p className="text-xs text-muted-foreground">
+                          アップロード日時: {format(new Date(yupuriDownloadInfo.uploadedAt), "yyyy/MM/dd HH:mm", { locale: ja })}
+                        </p>
+                      )}
+                    </div>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => deleteDownloadMutation.mutate("yupuri")}
+                      disabled={deleteDownloadMutation.isPending}
+                      data-testid="button-delete-yupuri"
+                    >
+                      <Trash2 className="w-4 h-4 mr-1" />
+                      削除
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-lg border border-dashed p-4 text-center text-muted-foreground text-sm">
+                  ファイルがアップロードされていません
+                </div>
+              )}
+
+              <div className="space-y-3 pt-2">
+                <div className="text-sm font-medium">{yupuriDownloadInfo?.available ? "ファイルを更新" : "ファイルをアップロード"}</div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label htmlFor="upload-version" className="text-xs">バージョン（任意）</Label>
+                    <Input
+                      id="upload-version"
+                      placeholder="1.0.0"
+                      value={uploadVersion}
+                      onChange={(e) => setUploadVersion(e.target.value)}
+                      data-testid="input-upload-version"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="upload-description" className="text-xs">説明（任意）</Label>
+                    <Input
+                      id="upload-description"
+                      placeholder="初回リリース"
+                      value={uploadDescription}
+                      onChange={(e) => setUploadDescription(e.target.value)}
+                      data-testid="input-upload-description"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <Label htmlFor="upload-file" className="sr-only">ファイルを選択</Label>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      disabled={isUploading}
+                      onClick={() => document.getElementById("upload-file")?.click()}
+                      data-testid="button-upload-yupuri"
+                    >
+                      <Upload className="w-4 h-4 mr-2" />
+                      {isUploading ? "アップロード中..." : "ZIPファイルを選択"}
+                    </Button>
+                    <input
+                      id="upload-file"
+                      type="file"
+                      accept=".zip,.exe,.msi"
+                      className="hidden"
+                      onChange={handleFileUpload}
+                      data-testid="input-upload-file"
+                    />
+                    <span className="text-xs text-muted-foreground">ZIP / EXE / MSI（最大500MB）</span>
+                  </div>
+                </div>
               </div>
             </CardContent>
           </Card>
