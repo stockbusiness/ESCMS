@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check, MessageSquare, Brain, FileText, ClipboardList, Calendar, Ban, Handshake, Copy, TrendingUp, BarChart3, AlertTriangle, ArrowUpRight, Store, Package, ShoppingCart, DollarSign, Activity, X, ChevronRight } from "lucide-react";
+import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check, MessageSquare, Brain, FileText, ClipboardList, Calendar, Ban, Handshake, Copy, TrendingUp, BarChart3, AlertTriangle, ArrowUpRight, Store, Package, ShoppingCart, DollarSign, Activity, X, ChevronRight, Zap, MousePointerClick, XCircle, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { format } from "date-fns";
@@ -60,6 +60,58 @@ interface TenantHealthResponse {
     totalMonthlyRevenue: number;
   };
   tenants: TenantHealth[];
+}
+
+interface UpsellDashboardEntry {
+  organizationId: string;
+  organizationName: string;
+  planType: string;
+  growthScore: number;
+  issueScore: number;
+  usageScore: number;
+  totalScore: number;
+  alertFired: boolean;
+  calculatedAt: string | null;
+  triggers: { triggerType: string; count: number }[];
+  offerStats: {
+    displayed: number;
+    clicked: number;
+    dismissed: number;
+    clickRate: number;
+    dismissRate: number;
+  };
+}
+
+interface UpsellDashboardResponse {
+  ranking: UpsellDashboardEntry[];
+}
+
+interface ABVariantMetric {
+  variant: string;
+  total: number;
+  displayed: number;
+  clicked: number;
+  dismissed: number;
+  clickRate: number;
+  dismissRate: number;
+  conversionRate: number;
+}
+
+interface ABTriggerMetric {
+  triggerType: string;
+  fired: number;
+  displayed: number;
+  clicked: number;
+  dismissed: number;
+  responseRate: number;
+  clickRate: number;
+}
+
+interface ABMetricsResponse {
+  variantMetrics: ABVariantMetric[];
+  triggerMetrics: ABTriggerMetric[];
+  period: string;
+  totalOffers: number;
 }
 
 type MemberWithUser = OrganizationMember & { user?: UserType };
@@ -110,6 +162,21 @@ function AdminPage() {
 
   const [tenantPlanFilter, setTenantPlanFilter] = useState<string>("all");
   const [selectedTenant, setSelectedTenant] = useState<TenantHealth | null>(null);
+
+  const [followedOrgs, setFollowedOrgs] = useState<Set<string>>(new Set());
+  const [abPeriod, setAbPeriod] = useState<string>("all");
+
+  interface UpsellTemplateVariant {
+    message: string;
+    ctaText: string;
+    ctaUrl: string;
+  }
+  interface UpsellTemplates {
+    growth: { A: UpsellTemplateVariant; B: UpsellTemplateVariant };
+    issue: { A: UpsellTemplateVariant; B: UpsellTemplateVariant };
+    churn_prevention: { A: UpsellTemplateVariant; B: UpsellTemplateVariant };
+  }
+  const [editingTemplates, setEditingTemplates] = useState<UpsellTemplates | null>(null);
 
   const { data: isAdminData, isLoading: adminCheckLoading } = useQuery<{ isSystemAdmin: boolean }>({
     queryKey: ["/api/user/is-admin"],
@@ -169,6 +236,57 @@ function AdminPage() {
     queryKey: ["/api/admin/tenant-health"],
     enabled: isSystemAdmin,
     staleTime: 60 * 1000,
+  });
+
+  const { data: upsellDashboardData, isLoading: upsellDashboardLoading } = useQuery<UpsellDashboardResponse>({
+    queryKey: ["/api/upsell/dashboard"],
+    enabled: isSystemAdmin,
+    staleTime: 60 * 1000,
+  });
+
+  const { data: abMetricsData, isLoading: abMetricsLoading } = useQuery<ABMetricsResponse>({
+    queryKey: ["/api/upsell/ab-metrics", abPeriod],
+    queryFn: async () => {
+      const res = await fetch(`/api/upsell/ab-metrics?period=${abPeriod}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch A/B metrics");
+      return res.json();
+    },
+    enabled: isSystemAdmin,
+    staleTime: 60 * 1000,
+  });
+
+  const suppressOrgMutation = useMutation({
+    mutationFn: async (data: { organizationId: string; suppressDays: number }) => {
+      const res = await apiRequest("POST", "/api/upsell/suppress", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/upsell/dashboard"] });
+      toast({ title: "オファー抑制を設定しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "オファー抑制の設定に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const { data: upsellTemplatesData, isLoading: upsellTemplatesLoading } = useQuery<UpsellTemplates>({
+    queryKey: ["/api/upsell/templates"],
+    enabled: isSystemAdmin,
+    staleTime: 60 * 1000,
+  });
+
+  const saveUpsellTemplatesMutation = useMutation({
+    mutationFn: async (data: UpsellTemplates) => {
+      const res = await apiRequest("PUT", "/api/upsell/templates", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/upsell/templates"] });
+      toast({ title: "通知文言テンプレートを保存しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "テンプレートの保存に失敗しました", variant: "destructive" });
+    },
   });
 
   const filteredTenants = (tenantHealthData?.tenants ?? []).filter(t =>
@@ -599,6 +717,13 @@ function AdminPage() {
             テナント分析
             {(tenantHealthData?.summary?.upsellCandidates ?? 0) > 0 && (
               <Badge className="ml-1 bg-amber-500">{tenantHealthData?.summary?.upsellCandidates}</Badge>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="upsell-monitor" className="gap-2" data-testid="tab-upsell-monitor">
+            <Zap className="w-4 h-4" />
+            アップセルモニター
+            {(upsellDashboardData?.ranking?.filter(r => r.alertFired).length ?? 0) > 0 && (
+              <Badge variant="destructive" className="ml-1">{upsellDashboardData?.ranking?.filter(r => r.alertFired).length}</Badge>
             )}
           </TabsTrigger>
         </TabsList>
@@ -1628,6 +1753,501 @@ function AdminPage() {
                           ))}
                         </TableBody>
                       </Table>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </>
+          )}
+        </TabsContent>
+
+        <TabsContent value="upsell-monitor" className="space-y-4">
+          {upsellDashboardLoading ? (
+            <div className="flex items-center justify-center p-12">
+              <Loader2 className="w-6 h-6 animate-spin mr-2" />
+              <span>アップセルモニターデータを読み込み中...</span>
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <Card data-testid="card-upsell-total-orgs">
+                  <CardContent className="pt-4 pb-3 px-4">
+                    <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
+                      <Building2 className="w-3.5 h-3.5" />
+                      スコア対象組織
+                    </div>
+                    <div className="text-2xl font-bold">{upsellDashboardData?.ranking?.length ?? 0}</div>
+                  </CardContent>
+                </Card>
+                <Card data-testid="card-upsell-alert-count">
+                  <CardContent className="pt-4 pb-3 px-4">
+                    <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      アラート発火中
+                    </div>
+                    <div className="text-2xl font-bold text-red-600">
+                      {upsellDashboardData?.ranking?.filter(r => r.alertFired).length ?? 0}
+                    </div>
+                  </CardContent>
+                </Card>
+                <Card data-testid="card-upsell-avg-click-rate">
+                  <CardContent className="pt-4 pb-3 px-4">
+                    <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
+                      <MousePointerClick className="w-3.5 h-3.5" />
+                      平均CTAクリック率
+                    </div>
+                    <div className="text-2xl font-bold">
+                      {(() => {
+                        const entries = upsellDashboardData?.ranking?.filter(r => r.offerStats.displayed > 0) ?? [];
+                        if (entries.length === 0) return "—";
+                        const avg = entries.reduce((sum, r) => sum + r.offerStats.clickRate, 0) / entries.length;
+                        return `${Math.round(avg)}%`;
+                      })()}
+                    </div>
+                  </CardContent>
+                </Card>
+                <Card data-testid="card-upsell-followed">
+                  <CardContent className="pt-4 pb-3 px-4">
+                    <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      フォロー済み
+                    </div>
+                    <div className="text-2xl font-bold text-green-600">{followedOrgs.size}</div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              <Card data-testid="card-ab-metrics">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between flex-wrap gap-4">
+                    <div>
+                      <CardTitle className="text-lg flex items-center gap-2">
+                        <BarChart3 className="w-5 h-5" />
+                        効果測定（A/Bテスト）
+                      </CardTitle>
+                      <CardDescription>バリアント別のCTAクリック率・dismiss率・転換率とトリガー種別ごとの発火数・反応率</CardDescription>
+                    </div>
+                    <Select value={abPeriod} onValueChange={setAbPeriod}>
+                      <SelectTrigger className="w-[140px]" data-testid="select-ab-period">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="7d">過去7日</SelectItem>
+                        <SelectItem value="30d">過去30日</SelectItem>
+                        <SelectItem value="all">全期間</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {abMetricsLoading ? (
+                    <div className="flex items-center justify-center py-8">
+                      <Loader2 className="w-5 h-5 animate-spin mr-2" />
+                      <span className="text-muted-foreground text-sm">読み込み中...</span>
+                    </div>
+                  ) : !abMetricsData || abMetricsData.totalOffers === 0 ? (
+                    <p className="text-center text-muted-foreground py-8">効果測定データがありません</p>
+                  ) : (
+                    <div className="space-y-6">
+                      <div>
+                        <h4 className="text-sm font-semibold mb-3 flex items-center gap-1.5">
+                          <Zap className="w-4 h-4" />
+                          バリアント別効果
+                        </h4>
+                        <div className="overflow-x-auto">
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>バリアント</TableHead>
+                                <TableHead className="text-center">オファー数</TableHead>
+                                <TableHead className="text-center">表示数</TableHead>
+                                <TableHead className="text-center">クリック数</TableHead>
+                                <TableHead className="text-center">Dismiss数</TableHead>
+                                <TableHead className="text-center">CTAクリック率</TableHead>
+                                <TableHead className="text-center">Dismiss率</TableHead>
+                                <TableHead className="text-center">転換率</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {abMetricsData.variantMetrics.map((vm) => (
+                                <TableRow key={vm.variant} data-testid={`row-ab-variant-${vm.variant}`}>
+                                  <TableCell>
+                                    <Badge variant={vm.variant === "A" ? "default" : "secondary"}>
+                                      バリアント {vm.variant}
+                                    </Badge>
+                                  </TableCell>
+                                  <TableCell className="text-center">{vm.total}</TableCell>
+                                  <TableCell className="text-center">{vm.displayed}</TableCell>
+                                  <TableCell className="text-center">{vm.clicked}</TableCell>
+                                  <TableCell className="text-center">{vm.dismissed}</TableCell>
+                                  <TableCell className="text-center">
+                                    <span className={`font-medium ${vm.clickRate >= 30 ? "text-green-600" : ""}`}>
+                                      {vm.clickRate}%
+                                    </span>
+                                  </TableCell>
+                                  <TableCell className="text-center">
+                                    <span className={vm.dismissRate >= 50 ? "text-red-600" : ""}>
+                                      {vm.dismissRate}%
+                                    </span>
+                                  </TableCell>
+                                  <TableCell className="text-center">
+                                    <span className={`font-medium ${vm.conversionRate >= 20 ? "text-green-600" : ""}`}>
+                                      {vm.conversionRate}%
+                                    </span>
+                                  </TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
+                      </div>
+
+                      <div>
+                        <h4 className="text-sm font-semibold mb-3 flex items-center gap-1.5">
+                          <Activity className="w-4 h-4" />
+                          トリガー種別ごとの効果
+                        </h4>
+                        <div className="overflow-x-auto">
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>トリガー種別</TableHead>
+                                <TableHead className="text-center">発火数</TableHead>
+                                <TableHead className="text-center">表示数</TableHead>
+                                <TableHead className="text-center">クリック数</TableHead>
+                                <TableHead className="text-center">Dismiss数</TableHead>
+                                <TableHead className="text-center">反応率</TableHead>
+                                <TableHead className="text-center">クリック率</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {abMetricsData.triggerMetrics.map((tm) => {
+                                const triggerLabels: Record<string, string> = {
+                                  mall_limit_80pct: "モール上限80%",
+                                  order_growth_150pct: "受注150%超",
+                                  revenue_over_500k: "売上50万超",
+                                  mall_add_failure: "モール追加失敗",
+                                  unprocessed_orders_72h: "未処理放置72h",
+                                  error_weekly_5plus: "エラー週5回以上",
+                                  login_frequency_drop: "ログイン頻度低下",
+                                  single_mall_dominance: "モール偏重",
+                                  inventory_sync_daily: "在庫同期毎日",
+                                  report_view_weekly_3plus: "レポート週3回",
+                                  csv_export_frequent: "CSV頻出",
+                                };
+                                return (
+                                  <TableRow key={tm.triggerType} data-testid={`row-ab-trigger-${tm.triggerType}`}>
+                                    <TableCell>
+                                      <span className="text-sm font-medium">{triggerLabels[tm.triggerType] || tm.triggerType}</span>
+                                    </TableCell>
+                                    <TableCell className="text-center">{tm.fired}</TableCell>
+                                    <TableCell className="text-center">{tm.displayed}</TableCell>
+                                    <TableCell className="text-center">{tm.clicked}</TableCell>
+                                    <TableCell className="text-center">{tm.dismissed}</TableCell>
+                                    <TableCell className="text-center">
+                                      <span className={`font-medium ${tm.responseRate >= 50 ? "text-green-600" : ""}`}>
+                                        {tm.responseRate}%
+                                      </span>
+                                    </TableCell>
+                                    <TableCell className="text-center">
+                                      <span className={`font-medium ${tm.clickRate >= 30 ? "text-green-600" : ""}`}>
+                                        {tm.clickRate}%
+                                      </span>
+                                    </TableCell>
+                                  </TableRow>
+                                );
+                              })}
+                            </TableBody>
+                          </Table>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="pb-3">
+                  <div>
+                    <CardTitle className="text-lg">スコアランキング（上位20件）</CardTitle>
+                    <CardDescription>total_score降順・トリガー種別・クリック率・dismiss率を表示</CardDescription>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {!upsellDashboardData?.ranking || upsellDashboardData.ranking.length === 0 ? (
+                    <p className="text-center text-muted-foreground py-8">スコアデータがありません</p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="w-[30px]">#</TableHead>
+                            <TableHead>組織名</TableHead>
+                            <TableHead>プラン</TableHead>
+                            <TableHead className="text-center">合計スコア</TableHead>
+                            <TableHead className="text-center">Growth</TableHead>
+                            <TableHead className="text-center">Issue</TableHead>
+                            <TableHead className="text-center">Usage</TableHead>
+                            <TableHead>トリガー</TableHead>
+                            <TableHead className="text-center">表示</TableHead>
+                            <TableHead className="text-center">クリック率</TableHead>
+                            <TableHead className="text-center">Dismiss率</TableHead>
+                            <TableHead className="text-center">最終計算</TableHead>
+                            <TableHead className="text-center">フォロー済み</TableHead>
+                            <TableHead className="text-center">抑制</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {upsellDashboardData.ranking.map((entry, idx) => (
+                            <TableRow key={entry.organizationId} data-testid={`row-upsell-${entry.organizationId}`}>
+                              <TableCell className="text-muted-foreground text-sm">{idx + 1}</TableCell>
+                              <TableCell>
+                                <div className="font-medium">{entry.organizationName}</div>
+                                {entry.alertFired && (
+                                  <Badge variant="destructive" className="text-xs mt-0.5">
+                                    <AlertTriangle className="w-3 h-3 mr-0.5" />
+                                    アラート
+                                  </Badge>
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                <Badge variant={entry.planType === "pro" ? "default" : entry.planType === "standard" ? "secondary" : "outline"}>
+                                  {entry.planType === "free" ? "Free" : entry.planType === "standard" ? "Standard" : "Pro"}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-center">
+                                <Badge className={`${entry.totalScore >= 20 ? "bg-red-500" : entry.totalScore >= 10 ? "bg-amber-500" : "bg-blue-500"}`}>
+                                  {entry.totalScore.toFixed(1)}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-center text-sm">{entry.growthScore.toFixed(1)}</TableCell>
+                              <TableCell className="text-center text-sm">{entry.issueScore.toFixed(1)}</TableCell>
+                              <TableCell className="text-center text-sm">{entry.usageScore.toFixed(1)}</TableCell>
+                              <TableCell>
+                                <div className="flex flex-wrap gap-1">
+                                  {entry.triggers.length > 0 ? entry.triggers.map((t) => {
+                                    const triggerLabels: Record<string, string> = {
+                                      mall_limit_80pct: "モール上限",
+                                      order_growth_150pct: "受注増",
+                                      revenue_over_500k: "売上50万超",
+                                      mall_add_failure: "モール追加失敗",
+                                      unprocessed_orders_72h: "未処理放置",
+                                      error_weekly_5plus: "エラー多発",
+                                      login_frequency_drop: "ログイン減",
+                                      single_mall_dominance: "モール偏重",
+                                      inventory_sync_daily: "在庫同期活用",
+                                      report_view_weekly_3plus: "レポート活用",
+                                      csv_export_frequent: "CSV頻出",
+                                    };
+                                    const label = triggerLabels[t.triggerType] || t.triggerType;
+                                    const isGrowth = ["mall_limit_80pct", "order_growth_150pct", "revenue_over_500k", "mall_add_failure"].includes(t.triggerType);
+                                    const isIssue = ["unprocessed_orders_72h", "error_weekly_5plus", "login_frequency_drop", "single_mall_dominance"].includes(t.triggerType);
+                                    return (
+                                      <Badge
+                                        key={t.triggerType}
+                                        variant="outline"
+                                        className={`text-xs ${isGrowth ? "border-green-300 text-green-700 dark:text-green-400" : isIssue ? "border-red-300 text-red-700 dark:text-red-400" : "border-blue-300 text-blue-700 dark:text-blue-400"}`}
+                                        data-testid={`badge-trigger-${t.triggerType}`}
+                                      >
+                                        {label}({t.count})
+                                      </Badge>
+                                    );
+                                  }) : (
+                                    <span className="text-xs text-muted-foreground">-</span>
+                                  )}
+                                </div>
+                              </TableCell>
+                              <TableCell className="text-center text-sm">{entry.offerStats.displayed}</TableCell>
+                              <TableCell className="text-center">
+                                {entry.offerStats.displayed > 0 ? (
+                                  <span className={`text-sm font-medium ${entry.offerStats.clickRate >= 30 ? "text-green-600" : ""}`}>
+                                    {entry.offerStats.clickRate}%
+                                  </span>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">-</span>
+                                )}
+                              </TableCell>
+                              <TableCell className="text-center">
+                                {entry.offerStats.displayed > 0 ? (
+                                  <span className={`text-sm ${entry.offerStats.dismissRate >= 50 ? "text-red-600" : ""}`}>
+                                    {entry.offerStats.dismissRate}%
+                                  </span>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">-</span>
+                                )}
+                              </TableCell>
+                              <TableCell className="text-center text-xs text-muted-foreground">
+                                {entry.calculatedAt ? format(new Date(entry.calculatedAt), "MM/dd HH:mm", { locale: ja }) : "-"}
+                              </TableCell>
+                              <TableCell className="text-center">
+                                <input
+                                  type="checkbox"
+                                  checked={followedOrgs.has(entry.organizationId)}
+                                  onChange={(e) => {
+                                    const next = new Set(followedOrgs);
+                                    if (e.target.checked) {
+                                      next.add(entry.organizationId);
+                                    } else {
+                                      next.delete(entry.organizationId);
+                                    }
+                                    setFollowedOrgs(next);
+                                  }}
+                                  className="h-4 w-4 rounded border-gray-300"
+                                  data-testid={`checkbox-followed-${entry.organizationId}`}
+                                />
+                              </TableCell>
+                              <TableCell className="text-center">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => suppressOrgMutation.mutate({ organizationId: entry.organizationId, suppressDays: 30 })}
+                                  disabled={suppressOrgMutation.isPending}
+                                  data-testid={`button-suppress-${entry.organizationId}`}
+                                >
+                                  <XCircle className="w-4 h-4 text-muted-foreground" />
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div>
+                      <CardTitle className="text-lg flex items-center gap-2">
+                        <MessageSquare className="w-5 h-5" />
+                        通知文言設定
+                      </CardTitle>
+                      <CardDescription>アップセル通知のテンプレートを管理（A/Bバリアント対応）</CardDescription>
+                    </div>
+                    {!editingTemplates ? (
+                      <Button
+                        variant="outline"
+                        onClick={() => setEditingTemplates(upsellTemplatesData ? JSON.parse(JSON.stringify(upsellTemplatesData)) : null)}
+                        disabled={upsellTemplatesLoading || !upsellTemplatesData}
+                        data-testid="button-edit-upsell-templates"
+                      >
+                        <Edit className="w-4 h-4 mr-1" />
+                        編集
+                      </Button>
+                    ) : (
+                      <div className="flex gap-2 flex-wrap">
+                        <Button
+                          variant="outline"
+                          onClick={() => setEditingTemplates(null)}
+                          data-testid="button-cancel-upsell-templates"
+                        >
+                          キャンセル
+                        </Button>
+                        <Button
+                          onClick={() => {
+                            if (editingTemplates) {
+                              saveUpsellTemplatesMutation.mutate(editingTemplates);
+                              setEditingTemplates(null);
+                            }
+                          }}
+                          disabled={saveUpsellTemplatesMutation.isPending}
+                          data-testid="button-save-upsell-templates"
+                        >
+                          <Save className="w-4 h-4 mr-1" />
+                          {saveUpsellTemplatesMutation.isPending ? "保存中..." : "保存"}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {upsellTemplatesLoading ? (
+                    <div className="flex justify-center py-8">
+                      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                    </div>
+                  ) : (
+                    <div className="space-y-6">
+                      {(["growth", "issue", "churn_prevention"] as const).map((category) => {
+                        const categoryLabels = {
+                          growth: { label: "成長シグナル", icon: <TrendingUp className="w-4 h-4 text-green-600" /> },
+                          issue: { label: "課題シグナル", icon: <AlertTriangle className="w-4 h-4 text-red-600" /> },
+                          churn_prevention: { label: "チャーン防止", icon: <Activity className="w-4 h-4 text-amber-600" /> },
+                        };
+                        const info = categoryLabels[category];
+                        const templates = editingTemplates || upsellTemplatesData;
+                        if (!templates) return null;
+                        const categoryData = templates[category];
+
+                        return (
+                          <div key={category} className="border rounded-md p-4 space-y-4" data-testid={`template-category-${category}`}>
+                            <div className="flex items-center gap-2">
+                              {info.icon}
+                              <span className="font-medium text-sm">{info.label}</span>
+                            </div>
+                            {(["A", "B"] as const).map((variant) => {
+                              const variantData = categoryData[variant];
+                              return (
+                                <div key={variant} className="space-y-3 pl-4 border-l-2 border-muted" data-testid={`template-${category}-${variant}`}>
+                                  <Badge variant="outline" className="text-xs">バリアント {variant}</Badge>
+                                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                    <div className="md:col-span-3 space-y-1">
+                                      <Label className="text-xs text-muted-foreground">メッセージ</Label>
+                                      {editingTemplates ? (
+                                        <Textarea
+                                          value={variantData.message}
+                                          onChange={(e) => {
+                                            const updated = { ...editingTemplates };
+                                            updated[category][variant] = { ...updated[category][variant], message: e.target.value };
+                                            setEditingTemplates(updated);
+                                          }}
+                                          rows={2}
+                                          data-testid={`input-template-message-${category}-${variant}`}
+                                        />
+                                      ) : (
+                                        <p className="text-sm p-2 bg-muted/50 rounded" data-testid={`text-template-message-${category}-${variant}`}>{variantData.message}</p>
+                                      )}
+                                    </div>
+                                    <div className="space-y-1">
+                                      <Label className="text-xs text-muted-foreground">CTAテキスト</Label>
+                                      {editingTemplates ? (
+                                        <Input
+                                          value={variantData.ctaText}
+                                          onChange={(e) => {
+                                            const updated = { ...editingTemplates };
+                                            updated[category][variant] = { ...updated[category][variant], ctaText: e.target.value };
+                                            setEditingTemplates(updated);
+                                          }}
+                                          data-testid={`input-template-cta-text-${category}-${variant}`}
+                                        />
+                                      ) : (
+                                        <p className="text-sm p-2 bg-muted/50 rounded" data-testid={`text-template-cta-text-${category}-${variant}`}>{variantData.ctaText}</p>
+                                      )}
+                                    </div>
+                                    <div className="space-y-1 md:col-span-2">
+                                      <Label className="text-xs text-muted-foreground">CTA URL</Label>
+                                      {editingTemplates ? (
+                                        <Input
+                                          value={variantData.ctaUrl}
+                                          onChange={(e) => {
+                                            const updated = { ...editingTemplates };
+                                            updated[category][variant] = { ...updated[category][variant], ctaUrl: e.target.value };
+                                            setEditingTemplates(updated);
+                                          }}
+                                          data-testid={`input-template-cta-url-${category}-${variant}`}
+                                        />
+                                      ) : (
+                                        <p className="text-sm p-2 bg-muted/50 rounded font-mono text-xs" data-testid={`text-template-cta-url-${category}-${variant}`}>{variantData.ctaUrl}</p>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </CardContent>

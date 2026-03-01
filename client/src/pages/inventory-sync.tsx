@@ -23,7 +23,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { apiRequest, queryClient, sendUpsellEvent } from "@/lib/queryClient";
 import { formatJapaneseDate } from "@/lib/format";
 
 const platformNames: Record<string, string> = {
@@ -131,6 +131,9 @@ export default function InventorySync() {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["/api/inventory-sync/settings"] });
       const store = stores?.find((s) => s.id === variables.storeId);
+      if (variables.pushEnabled) {
+        sendUpsellEvent("inventory_sync_daily", "usage", { storeId: variables.storeId, storeName: store?.name });
+      }
       toast({
         title: variables.pushEnabled ? "プッシュ同期を有効にしました" : "プッシュ同期を無効にしました",
         description: store ? `${store.name} (${platformNames[store.platform] || store.platform})` : undefined,

@@ -2,6 +2,7 @@ import { storage } from "../storage";
 import { syncStoreOrders } from "./sync-service";
 import { saasLogger } from "../os/logger";
 import { scheduleDailyBatch, stopDailyBatch } from "../os/jobs/profit-aggregation";
+import { scheduleUpsellBatch, stopUpsellBatch } from "../os/jobs/upsell-scoring";
 
 const syncLog = saasLogger("scheduler-sync");
 
@@ -26,6 +27,7 @@ export function startScheduler(): void {
   }, SYNC_INTERVAL_MS);
 
   scheduleDailyBatch();
+  scheduleUpsellBatch();
 }
 
 export function stopScheduler(): void {
@@ -34,6 +36,7 @@ export function stopScheduler(): void {
     syncIntervalId = null;
   }
   stopDailyBatch();
+  stopUpsellBatch();
   syncLog.info("Schedulers stopped");
 }
 

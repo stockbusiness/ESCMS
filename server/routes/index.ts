@@ -21,6 +21,7 @@ import returnRefundRouter from "./return-refund-routes";
 import yupuriRouter from "./yupuri-routes";
 import carrierAutoRouter from "./carrier-automation-routes";
 import applicationRouter from "./application-routes";
+import upsellRouter from "./upsell-routes";
 
 export function registerSplitRoutes(app: Express) {
   app.use("/api/os/v1", osRouter);
@@ -46,4 +47,5 @@ export function registerSplitRoutes(app: Express) {
   app.use("/api/admin", adminRouter);
   app.use("/api/support", supportRouter);
   app.use("/api/admin", adminSupportRouter);
+  app.use("/api", upsellRouter);
 }

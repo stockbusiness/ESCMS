@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { queryClient, apiRequest } from "@/lib/queryClient";
+import { queryClient, apiRequest, sendUpsellEvent } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { usePlan } from "@/hooks/use-plan";
 import type { MonthlyReport } from "@shared/schema";
@@ -105,6 +105,12 @@ export default function Reports() {
     enabled: isPro,
   });
 
+  useEffect(() => {
+    if (isPro) {
+      sendUpsellEvent("report_view_weekly_3plus", "usage", { page: "reports" });
+    }
+  }, [isPro]);
+
   const generateMutation = useMutation({
     mutationFn: async ({ year, month }: { year: number; month: number }) => {
       const res = await apiRequest("POST", "/api/analytics/reports/generate", { year, month });
@@ -155,6 +161,7 @@ export default function Reports() {
   }
 
   const handleViewDetail = (report: MonthlyReport) => {
+    sendUpsellEvent("report_view_weekly_3plus", "usage", { reportId: report.id, period: `${report.year}-${report.month}` });
     setSelectedReport(report);
     setDetailDialogOpen(true);
   };

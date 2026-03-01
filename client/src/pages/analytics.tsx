@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { TrendingUp, ShoppingCart, DollarSign, Package, Download, BarChart3, Wal
 import { ManualHelpButton } from "@/components/manual-help-button";
 import { usePlan } from "@/hooks/use-plan";
 import { Link } from "wouter";
+import { sendUpsellEvent } from "@/lib/queryClient";
 
 interface PlatformData {
   platform: string;
@@ -176,6 +177,10 @@ export default function Analytics() {
   const { isPaid, isFeatureAvailable } = usePlan();
   const hasDetailedProfit = isFeatureAvailable("detailedProfitAnalysis");
 
+  useEffect(() => {
+    sendUpsellEvent("report_view_weekly_3plus", "usage", { page: "analytics" });
+  }, []);
+
   const queryParams = new URLSearchParams();
   if (dateFrom) queryParams.set("dateFrom", dateFrom);
   if (dateTo) queryParams.set("dateTo", dateTo);
@@ -247,6 +252,7 @@ export default function Analytics() {
     if (dateFrom) params.set("dateFrom", dateFrom);
     if (dateTo) params.set("dateTo", dateTo);
     params.set("type", type);
+    sendUpsellEvent("csv_export_frequent", "usage", { exportType: type });
     window.open(`/api/analytics/export-csv?${params}`, "_blank");
   };
 

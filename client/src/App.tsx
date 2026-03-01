@@ -13,6 +13,7 @@ import { useUserRole } from "@/hooks/use-user-role";
 import { BrandContext, createBrandConfig, useBrand } from "@/hooks/use-brand";
 import { Loader2, Activity, ShoppingCart } from "lucide-react";
 import type { StaffPageKey } from "@shared/schema";
+import { UpsellNotification } from "@/components/upsell-notification";
 
 import Landing from "@/pages/landing";
 import Company from "@/pages/company";
@@ -206,6 +207,7 @@ function AuthenticatedLayout() {
           </main>
         </div>
       </div>
+      <UpsellNotification />
     </SidebarProvider>
   );
 }

@@ -56,7 +56,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { apiRequest, queryClient, sendUpsellEvent } from "@/lib/queryClient";
 import { formatJapaneseDate } from "@/lib/format";
 import { StoreSettingsDialog } from "@/components/store-settings-dialog";
 import { ManualHelpButton } from "@/components/manual-help-button";
@@ -213,6 +213,7 @@ export default function Connections() {
       });
     },
     onError: () => {
+      sendUpsellEvent("mall_add_failure", "growth", { action: "store_add_failed" });
       toast({
         title: "エラー",
         description: "店舗の追加に失敗しました",

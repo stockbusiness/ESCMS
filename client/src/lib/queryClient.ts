@@ -52,6 +52,19 @@ export const getQueryFn: <T>(options: {
     return await res.json();
   };
 
+export function sendUpsellEvent(
+  triggerType: string,
+  triggerCategory: "growth" | "issue" | "usage",
+  metadata?: Record<string, any>,
+): void {
+  fetch("/api/upsell/events", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ triggerType, triggerCategory, metadata }),
+    credentials: "include",
+  }).catch(() => {});
+}
+
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {

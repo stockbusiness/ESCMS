@@ -2073,3 +2073,114 @@ export const carrierDriveFolders = pgTable("carrier_drive_folders", {
 export const insertCarrierDriveFolderSchema = createInsertSchema(carrierDriveFolders).omit({ id: true, createdAt: true, updatedAt: true });
 export type CarrierDriveFolder = typeof carrierDriveFolders.$inferSelect;
 export type InsertCarrierDriveFolder = z.infer<typeof insertCarrierDriveFolderSchema>;
+
+// ========== アップセルモニター ==========
+
+export const upsellTriggerCategories = ["growth", "issue", "usage"] as const;
+export type UpsellTriggerCategory = typeof upsellTriggerCategories[number];
+
+export const upsellTriggerTypes = [
+  "mall_limit_80pct",
+  "order_growth_150pct",
+  "revenue_over_500k",
+  "mall_add_failure",
+  "unprocessed_orders_72h",
+  "error_weekly_5plus",
+  "login_frequency_drop",
+  "single_mall_dominance",
+  "inventory_sync_daily",
+  "report_view_weekly_3plus",
+  "csv_export_frequent",
+  "score_threshold_alert",
+] as const;
+export type UpsellTriggerType = typeof upsellTriggerTypes[number];
+
+export const upsellOfferTypes = [
+  "plan_upgrade",
+  "scale_consultation",
+  "consul_menu",
+  "plan_upsell",
+  "operation_support",
+  "technical_support",
+  "churn_prevention",
+  "mall_consul",
+  "inventory_consul",
+  "data_support",
+  "api_automation",
+] as const;
+export type UpsellOfferType = typeof upsellOfferTypes[number];
+
+export const upsellEvents = pgTable("upsell_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: varchar("user_id"),
+  triggerType: text("trigger_type").notNull().$type<UpsellTriggerType>(),
+  triggerCategory: text("trigger_category").notNull().$type<UpsellTriggerCategory>(),
+  score: decimal("score", { precision: 6, scale: 2 }),
+  metadata: jsonb("metadata").$type<Record<string, any>>(),
+  firedAt: timestamp("fired_at").notNull().defaultNow(),
+});
+
+export const insertUpsellEventSchema = createInsertSchema(upsellEvents).omit({ id: true, firedAt: true });
+export type UpsellEvent = typeof upsellEvents.$inferSelect;
+export type InsertUpsellEvent = z.infer<typeof insertUpsellEventSchema>;
+
+export const upsellOffers = pgTable("upsell_offers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: varchar("user_id"),
+  offerType: text("offer_type").notNull().$type<UpsellOfferType>(),
+  triggerType: text("trigger_type").notNull().$type<UpsellTriggerType>(),
+  message: text("message").notNull(),
+  ctaText: text("cta_text"),
+  ctaUrl: text("cta_url"),
+  score: decimal("score", { precision: 6, scale: 2 }),
+  abVariant: text("ab_variant"),
+  displayedAt: timestamp("displayed_at"),
+  clickedAt: timestamp("clicked_at"),
+  dismissedAt: timestamp("dismissed_at"),
+  suppressUntil: timestamp("suppress_until"),
+  followedUp: boolean("followed_up").notNull().default(false),
+  followUpSentAt: timestamp("follow_up_sent_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertUpsellOfferSchema = createInsertSchema(upsellOffers).omit({ id: true, createdAt: true });
+export type UpsellOffer = typeof upsellOffers.$inferSelect;
+export type InsertUpsellOffer = z.infer<typeof insertUpsellOfferSchema>;
+
+export const userMetrics = pgTable("user_metrics", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  mallCount: integer("mall_count").notNull().default(0),
+  orderCount: integer("order_count").notNull().default(0),
+  prevOrderCount: integer("prev_order_count").notNull().default(0),
+  errorCount: integer("error_count").notNull().default(0),
+  loginDays: integer("login_days").notNull().default(0),
+  prevLoginDays: integer("prev_login_days").notNull().default(0),
+  revenueTotal: decimal("revenue_total", { precision: 14, scale: 2 }).notNull().default("0"),
+  featureUsageCount: integer("feature_usage_count").notNull().default(0),
+  csvExportCount: integer("csv_export_count").notNull().default(0),
+  unprocessedOrderCount: integer("unprocessed_order_count").notNull().default(0),
+  lastSyncAt: timestamp("last_sync_at"),
+  calculatedAt: timestamp("calculated_at").notNull().defaultNow(),
+});
+
+export const insertUserMetricsSchema = createInsertSchema(userMetrics).omit({ id: true, calculatedAt: true });
+export type UserMetrics = typeof userMetrics.$inferSelect;
+export type InsertUserMetrics = z.infer<typeof insertUserMetricsSchema>;
+
+export const upsellScores = pgTable("upsell_scores", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  growthScore: decimal("growth_score", { precision: 6, scale: 2 }).notNull().default("0"),
+  issueScore: decimal("issue_score", { precision: 6, scale: 2 }).notNull().default("0"),
+  usageScore: decimal("usage_score", { precision: 6, scale: 2 }).notNull().default("0"),
+  totalScore: decimal("total_score", { precision: 6, scale: 2 }).notNull().default("0"),
+  alertFired: boolean("alert_fired").notNull().default(false),
+  calculatedAt: timestamp("calculated_at").notNull().defaultNow(),
+});
+
+export const insertUpsellScoreSchema = createInsertSchema(upsellScores).omit({ id: true, calculatedAt: true });
+export type UpsellScore = typeof upsellScores.$inferSelect;
+export type InsertUpsellScore = z.infer<typeof insertUpsellScoreSchema>;

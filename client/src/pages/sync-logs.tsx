@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Table,
@@ -27,6 +27,7 @@ import { History, ChevronDown, RefreshCw, AlertCircle, CheckCircle, Clock } from
 import { ManualHelpButton } from "@/components/manual-help-button";
 import { SyncStatusBadge } from "@/components/status-badge";
 import { formatJapaneseDate } from "@/lib/format";
+import { sendUpsellEvent } from "@/lib/queryClient";
 import type { SyncLog, SyncStatus, Store } from "@shared/schema";
 
 interface SyncLogWithStore extends SyncLog {
@@ -50,6 +51,15 @@ export default function SyncLogs() {
     }
     setExpandedRows(newExpanded);
   };
+
+  useEffect(() => {
+    if (logs) {
+      const errorLogs = logs.filter((l) => l.status === "error");
+      if (errorLogs.length >= 5) {
+        sendUpsellEvent("error_weekly_5plus", "issue", { errorCount: errorLogs.length });
+      }
+    }
+  }, [logs]);
 
   const filteredLogs = logs?.filter((log) => {
     if (statusFilter === "all") return true;
