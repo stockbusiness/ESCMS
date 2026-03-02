@@ -78,6 +78,34 @@ Communication language: Japanese preferred.
 - **プラン設定管理 (Admin)**: Dynamic plan configuration via UI for feature flags and limits.
 - **申し込みワークフロー**: Gated signup flow via a public application form, managed by admin, with status tracking and organization/user account auto-creation upon contract.
 
+## 検討中: OEM/ホワイトラベル対応
+
+ESCMSをOEM（ホワイトラベル）で他社に提供するための段階的な拡張案。
+
+### レベル1: テナントごとのブランドカスタマイズ（最小限）
+- `organizations`テーブルにブランド設定カラム追加（ロゴURL、アプリ名、テーマカラー）
+- テナント管理者がロゴ・名前・色を設定できるUI
+- サイドバー・ヘッダーにテナントのブランド情報を反映
+
+### レベル2: ドメインベースの完全ブランド分離
+- ドメインとテナントの紐付けテーブル追加
+- アクセスドメインでブランドを自動判別するミドルウェア
+- ログイン画面・ランディングページのブランド差し替え（ロゴ・色・テキスト）
+- ファビコン・OGP画像のカスタマイズ
+- メール送信元のブランドごと切り替え
+
+### レベル3: リセラー（OEMパートナー）管理
+- OEMパートナーロール追加（system_adminとorg_adminの間）
+- パートナーが自分のテナント群を作成・管理できるダッシュボード
+- パートナーごとの課金管理
+- パートナー専用の申し込みフロー
+
+### 既存の基盤（活用可能）
+- マルチテナントのデータ分離（実装済み）
+- プランによる機能制御（実装済み）
+- ESCMS/EC判断OSのブランド分離ロジック（参考可能）
+- デフォルトSMTP + テナント個別SMTPのフォールバック（実装済み）
+
 ## External Dependencies
 
 ### Database
