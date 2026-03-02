@@ -1,7 +1,7 @@
-# ESCMS - EC受注一元管理システム
+# ESCMS - Ecommerce Strategic Control Management System
 
 ## Overview
-ESCMS (EC Sales Channel Management System) is a unified order management system for e-commerce platforms like Amazon, Shopify, and Rakuten. It consolidates orders, manages shipments, and provides automated synchronization. The system aims to be an "EC Data OS" by offering cross-platform data normalization, history tracking, profit analysis, inventory management, automation rules, and a public API. Its design emphasizes a modern admin dashboard with Japanese typography, focusing on professional, data-first operations for efficient multi-channel e-commerce and data-driven decision-making. The project vision is to become an "EC Data OS" by offering comprehensive data management and analytical tools to empower data-driven decisions for e-commerce businesses.
+ESCMS (Ecommerce Strategic Control Management System) is a unified order management system for e-commerce platforms like Amazon, Shopify, and Rakuten. It consolidates orders, manages shipments, and provides automated synchronization. The system aims to be an "EC Data OS" by offering cross-platform data normalization, history tracking, profit analysis, inventory management, automation rules, and a public API. Its design emphasizes a modern admin dashboard with Japanese typography, focusing on professional, data-first operations for efficient multi-channel e-commerce and data-driven decision-making. The project vision is to become an "EC Data OS" by offering comprehensive data management and analytical tools to empower data-driven decisions for e-commerce businesses.
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.

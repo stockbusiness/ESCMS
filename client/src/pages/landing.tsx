@@ -739,7 +739,10 @@ export default function Landing() {
           <div className="flex flex-col md:flex-row items-center justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-2">
               <img src="/escms-logo.png" alt="ESCMS" className="h-7 w-auto" data-testid="img-footer-logo" />
-              <span className="font-semibold">ESCMS</span>
+              <div>
+                <span className="font-semibold">ESCMS</span>
+                <p className="text-[10px] text-muted-foreground tracking-wide">Ecommerce Strategic Control Management System</p>
+              </div>
             </div>
             <div className="flex flex-wrap justify-center gap-4 text-sm">
               <Link href="/manual" className="text-muted-foreground hover:text-foreground" data-testid="link-manual">マニュアル</Link>

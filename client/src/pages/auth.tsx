@@ -39,7 +39,8 @@ export default function AuthPage() {
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <CardTitle className="text-2xl">ログイン</CardTitle>
+          <CardTitle className="text-2xl">ESCMS</CardTitle>
+          <p className="text-xs text-muted-foreground tracking-wide">Ecommerce Strategic Control Management System</p>
           <CardDescription>
             受注一元管理システムにログイン
           </CardDescription>

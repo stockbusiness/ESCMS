@@ -363,7 +363,7 @@ export function AppSidebar() {
             <img src="/escms-logo.png" alt="ESCMS" className="h-9 w-auto" data-testid="img-brand-logo" />
             <div>
               <h1 className="text-base font-semibold leading-tight" data-testid="text-brand-name">ESCMS</h1>
-              <p className="text-xs text-muted-foreground">EC受注一元管理</p>
+              <p className="text-[10px] text-muted-foreground tracking-wide">Ecommerce Strategic Control Management System</p>
             </div>
           </div>
         )}
