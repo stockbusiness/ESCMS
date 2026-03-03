@@ -754,7 +754,7 @@ const amazonStep4Schema = z.object({
 });
 
 function AmazonWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
-  const [step, setStep] = useState<"intro" | "step1" | "step2" | "step3" | "step4" | "verify" | "complete">("intro");
+  const [step, setStep] = useState<"intro" | "step1" | "step2" | "step3" | "step4" | "oauth-waiting" | "verify" | "complete">("intro");
   const [credentials, setCredentials] = useState({
     sellerId: "",
     clientId: "",
@@ -763,6 +763,8 @@ function AmazonWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
     awsSecretAccessKey: "",
     refreshToken: "",
   });
+  const [oauthLoading, setOauthLoading] = useState(false);
+  const [showManualToken, setShowManualToken] = useState(false);
   const { toast } = useToast();
 
   const platform = store.platform as "amazon_jp" | "amazon_us";
@@ -771,11 +773,12 @@ function AmazonWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
     ? "https://sellercentral.amazon.co.jp" 
     : "https://sellercentral.amazon.com";
 
-  const { data: spApiStatus } = useQuery<{ systemCredentialsConfigured: boolean }>({
+  const { data: spApiStatus } = useQuery<{ systemCredentialsConfigured: boolean; oauthSupported: boolean }>({
     queryKey: ["/api/settings/amazon-sp-api/status"],
     enabled: open,
   });
   const systemCredsConfigured = spApiStatus?.systemCredentialsConfigured ?? false;
+  const oauthSupported = spApiStatus?.oauthSupported ?? false;
 
   const step1Form = useForm({
     resolver: zodResolver(amazonStep1Schema),
@@ -812,12 +815,77 @@ function AmazonWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
     },
   });
 
+  const oauthInitiateMutation = useMutation({
+    mutationFn: async (storeId: string) => {
+      const res = await apiRequest("GET", `/api/amazon/oauth/initiate?storeId=${storeId}`);
+      return res.json() as Promise<{ authUrl: string }>;
+    },
+  });
+
   const handleStep1Submit = (data: { sellerId: string }) => {
     setCredentials(prev => ({ ...prev, sellerId: data.sellerId }));
     if (systemCredsConfigured) {
-      setStep("step3");
+      if (oauthSupported) {
+        handleOAuthFlow(data.sellerId);
+      } else {
+        setStep("step3");
+      }
     } else {
       setStep("step1");
+    }
+  };
+
+  const handleOAuthFlow = async (sellerId: string) => {
+    setOauthLoading(true);
+    try {
+      const creds = { sellerId };
+      await apiRequest("PUT", `/api/stores/${store.id}/credentials`, { credentials: creds });
+      
+      const result = await oauthInitiateMutation.mutateAsync(store.id);
+      
+      const oauthWindow = window.open(result.authUrl, "amazon-oauth", "width=800,height=700,scrollbars=yes");
+
+      const handleMessage = (event: MessageEvent) => {
+        if (event.origin !== window.location.origin) return;
+        if (event.data?.type === "amazon-oauth-result") {
+          window.removeEventListener("message", handleMessage);
+          if (event.data.success) {
+            queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+            setStep("complete");
+            toast({
+              title: "接続成功",
+              description: `${marketplaceName}との接続が完了しました`,
+            });
+          } else {
+            setStep("intro");
+            toast({
+              title: "接続エラー",
+              description: "Amazon認可に失敗しました。再度お試しください。",
+              variant: "destructive",
+            });
+          }
+          setOauthLoading(false);
+        }
+      };
+      window.addEventListener("message", handleMessage);
+
+      const pollTimer = setInterval(() => {
+        if (oauthWindow && oauthWindow.closed) {
+          clearInterval(pollTimer);
+          setTimeout(() => {
+            setOauthLoading(false);
+            window.removeEventListener("message", handleMessage);
+            queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+          }, 1000);
+        }
+      }, 500);
+    } catch (error) {
+      setOauthLoading(false);
+      toast({
+        title: "エラー",
+        description: "OAuth認可URLの生成に失敗しました",
+        variant: "destructive",
+      });
     }
   };
 
@@ -884,6 +952,8 @@ function AmazonWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
     onOpenChange(false);
     setTimeout(() => {
       setStep("intro");
+      setOauthLoading(false);
+      setShowManualToken(false);
       setCredentials({
         sellerId: "",
         clientId: "",
@@ -908,7 +978,9 @@ function AmazonWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
             {marketplaceName} 接続ウィザード
           </DialogTitle>
           <DialogDescription>
-            {systemCredsConfigured
+            {systemCredsConfigured && oauthSupported
+              ? "Seller IDを入力してAmazonで認可するだけで接続できます"
+              : systemCredsConfigured
               ? "Seller IDとRefresh Tokenの2ステップで接続できます"
               : "ステップに沿って設定を進めてください（約30分〜1時間）"}
           </DialogDescription>
@@ -916,9 +988,29 @@ function AmazonWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
 
         <Progress value={getProgress()} className="mb-4" />
 
-        {step === "intro" && (
+        {oauthLoading && (
+          <div className="flex flex-col items-center justify-center py-8 space-y-4">
+            <Loader2 className="h-12 w-12 animate-spin text-primary" />
+            <p className="text-lg font-medium">Amazonで認可中...</p>
+            <p className="text-sm text-muted-foreground text-center">
+              別ウィンドウでAmazonの認可画面が開いています。<br />
+              認可が完了すると自動的にこの画面に戻ります。
+            </p>
+          </div>
+        )}
+
+        {!oauthLoading && step === "intro" && (
           <div className="space-y-4">
-            {systemCredsConfigured && (
+            {systemCredsConfigured && oauthSupported && (
+              <Alert>
+                <Check className="h-4 w-4" />
+                <AlertTitle>かんたん接続モード</AlertTitle>
+                <AlertDescription>
+                  Seller IDを入力して「Amazonで認可する」をクリックするだけで接続できます。
+                </AlertDescription>
+              </Alert>
+            )}
+            {systemCredsConfigured && !oauthSupported && (
               <Alert>
                 <Check className="h-4 w-4" />
                 <AlertTitle>簡易接続モード</AlertTitle>
@@ -970,9 +1062,21 @@ function AmazonWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
                   )}
                 />
                 <div className="flex justify-end">
-                  <Button type="submit" data-testid="button-wizard-next-amazon-intro">
-                    次へ
-                    <ArrowRight className="ml-2 h-4 w-4" />
+                  <Button type="submit" disabled={oauthLoading} data-testid="button-wizard-next-amazon-intro">
+                    {oauthLoading ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : null}
+                    {systemCredsConfigured && oauthSupported ? (
+                      <>
+                        <SiAmazon className="mr-2 h-4 w-4" />
+                        Amazonで認可する
+                      </>
+                    ) : (
+                      <>
+                        次へ
+                        <ArrowRight className="ml-2 h-4 w-4" />
+                      </>
+                    )}
                   </Button>
                 </div>
               </form>
@@ -980,7 +1084,7 @@ function AmazonWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
           </div>
         )}
 
-        {step === "step1" && (
+        {!oauthLoading && step === "step1" && (
           <div className="space-y-4">
             <Alert>
               <AlertCircle className="h-4 w-4" />
@@ -1066,7 +1170,7 @@ function AmazonWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
           </div>
         )}
 
-        {step === "step2" && (
+        {!oauthLoading && step === "step2" && (
           <div className="space-y-4">
             <Card>
               <CardHeader>
@@ -1143,7 +1247,7 @@ function AmazonWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
           </div>
         )}
 
-        {step === "step3" && (
+        {!oauthLoading && step === "step3" && (
           <div className="space-y-4">
             <Card>
               <CardHeader>
@@ -1210,14 +1314,14 @@ function AmazonWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
           </div>
         )}
 
-        {step === "verify" && (
+        {!oauthLoading && step === "verify" && (
           <div className="flex flex-col items-center justify-center py-8 space-y-4">
             <Loader2 className="h-12 w-12 animate-spin text-primary" />
             <p className="text-lg font-medium">接続を確認中...</p>
           </div>
         )}
 
-        {step === "complete" && (
+        {!oauthLoading && step === "complete" && (
           <div className="flex flex-col items-center justify-center py-8 space-y-4">
             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-green-100 dark:bg-green-900">
               <CheckCircle2 className="h-8 w-8 text-green-600 dark:text-green-400" />

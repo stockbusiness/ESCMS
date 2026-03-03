@@ -174,6 +174,7 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
   const [spApiClientSecret, setSpApiClientSecret] = useState("");
   const [spApiAwsAccessKeyId, setSpApiAwsAccessKeyId] = useState("");
   const [spApiAwsSecretAccessKey, setSpApiAwsSecretAccessKey] = useState("");
+  const [spApiApplicationId, setSpApiApplicationId] = useState("");
 
   const [smtpHost, setSmtpHost] = useState("");
   const [smtpPort, setSmtpPort] = useState(587);
@@ -1543,7 +1544,7 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                 Amazon SP-API設定
               </CardTitle>
               <CardDescription>
-                ESCMSアプリのSP-API認証情報を一括管理します。設定すると、テナントはSeller IDとRefresh Tokenのみで接続できます。
+                ESCMSアプリのSP-API認証情報を一括管理します。Application IDも設定すると、テナントはSeller IDを入力してAmazonで認可するだけで接続できます。
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -1563,6 +1564,10 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                 <Badge variant={amazonSpApiSettings?.hasAwsSecretAccessKey ? "default" : "secondary"} data-testid="badge-spapi-awssecret">
                   {amazonSpApiSettings?.hasAwsSecretAccessKey ? <Check className="w-3 h-3 mr-1" /> : null}
                   AWS Secret Key: {amazonSpApiSettings?.hasAwsSecretAccessKey ? "設定済み" : "未設定"}
+                </Badge>
+                <Badge variant={amazonSpApiSettings?.hasApplicationId ? "default" : "secondary"} data-testid="badge-spapi-appid">
+                  {amazonSpApiSettings?.hasApplicationId ? <Check className="w-3 h-3 mr-1" /> : null}
+                  Application ID: {amazonSpApiSettings?.hasApplicationId ? "設定済み" : "未設定"}
                 </Badge>
               </div>
 
@@ -1609,6 +1614,19 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                     data-testid="input-spapi-aws-secret-key"
                   />
                 </div>
+                <div className="space-y-2">
+                  <Label htmlFor="spapi-appid">Application ID</Label>
+                  <Input
+                    id="spapi-appid"
+                    placeholder={amazonSpApiSettings?.hasApplicationId ? `${amazonSpApiSettings.applicationIdPreview}（変更する場合のみ入力）` : "amzn1.sp.solution.xxx"}
+                    value={spApiApplicationId}
+                    onChange={(e) => setSpApiApplicationId(e.target.value)}
+                    data-testid="input-spapi-application-id"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Seller Central → アプリ開発 → アプリの編集 で確認できるアプリIDです。OAuth認可フローに必要です。
+                  </p>
+                </div>
                 <Button
                   onClick={() => {
                     const data: Record<string, string> = {};
@@ -1616,6 +1634,7 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                     if (spApiClientSecret) data.clientSecret = spApiClientSecret;
                     if (spApiAwsAccessKeyId) data.awsAccessKeyId = spApiAwsAccessKeyId;
                     if (spApiAwsSecretAccessKey) data.awsSecretAccessKey = spApiAwsSecretAccessKey;
+                    if (spApiApplicationId) data.applicationId = spApiApplicationId;
                     if (Object.keys(data).length === 0) {
                       toast({ title: "変更がありません", variant: "destructive" });
                       return;
@@ -1625,8 +1644,9 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                     setSpApiClientSecret("");
                     setSpApiAwsAccessKeyId("");
                     setSpApiAwsSecretAccessKey("");
+                    setSpApiApplicationId("");
                   }}
-                  disabled={saveAmazonSpApiSettingsMutation.isPending || (!spApiClientId && !spApiClientSecret && !spApiAwsAccessKeyId && !spApiAwsSecretAccessKey)}
+                  disabled={saveAmazonSpApiSettingsMutation.isPending || (!spApiClientId && !spApiClientSecret && !spApiAwsAccessKeyId && !spApiAwsSecretAccessKey && !spApiApplicationId)}
                   data-testid="button-save-spapi-settings"
                 >
                   <Save className="w-4 h-4 mr-2" />
