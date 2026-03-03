@@ -661,7 +661,7 @@ router.get("/amazon/oauth/initiate", requireAuth, async (req, res) => {
     }
 
     const orgId = await getUserOrgId(req);
-    const store = await storage.getStoreById(storeId);
+    const store = await storage.getStore(storeId);
     if (!store || store.organizationId !== orgId) {
       return res.status(404).json({ error: "店舗が見つかりません" });
     }
@@ -735,7 +735,7 @@ router.get("/amazon/oauth/callback", async (req, res) => {
       return res.status(400).send(renderOAuthResultPage(false, "認可URLの有効期限が切れました。再度お試しください。"));
     }
 
-    const store = await storage.getStoreById(stateData.storeId);
+    const store = await storage.getStore(stateData.storeId);
     if (!store || store.organizationId !== stateData.orgId) {
       return res.status(400).send(renderOAuthResultPage(false, "店舗の検証に失敗しました"));
     }
