@@ -355,6 +355,17 @@ router.get("/downloads/:category/info", requireAuth, validateCategory, async (re
     if (!meta.storedFilename) {
       return res.json({ available: false });
     }
+    const filePath = path.join(UPLOADS_DIR, meta.storedFilename);
+    const fileExists = fs.existsSync(filePath);
+    if (!fileExists) {
+      return res.json({
+        available: false,
+        fileMissing: true,
+        filename: meta.originalFilename,
+        size: meta.size,
+        uploadedAt: meta.uploadedAt,
+      });
+    }
     res.json({
       available: true,
       filename: meta.originalFilename,

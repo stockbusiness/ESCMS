@@ -1,7 +1,7 @@
 import { Router } from "express";
 import crypto from "crypto";
 import { storage } from "../storage";
-import { getUserOrgId, requireSystemAdmin } from "../middleware";
+import { getUserOrgId, requireAuth, requireSystemAdmin } from "../middleware";
 import { encryptToken, decryptToken } from "../encryption";
 import {
   generateGoogleAuthUrl,
@@ -428,6 +428,30 @@ router.post("/yupuri/toggle", async (req, res) => {
       isActive: !!isActive,
     });
     res.json({ success: true, isActive: config.isActive });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.delete("/yupuri/disconnect-google", requireAuth, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(400).json({ error: "組織が設定されていません" });
+
+    const config = await storage.getYupuriDriveConfig(orgId);
+    if (!config) {
+      return res.status(404).json({ error: "Google接続が見つかりません" });
+    }
+
+    await storage.upsertYupuriDriveConfig({
+      organizationId: orgId,
+      googleRefreshToken: null,
+      googleAccessToken: null,
+      googleTokenExpiresAt: null,
+      isActive: false,
+    });
+
+    res.json({ success: true });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }

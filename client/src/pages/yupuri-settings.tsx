@@ -12,6 +12,17 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
   Table,
   TableBody,
   TableCell,
@@ -34,6 +45,7 @@ import {
   Info,
   Truck,
   Package,
+  Unlink,
 } from "lucide-react";
 
 interface DriveConfig {
@@ -667,7 +679,7 @@ export default function YupuriSettings() {
     enabled: isSystemAdmin,
   });
 
-  const { data: downloadInfo } = useQuery<{ available: boolean; filename?: string; size?: number; version?: string; description?: string; uploadedAt?: string }>({
+  const { data: downloadInfo } = useQuery<{ available: boolean; fileMissing?: boolean; filename?: string; size?: number; version?: string; description?: string; uploadedAt?: string }>({
     queryKey: ["/api/downloads/yupuri/info"],
   });
 
@@ -729,6 +741,20 @@ export default function YupuriSettings() {
     },
     onError: (err: Error) => {
       toast({ title: "テストエラー", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const disconnectMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("DELETE", "/api/yupuri/disconnect-google");
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Google接続を解除しました" });
+      queryClient.invalidateQueries({ queryKey: ["/api/yupuri/config"] });
+    },
+    onError: (err: Error) => {
+      toast({ title: "接続解除に失敗しました", description: err.message, variant: "destructive" });
     },
   });
 
@@ -931,6 +957,40 @@ export default function YupuriSettings() {
                       <RefreshCw className="h-4 w-4 mr-2" />
                       状態更新
                     </Button>
+
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button
+                          variant="destructive"
+                          disabled={disconnectMutation.isPending}
+                          data-testid="button-disconnect-google"
+                        >
+                          {disconnectMutation.isPending ? (
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          ) : (
+                            <Unlink className="h-4 w-4 mr-2" />
+                          )}
+                          接続を解除
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Google接続を解除しますか？</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            Google Driveとの接続を解除します。送り状自動化の処理が停止します。再度利用するには再接続が必要です。
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>キャンセル</AlertDialogCancel>
+                          <AlertDialogAction
+                            onClick={() => disconnectMutation.mutate()}
+                            data-testid="button-confirm-disconnect"
+                          >
+                            解除する
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
                   </>
                 )}
               </div>
@@ -1118,6 +1178,25 @@ export default function YupuriSettings() {
                     }}
                     data-testid="button-download-yupuri"
                   >
+                    <Download className="w-4 h-4 mr-2" />
+                    ダウンロード
+                  </Button>
+                </div>
+              ) : downloadInfo?.fileMissing ? (
+                <div className="space-y-4">
+                  <div className="rounded-lg border border-destructive/50 bg-destructive/5 p-4 space-y-3">
+                    <div className="flex items-center gap-2">
+                      <XCircle className="h-5 w-5 text-destructive" />
+                      <span className="font-medium text-destructive">ファイルが見つかりません</span>
+                    </div>
+                    <div className="text-sm text-muted-foreground space-y-1">
+                      {downloadInfo.filename && (
+                        <p>ファイル名: {downloadInfo.filename}</p>
+                      )}
+                      <p>サーバー上のファイルが見つかりません。管理者に再アップロードを依頼してください。</p>
+                    </div>
+                  </div>
+                  <Button className="w-full" disabled data-testid="button-download-yupuri-disabled">
                     <Download className="w-4 h-4 mr-2" />
                     ダウンロード
                   </Button>
