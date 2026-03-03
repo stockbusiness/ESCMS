@@ -2032,6 +2032,7 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                   <Table>
                     <TableHeader>
                       <TableRow>
+                        <TableHead>種別</TableHead>
                         <TableHead>ステータス</TableHead>
                         <TableHead>会社名</TableHead>
                         <TableHead>担当者</TableHead>
@@ -2044,6 +2045,11 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                     <TableBody>
                       {applicationsList.map((app) => (
                         <TableRow key={app.id} data-testid={`row-application-${app.id}`}>
+                          <TableCell>
+                            <Badge variant={app.inquiryType === "consultation" ? "outline" : "secondary"} className={app.inquiryType === "consultation" ? "border-emerald-500 text-emerald-700 dark:text-emerald-400" : ""} data-testid={`badge-inquiry-${app.id}`}>
+                              {app.inquiryType === "consultation" ? "相談" : "申し込み"}
+                            </Badge>
+                          </TableCell>
                           <TableCell>{getApplicationStatusBadge(app.status)}</TableCell>
                           <TableCell className="font-medium">{app.companyName}</TableCell>
                           <TableCell>{app.contactName}</TableCell>
@@ -2898,8 +2904,14 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>申し込み詳細</DialogTitle>
-            <DialogDescription>
-              {selectedApplication?.companyName} — {selectedApplication && getApplicationStatusBadge(selectedApplication.status)}
+            <DialogDescription className="flex items-center gap-2">
+              {selectedApplication?.companyName} — 
+              {selectedApplication && (
+                <Badge variant={selectedApplication.inquiryType === "consultation" ? "outline" : "secondary"} className={selectedApplication.inquiryType === "consultation" ? "border-emerald-500 text-emerald-700 dark:text-emerald-400" : ""} data-testid="badge-detail-inquiry">
+                  {selectedApplication.inquiryType === "consultation" ? "相談" : "申し込み"}
+                </Badge>
+              )}
+              {selectedApplication && getApplicationStatusBadge(selectedApplication.status)}
             </DialogDescription>
           </DialogHeader>
           {selectedApplication && (

@@ -76,7 +76,7 @@ Communication language: Japanese preferred.
 - **テナントアップセル分析 (Admin)**: Tenant health dashboard with upsell signal auto-detection based on SKU usage, store count, orders/revenue, and feature blocking.
 - **アップセルモニター (Admin)**: Real-time upsell monitoring with automated offer system based on 12 trigger conditions, scoring engine, in-app notifications, and A/B testing.
 - **プラン設定管理 (Admin)**: Dynamic plan configuration via UI for feature flags and limits.
-- **申し込みワークフロー**: Gated signup flow via a public application form, managed by admin, with status tracking and organization/user account auto-creation upon contract.
+- **申し込みワークフロー**: Gated signup flow via a public application form, managed by admin, with status tracking and organization/user account auto-creation upon contract. Supports two inquiry types: "application"（申し込み）and "consultation"（相談）via `inquiryType` column. Landing page has both "無料で申し込む" (`/apply`) and "まずは相談する" (`/apply?type=consultation`) CTAs. Admin UI shows inquiry type badges in applications list and detail view.
 
 ## 検討中: OEM/ホワイトラベル対応
 

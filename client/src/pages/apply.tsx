@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -82,6 +82,9 @@ const MEETING_BOOKING_URL = import.meta.env.VITE_MEETING_BOOKING_URL;
 export default function ApplyPage() {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const { toast } = useToast();
+  const searchString = useSearch();
+  const params = new URLSearchParams(searchString);
+  const isConsultation = params.get("type") === "consultation";
 
   const form = useForm<ApplyFormValues>({
     resolver: zodResolver(applyFormSchema),
@@ -98,7 +101,10 @@ export default function ApplyPage() {
 
   const submitMutation = useMutation({
     mutationFn: async (data: ApplyFormValues) => {
-      const res = await apiRequest("POST", "/api/applications", data);
+      const res = await apiRequest("POST", "/api/applications", {
+        ...data,
+        inquiryType: isConsultation ? "consultation" : "application",
+      });
       return res.json();
     },
     onSuccess: () => {
@@ -144,12 +150,14 @@ export default function ApplyPage() {
                 <CardContent className="p-8 text-center">
                   <CheckCircle className="h-16 w-16 text-green-600 mx-auto mb-6" />
                   <h2 className="text-2xl font-bold mb-3" data-testid="text-success-title">
-                    お申し込みありがとうございます
+                    {isConsultation ? "ご相談ありがとうございます" : "お申し込みありがとうございます"}
                   </h2>
                   <p className="text-muted-foreground mb-6 leading-relaxed">
                     内容を確認の上、担当者よりご連絡いたします。<br />
-                    面談にて貴社のEC運用についてお伺いし、<br />
-                    ESCMSの最適な活用方法をご提案いたします。
+                    {isConsultation
+                      ? "貴社のEC運用の課題についてお伺いし、最適なご提案をいたします。"
+                      : <>面談にて貴社のEC運用についてお伺いし、<br />ESCMSの最適な活用方法をご提案いたします。</>
+                    }
                   </p>
 
                   {MEETING_BOOKING_URL ? (
@@ -196,11 +204,12 @@ export default function ApplyPage() {
               <Card data-testid="card-apply-form">
                 <CardHeader>
                   <CardTitle className="text-2xl" data-testid="text-form-title">
-                    無料お申し込み
+                    {isConsultation ? "導入相談" : "無料お申し込み"}
                   </CardTitle>
                   <CardDescription>
-                    ESCMSの無料利用をご希望の方は、以下のフォームにご記入ください。
-                    面談にてEC運用の課題をお伺いし、最適なご提案をいたします。
+                    {isConsultation
+                      ? "EC運営のお悩みやESCMSの活用方法についてご相談ください。担当者よりご連絡いたします。"
+                      : "ESCMSの無料利用をご希望の方は、以下のフォームにご記入ください。面談にてEC運用の課題をお伺いし、最適なご提案をいたします。"}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -385,7 +394,7 @@ export default function ApplyPage() {
                         ) : (
                           <>
                             <Send className="h-4 w-4" />
-                            無料で申し込む
+                            {isConsultation ? "相談する" : "無料で申し込む"}
                           </>
                         )}
                       </Button>

@@ -19,6 +19,7 @@ const applicationFormSchema = z.object({
   platforms: z.array(z.string()).optional().nullable(),
   monthlyOrderVolume: z.string().optional().nullable(),
   message: z.string().optional().nullable(),
+  inquiryType: z.enum(["application", "consultation"]).optional().default("application"),
 });
 
 async function sendCommitRevEvent(eventType: string, idempotencyKey: string, payload: Record<string, any>) {

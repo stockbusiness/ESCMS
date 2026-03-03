@@ -614,6 +614,7 @@ export const applications = pgTable("applications", {
   platforms: text("platforms").array(),
   monthlyOrderVolume: text("monthly_order_volume"),
   message: text("message"),
+  inquiryType: text("inquiry_type").notNull().default("application"),
   status: text("status").notNull().default("applied"),
   meetingNote: text("meeting_note"),
   meetingDate: timestamp("meeting_date"),

@@ -320,10 +320,10 @@ export default function Landing() {
                       <ArrowRight className="h-4 w-4" />
                     </Button>
                   </Link>
-                  <Link href="/manual">
-                    <Button size="lg" variant="outline" className="gap-2" data-testid="button-view-manual">
-                      <BookOpen className="h-4 w-4" />
-                      マニュアルを見る
+                  <Link href="/apply?type=consultation">
+                    <Button size="lg" variant="outline" className="gap-2" data-testid="button-consult">
+                      <MessageSquare className="h-4 w-4" />
+                      まずは相談する
                     </Button>
                   </Link>
                 </div>
@@ -612,11 +612,17 @@ export default function Landing() {
                 ))}
               </div>
 
-              <div className="text-center mt-10">
+              <div className="flex flex-col sm:flex-row gap-4 justify-center mt-10">
                 <Link href="/apply">
                   <Button size="lg" className="gap-2" data-testid="button-apply-flow">
                     無料で申し込む
                     <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </Link>
+                <Link href="/apply?type=consultation">
+                  <Button size="lg" variant="outline" className="gap-2" data-testid="button-consult-flow">
+                    <MessageSquare className="h-4 w-4" />
+                    まずは相談する
                   </Button>
                 </Link>
               </div>
@@ -723,10 +729,10 @@ export default function Landing() {
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
-              <Link href="/manual">
-                <Button size="lg" variant="outline" className="gap-2" data-testid="button-view-manual-bottom">
-                  <BookOpen className="h-4 w-4" />
-                  マニュアルを見る
+              <Link href="/apply?type=consultation">
+                <Button size="lg" variant="outline" className="gap-2" data-testid="button-consult-bottom">
+                  <MessageSquare className="h-4 w-4" />
+                  まずは相談する
                 </Button>
               </Link>
             </div>
