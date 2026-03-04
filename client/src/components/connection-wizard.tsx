@@ -54,6 +54,9 @@ export function ConnectionWizard({ store, open, onOpenChange }: ConnectionWizard
   const isShopify = store.platform === "shopify";
   const isWix = store.platform === "wix";
   const isBase = store.platform === "base";
+  const isEbay = store.platform === "ebay";
+  const isEtsy = store.platform === "etsy";
+  const isColorMe = store.platform === "color_me";
   if (isAmazon) {
     return <AmazonWizard store={store} open={open} onOpenChange={onOpenChange} />;
   }
@@ -65,6 +68,15 @@ export function ConnectionWizard({ store, open, onOpenChange }: ConnectionWizard
   }
   if (isBase) {
     return <BaseWizard store={store} open={open} onOpenChange={onOpenChange} />;
+  }
+  if (isEbay) {
+    return <EbayWizard store={store} open={open} onOpenChange={onOpenChange} />;
+  }
+  if (isEtsy) {
+    return <EtsyWizard store={store} open={open} onOpenChange={onOpenChange} />;
+  }
+  if (isColorMe) {
+    return <ColorMeWizard store={store} open={open} onOpenChange={onOpenChange} />;
   }
   return <GenericPlatformWizard store={store} open={open} onOpenChange={onOpenChange} />;
 }
@@ -251,8 +263,12 @@ const shopifyStep2Schema = z.object({
 function ShopifyWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
   const [step, setStep] = useState<"intro" | "step1" | "step2" | "verify" | "complete">("intro");
   const [shopDomain, setShopDomain] = useState("");
-  const [verificationStatus, setVerificationStatus] = useState<"idle" | "testing" | "success" | "error">("idle");
+  const [oauthLoading, setOauthLoading] = useState(false);
   const { toast } = useToast();
+
+  const { data: shopifyStatus } = useQuery<{ systemCredentialsConfigured: boolean; oauthSupported: boolean }>({
+    queryKey: ["/api/settings/shopify-api/status"],
+  });
 
   const domainForm = useForm({
     resolver: zodResolver(shopifyStep1Schema),
@@ -284,102 +300,91 @@ function ShopifyWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
     setStep("step1");
   };
 
-  const handleTokenSubmit = async (data: { clientId: string; clientSecret: string }) => {
-    setVerificationStatus("testing");
-    setStep("verify");
-
+  const handleOAuthStart = async () => {
+    if (!shopDomain) return;
+    setOauthLoading(true);
     try {
-      await saveCredentialsMutation.mutateAsync({
-        shopDomain: shopDomain,
-        clientId: data.clientId,
-        clientSecret: data.clientSecret,
-      });
+      const res = await apiRequest("GET", `/api/shopify/oauth/initiate?storeId=${store.id}&shopDomain=${encodeURIComponent(shopDomain)}`);
+      const data = await res.json();
+      const oauthWindow = window.open(data.authUrl, "shopify-oauth", "width=600,height=700,scrollbars=yes");
 
-      await testConnectionMutation.mutateAsync();
-      setVerificationStatus("success");
-      setStep("complete");
-      
-      toast({
-        title: "接続成功",
-        description: "Shopifyストアとの接続が完了しました",
-      });
+      const handleMessage = (event: MessageEvent) => {
+        if (event.origin !== window.location.origin) return;
+        if (event.data?.type === "shopify-oauth-result") {
+          window.removeEventListener("message", handleMessage);
+          if (event.data.success) {
+            queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+            setStep("complete");
+            toast({ title: "接続成功", description: "Shopifyストアとの接続が完了しました" });
+          } else {
+            toast({ title: "接続失敗", description: "Shopify認可に失敗しました。再度お試しください。", variant: "destructive" });
+          }
+          setOauthLoading(false);
+        }
+      };
+      window.addEventListener("message", handleMessage);
+      const pollTimer = setInterval(() => {
+        if (oauthWindow?.closed) {
+          clearInterval(pollTimer);
+          window.removeEventListener("message", handleMessage);
+          setOauthLoading(false);
+        }
+      }, 1000);
     } catch (error) {
-      setVerificationStatus("error");
-      let errorMessage = "認証情報を確認してください";
-      if (error instanceof Error) {
-        errorMessage = error.message;
-      }
-      toast({
-        title: "接続エラー",
-        description: errorMessage,
-        variant: "destructive",
-      });
+      toast({ title: "エラー", description: "OAuth認可の開始に失敗しました", variant: "destructive" });
+      setOauthLoading(false);
     }
   };
 
-  const getProgress = () => {
-    switch (step) {
-      case "intro": return 0;
-      case "step1": return 33;
-      case "step2": return 66;
-      case "verify": return 90;
-      case "complete": return 100;
-      default: return 0;
+  const handleTokenSubmit = async (data: { clientId: string; clientSecret: string }) => {
+    setStep("verify");
+    try {
+      await saveCredentialsMutation.mutateAsync({ shopDomain, clientId: data.clientId, clientSecret: data.clientSecret });
+      await testConnectionMutation.mutateAsync();
+      setStep("complete");
+      toast({ title: "接続成功", description: "Shopifyストアとの接続が完了しました" });
+    } catch (error) {
+      let errorMessage = "認証情報を確認してください";
+      if (error instanceof Error) errorMessage = error.message;
+      toast({ title: "接続エラー", description: errorMessage, variant: "destructive" });
+      setStep("step2");
     }
   };
 
   const handleClose = () => {
+    if (oauthLoading) return;
     onOpenChange(false);
     setTimeout(() => {
       setStep("intro");
       setShopDomain("");
-      setVerificationStatus("idle");
+      setOauthLoading(false);
       domainForm.reset();
       tokenForm.reset();
     }, 300);
   };
 
-  const shopifyAdminUrl = shopDomain 
-    ? `https://${shopDomain}/admin/settings/apps/development` 
-    : "";
-
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="max-w-xl" data-testid="dialog-shopify-wizard">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <SiShopify className="h-5 w-5 text-green-500" />
             Shopify接続ウィザード
           </DialogTitle>
-          <DialogDescription>
-            ステップに沿って設定を進めてください
-          </DialogDescription>
+          <DialogDescription>ステップに沿って設定を進めてください</DialogDescription>
         </DialogHeader>
-
-        <Progress value={getProgress()} className="mb-4" />
 
         {step === "intro" && (
           <div className="space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">はじめに</CardTitle>
+                <CardTitle className="text-base">Shop Domainの入力</CardTitle>
                 <CardDescription>
-                  Shopifyとの接続には、カスタムアプリのAdmin API Access Tokenが必要です
+                  {shopifyStatus?.oauthSupported
+                    ? "ドメインを入力すると、OAuth認可でShopifyストアを接続できます"
+                    : "Shopifyとの接続にはClient IDとClient Secretが必要です"}
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-3 text-sm">
-                <p>以下の情報を準備してください：</p>
-                <ul className="list-disc pl-5 space-y-1 text-muted-foreground">
-                  <li>Shop Domain（your-store.myshopify.com）</li>
-                  <li>Admin API Access Token（shpat_で始まる文字列）</li>
-                </ul>
-                <Alert>
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription>
-                    まだAccess Tokenをお持ちでない場合も、次のステップで取得方法をご案内します
-                  </AlertDescription>
-                </Alert>
-              </CardContent>
             </Card>
 
             <Form {...domainForm}>
@@ -391,23 +396,16 @@ function ShopifyWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
                     <FormItem>
                       <FormLabel>Shop Domain</FormLabel>
                       <FormControl>
-                        <Input 
-                          placeholder="your-store.myshopify.com" 
-                          data-testid="input-wizard-shopify-domain"
-                          {...field} 
-                        />
+                        <Input placeholder="your-store.myshopify.com" data-testid="input-wizard-shopify-domain" {...field} />
                       </FormControl>
-                      <FormDescription>
-                        Shopify管理画面のURLから確認できます
-                      </FormDescription>
+                      <FormDescription>Shopify管理画面のURLから確認できます</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
                 <div className="flex justify-end">
                   <Button type="submit" data-testid="button-wizard-next-intro">
-                    次へ
-                    <ArrowRight className="ml-2 h-4 w-4" />
+                    次へ <ArrowRight className="ml-2 h-4 w-4" />
                   </Button>
                 </div>
               </form>
@@ -415,7 +413,37 @@ function ShopifyWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
           </div>
         )}
 
-        {step === "step1" && (
+        {step === "step1" && shopifyStatus?.oauthSupported && (
+          <div className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Shopify OAuth認可</CardTitle>
+                <CardDescription>
+                  ボタンをクリックすると、Shopifyの認可画面が開きます。アクセスを許可すると自動的に接続が完了します。
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <p className="text-sm text-muted-foreground">接続先: <strong>{shopDomain}</strong></p>
+                <Button
+                  className="w-full"
+                  onClick={handleOAuthStart}
+                  disabled={oauthLoading}
+                  data-testid="button-shopify-oauth-start"
+                >
+                  {oauthLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <SiShopify className="mr-2 h-4 w-4" />}
+                  {oauthLoading ? "認可中..." : "Shopifyで認可する"}
+                </Button>
+              </CardContent>
+            </Card>
+            <div className="flex justify-between">
+              <Button variant="outline" onClick={() => { setStep("intro"); setShopDomain(""); domainForm.reset(); }} data-testid="button-wizard-back-step1">
+                <ArrowLeft className="mr-2 h-4 w-4" /> 戻る
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {step === "step1" && !shopifyStatus?.oauthSupported && (
           <div className="space-y-4">
             <Card>
               <CardHeader>
@@ -425,38 +453,20 @@ function ShopifyWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
-                <p>Shopify Partners（Dev Dashboard）でアプリを作成します：</p>
-                <ol className="list-decimal pl-5 space-y-2 text-muted-foreground">
-                  <li>下のボタンからShopify Partnersを開く</li>
-                  <li>左メニュー「Apps」→「Create app」</li>
-                  <li>「Create app manually」を選択</li>
-                  <li>アプリ名に「ESCMS連携」と入力</li>
-                  <li>「Configuration」タブで以下のスコープを追加：
-                    <ul className="list-disc pl-5 mt-1">
-                      <li><code className="bg-muted px-1 rounded">read_orders</code></li>
-                      <li><code className="bg-muted px-1 rounded">write_fulfillments</code></li>
-                    </ul>
-                  </li>
-                  <li>「Distribution」タブで対象ストアを選択してインストール</li>
-                </ol>
-
+                <p>Shopify Partners（Dev Dashboard）でアプリを作成してください。</p>
                 <Button variant="outline" className="w-full" asChild>
                   <a href="https://partners.shopify.com" target="_blank" rel="noopener noreferrer">
-                    <ExternalLink className="mr-2 h-4 w-4" />
-                    Shopify Partnersを開く
+                    <ExternalLink className="mr-2 h-4 w-4" /> Shopify Partnersを開く
                   </a>
                 </Button>
               </CardContent>
             </Card>
-
             <div className="flex justify-between">
               <Button variant="outline" onClick={() => setStep("intro")} data-testid="button-wizard-back-step1">
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                戻る
+                <ArrowLeft className="mr-2 h-4 w-4" /> 戻る
               </Button>
               <Button onClick={() => setStep("step2")} data-testid="button-wizard-next-step1">
-                完了したので次へ
-                <ArrowRight className="ml-2 h-4 w-4" />
+                完了したので次へ <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </div>
           </div>
@@ -468,78 +478,33 @@ function ShopifyWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
                   <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm">2</span>
-                  Client IDとSecretを取得
+                  Client IDとSecretを入力
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-3 text-sm">
-                <p>Dev DashboardからClient IDとSecretを取得します：</p>
-                <ol className="list-decimal pl-5 space-y-2 text-muted-foreground">
-                  <li>Shopify Partnersで作成したアプリを開く</li>
-                  <li>「Settings」タブをクリック</li>
-                  <li>「Client ID」をコピー</li>
-                  <li>「Client Secret」の「Show」をクリックしてコピー</li>
-                </ol>
-                <Alert>
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription>
-                    Client Secretは安全に保管してください。
-                  </AlertDescription>
-                </Alert>
-              </CardContent>
             </Card>
-
             <Form {...tokenForm}>
               <form onSubmit={tokenForm.handleSubmit(handleTokenSubmit)} className="space-y-4">
-                <FormField
-                  control={tokenForm.control}
-                  name="clientId"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Client ID</FormLabel>
-                      <FormControl>
-                        <Input 
-                          placeholder="cf3f8f301542d027e670fd3376f6568c" 
-                          data-testid="input-wizard-shopify-client-id"
-                          {...field} 
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={tokenForm.control}
-                  name="clientSecret"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Client Secret</FormLabel>
-                      <FormControl>
-                        <Input 
-                          type="password"
-                          placeholder="shpss_xxxxxxxx" 
-                          data-testid="input-wizard-shopify-client-secret"
-                          {...field} 
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <FormField control={tokenForm.control} name="clientId" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Client ID</FormLabel>
+                    <FormControl><Input placeholder="cf3f8f301542d027e670fd3376f6568c" data-testid="input-wizard-shopify-client-id" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <FormField control={tokenForm.control} name="clientSecret" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Client Secret</FormLabel>
+                    <FormControl><Input type="password" placeholder="shpss_xxxxxxxx" data-testid="input-wizard-shopify-client-secret" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
                 <div className="flex justify-between">
                   <Button variant="outline" type="button" onClick={() => setStep("step1")} data-testid="button-wizard-back-step2">
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    戻る
+                    <ArrowLeft className="mr-2 h-4 w-4" /> 戻る
                   </Button>
-                  <Button 
-                    type="submit" 
-                    disabled={saveCredentialsMutation.isPending}
-                    data-testid="button-wizard-verify"
-                  >
-                    {saveCredentialsMutation.isPending ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : null}
-                    接続をテスト
-                    <ArrowRight className="ml-2 h-4 w-4" />
+                  <Button type="submit" disabled={saveCredentialsMutation.isPending} data-testid="button-wizard-verify">
+                    {saveCredentialsMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    接続をテスト <ArrowRight className="ml-2 h-4 w-4" />
                   </Button>
                 </div>
               </form>
@@ -551,9 +516,6 @@ function ShopifyWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
           <div className="flex flex-col items-center justify-center py-8 space-y-4">
             <Loader2 className="h-12 w-12 animate-spin text-primary" />
             <p className="text-lg font-medium">接続を確認中...</p>
-            <p className="text-sm text-muted-foreground">
-              Shopify APIへの接続をテストしています
-            </p>
           </div>
         )}
 
@@ -564,12 +526,9 @@ function ShopifyWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
             </div>
             <p className="text-lg font-medium">接続が完了しました</p>
             <p className="text-sm text-muted-foreground text-center">
-              Shopifyストアとの連携が正常に設定されました。<br />
-              注文の同期を開始できます。
+              Shopifyストアとの連携が正常に設定されました。<br />注文の同期を開始できます。
             </p>
-            <Button onClick={handleClose} data-testid="button-wizard-complete">
-              完了
-            </Button>
+            <Button onClick={handleClose} data-testid="button-wizard-complete">完了</Button>
           </div>
         )}
       </DialogContent>
@@ -895,6 +854,178 @@ const amazonStep3Schema = z.object({
 const amazonStep4Schema = z.object({
   refreshToken: z.string().min(1, "Refresh Tokenを入力してください"),
 });
+
+function OAuthPlatformWizard({
+  store, open, onOpenChange,
+  platformName, platformKey, statusEndpoint, oauthInitEndpoint,
+  messageType, extraFields,
+}: ConnectionWizardProps & {
+  platformName: string;
+  platformKey: string;
+  statusEndpoint: string;
+  oauthInitEndpoint: string;
+  messageType: string;
+  extraFields?: { name: string; label: string; placeholder: string; }[];
+}) {
+  const [step, setStep] = useState<"intro" | "oauth" | "complete">("intro");
+  const [oauthLoading, setOauthLoading] = useState(false);
+  const [extraValues, setExtraValues] = useState<Record<string, string>>({});
+  const { toast } = useToast();
+
+  const { data: platformStatus } = useQuery<{ systemCredentialsConfigured: boolean; oauthSupported: boolean }>({
+    queryKey: [statusEndpoint],
+  });
+
+  const handleOAuthStart = async () => {
+    setOauthLoading(true);
+    try {
+      const params = new URLSearchParams({ storeId: store.id });
+      if (extraFields) {
+        for (const field of extraFields) {
+          if (extraValues[field.name]) params.set(field.name, extraValues[field.name]);
+        }
+      }
+      const res = await apiRequest("GET", `${oauthInitEndpoint}?${params.toString()}`);
+      const data = await res.json();
+      const oauthWindow = window.open(data.authUrl, `${platformKey}-oauth`, "width=600,height=700,scrollbars=yes");
+
+      const handleMessage = (event: MessageEvent) => {
+        if (event.origin !== window.location.origin) return;
+        if (event.data?.type === messageType) {
+          window.removeEventListener("message", handleMessage);
+          if (event.data.success) {
+            queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+            setStep("complete");
+            toast({ title: "接続成功", description: `${platformName}との接続が完了しました` });
+          } else {
+            toast({ title: "接続失敗", description: `${platformName}認可に失敗しました。再度お試しください。`, variant: "destructive" });
+          }
+          setOauthLoading(false);
+        }
+      };
+      window.addEventListener("message", handleMessage);
+      const pollTimer = setInterval(() => {
+        if (oauthWindow?.closed) {
+          clearInterval(pollTimer);
+          window.removeEventListener("message", handleMessage);
+          setOauthLoading(false);
+        }
+      }, 1000);
+    } catch (error) {
+      toast({ title: "エラー", description: "OAuth認可の開始に失敗しました", variant: "destructive" });
+      setOauthLoading(false);
+    }
+  };
+
+  const handleClose = () => {
+    if (oauthLoading) return;
+    onOpenChange(false);
+    setTimeout(() => { setStep("intro"); setOauthLoading(false); setExtraValues({}); }, 300);
+  };
+
+  if (!platformStatus?.oauthSupported) {
+    return <GenericPlatformWizard store={store} open={open} onOpenChange={onOpenChange} />;
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={handleClose}>
+      <DialogContent className="max-w-md" data-testid={`dialog-${platformKey}-wizard`}>
+        <DialogHeader>
+          <DialogTitle>{platformName} 接続設定</DialogTitle>
+          <DialogDescription>{platformName}との連携設定</DialogDescription>
+        </DialogHeader>
+
+        {step === "intro" && (
+          <div className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">OAuth認可で接続</CardTitle>
+                <CardDescription>
+                  ボタンをクリックすると{platformName}の認可画面が開きます。アクセスを許可すると自動的に接続が完了します。
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {extraFields && extraFields.map((field) => (
+                  <div key={field.name} className="space-y-2">
+                    <label className="text-sm font-medium">{field.label}</label>
+                    <Input
+                      placeholder={field.placeholder}
+                      value={extraValues[field.name] || ""}
+                      onChange={(e) => setExtraValues(prev => ({ ...prev, [field.name]: e.target.value }))}
+                      data-testid={`input-wizard-${platformKey}-${field.name}`}
+                    />
+                  </div>
+                ))}
+                <Button
+                  className="w-full"
+                  onClick={handleOAuthStart}
+                  disabled={oauthLoading}
+                  data-testid={`button-${platformKey}-oauth-start`}
+                >
+                  {oauthLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ExternalLink className="mr-2 h-4 w-4" />}
+                  {oauthLoading ? "認可中..." : `${platformName}で認可する`}
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {step === "complete" && (
+          <div className="flex flex-col items-center justify-center py-8 space-y-4">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-green-100 dark:bg-green-900">
+              <CheckCircle2 className="h-8 w-8 text-green-600 dark:text-green-400" />
+            </div>
+            <p className="text-lg font-medium">接続が完了しました</p>
+            <p className="text-sm text-muted-foreground text-center">
+              {platformName}との連携が正常に設定されました。<br />注文の同期を開始できます。
+            </p>
+            <Button onClick={handleClose} data-testid={`button-${platformKey}-wizard-complete`}>完了</Button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function EbayWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
+  return (
+    <OAuthPlatformWizard
+      store={store} open={open} onOpenChange={onOpenChange}
+      platformName="eBay"
+      platformKey="ebay"
+      statusEndpoint="/api/settings/ebay-api/status"
+      oauthInitEndpoint="/api/ebay/oauth/initiate"
+      messageType="ebay-oauth-result"
+    />
+  );
+}
+
+function EtsyWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
+  return (
+    <OAuthPlatformWizard
+      store={store} open={open} onOpenChange={onOpenChange}
+      platformName="Etsy"
+      platformKey="etsy"
+      statusEndpoint="/api/settings/etsy-api/status"
+      oauthInitEndpoint="/api/etsy/oauth/initiate"
+      messageType="etsy-oauth-result"
+      extraFields={[{ name: "shopId", label: "Shop ID", placeholder: "EtsyのShop IDを入力" }]}
+    />
+  );
+}
+
+function ColorMeWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
+  return (
+    <OAuthPlatformWizard
+      store={store} open={open} onOpenChange={onOpenChange}
+      platformName="カラーミーショップ"
+      platformKey="colorme"
+      statusEndpoint="/api/settings/colorme-api/status"
+      oauthInitEndpoint="/api/colorme/oauth/initiate"
+      messageType="colorme-oauth-result"
+    />
+  );
+}
 
 function AmazonWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
   const [step, setStep] = useState<"intro" | "step1" | "step2" | "step3" | "step4" | "oauth-waiting" | "verify" | "complete">("intro");

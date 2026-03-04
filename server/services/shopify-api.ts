@@ -1,7 +1,8 @@
 interface ShopifyCredentials {
   shopDomain: string;
-  clientId: string;
-  clientSecret: string;
+  clientId?: string;
+  clientSecret?: string;
+  accessToken?: string;
 }
 
 interface ShopifyOrder {
@@ -133,8 +134,20 @@ export class ShopifyApiClient {
   }
 
   private async getAccessToken(): Promise<string> {
+    if (this.credentials.accessToken) {
+      return this.credentials.accessToken;
+    }
+
     if (this.accessToken && this.tokenExpiresAt && new Date() < this.tokenExpiresAt) {
       return this.accessToken;
+    }
+
+    if (!this.credentials.clientId || !this.credentials.clientSecret) {
+      throw new ShopifyApiError(
+        "AUTH_FAILED",
+        "No access token or client credentials provided",
+        401
+      );
     }
 
     const tokenUrl = `https://${this.credentials.shopDomain}/admin/oauth/access_token`;

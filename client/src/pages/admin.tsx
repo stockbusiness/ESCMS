@@ -177,6 +177,14 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
   const [spApiApplicationId, setSpApiApplicationId] = useState("");
   const [baseApiClientId, setBaseApiClientId] = useState("");
   const [baseApiClientSecret, setBaseApiClientSecret] = useState("");
+  const [shopifyApiClientId, setShopifyApiClientId] = useState("");
+  const [shopifyApiClientSecret, setShopifyApiClientSecret] = useState("");
+  const [ebayApiClientId, setEbayApiClientId] = useState("");
+  const [ebayApiClientSecret, setEbayApiClientSecret] = useState("");
+  const [ebayApiRuName, setEbayApiRuName] = useState("");
+  const [etsyApiKey, setEtsyApiKey] = useState("");
+  const [colormeApiClientId, setColormeApiClientId] = useState("");
+  const [colormeApiClientSecret, setColormeApiClientSecret] = useState("");
 
   const [smtpHost, setSmtpHost] = useState("");
   const [smtpPort, setSmtpPort] = useState(587);
@@ -270,6 +278,26 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
 
   const { data: baseApiSettings } = useQuery<{ hasClientId: boolean; hasClientSecret: boolean; clientIdPreview: string | null }>({
     queryKey: ["/api/admin/settings/base-api"],
+    enabled: isSystemAdmin,
+  });
+
+  const { data: shopifyApiSettings } = useQuery<{ hasClientId: boolean; hasClientSecret: boolean; clientIdPreview: string | null }>({
+    queryKey: ["/api/admin/settings/shopify-api"],
+    enabled: isSystemAdmin,
+  });
+
+  const { data: ebayApiSettings } = useQuery<{ hasClientId: boolean; hasClientSecret: boolean; hasRuName: boolean; clientIdPreview: string | null; ruNamePreview: string | null }>({
+    queryKey: ["/api/admin/settings/ebay-api"],
+    enabled: isSystemAdmin,
+  });
+
+  const { data: etsyApiSettings } = useQuery<{ hasApiKey: boolean; apiKeyPreview: string | null }>({
+    queryKey: ["/api/admin/settings/etsy-api"],
+    enabled: isSystemAdmin,
+  });
+
+  const { data: colormeApiSettings } = useQuery<{ hasClientId: boolean; hasClientSecret: boolean; clientIdPreview: string | null }>({
+    queryKey: ["/api/admin/settings/colorme-api"],
     enabled: isSystemAdmin,
   });
 
@@ -680,6 +708,62 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/settings/base-api"] });
       toast({ title: "BASE API設定を保存しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "設定の保存に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const saveShopifyApiSettingsMutation = useMutation({
+    mutationFn: async (data: { clientId?: string; clientSecret?: string }) => {
+      const res = await apiRequest("PUT", "/api/admin/settings/shopify-api", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/settings/shopify-api"] });
+      toast({ title: "Shopify API設定を保存しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "設定の保存に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const saveEbayApiSettingsMutation = useMutation({
+    mutationFn: async (data: { clientId?: string; clientSecret?: string; ruName?: string }) => {
+      const res = await apiRequest("PUT", "/api/admin/settings/ebay-api", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/settings/ebay-api"] });
+      toast({ title: "eBay API設定を保存しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "設定の保存に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const saveEtsyApiSettingsMutation = useMutation({
+    mutationFn: async (data: { apiKey?: string }) => {
+      const res = await apiRequest("PUT", "/api/admin/settings/etsy-api", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/settings/etsy-api"] });
+      toast({ title: "Etsy API設定を保存しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "設定の保存に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const saveColormeApiSettingsMutation = useMutation({
+    mutationFn: async (data: { clientId?: string; clientSecret?: string }) => {
+      const res = await apiRequest("PUT", "/api/admin/settings/colorme-api", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/settings/colorme-api"] });
+      toast({ title: "カラーミーショップ API設定を保存しました" });
     },
     onError: () => {
       toast({ title: "エラー", description: "設定の保存に失敗しました", variant: "destructive" });
@@ -1742,6 +1826,280 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                 >
                   <Save className="w-4 h-4 mr-2" />
                   {saveBaseApiSettingsMutation.isPending ? "保存中..." : "設定を保存"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Store className="w-5 h-5" />
+                Shopify API設定
+              </CardTitle>
+              <CardDescription>
+                ShopifyパートナーアプリのAPI Keyとシークレットを一括管理します。設定すると、テナントはOAuth認可するだけでShopifyストアを接続できます。
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex flex-wrap gap-3 mb-4">
+                <Badge variant={shopifyApiSettings?.hasClientId ? "default" : "secondary"} data-testid="badge-shopify-clientid">
+                  {shopifyApiSettings?.hasClientId ? <Check className="w-3 h-3 mr-1" /> : null}
+                  API Key: {shopifyApiSettings?.hasClientId ? "設定済み" : "未設定"}
+                </Badge>
+                <Badge variant={shopifyApiSettings?.hasClientSecret ? "default" : "secondary"} data-testid="badge-shopify-clientsecret">
+                  {shopifyApiSettings?.hasClientSecret ? <Check className="w-3 h-3 mr-1" /> : null}
+                  API Secret: {shopifyApiSettings?.hasClientSecret ? "設定済み" : "未設定"}
+                </Badge>
+              </div>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="shopify-clientid">API Key</Label>
+                  <Input
+                    id="shopify-clientid"
+                    placeholder={shopifyApiSettings?.hasClientId ? `${shopifyApiSettings.clientIdPreview}（変更する場合のみ入力）` : "ShopifyアプリのAPI Key"}
+                    value={shopifyApiClientId}
+                    onChange={(e) => setShopifyApiClientId(e.target.value)}
+                    data-testid="input-shopify-client-id"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="shopify-clientsecret">API Secret Key</Label>
+                  <Input
+                    id="shopify-clientsecret"
+                    type="password"
+                    placeholder={shopifyApiSettings?.hasClientSecret ? "設定済み（変更する場合のみ入力）" : "ShopifyアプリのAPI Secret Key"}
+                    value={shopifyApiClientSecret}
+                    onChange={(e) => setShopifyApiClientSecret(e.target.value)}
+                    data-testid="input-shopify-client-secret"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Shopify Partners（https://partners.shopify.com/）でアプリを作成してください。リダイレクトURLには <code className="bg-muted px-1 rounded">{window.location.origin}/api/shopify/oauth/callback</code> を設定してください。
+                </p>
+                <Button
+                  onClick={() => {
+                    const data: Record<string, string> = {};
+                    if (shopifyApiClientId) data.clientId = shopifyApiClientId;
+                    if (shopifyApiClientSecret) data.clientSecret = shopifyApiClientSecret;
+                    if (Object.keys(data).length === 0) {
+                      toast({ title: "変更がありません", variant: "destructive" });
+                      return;
+                    }
+                    saveShopifyApiSettingsMutation.mutate(data);
+                    setShopifyApiClientId("");
+                    setShopifyApiClientSecret("");
+                  }}
+                  disabled={saveShopifyApiSettingsMutation.isPending || (!shopifyApiClientId && !shopifyApiClientSecret)}
+                  data-testid="button-save-shopify-settings"
+                >
+                  <Save className="w-4 h-4 mr-2" />
+                  {saveShopifyApiSettingsMutation.isPending ? "保存中..." : "設定を保存"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Store className="w-5 h-5" />
+                eBay API設定
+              </CardTitle>
+              <CardDescription>
+                eBay Developer ProgramのAPI資格情報を一括管理します。設定すると、テナントはOAuth認可するだけでeBayアカウントを接続できます。
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex flex-wrap gap-3 mb-4">
+                <Badge variant={ebayApiSettings?.hasClientId ? "default" : "secondary"} data-testid="badge-ebay-clientid">
+                  {ebayApiSettings?.hasClientId ? <Check className="w-3 h-3 mr-1" /> : null}
+                  App ID: {ebayApiSettings?.hasClientId ? "設定済み" : "未設定"}
+                </Badge>
+                <Badge variant={ebayApiSettings?.hasClientSecret ? "default" : "secondary"} data-testid="badge-ebay-clientsecret">
+                  {ebayApiSettings?.hasClientSecret ? <Check className="w-3 h-3 mr-1" /> : null}
+                  Cert ID: {ebayApiSettings?.hasClientSecret ? "設定済み" : "未設定"}
+                </Badge>
+                <Badge variant={ebayApiSettings?.hasRuName ? "default" : "secondary"} data-testid="badge-ebay-runame">
+                  {ebayApiSettings?.hasRuName ? <Check className="w-3 h-3 mr-1" /> : null}
+                  RuName: {ebayApiSettings?.hasRuName ? "設定済み" : "未設定"}
+                </Badge>
+              </div>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="ebay-clientid">App ID (Client ID)</Label>
+                  <Input
+                    id="ebay-clientid"
+                    placeholder={ebayApiSettings?.hasClientId ? `${ebayApiSettings.clientIdPreview}（変更する場合のみ入力）` : "eBayアプリのApp ID"}
+                    value={ebayApiClientId}
+                    onChange={(e) => setEbayApiClientId(e.target.value)}
+                    data-testid="input-ebay-client-id"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="ebay-clientsecret">Cert ID (Client Secret)</Label>
+                  <Input
+                    id="ebay-clientsecret"
+                    type="password"
+                    placeholder={ebayApiSettings?.hasClientSecret ? "設定済み（変更する場合のみ入力）" : "eBayアプリのCert ID"}
+                    value={ebayApiClientSecret}
+                    onChange={(e) => setEbayApiClientSecret(e.target.value)}
+                    data-testid="input-ebay-client-secret"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="ebay-runame">RuName (Redirect URL Name)</Label>
+                  <Input
+                    id="ebay-runame"
+                    placeholder={ebayApiSettings?.hasRuName ? `${ebayApiSettings.ruNamePreview}（変更する場合のみ入力）` : "eBayアプリのRuName"}
+                    value={ebayApiRuName}
+                    onChange={(e) => setEbayApiRuName(e.target.value)}
+                    data-testid="input-ebay-ru-name"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  eBay Developer Program（https://developer.ebay.com/）でアプリを作成してください。RuNameの「Accept URL」には <code className="bg-muted px-1 rounded">{window.location.origin}/api/ebay/oauth/callback</code> を設定してください。
+                </p>
+                <Button
+                  onClick={() => {
+                    const data: Record<string, string> = {};
+                    if (ebayApiClientId) data.clientId = ebayApiClientId;
+                    if (ebayApiClientSecret) data.clientSecret = ebayApiClientSecret;
+                    if (ebayApiRuName) data.ruName = ebayApiRuName;
+                    if (Object.keys(data).length === 0) {
+                      toast({ title: "変更がありません", variant: "destructive" });
+                      return;
+                    }
+                    saveEbayApiSettingsMutation.mutate(data);
+                    setEbayApiClientId("");
+                    setEbayApiClientSecret("");
+                    setEbayApiRuName("");
+                  }}
+                  disabled={saveEbayApiSettingsMutation.isPending || (!ebayApiClientId && !ebayApiClientSecret && !ebayApiRuName)}
+                  data-testid="button-save-ebay-settings"
+                >
+                  <Save className="w-4 h-4 mr-2" />
+                  {saveEbayApiSettingsMutation.isPending ? "保存中..." : "設定を保存"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Store className="w-5 h-5" />
+                Etsy API設定
+              </CardTitle>
+              <CardDescription>
+                Etsy Developer ProgramのAPI Keystringを一括管理します。設定すると、テナントはOAuth認可するだけでEtsyショップを接続できます。
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex flex-wrap gap-3 mb-4">
+                <Badge variant={etsyApiSettings?.hasApiKey ? "default" : "secondary"} data-testid="badge-etsy-apikey">
+                  {etsyApiSettings?.hasApiKey ? <Check className="w-3 h-3 mr-1" /> : null}
+                  API Keystring: {etsyApiSettings?.hasApiKey ? "設定済み" : "未設定"}
+                </Badge>
+              </div>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="etsy-apikey">API Keystring</Label>
+                  <Input
+                    id="etsy-apikey"
+                    type="password"
+                    placeholder={etsyApiSettings?.hasApiKey ? `${etsyApiSettings.apiKeyPreview}（変更する場合のみ入力）` : "EtsyアプリのAPI Keystring"}
+                    value={etsyApiKey}
+                    onChange={(e) => setEtsyApiKey(e.target.value)}
+                    data-testid="input-etsy-api-key"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Etsy Developer Portal（https://www.etsy.com/developers/）でアプリを作成してください。Callback URLには <code className="bg-muted px-1 rounded">{window.location.origin}/api/etsy/oauth/callback</code> を設定してください。
+                </p>
+                <Button
+                  onClick={() => {
+                    if (!etsyApiKey) {
+                      toast({ title: "変更がありません", variant: "destructive" });
+                      return;
+                    }
+                    saveEtsyApiSettingsMutation.mutate({ apiKey: etsyApiKey });
+                    setEtsyApiKey("");
+                  }}
+                  disabled={saveEtsyApiSettingsMutation.isPending || !etsyApiKey}
+                  data-testid="button-save-etsy-settings"
+                >
+                  <Save className="w-4 h-4 mr-2" />
+                  {saveEtsyApiSettingsMutation.isPending ? "保存中..." : "設定を保存"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Store className="w-5 h-5" />
+                カラーミーショップ API設定
+              </CardTitle>
+              <CardDescription>
+                カラーミーショップのOAuthアプリ認証情報を一括管理します。設定すると、テナントはOAuth認可するだけでカラーミーショップを接続できます。
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex flex-wrap gap-3 mb-4">
+                <Badge variant={colormeApiSettings?.hasClientId ? "default" : "secondary"} data-testid="badge-colorme-clientid">
+                  {colormeApiSettings?.hasClientId ? <Check className="w-3 h-3 mr-1" /> : null}
+                  Client ID: {colormeApiSettings?.hasClientId ? "設定済み" : "未設定"}
+                </Badge>
+                <Badge variant={colormeApiSettings?.hasClientSecret ? "default" : "secondary"} data-testid="badge-colorme-clientsecret">
+                  {colormeApiSettings?.hasClientSecret ? <Check className="w-3 h-3 mr-1" /> : null}
+                  Client Secret: {colormeApiSettings?.hasClientSecret ? "設定済み" : "未設定"}
+                </Badge>
+              </div>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="colorme-clientid">Client ID</Label>
+                  <Input
+                    id="colorme-clientid"
+                    placeholder={colormeApiSettings?.hasClientId ? `${colormeApiSettings.clientIdPreview}（変更する場合のみ入力）` : "カラーミーショップのClient ID"}
+                    value={colormeApiClientId}
+                    onChange={(e) => setColormeApiClientId(e.target.value)}
+                    data-testid="input-colorme-client-id"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="colorme-clientsecret">Client Secret</Label>
+                  <Input
+                    id="colorme-clientsecret"
+                    type="password"
+                    placeholder={colormeApiSettings?.hasClientSecret ? "設定済み（変更する場合のみ入力）" : "カラーミーショップのClient Secret"}
+                    value={colormeApiClientSecret}
+                    onChange={(e) => setColormeApiClientSecret(e.target.value)}
+                    data-testid="input-colorme-client-secret"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  カラーミーショップ デベロッパー（https://api.shop-pro.jp/developers/）でアプリを作成してください。リダイレクトURIには <code className="bg-muted px-1 rounded">{window.location.origin}/api/colorme/oauth/callback</code> を設定してください。
+                </p>
+                <Button
+                  onClick={() => {
+                    const data: Record<string, string> = {};
+                    if (colormeApiClientId) data.clientId = colormeApiClientId;
+                    if (colormeApiClientSecret) data.clientSecret = colormeApiClientSecret;
+                    if (Object.keys(data).length === 0) {
+                      toast({ title: "変更がありません", variant: "destructive" });
+                      return;
+                    }
+                    saveColormeApiSettingsMutation.mutate(data);
+                    setColormeApiClientId("");
+                    setColormeApiClientSecret("");
+                  }}
+                  disabled={saveColormeApiSettingsMutation.isPending || (!colormeApiClientId && !colormeApiClientSecret)}
+                  data-testid="button-save-colorme-settings"
+                >
+                  <Save className="w-4 h-4 mr-2" />
+                  {saveColormeApiSettingsMutation.isPending ? "保存中..." : "設定を保存"}
                 </Button>
               </div>
             </CardContent>

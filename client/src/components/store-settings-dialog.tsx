@@ -141,15 +141,35 @@ export function StoreSettingsDialog({ store, open, onOpenChange }: StoreSettings
   const isRakuten = store.platform === "rakuten";
   const isYahooShopping = store.platform === "yahoo_shopping";
   const isBase = store.platform === "base";
+  const isColorMe = store.platform === "color_me";
+  const isQoo10 = store.platform === "qoo10";
+  const isEbay = store.platform === "ebay";
+  const isEtsy = store.platform === "etsy";
   const { data: baseApiStatus } = useQuery<{ systemCredentialsConfigured: boolean; oauthSupported: boolean }>({
     queryKey: ["/api/settings/base-api/status"],
     enabled: open && isBase,
   });
   const baseSystemConfigured = baseApiStatus?.systemCredentialsConfigured ?? false;
-  const isColorMe = store.platform === "color_me";
-  const isQoo10 = store.platform === "qoo10";
-  const isEbay = store.platform === "ebay";
-  const isEtsy = store.platform === "etsy";
+  const { data: shopifyApiStatus } = useQuery<{ systemCredentialsConfigured: boolean; oauthSupported: boolean }>({
+    queryKey: ["/api/settings/shopify-api/status"],
+    enabled: open && isShopify,
+  });
+  const shopifySystemConfigured = shopifyApiStatus?.oauthSupported ?? false;
+  const { data: ebayApiStatus } = useQuery<{ systemCredentialsConfigured: boolean; oauthSupported: boolean }>({
+    queryKey: ["/api/settings/ebay-api/status"],
+    enabled: open && isEbay,
+  });
+  const ebaySystemConfigured = ebayApiStatus?.oauthSupported ?? false;
+  const { data: etsyApiStatus } = useQuery<{ systemCredentialsConfigured: boolean; oauthSupported: boolean }>({
+    queryKey: ["/api/settings/etsy-api/status"],
+    enabled: open && isEtsy,
+  });
+  const etsySystemConfigured = etsyApiStatus?.oauthSupported ?? false;
+  const { data: colormeApiStatus } = useQuery<{ systemCredentialsConfigured: boolean; oauthSupported: boolean }>({
+    queryKey: ["/api/settings/colorme-api/status"],
+    enabled: open && isColorMe,
+  });
+  const colormeSystemConfigured = colormeApiStatus?.oauthSupported ?? false;
   const isMakeShop = store.platform === "makeshop";
   const isAuPay = store.platform === "au_pay";
   const isMercari = store.platform === "mercari_shops";
@@ -262,6 +282,7 @@ export function StoreSettingsDialog({ store, open, onOpenChange }: StoreSettings
             onTestConnection={() => testConnectionMutation.mutate()}
             isSubmitting={updateCredentialsMutation.isPending}
             isTesting={testConnectionMutation.isPending}
+            systemConfigured={shopifySystemConfigured}
           />
         )}
 
@@ -352,7 +373,10 @@ export function StoreSettingsDialog({ store, open, onOpenChange }: StoreSettings
             onTestConnection={() => testConnectionMutation.mutate()}
             isSubmitting={updateCredentialsMutation.isPending}
             isTesting={testConnectionMutation.isPending}
-            infoText="カラーミーショップAPIを利用するには、管理画面からAPIアクセストークンを発行してください。"
+            infoText={colormeSystemConfigured
+              ? "システムにカラーミーショップAPI認証情報が設定済みです。接続ウィザードからOAuth認可で接続するか、手動でトークンを入力できます。"
+              : "カラーミーショップAPIを利用するには、管理画面からAPIアクセストークンを発行してください。"
+            }
           />
         )}
 
@@ -374,35 +398,61 @@ export function StoreSettingsDialog({ store, open, onOpenChange }: StoreSettings
 
         {isEbay && (
           <GenericCredentialsForm
-            schema={ebayCredentialsSchema}
-            fields={[
-              { name: "clientId", label: "Client ID (App ID)", placeholder: "xxxxx", description: "eBay Developer Programで取得" },
-              { name: "clientSecret", label: "Client Secret (Cert ID)", placeholder: "xxxxx", type: "password" },
-              { name: "refreshToken", label: "Refresh Token", placeholder: "xxxxx", type: "password", description: "OAuth認証で取得したRefresh Token" },
-            ]}
+            schema={ebaySystemConfigured
+              ? z.object({ refreshToken: z.string().min(1, "Refresh Tokenは必須です") })
+              : ebayCredentialsSchema
+            }
+            fields={ebaySystemConfigured
+              ? [
+                  { name: "refreshToken", label: "Refresh Token", placeholder: "xxxxx", type: "password", description: "OAuth認証で取得（システム設定済みの場合は接続ウィザードからOAuth認可推奨）" },
+                ]
+              : [
+                  { name: "clientId", label: "Client ID (App ID)", placeholder: "xxxxx", description: "eBay Developer Programで取得" },
+                  { name: "clientSecret", label: "Client Secret (Cert ID)", placeholder: "xxxxx", type: "password" },
+                  { name: "refreshToken", label: "Refresh Token", placeholder: "xxxxx", type: "password", description: "OAuth認証で取得したRefresh Token" },
+                ]
+            }
             existingCredentials={existingCredentials}
             onSubmit={(data) => updateCredentialsMutation.mutate(data)}
             onTestConnection={() => testConnectionMutation.mutate()}
             isSubmitting={updateCredentialsMutation.isPending}
             isTesting={testConnectionMutation.isPending}
-            infoText="eBay APIを利用するには、eBay Developer Programでアプリケーションを作成し、OAuth認証を完了してください。"
+            infoText={ebaySystemConfigured
+              ? "システムにeBay API認証情報が設定済みです。接続ウィザードからOAuth認可で接続するか、手動でRefresh Tokenを入力できます。"
+              : "eBay APIを利用するには、eBay Developer Programでアプリケーションを作成し、OAuth認証を完了してください。"
+            }
           />
         )}
 
         {isEtsy && (
           <GenericCredentialsForm
-            schema={etsyCredentialsSchema}
-            fields={[
-              { name: "apiKey", label: "API Key (Keystring)", placeholder: "xxxxx", description: "Etsy Developer Portalで取得" },
-              { name: "accessToken", label: "Access Token", placeholder: "xxxxx", type: "password", description: "OAuth2認証で取得" },
-              { name: "shopId", label: "Shop ID", placeholder: "12345678", description: "EtsyショップのID" },
-            ]}
+            schema={etsySystemConfigured
+              ? z.object({
+                  accessToken: z.string().min(1, "Access Tokenは必須です"),
+                  shopId: z.string().min(1, "Shop IDは必須です"),
+                })
+              : etsyCredentialsSchema
+            }
+            fields={etsySystemConfigured
+              ? [
+                  { name: "accessToken", label: "Access Token", placeholder: "xxxxx", type: "password", description: "OAuth認証で取得（システム設定済みの場合は接続ウィザードからOAuth認可推奨）" },
+                  { name: "shopId", label: "Shop ID", placeholder: "12345678", description: "EtsyショップのID" },
+                ]
+              : [
+                  { name: "apiKey", label: "API Key (Keystring)", placeholder: "xxxxx", description: "Etsy Developer Portalで取得" },
+                  { name: "accessToken", label: "Access Token", placeholder: "xxxxx", type: "password", description: "OAuth2認証で取得" },
+                  { name: "shopId", label: "Shop ID", placeholder: "12345678", description: "EtsyショップのID" },
+                ]
+            }
             existingCredentials={existingCredentials}
             onSubmit={(data) => updateCredentialsMutation.mutate(data)}
             onTestConnection={() => testConnectionMutation.mutate()}
             isSubmitting={updateCredentialsMutation.isPending}
             isTesting={testConnectionMutation.isPending}
-            infoText="Etsy Open APIを利用するには、Etsy Developer Portalでアプリケーションを作成してください。"
+            infoText={etsySystemConfigured
+              ? "システムにEtsy API認証情報が設定済みです。接続ウィザードからOAuth認可で接続するか、手動でトークンを入力できます。"
+              : "Etsy Open APIを利用するには、Etsy Developer Portalでアプリケーションを作成してください。"
+            }
           />
         )}
 
@@ -704,6 +754,7 @@ function ShopifyCredentialsForm({
   onTestConnection,
   isSubmitting,
   isTesting,
+  systemConfigured,
 }: {
   storeId: string;
   existingCredentials: Record<string, string> | null;
@@ -711,6 +762,7 @@ function ShopifyCredentialsForm({
   onTestConnection: () => void;
   isSubmitting: boolean;
   isTesting: boolean;
+  systemConfigured?: boolean;
 }) {
   const form = useForm<ShopifyCredentials>({
     resolver: zodResolver(shopifyCredentialsSchema),
@@ -726,8 +778,9 @@ function ShopifyCredentialsForm({
         <Alert>
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
-            Shopify Admin APIを利用するには、Shopify管理画面でカスタムアプリを作成し、
-            Admin API Access Tokenを取得してください。
+            {systemConfigured
+              ? "システムにShopify API認証情報が設定済みです。接続ウィザードからOAuth認可で接続するか、手動でトークンを入力できます。"
+              : <>Shopify Admin APIを利用するには、Shopify管理画面でカスタムアプリを作成し、Admin API Access Tokenを取得してください。
             <a
               href="https://help.shopify.com/en/manual/apps/app-types/custom-apps"
               target="_blank"
@@ -736,7 +789,7 @@ function ShopifyCredentialsForm({
             >
               詳細を見る
               <ExternalLink className="h-3 w-3" />
-            </a>
+            </a></>}
           </AlertDescription>
         </Alert>
 

@@ -69,11 +69,7 @@ export async function syncStoreOrders(store: StoreWithConnection): Promise<SyncR
   
   let decryptedCreds = decryptCredentials(credentials);
 
-  if (store.platform === "amazon_jp" || store.platform === "amazon_us") {
-    decryptedCreds = await mergeSystemAmazonCredentials(decryptedCreds);
-  } else if (store.platform === "base") {
-    decryptedCreds = await mergeSystemBaseCredentials(decryptedCreds);
-  }
+  decryptedCreds = await mergeSystemCredentialsForPlatform(store.platform, decryptedCreds);
 
   if (!hasValidCredentials(store.platform as PlatformType, decryptedCreds)) {
     return {
@@ -141,7 +137,7 @@ function hasValidCredentials(platform: PlatformType, credentials: Record<string,
       credentials.sellerId
     );
   } else if (platform === "shopify") {
-    return !!(credentials.shopDomain && credentials.clientId && credentials.clientSecret);
+    return !!(credentials.shopDomain && ((credentials.clientId && credentials.clientSecret) || credentials.accessToken));
   } else if (platform === "wix") {
     return !!(credentials.siteId && credentials.accessToken);
   } else if (platform === "rakuten") {
@@ -185,6 +181,105 @@ function decryptCredentials(credentials: Record<string, string>): Record<string,
   }
   
   return decrypted;
+}
+
+export async function mergeSystemCredentialsForPlatform(platform: string, credentials: Record<string, string>): Promise<Record<string, string>> {
+  if (platform === "amazon_jp" || platform === "amazon_us") {
+    return mergeSystemAmazonCredentials(credentials);
+  } else if (platform === "shopify") {
+    return mergeSystemShopifyCredentials(credentials);
+  } else if (platform === "base") {
+    return mergeSystemBaseCredentials(credentials);
+  } else if (platform === "ebay") {
+    return mergeSystemEbayCredentials(credentials);
+  } else if (platform === "etsy") {
+    return mergeSystemEtsyCredentials(credentials);
+  } else if (platform === "color_me") {
+    return mergeSystemColorMeCredentials(credentials);
+  }
+  return credentials;
+}
+
+export async function mergeSystemShopifyCredentials(credentials: Record<string, string>): Promise<Record<string, string>> {
+  const merged = { ...credentials };
+  if (merged.clientId && merged.clientSecret) return merged;
+
+  try {
+    const [clientIdSetting, clientSecretSetting] = await Promise.all([
+      storage.getSystemSetting("shopify_api_client_id"),
+      storage.getSystemSetting("shopify_api_client_secret"),
+    ]);
+    if (!merged.clientId && clientIdSetting?.value) merged.clientId = clientIdSetting.value;
+    if (!merged.clientSecret && clientSecretSetting?.value) {
+      merged.clientSecret = clientSecretSetting.isEncrypted
+        ? (decryptToken(clientSecretSetting.value) || clientSecretSetting.value)
+        : clientSecretSetting.value;
+    }
+  } catch (error) {
+    console.error("[sync] Failed to load system Shopify API credentials:", error);
+  }
+  return merged;
+}
+
+export async function mergeSystemEbayCredentials(credentials: Record<string, string>): Promise<Record<string, string>> {
+  const merged = { ...credentials };
+  if (merged.clientId && merged.clientSecret) return merged;
+
+  try {
+    const [clientIdSetting, clientSecretSetting, ruNameSetting] = await Promise.all([
+      storage.getSystemSetting("ebay_api_client_id"),
+      storage.getSystemSetting("ebay_api_client_secret"),
+      storage.getSystemSetting("ebay_api_ru_name"),
+    ]);
+    if (!merged.clientId && clientIdSetting?.value) merged.clientId = clientIdSetting.value;
+    if (!merged.clientSecret && clientSecretSetting?.value) {
+      merged.clientSecret = clientSecretSetting.isEncrypted
+        ? (decryptToken(clientSecretSetting.value) || clientSecretSetting.value)
+        : clientSecretSetting.value;
+    }
+    if (!merged.ruName && ruNameSetting?.value) merged.ruName = ruNameSetting.value;
+  } catch (error) {
+    console.error("[sync] Failed to load system eBay API credentials:", error);
+  }
+  return merged;
+}
+
+export async function mergeSystemEtsyCredentials(credentials: Record<string, string>): Promise<Record<string, string>> {
+  const merged = { ...credentials };
+  if (merged.apiKey) return merged;
+
+  try {
+    const apiKeySetting = await storage.getSystemSetting("etsy_api_key");
+    if (!merged.apiKey && apiKeySetting?.value) {
+      merged.apiKey = apiKeySetting.isEncrypted
+        ? (decryptToken(apiKeySetting.value) || apiKeySetting.value)
+        : apiKeySetting.value;
+    }
+  } catch (error) {
+    console.error("[sync] Failed to load system Etsy API credentials:", error);
+  }
+  return merged;
+}
+
+export async function mergeSystemColorMeCredentials(credentials: Record<string, string>): Promise<Record<string, string>> {
+  const merged = { ...credentials };
+  if (merged.clientId && merged.clientSecret) return merged;
+
+  try {
+    const [clientIdSetting, clientSecretSetting] = await Promise.all([
+      storage.getSystemSetting("colorme_api_client_id"),
+      storage.getSystemSetting("colorme_api_client_secret"),
+    ]);
+    if (!merged.clientId && clientIdSetting?.value) merged.clientId = clientIdSetting.value;
+    if (!merged.clientSecret && clientSecretSetting?.value) {
+      merged.clientSecret = clientSecretSetting.isEncrypted
+        ? (decryptToken(clientSecretSetting.value) || clientSecretSetting.value)
+        : clientSecretSetting.value;
+    }
+  } catch (error) {
+    console.error("[sync] Failed to load system ColorMe API credentials:", error);
+  }
+  return merged;
 }
 
 export async function mergeSystemBaseCredentials(credentials: Record<string, string>): Promise<Record<string, string>> {
@@ -720,11 +815,7 @@ export async function syncStoreProducts(store: StoreWithConnection): Promise<Pro
 
   let decryptedCreds = decryptCredentials(credentials);
 
-  if (store.platform === "amazon_jp" || store.platform === "amazon_us") {
-    decryptedCreds = await mergeSystemAmazonCredentials(decryptedCreds);
-  } else if (store.platform === "base") {
-    decryptedCreds = await mergeSystemBaseCredentials(decryptedCreds);
-  }
+  decryptedCreds = await mergeSystemCredentialsForPlatform(store.platform, decryptedCreds);
 
   if (!hasValidCredentials(store.platform as PlatformType, decryptedCreds)) {
     return {
@@ -1002,11 +1093,7 @@ export async function syncStoreInventory(store: StoreWithConnection): Promise<In
     return { success: false, totalCount: 0, updatedCount: 0, skippedCount: 0, errors: ["認証情報が設定されていません"] };
   }
   let decryptedCredsInv = decryptCredentials(credentials);
-  if (store.platform === "amazon_jp" || store.platform === "amazon_us") {
-    decryptedCredsInv = await mergeSystemAmazonCredentials(decryptedCredsInv);
-  } else if (store.platform === "base") {
-    decryptedCredsInv = await mergeSystemBaseCredentials(decryptedCredsInv);
-  }
+  decryptedCredsInv = await mergeSystemCredentialsForPlatform(store.platform, decryptedCredsInv);
   if (!hasValidCredentials(store.platform as PlatformType, decryptedCredsInv)) {
     return { success: false, totalCount: 0, updatedCount: 0, skippedCount: 0, errors: ["認証情報が不完全です"] };
   }

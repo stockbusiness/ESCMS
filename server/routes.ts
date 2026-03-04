@@ -22,6 +22,12 @@ export async function registerRoutes(
     "/inquiries",
     "/applications",
     "/yupuri/oauth/callback",
+    "/amazon/oauth/callback",
+    "/base/oauth/callback",
+    "/shopify/oauth/callback",
+    "/ebay/oauth/callback",
+    "/etsy/oauth/callback",
+    "/colorme/oauth/callback",
   ]);
 
   app.use("/api", (req: Request, res: Response, next: NextFunction) => {

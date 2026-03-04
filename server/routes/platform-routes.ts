@@ -817,7 +817,15 @@ function renderOAuthResultPage(success: boolean, message: string, messageType: s
   const icon = success
     ? '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'
     : '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>';
-  const title = messageType === "base-oauth-result" ? "BASE認可 - ESCMS" : "Amazon認可 - ESCMS";
+  const platformTitles: Record<string, string> = {
+    "base-oauth-result": "BASE認可",
+    "amazon-oauth-result": "Amazon認可",
+    "shopify-oauth-result": "Shopify認可",
+    "ebay-oauth-result": "eBay認可",
+    "etsy-oauth-result": "Etsy認可",
+    "colorme-oauth-result": "カラーミーショップ認可",
+  };
+  const title = `${platformTitles[messageType] || "OAuth認可"} - ESCMS`;
   return `<!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1055,6 +1063,789 @@ router.get("/base/oauth/callback", async (req, res) => {
   } catch (error: any) {
     console.error("BASE OAuth callback error:", error);
     return res.status(500).send(renderOAuthResultPage(false, "OAuth処理中にエラーが発生しました", "base-oauth-result"));
+  }
+});
+
+// ==================== Shopify API System Settings ====================
+router.put("/admin/settings/shopify-api", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const { clientId, clientSecret } = req.body;
+    const { encryptToken } = await import("../encryption");
+    if (clientId !== undefined) {
+      await storage.setSystemSetting("shopify_api_client_id", clientId || null, false);
+    }
+    if (clientSecret !== undefined) {
+      const encrypted = clientSecret ? encryptToken(clientSecret) : null;
+      await storage.setSystemSetting("shopify_api_client_secret", encrypted as string | null, true);
+    }
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to update Shopify API settings:", error);
+    res.status(500).json({ error: "Shopify API設定の更新に失敗しました" });
+  }
+});
+
+router.get("/admin/settings/shopify-api", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const clientId = await storage.getSystemSetting("shopify_api_client_id");
+    const clientSecret = await storage.getSystemSetting("shopify_api_client_secret");
+    res.json({
+      hasClientId: !!clientId?.value,
+      hasClientSecret: !!clientSecret?.value,
+      clientIdPreview: clientId?.value ? clientId.value.substring(0, 20) + "..." : null,
+    });
+  } catch (error) {
+    res.status(500).json({ error: "Shopify API設定の取得に失敗しました" });
+  }
+});
+
+router.get("/settings/shopify-api/status", requireAuth, async (req, res) => {
+  try {
+    const { decryptToken } = await import("../encryption");
+    const clientId = await storage.getSystemSetting("shopify_api_client_id");
+    const clientSecret = await storage.getSystemSetting("shopify_api_client_secret");
+    const hasClientId = !!(clientId?.value);
+    const hasClientSecret = !!(clientSecret?.value && (clientSecret.isEncrypted ? decryptToken(clientSecret.value) : clientSecret.value));
+    const isConfigured = hasClientId && hasClientSecret;
+    res.json({ systemCredentialsConfigured: isConfigured, oauthSupported: isConfigured });
+  } catch (error) {
+    res.json({ systemCredentialsConfigured: false, oauthSupported: false });
+  }
+});
+
+router.get("/shopify/oauth/initiate", requireAuth, async (req, res) => {
+  try {
+    const { storeId, shopDomain } = req.query;
+    if (!storeId || typeof storeId !== "string") {
+      return res.status(400).json({ error: "storeIdが必要です" });
+    }
+    if (!shopDomain || typeof shopDomain !== "string") {
+      return res.status(400).json({ error: "shopDomainが必要です" });
+    }
+
+    const orgId = await getUserOrgId(req);
+    const store = await storage.getStore(storeId);
+    if (!store || store.organizationId !== orgId) {
+      return res.status(404).json({ error: "店舗が見つかりません" });
+    }
+    if (store.platform !== "shopify") {
+      return res.status(400).json({ error: "Shopify店舗ではありません" });
+    }
+
+    const { encryptToken, decryptToken } = await import("../encryption");
+    const clientIdSetting = await storage.getSystemSetting("shopify_api_client_id");
+    const clientSecretSetting = await storage.getSystemSetting("shopify_api_client_secret");
+    if (!clientIdSetting?.value || !clientSecretSetting?.value) {
+      return res.status(400).json({ error: "Shopify API設定がされていません。システム管理者に連絡してください。" });
+    }
+
+    const crypto = await import("crypto");
+    const nonce = crypto.default.randomBytes(16).toString("hex");
+    await storage.setSystemSetting(`oauth_nonce_shopify_${nonce}`, "1", false);
+
+    const user = req.user as { id: string };
+    const stateData = JSON.stringify({ storeId, userId: user.id, orgId, platform: "shopify", shopDomain, ts: Date.now(), nonce });
+    const encryptedState = encryptToken(stateData);
+
+    const protocol = req.headers["x-forwarded-proto"] || req.protocol;
+    const host = req.headers["x-forwarded-host"] || req.headers.host;
+    const redirectUri = `${protocol}://${host}/api/shopify/oauth/callback`;
+
+    const scopes = "read_products,write_products,read_orders,write_orders,read_customers,read_inventory,write_inventory,read_shipping,write_shipping,read_fulfillments,write_fulfillments";
+    const { generateShopifyAuthUrl } = await import("../services/shopify-oauth");
+    const authUrl = generateShopifyAuthUrl(shopDomain, {
+      clientId: clientIdSetting.value,
+      clientSecret: "",
+      scopes: scopes.split(","),
+      redirectUri,
+    }, encryptedState!);
+
+    res.json({ authUrl });
+  } catch (error: any) {
+    console.error("Shopify OAuth initiate error:", error);
+    res.status(500).json({ error: "OAuth認可URLの生成に失敗しました" });
+  }
+});
+
+router.get("/shopify/oauth/callback", async (req, res) => {
+  try {
+    const { state, code, shop } = req.query;
+    if (!state || !code) {
+      return res.status(400).send(renderOAuthResultPage(false, "認可パラメータが不足しています", "shopify-oauth-result"));
+    }
+
+    const { decryptToken, encryptToken } = await import("../encryption");
+    let stateData: { storeId: string; userId: string; orgId: string; platform: string; shopDomain: string; ts: number; nonce: string };
+    try {
+      const decrypted = decryptToken(state as string);
+      stateData = JSON.parse(decrypted);
+    } catch {
+      return res.status(400).send(renderOAuthResultPage(false, "無効なstateパラメータです", "shopify-oauth-result"));
+    }
+
+    if (!stateData.nonce) {
+      return res.status(400).send(renderOAuthResultPage(false, "無効なstateパラメータです", "shopify-oauth-result"));
+    }
+    const storedNonce = await storage.getSystemSetting(`oauth_nonce_shopify_${stateData.nonce}`);
+    if (!storedNonce?.value) {
+      return res.status(400).send(renderOAuthResultPage(false, "この認可URLは既に使用済みか無効です。", "shopify-oauth-result"));
+    }
+    await storage.setSystemSetting(`oauth_nonce_shopify_${stateData.nonce}`, null, false);
+
+    const elapsed = Date.now() - stateData.ts;
+    if (elapsed > 10 * 60 * 1000) {
+      return res.status(400).send(renderOAuthResultPage(false, "認可URLの有効期限が切れました。", "shopify-oauth-result"));
+    }
+
+    const store = await storage.getStore(stateData.storeId);
+    if (!store || store.organizationId !== stateData.orgId) {
+      return res.status(400).send(renderOAuthResultPage(false, "店舗の検証に失敗しました", "shopify-oauth-result"));
+    }
+
+    const clientIdSetting = await storage.getSystemSetting("shopify_api_client_id");
+    const clientSecretSetting = await storage.getSystemSetting("shopify_api_client_secret");
+    if (!clientIdSetting?.value || !clientSecretSetting?.value) {
+      return res.status(500).send(renderOAuthResultPage(false, "システムShopify API設定が不完全です", "shopify-oauth-result"));
+    }
+
+    const clientSecret = clientSecretSetting.isEncrypted
+      ? decryptToken(clientSecretSetting.value)
+      : clientSecretSetting.value;
+
+    const shopDomain = (shop as string) || stateData.shopDomain;
+
+    const { exchangeShopifyCode } = await import("../services/shopify-oauth");
+    const tokens = await exchangeShopifyCode(shopDomain, code as string, {
+      clientId: clientIdSetting.value,
+      clientSecret,
+      scopes: [],
+      redirectUri: "",
+    });
+
+    const { encryptCredentials } = await import("../usecases/helpers/credential-helpers");
+    const credentials: Record<string, unknown> = {
+      shopDomain,
+      accessToken: tokens.accessToken,
+    };
+    const encrypted = encryptCredentials(credentials);
+
+    await storage.upsertConnection({
+      storeId: store.id,
+      accessToken: encrypted.accessToken || null,
+      refreshToken: null,
+      tokenExpiresAt: null,
+      webhookSecret: store.connection?.webhookSecret || null,
+      additionalData: encrypted,
+      lastSyncAt: store.connection?.lastSyncAt || null,
+    });
+
+    await storage.createSyncLog({
+      storeId: store.id,
+      action: "credentials_updated",
+      status: "success",
+      message: "Shopify OAuth認可によりアクセストークンを自動取得しました",
+      details: { platform: "shopify", method: "oauth" },
+      duration: null,
+      recordsProcessed: null,
+    });
+
+    return res.send(renderOAuthResultPage(true, "Shopify接続が完了しました", "shopify-oauth-result"));
+  } catch (error: any) {
+    console.error("Shopify OAuth callback error:", error);
+    return res.status(500).send(renderOAuthResultPage(false, "OAuth処理中にエラーが発生しました", "shopify-oauth-result"));
+  }
+});
+
+// ==================== eBay API System Settings ====================
+router.put("/admin/settings/ebay-api", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const { clientId, clientSecret, ruName } = req.body;
+    const { encryptToken } = await import("../encryption");
+    if (clientId !== undefined) {
+      await storage.setSystemSetting("ebay_api_client_id", clientId || null, false);
+    }
+    if (clientSecret !== undefined) {
+      const encrypted = clientSecret ? encryptToken(clientSecret) : null;
+      await storage.setSystemSetting("ebay_api_client_secret", encrypted as string | null, true);
+    }
+    if (ruName !== undefined) {
+      await storage.setSystemSetting("ebay_api_ru_name", ruName || null, false);
+    }
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to update eBay API settings:", error);
+    res.status(500).json({ error: "eBay API設定の更新に失敗しました" });
+  }
+});
+
+router.get("/admin/settings/ebay-api", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const clientId = await storage.getSystemSetting("ebay_api_client_id");
+    const clientSecret = await storage.getSystemSetting("ebay_api_client_secret");
+    const ruName = await storage.getSystemSetting("ebay_api_ru_name");
+    res.json({
+      hasClientId: !!clientId?.value,
+      hasClientSecret: !!clientSecret?.value,
+      hasRuName: !!ruName?.value,
+      clientIdPreview: clientId?.value ? clientId.value.substring(0, 20) + "..." : null,
+      ruNamePreview: ruName?.value ? ruName.value.substring(0, 30) + "..." : null,
+    });
+  } catch (error) {
+    res.status(500).json({ error: "eBay API設定の取得に失敗しました" });
+  }
+});
+
+router.get("/settings/ebay-api/status", requireAuth, async (req, res) => {
+  try {
+    const { decryptToken } = await import("../encryption");
+    const clientId = await storage.getSystemSetting("ebay_api_client_id");
+    const clientSecret = await storage.getSystemSetting("ebay_api_client_secret");
+    const ruName = await storage.getSystemSetting("ebay_api_ru_name");
+    const hasClientId = !!(clientId?.value);
+    const hasClientSecret = !!(clientSecret?.value && (clientSecret.isEncrypted ? decryptToken(clientSecret.value) : clientSecret.value));
+    const hasRuName = !!(ruName?.value);
+    const isConfigured = hasClientId && hasClientSecret && hasRuName;
+    res.json({ systemCredentialsConfigured: isConfigured, oauthSupported: isConfigured });
+  } catch (error) {
+    res.json({ systemCredentialsConfigured: false, oauthSupported: false });
+  }
+});
+
+router.get("/ebay/oauth/initiate", requireAuth, async (req, res) => {
+  try {
+    const { storeId } = req.query;
+    if (!storeId || typeof storeId !== "string") {
+      return res.status(400).json({ error: "storeIdが必要です" });
+    }
+
+    const orgId = await getUserOrgId(req);
+    const store = await storage.getStore(storeId);
+    if (!store || store.organizationId !== orgId) {
+      return res.status(404).json({ error: "店舗が見つかりません" });
+    }
+    if (store.platform !== "ebay") {
+      return res.status(400).json({ error: "eBay店舗ではありません" });
+    }
+
+    const { encryptToken } = await import("../encryption");
+    const clientIdSetting = await storage.getSystemSetting("ebay_api_client_id");
+    const ruNameSetting = await storage.getSystemSetting("ebay_api_ru_name");
+    if (!clientIdSetting?.value || !ruNameSetting?.value) {
+      return res.status(400).json({ error: "eBay API設定がされていません。システム管理者に連絡してください。" });
+    }
+
+    const crypto = await import("crypto");
+    const nonce = crypto.default.randomBytes(16).toString("hex");
+    await storage.setSystemSetting(`oauth_nonce_ebay_${nonce}`, "1", false);
+
+    const user = req.user as { id: string };
+    const stateData = JSON.stringify({ storeId, userId: user.id, orgId, platform: "ebay", ts: Date.now(), nonce });
+    const encryptedState = encryptToken(stateData);
+
+    const scope = "https://api.ebay.com/oauth/api_scope/sell.fulfillment https://api.ebay.com/oauth/api_scope/sell.inventory https://api.ebay.com/oauth/api_scope/sell.account https://api.ebay.com/oauth/api_scope/sell.marketing";
+    const authUrl = `https://auth.ebay.com/oauth2/authorize?client_id=${encodeURIComponent(clientIdSetting.value)}&response_type=code&redirect_uri=${encodeURIComponent(ruNameSetting.value)}&scope=${encodeURIComponent(scope)}&state=${encodeURIComponent(encryptedState!)}`;
+
+    res.json({ authUrl });
+  } catch (error: any) {
+    console.error("eBay OAuth initiate error:", error);
+    res.status(500).json({ error: "OAuth認可URLの生成に失敗しました" });
+  }
+});
+
+router.get("/ebay/oauth/callback", async (req, res) => {
+  try {
+    const { state, code } = req.query;
+    if (!state || !code) {
+      return res.status(400).send(renderOAuthResultPage(false, "認可パラメータが不足しています", "ebay-oauth-result"));
+    }
+
+    const { decryptToken, encryptToken } = await import("../encryption");
+    let stateData: { storeId: string; userId: string; orgId: string; platform: string; ts: number; nonce: string };
+    try {
+      const decrypted = decryptToken(state as string);
+      stateData = JSON.parse(decrypted);
+    } catch {
+      return res.status(400).send(renderOAuthResultPage(false, "無効なstateパラメータです", "ebay-oauth-result"));
+    }
+
+    if (!stateData.nonce) {
+      return res.status(400).send(renderOAuthResultPage(false, "無効なstateパラメータです", "ebay-oauth-result"));
+    }
+    const storedNonce = await storage.getSystemSetting(`oauth_nonce_ebay_${stateData.nonce}`);
+    if (!storedNonce?.value) {
+      return res.status(400).send(renderOAuthResultPage(false, "この認可URLは既に使用済みか無効です。", "ebay-oauth-result"));
+    }
+    await storage.setSystemSetting(`oauth_nonce_ebay_${stateData.nonce}`, null, false);
+
+    const elapsed = Date.now() - stateData.ts;
+    if (elapsed > 10 * 60 * 1000) {
+      return res.status(400).send(renderOAuthResultPage(false, "認可URLの有効期限が切れました。", "ebay-oauth-result"));
+    }
+
+    const store = await storage.getStore(stateData.storeId);
+    if (!store || store.organizationId !== stateData.orgId) {
+      return res.status(400).send(renderOAuthResultPage(false, "店舗の検証に失敗しました", "ebay-oauth-result"));
+    }
+
+    const clientIdSetting = await storage.getSystemSetting("ebay_api_client_id");
+    const clientSecretSetting = await storage.getSystemSetting("ebay_api_client_secret");
+    if (!clientIdSetting?.value || !clientSecretSetting?.value) {
+      return res.status(500).send(renderOAuthResultPage(false, "システムeBay API設定が不完全です", "ebay-oauth-result"));
+    }
+
+    const clientId = clientIdSetting.value;
+    const clientSecret = clientSecretSetting.isEncrypted
+      ? decryptToken(clientSecretSetting.value)
+      : clientSecretSetting.value;
+
+    const ruNameSetting = await storage.getSystemSetting("ebay_api_ru_name");
+    const ruName = ruNameSetting?.value || "";
+
+    const tokenResponse = await fetch("https://api.ebay.com/identity/v1/oauth2/token", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Authorization": `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}`,
+      },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code: code as string,
+        redirect_uri: ruName,
+      }),
+    });
+
+    if (!tokenResponse.ok) {
+      const errBody = await tokenResponse.text();
+      console.error("eBay OAuth token exchange failed:", errBody);
+      return res.status(400).send(renderOAuthResultPage(false, "アクセストークンの取得に失敗しました。", "ebay-oauth-result"));
+    }
+
+    const tokenData = await tokenResponse.json() as { access_token: string; refresh_token: string; expires_in: number; refresh_token_expires_in: number };
+
+    const { encryptCredentials } = await import("../usecases/helpers/credential-helpers");
+    const credentials: Record<string, unknown> = {
+      clientId,
+      clientSecret,
+      refreshToken: tokenData.refresh_token,
+    };
+    const encrypted = encryptCredentials(credentials);
+
+    await storage.upsertConnection({
+      storeId: store.id,
+      accessToken: null,
+      refreshToken: encrypted.refreshToken || null,
+      tokenExpiresAt: null,
+      webhookSecret: store.connection?.webhookSecret || null,
+      additionalData: encrypted,
+      lastSyncAt: store.connection?.lastSyncAt || null,
+    });
+
+    await storage.createSyncLog({
+      storeId: store.id,
+      action: "credentials_updated",
+      status: "success",
+      message: "eBay OAuth認可によりリフレッシュトークンを自動取得しました",
+      details: { platform: "ebay", method: "oauth" },
+      duration: null,
+      recordsProcessed: null,
+    });
+
+    return res.send(renderOAuthResultPage(true, "eBay接続が完了しました", "ebay-oauth-result"));
+  } catch (error: any) {
+    console.error("eBay OAuth callback error:", error);
+    return res.status(500).send(renderOAuthResultPage(false, "OAuth処理中にエラーが発生しました", "ebay-oauth-result"));
+  }
+});
+
+// ==================== Etsy API System Settings ====================
+router.put("/admin/settings/etsy-api", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const { apiKey } = req.body;
+    const { encryptToken } = await import("../encryption");
+    if (apiKey !== undefined) {
+      const encrypted = apiKey ? encryptToken(apiKey) : null;
+      await storage.setSystemSetting("etsy_api_key", encrypted as string | null, true);
+    }
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to update Etsy API settings:", error);
+    res.status(500).json({ error: "Etsy API設定の更新に失敗しました" });
+  }
+});
+
+router.get("/admin/settings/etsy-api", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const apiKey = await storage.getSystemSetting("etsy_api_key");
+    res.json({
+      hasApiKey: !!apiKey?.value,
+      apiKeyPreview: apiKey?.value ? "****" + (apiKey.value.length > 8 ? apiKey.value.substring(apiKey.value.length - 4) : "") : null,
+    });
+  } catch (error) {
+    res.status(500).json({ error: "Etsy API設定の取得に失敗しました" });
+  }
+});
+
+router.get("/settings/etsy-api/status", requireAuth, async (req, res) => {
+  try {
+    const { decryptToken } = await import("../encryption");
+    const apiKey = await storage.getSystemSetting("etsy_api_key");
+    const hasApiKey = !!(apiKey?.value && (apiKey.isEncrypted ? decryptToken(apiKey.value) : apiKey.value));
+    res.json({ systemCredentialsConfigured: hasApiKey, oauthSupported: hasApiKey });
+  } catch (error) {
+    res.json({ systemCredentialsConfigured: false, oauthSupported: false });
+  }
+});
+
+router.get("/etsy/oauth/initiate", requireAuth, async (req, res) => {
+  try {
+    const { storeId, shopId } = req.query;
+    if (!storeId || typeof storeId !== "string") {
+      return res.status(400).json({ error: "storeIdが必要です" });
+    }
+
+    const orgId = await getUserOrgId(req);
+    const store = await storage.getStore(storeId);
+    if (!store || store.organizationId !== orgId) {
+      return res.status(404).json({ error: "店舗が見つかりません" });
+    }
+    if (store.platform !== "etsy") {
+      return res.status(400).json({ error: "Etsy店舗ではありません" });
+    }
+
+    const { encryptToken, decryptToken } = await import("../encryption");
+    const apiKeySetting = await storage.getSystemSetting("etsy_api_key");
+    if (!apiKeySetting?.value) {
+      return res.status(400).json({ error: "Etsy API設定がされていません。システム管理者に連絡してください。" });
+    }
+    const apiKey = apiKeySetting.isEncrypted ? decryptToken(apiKeySetting.value) : apiKeySetting.value;
+
+    const crypto = await import("crypto");
+    const nonce = crypto.default.randomBytes(16).toString("hex");
+    await storage.setSystemSetting(`oauth_nonce_etsy_${nonce}`, "1", false);
+
+    const codeVerifier = crypto.default.randomBytes(32).toString("base64url");
+    await storage.setSystemSetting(`oauth_verifier_etsy_${nonce}`, codeVerifier, false);
+    const codeChallenge = crypto.default.createHash("sha256").update(codeVerifier).digest("base64url");
+
+    const user = req.user as { id: string };
+    const stateData = JSON.stringify({ storeId, userId: user.id, orgId, platform: "etsy", shopId: shopId || "", ts: Date.now(), nonce });
+    const encryptedState = encryptToken(stateData);
+
+    const protocol = req.headers["x-forwarded-proto"] || req.protocol;
+    const host = req.headers["x-forwarded-host"] || req.headers.host;
+    const redirectUri = `${protocol}://${host}/api/etsy/oauth/callback`;
+
+    const scope = "transactions_r listings_r listings_w shops_r";
+    const authUrl = `https://www.etsy.com/oauth/connect?response_type=code&client_id=${encodeURIComponent(apiKey)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&code_challenge=${encodeURIComponent(codeChallenge)}&code_challenge_method=S256&state=${encodeURIComponent(encryptedState!)}`;
+
+    res.json({ authUrl });
+  } catch (error: any) {
+    console.error("Etsy OAuth initiate error:", error);
+    res.status(500).json({ error: "OAuth認可URLの生成に失敗しました" });
+  }
+});
+
+router.get("/etsy/oauth/callback", async (req, res) => {
+  try {
+    const { state, code } = req.query;
+    if (!state || !code) {
+      return res.status(400).send(renderOAuthResultPage(false, "認可パラメータが不足しています", "etsy-oauth-result"));
+    }
+
+    const { decryptToken, encryptToken } = await import("../encryption");
+    let stateData: { storeId: string; userId: string; orgId: string; platform: string; shopId: string; ts: number; nonce: string };
+    try {
+      const decrypted = decryptToken(state as string);
+      stateData = JSON.parse(decrypted);
+    } catch {
+      return res.status(400).send(renderOAuthResultPage(false, "無効なstateパラメータです", "etsy-oauth-result"));
+    }
+
+    if (!stateData.nonce) {
+      return res.status(400).send(renderOAuthResultPage(false, "無効なstateパラメータです", "etsy-oauth-result"));
+    }
+    const storedNonce = await storage.getSystemSetting(`oauth_nonce_etsy_${stateData.nonce}`);
+    if (!storedNonce?.value) {
+      return res.status(400).send(renderOAuthResultPage(false, "この認可URLは既に使用済みか無効です。", "etsy-oauth-result"));
+    }
+    await storage.setSystemSetting(`oauth_nonce_etsy_${stateData.nonce}`, null, false);
+
+    const codeVerifierSetting = await storage.getSystemSetting(`oauth_verifier_etsy_${stateData.nonce}`);
+    if (!codeVerifierSetting?.value) {
+      return res.status(400).send(renderOAuthResultPage(false, "PKCE検証に失敗しました。", "etsy-oauth-result"));
+    }
+    const codeVerifier = codeVerifierSetting.value;
+    await storage.setSystemSetting(`oauth_verifier_etsy_${stateData.nonce}`, null, false);
+
+    const elapsed = Date.now() - stateData.ts;
+    if (elapsed > 10 * 60 * 1000) {
+      return res.status(400).send(renderOAuthResultPage(false, "認可URLの有効期限が切れました。", "etsy-oauth-result"));
+    }
+
+    const store = await storage.getStore(stateData.storeId);
+    if (!store || store.organizationId !== stateData.orgId) {
+      return res.status(400).send(renderOAuthResultPage(false, "店舗の検証に失敗しました", "etsy-oauth-result"));
+    }
+
+    const apiKeySetting = await storage.getSystemSetting("etsy_api_key");
+    if (!apiKeySetting?.value) {
+      return res.status(500).send(renderOAuthResultPage(false, "システムEtsy API設定が不完全です", "etsy-oauth-result"));
+    }
+    const apiKey = apiKeySetting.isEncrypted ? decryptToken(apiKeySetting.value) : apiKeySetting.value;
+
+    const protocol = req.headers["x-forwarded-proto"] || req.protocol;
+    const host = req.headers["x-forwarded-host"] || req.headers.host;
+    const redirectUri = `${protocol}://${host}/api/etsy/oauth/callback`;
+
+    const tokenResponse = await fetch("https://api.etsy.com/v3/public/oauth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        client_id: apiKey,
+        redirect_uri: redirectUri,
+        code: code as string,
+        code_verifier: codeVerifier,
+      }),
+    });
+
+    if (!tokenResponse.ok) {
+      const errBody = await tokenResponse.text();
+      console.error("Etsy OAuth token exchange failed:", errBody);
+      return res.status(400).send(renderOAuthResultPage(false, "アクセストークンの取得に失敗しました。", "etsy-oauth-result"));
+    }
+
+    const tokenData = await tokenResponse.json() as { access_token: string; refresh_token: string; expires_in: number };
+
+    const { encryptCredentials } = await import("../usecases/helpers/credential-helpers");
+    const credentials: Record<string, unknown> = {
+      apiKey,
+      accessToken: tokenData.access_token,
+      refreshToken: tokenData.refresh_token,
+      shopId: stateData.shopId || "",
+    };
+    const encrypted = encryptCredentials(credentials);
+
+    await storage.upsertConnection({
+      storeId: store.id,
+      accessToken: encrypted.accessToken || null,
+      refreshToken: encrypted.refreshToken || null,
+      tokenExpiresAt: null,
+      webhookSecret: store.connection?.webhookSecret || null,
+      additionalData: encrypted,
+      lastSyncAt: store.connection?.lastSyncAt || null,
+    });
+
+    await storage.createSyncLog({
+      storeId: store.id,
+      action: "credentials_updated",
+      status: "success",
+      message: "Etsy OAuth認可によりアクセストークンを自動取得しました",
+      details: { platform: "etsy", method: "oauth" },
+      duration: null,
+      recordsProcessed: null,
+    });
+
+    return res.send(renderOAuthResultPage(true, "Etsy接続が完了しました", "etsy-oauth-result"));
+  } catch (error: any) {
+    console.error("Etsy OAuth callback error:", error);
+    return res.status(500).send(renderOAuthResultPage(false, "OAuth処理中にエラーが発生しました", "etsy-oauth-result"));
+  }
+});
+
+// ==================== ColorMe API System Settings ====================
+router.put("/admin/settings/colorme-api", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const { clientId, clientSecret } = req.body;
+    const { encryptToken } = await import("../encryption");
+    if (clientId !== undefined) {
+      await storage.setSystemSetting("colorme_api_client_id", clientId || null, false);
+    }
+    if (clientSecret !== undefined) {
+      const encrypted = clientSecret ? encryptToken(clientSecret) : null;
+      await storage.setSystemSetting("colorme_api_client_secret", encrypted as string | null, true);
+    }
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to update ColorMe API settings:", error);
+    res.status(500).json({ error: "カラーミーショップ API設定の更新に失敗しました" });
+  }
+});
+
+router.get("/admin/settings/colorme-api", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const clientId = await storage.getSystemSetting("colorme_api_client_id");
+    const clientSecret = await storage.getSystemSetting("colorme_api_client_secret");
+    res.json({
+      hasClientId: !!clientId?.value,
+      hasClientSecret: !!clientSecret?.value,
+      clientIdPreview: clientId?.value ? clientId.value.substring(0, 20) + "..." : null,
+    });
+  } catch (error) {
+    res.status(500).json({ error: "カラーミーショップ API設定の取得に失敗しました" });
+  }
+});
+
+router.get("/settings/colorme-api/status", requireAuth, async (req, res) => {
+  try {
+    const { decryptToken } = await import("../encryption");
+    const clientId = await storage.getSystemSetting("colorme_api_client_id");
+    const clientSecret = await storage.getSystemSetting("colorme_api_client_secret");
+    const hasClientId = !!(clientId?.value);
+    const hasClientSecret = !!(clientSecret?.value && (clientSecret.isEncrypted ? decryptToken(clientSecret.value) : clientSecret.value));
+    const isConfigured = hasClientId && hasClientSecret;
+    res.json({ systemCredentialsConfigured: isConfigured, oauthSupported: isConfigured });
+  } catch (error) {
+    res.json({ systemCredentialsConfigured: false, oauthSupported: false });
+  }
+});
+
+router.get("/colorme/oauth/initiate", requireAuth, async (req, res) => {
+  try {
+    const { storeId } = req.query;
+    if (!storeId || typeof storeId !== "string") {
+      return res.status(400).json({ error: "storeIdが必要です" });
+    }
+
+    const orgId = await getUserOrgId(req);
+    const store = await storage.getStore(storeId);
+    if (!store || store.organizationId !== orgId) {
+      return res.status(404).json({ error: "店舗が見つかりません" });
+    }
+    if (store.platform !== "color_me") {
+      return res.status(400).json({ error: "カラーミーショップ店舗ではありません" });
+    }
+
+    const { encryptToken } = await import("../encryption");
+    const clientIdSetting = await storage.getSystemSetting("colorme_api_client_id");
+    if (!clientIdSetting?.value) {
+      return res.status(400).json({ error: "カラーミーショップ API設定がされていません。システム管理者に連絡してください。" });
+    }
+
+    const crypto = await import("crypto");
+    const nonce = crypto.default.randomBytes(16).toString("hex");
+    await storage.setSystemSetting(`oauth_nonce_colorme_${nonce}`, "1", false);
+
+    const user = req.user as { id: string };
+    const stateData = JSON.stringify({ storeId, userId: user.id, orgId, platform: "color_me", ts: Date.now(), nonce });
+    const encryptedState = encryptToken(stateData);
+
+    const protocol = req.headers["x-forwarded-proto"] || req.protocol;
+    const host = req.headers["x-forwarded-host"] || req.headers.host;
+    const redirectUri = `${protocol}://${host}/api/colorme/oauth/callback`;
+
+    const scope = "read_products write_products read_sales write_sales";
+    const authUrl = `https://api.shop-pro.jp/oauth/authorize?response_type=code&client_id=${encodeURIComponent(clientIdSetting.value)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&state=${encodeURIComponent(encryptedState!)}`;
+
+    res.json({ authUrl });
+  } catch (error: any) {
+    console.error("ColorMe OAuth initiate error:", error);
+    res.status(500).json({ error: "OAuth認可URLの生成に失敗しました" });
+  }
+});
+
+router.get("/colorme/oauth/callback", async (req, res) => {
+  try {
+    const { state, code } = req.query;
+    if (!state || !code) {
+      return res.status(400).send(renderOAuthResultPage(false, "認可パラメータが不足しています", "colorme-oauth-result"));
+    }
+
+    const { decryptToken, encryptToken } = await import("../encryption");
+    let stateData: { storeId: string; userId: string; orgId: string; platform: string; ts: number; nonce: string };
+    try {
+      const decrypted = decryptToken(state as string);
+      stateData = JSON.parse(decrypted);
+    } catch {
+      return res.status(400).send(renderOAuthResultPage(false, "無効なstateパラメータです", "colorme-oauth-result"));
+    }
+
+    if (!stateData.nonce) {
+      return res.status(400).send(renderOAuthResultPage(false, "無効なstateパラメータです", "colorme-oauth-result"));
+    }
+    const storedNonce = await storage.getSystemSetting(`oauth_nonce_colorme_${stateData.nonce}`);
+    if (!storedNonce?.value) {
+      return res.status(400).send(renderOAuthResultPage(false, "この認可URLは既に使用済みか無効です。", "colorme-oauth-result"));
+    }
+    await storage.setSystemSetting(`oauth_nonce_colorme_${stateData.nonce}`, null, false);
+
+    const elapsed = Date.now() - stateData.ts;
+    if (elapsed > 10 * 60 * 1000) {
+      return res.status(400).send(renderOAuthResultPage(false, "認可URLの有効期限が切れました。", "colorme-oauth-result"));
+    }
+
+    const store = await storage.getStore(stateData.storeId);
+    if (!store || store.organizationId !== stateData.orgId) {
+      return res.status(400).send(renderOAuthResultPage(false, "店舗の検証に失敗しました", "colorme-oauth-result"));
+    }
+
+    const clientIdSetting = await storage.getSystemSetting("colorme_api_client_id");
+    const clientSecretSetting = await storage.getSystemSetting("colorme_api_client_secret");
+    if (!clientIdSetting?.value || !clientSecretSetting?.value) {
+      return res.status(500).send(renderOAuthResultPage(false, "システムカラーミーショップ API設定が不完全です", "colorme-oauth-result"));
+    }
+
+    const clientId = clientIdSetting.value;
+    const clientSecret = clientSecretSetting.isEncrypted
+      ? decryptToken(clientSecretSetting.value)
+      : clientSecretSetting.value;
+
+    const protocol = req.headers["x-forwarded-proto"] || req.protocol;
+    const host = req.headers["x-forwarded-host"] || req.headers.host;
+    const redirectUri = `${protocol}://${host}/api/colorme/oauth/callback`;
+
+    const tokenResponse = await fetch("https://api.shop-pro.jp/oauth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        client_id: clientId,
+        client_secret: clientSecret,
+        code: code as string,
+        redirect_uri: redirectUri,
+      }),
+    });
+
+    if (!tokenResponse.ok) {
+      const errBody = await tokenResponse.text();
+      console.error("ColorMe OAuth token exchange failed:", errBody);
+      return res.status(400).send(renderOAuthResultPage(false, "アクセストークンの取得に失敗しました。", "colorme-oauth-result"));
+    }
+
+    const tokenData = await tokenResponse.json() as { access_token: string };
+
+    const { encryptCredentials } = await import("../usecases/helpers/credential-helpers");
+    const credentials: Record<string, unknown> = {
+      clientId,
+      clientSecret,
+      accessToken: tokenData.access_token,
+    };
+    const encrypted = encryptCredentials(credentials);
+
+    await storage.upsertConnection({
+      storeId: store.id,
+      accessToken: encrypted.accessToken || null,
+      refreshToken: null,
+      tokenExpiresAt: null,
+      webhookSecret: store.connection?.webhookSecret || null,
+      additionalData: encrypted,
+      lastSyncAt: store.connection?.lastSyncAt || null,
+    });
+
+    await storage.createSyncLog({
+      storeId: store.id,
+      action: "credentials_updated",
+      status: "success",
+      message: "カラーミーショップ OAuth認可によりアクセストークンを自動取得しました",
+      details: { platform: "color_me", method: "oauth" },
+      duration: null,
+      recordsProcessed: null,
+    });
+
+    return res.send(renderOAuthResultPage(true, "カラーミーショップ接続が完了しました", "colorme-oauth-result"));
+  } catch (error: any) {
+    console.error("ColorMe OAuth callback error:", error);
+    return res.status(500).send(renderOAuthResultPage(false, "OAuth処理中にエラーが発生しました", "colorme-oauth-result"));
   }
 });
 
