@@ -5,6 +5,7 @@ import {
   createStoreUseCase,
   updateCredentialsUseCase,
   testConnectionUseCase,
+  diagnoseStoreUseCase,
   debugRawOrdersUseCase,
   syncStoreUseCase,
   syncProductsUseCase,
@@ -116,6 +117,16 @@ router.post("/stores/:id/test-connection", async (req, res) => {
     res.json(result);
   } catch (error) {
     handleUseCaseError(res, error, "接続テストに失敗しました");
+  }
+});
+
+router.post("/stores/:id/diagnose", async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const result = await diagnoseStoreUseCase(req.params.id, orgId);
+    res.json(result);
+  } catch (error) {
+    handleUseCaseError(res, error, "診断に失敗しました");
   }
 });
 

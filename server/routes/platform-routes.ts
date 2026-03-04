@@ -2524,4 +2524,119 @@ router.post("/plan-config/seed", requireSystemAdmin, async (req, res) => {
   }
 });
 
+router.get("/admin/diagnostics/platforms", requireSystemAdmin, async (req, res) => {
+  try {
+    const { decryptToken } = await import("../encryption");
+    const protocol = req.headers["x-forwarded-proto"] || req.protocol || "https";
+    const host = req.headers["x-forwarded-host"] || req.headers.host || "localhost";
+    const baseUrl = `${protocol}://${host}`;
+
+    const hasValue = (setting: { value?: string | null; isEncrypted?: boolean } | null | undefined): boolean => {
+      if (!setting?.value) return false;
+      if (setting.isEncrypted) {
+        try { return !!decryptToken(setting.value); } catch { return false; }
+      }
+      return true;
+    };
+
+    const amazonClientId = await storage.getSystemSetting("sp_api_client_id");
+    const amazonClientSecret = await storage.getSystemSetting("sp_api_client_secret");
+    const amazonAwsKey = await storage.getSystemSetting("sp_api_aws_access_key");
+    const amazonAwsSecret = await storage.getSystemSetting("sp_api_aws_secret_key");
+    const amazonAppId = await storage.getSystemSetting("sp_api_application_id");
+
+    const shopifyClientId = await storage.getSystemSetting("shopify_api_client_id");
+    const shopifyClientSecret = await storage.getSystemSetting("shopify_api_client_secret");
+
+    const baseClientId = await storage.getSystemSetting("base_api_client_id");
+    const baseClientSecret = await storage.getSystemSetting("base_api_client_secret");
+
+    const ebayClientId = await storage.getSystemSetting("ebay_api_client_id");
+    const ebayClientSecret = await storage.getSystemSetting("ebay_api_client_secret");
+    const ebayRuName = await storage.getSystemSetting("ebay_api_ru_name");
+
+    const etsyApiKey = await storage.getSystemSetting("etsy_api_key");
+
+    const colormeClientId = await storage.getSystemSetting("colorme_api_client_id");
+    const colormeClientSecret = await storage.getSystemSetting("colorme_api_client_secret");
+
+    const platforms = [
+      {
+        key: "amazon_sp_api",
+        label: "Amazon SP-API",
+        checks: [
+          { item: "Client ID", status: hasValue(amazonClientId) ? "ok" as const : "missing" as const },
+          { item: "Client Secret", status: hasValue(amazonClientSecret) ? "ok" as const : "missing" as const },
+          { item: "AWS Access Key ID", status: hasValue(amazonAwsKey) ? "ok" as const : "missing" as const },
+          { item: "AWS Secret Access Key", status: hasValue(amazonAwsSecret) ? "ok" as const : "missing" as const },
+          { item: "Application ID", status: hasValue(amazonAppId) ? "ok" as const : "missing" as const },
+        ],
+        callbackUrl: `${baseUrl}/api/amazon/oauth/callback`,
+      },
+      {
+        key: "shopify",
+        label: "Shopify",
+        checks: [
+          { item: "API Key (Client ID)", status: hasValue(shopifyClientId) ? "ok" as const : "missing" as const },
+          { item: "API Secret (Client Secret)", status: hasValue(shopifyClientSecret) ? "ok" as const : "missing" as const },
+        ],
+        callbackUrl: `${baseUrl}/api/shopify/oauth/callback`,
+      },
+      {
+        key: "base",
+        label: "BASE",
+        checks: [
+          { item: "Client ID", status: hasValue(baseClientId) ? "ok" as const : "missing" as const },
+          { item: "Client Secret", status: hasValue(baseClientSecret) ? "ok" as const : "missing" as const },
+        ],
+        callbackUrl: `${baseUrl}/api/base/oauth/callback`,
+      },
+      {
+        key: "ebay",
+        label: "eBay",
+        checks: [
+          { item: "App ID (Client ID)", status: hasValue(ebayClientId) ? "ok" as const : "missing" as const },
+          { item: "Cert ID (Client Secret)", status: hasValue(ebayClientSecret) ? "ok" as const : "missing" as const },
+          { item: "RuName", status: hasValue(ebayRuName) ? "ok" as const : "missing" as const },
+        ],
+        callbackUrl: `${baseUrl}/api/ebay/oauth/callback`,
+      },
+      {
+        key: "etsy",
+        label: "Etsy",
+        checks: [
+          { item: "API Keystring", status: hasValue(etsyApiKey) ? "ok" as const : "missing" as const },
+        ],
+        callbackUrl: `${baseUrl}/api/etsy/oauth/callback`,
+      },
+      {
+        key: "colorme",
+        label: "カラーミーショップ",
+        checks: [
+          { item: "Client ID", status: hasValue(colormeClientId) ? "ok" as const : "missing" as const },
+          { item: "Client Secret", status: hasValue(colormeClientSecret) ? "ok" as const : "missing" as const },
+        ],
+        callbackUrl: `${baseUrl}/api/colorme/oauth/callback`,
+      },
+    ];
+
+    const result = platforms.map((p) => {
+      const total = p.checks.length;
+      const ok = p.checks.filter((c) => c.status === "ok").length;
+      const completionRate = Math.round((ok / total) * 100);
+      let status: "configured" | "partial" | "not_configured";
+      if (ok === total) status = "configured";
+      else if (ok > 0) status = "partial";
+      else status = "not_configured";
+
+      return { ...p, status, completionRate };
+    });
+
+    res.json({ platforms: result });
+  } catch (error) {
+    console.error("Platform diagnostics failed:", error);
+    res.status(500).json({ error: "プラットフォーム診断に失敗しました" });
+  }
+});
+
 export default router;

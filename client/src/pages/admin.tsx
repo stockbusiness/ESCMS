@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check, MessageSquare, Brain, FileText, ClipboardList, Calendar, Ban, Handshake, Copy, TrendingUp, BarChart3, AlertTriangle, ArrowUpRight, Store, Package, ShoppingCart, DollarSign, Activity, X, ChevronRight, Zap, MousePointerClick, XCircle, ShieldCheck, Upload, Download, Mail, Send } from "lucide-react";
+import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check, MessageSquare, Brain, FileText, ClipboardList, Calendar, Ban, Handshake, Copy, TrendingUp, BarChart3, AlertTriangle, ArrowUpRight, Store, Package, ShoppingCart, DollarSign, Activity, X, ChevronRight, ChevronDown, Zap, MousePointerClick, XCircle, ShieldCheck, Upload, Download, Mail, Send, Stethoscope, RefreshCw, Globe, CheckCircle2 } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { format } from "date-fns";
@@ -21,6 +21,25 @@ import type { Organization, User as UserType, OrganizationMember, Plugin, Inquir
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Progress } from "@/components/ui/progress";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+
+interface PlatformCheck {
+  item: string;
+  status: "ok" | "missing";
+}
+
+interface PlatformDiagnostic {
+  key: string;
+  label: string;
+  status: "configured" | "partial" | "not_configured";
+  checks: PlatformCheck[];
+  callbackUrl: string;
+  completionRate: number;
+}
+
+interface PlatformDiagnosticsResponse {
+  platforms: PlatformDiagnostic[];
+}
 
 interface TenantUpsellSignal {
   type: string;
@@ -310,6 +329,28 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
     queryKey: ["/api/admin/downloads/yupuri"],
     enabled: isSystemAdmin,
   });
+
+  const { data: platformDiagnostics, isLoading: diagnosticsLoading, refetch: refetchDiagnostics } = useQuery<PlatformDiagnosticsResponse>({
+    queryKey: ["/api/admin/diagnostics/platforms"],
+    enabled: isSystemAdmin && section === "settings",
+    staleTime: 60 * 1000,
+  });
+
+  const [expandedPlatforms, setExpandedPlatforms] = useState<Set<string>>(new Set());
+
+  const togglePlatformExpand = (key: string) => {
+    setExpandedPlatforms(prev => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text);
+    toast({ title: "コピーしました" });
+  };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -1509,6 +1550,120 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
         </TabsContent>
 
         <TabsContent value="settings" className="space-y-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-2 flex-wrap">
+              <div>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <Stethoscope className="w-5 h-5" />
+                  プラットフォーム診断
+                </CardTitle>
+                <CardDescription>
+                  全プラットフォームのAPI設定状態を一括で確認できます
+                </CardDescription>
+              </div>
+              <Button
+                variant="outline"
+                onClick={() => refetchDiagnostics()}
+                disabled={diagnosticsLoading}
+                data-testid="button-run-platform-diagnostics"
+              >
+                {diagnosticsLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <RefreshCw className="w-4 h-4 mr-2" />}
+                全プラットフォーム診断
+              </Button>
+            </CardHeader>
+            <CardContent>
+              {diagnosticsLoading ? (
+                <div className="flex items-center justify-center py-8" data-testid="diagnostics-loading">
+                  <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                  <span className="ml-2 text-muted-foreground">診断中...</span>
+                </div>
+              ) : platformDiagnostics?.platforms ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  {platformDiagnostics.platforms.map((platform) => (
+                    <Card key={platform.key} data-testid={`card-platform-${platform.key}`}>
+                      <CardContent className="pt-4 space-y-3">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center gap-2">
+                            <Globe className="w-4 h-4 text-muted-foreground" />
+                            <span className="font-medium" data-testid={`text-platform-name-${platform.key}`}>{platform.label}</span>
+                          </div>
+                          <Badge
+                            variant={platform.status === "configured" ? "default" : platform.status === "partial" ? "secondary" : "destructive"}
+                            data-testid={`badge-platform-status-${platform.key}`}
+                          >
+                            {platform.status === "configured" ? (
+                              <><CheckCircle2 className="w-3 h-3 mr-1" />設定済み</>
+                            ) : platform.status === "partial" ? (
+                              <><AlertTriangle className="w-3 h-3 mr-1" />一部設定</>
+                            ) : (
+                              <><XCircle className="w-3 h-3 mr-1" />未設定</>
+                            )}
+                          </Badge>
+                        </div>
+
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs text-muted-foreground">設定完了度</span>
+                            <span className="text-xs font-medium" data-testid={`text-completion-rate-${platform.key}`}>{platform.completionRate}%</span>
+                          </div>
+                          <Progress
+                            value={platform.completionRate}
+                            className="h-2"
+                            data-testid={`progress-platform-${platform.key}`}
+                          />
+                        </div>
+
+                        <Collapsible open={expandedPlatforms.has(platform.key)} onOpenChange={() => togglePlatformExpand(platform.key)}>
+                          <CollapsibleTrigger asChild>
+                            <Button variant="ghost" size="sm" className="w-full justify-between" data-testid={`button-expand-platform-${platform.key}`}>
+                              <span className="text-xs">チェック項目詳細</span>
+                              {expandedPlatforms.has(platform.key) ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                            </Button>
+                          </CollapsibleTrigger>
+                          <CollapsibleContent>
+                            <div className="space-y-2 pt-2">
+                              {platform.checks.map((check) => (
+                                <div key={check.item} className="flex items-center justify-between gap-2 text-sm" data-testid={`check-item-${platform.key}-${check.item}`}>
+                                  <span className="text-muted-foreground">{check.item}</span>
+                                  {check.status === "ok" ? (
+                                    <CheckCircle2 className="w-4 h-4 text-green-600 dark:text-green-400 shrink-0" />
+                                  ) : (
+                                    <XCircle className="w-4 h-4 text-destructive shrink-0" />
+                                  )}
+                                </div>
+                              ))}
+
+                              <div className="pt-2 border-t">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xs text-muted-foreground shrink-0">Callback URL:</span>
+                                  <code className="text-xs bg-muted px-1.5 py-0.5 rounded-md truncate flex-1" data-testid={`text-callback-url-${platform.key}`}>
+                                    {platform.callbackUrl}
+                                  </code>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => copyToClipboard(platform.callbackUrl)}
+                                    data-testid={`button-copy-callback-${platform.key}`}
+                                  >
+                                    <Copy className="w-3 h-3" />
+                                  </Button>
+                                </div>
+                              </div>
+                            </div>
+                          </CollapsibleContent>
+                        </Collapsible>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground text-center py-4" data-testid="text-diagnostics-empty">
+                  診断データがありません。「全プラットフォーム診断」ボタンをクリックして診断を実行してください。
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader>
               <CardTitle className="text-lg flex items-center gap-2">

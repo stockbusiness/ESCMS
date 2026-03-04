@@ -50,6 +50,13 @@ import {
   Truck,
   Megaphone,
   ChevronDown,
+  Stethoscope,
+  AlertTriangle,
+  Loader2,
+  ShieldCheck,
+  ShieldAlert,
+  ShieldX,
+  Lightbulb,
 } from "lucide-react";
 import { SiAmazon, SiShopify } from "react-icons/si";
 import { useToast } from "@/hooks/use-toast";
@@ -171,11 +178,26 @@ const addStoreSchema = z.object({
 
 type AddStoreFormValues = z.infer<typeof addStoreSchema>;
 
+interface DiagnosticCheck {
+  category: string;
+  status: "ok" | "warning" | "error";
+  message: string;
+  detail?: string;
+}
+
+interface DiagnoseResult {
+  overallStatus: "healthy" | "warning" | "error";
+  checks: DiagnosticCheck[];
+  suggestions: string[];
+}
+
 export default function Connections() {
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [settingsDialogOpen, setSettingsDialogOpen] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [diagnoseDialogOpen, setDiagnoseDialogOpen] = useState(false);
+  const [diagnoseResult, setDiagnoseResult] = useState<DiagnoseResult | null>(null);
   const [selectedStore, setSelectedStore] = useState<StoreWithConnection | null>(null);
   const [syncingStoreIds, setSyncingStoreIds] = useState<Set<string>>(new Set());
   const [testingStoreIds, setTestingStoreIds] = useState<Set<string>>(new Set());
@@ -414,6 +436,23 @@ export default function Connections() {
     onSettled: (_d, _e, storeId) => { removeTesting(storeId); },
   });
 
+  const diagnoseStoreMutation = useMutation({
+    mutationFn: async (storeId: string) => {
+      const response = await apiRequest("POST", `/api/stores/${storeId}/diagnose`);
+      return response.json() as Promise<DiagnoseResult>;
+    },
+    onSuccess: (data) => {
+      setDiagnoseResult(data);
+    },
+    onError: () => {
+      toast({
+        title: "診断エラー",
+        description: "ストアの診断に失敗しました",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleAddStore = (data: AddStoreFormValues) => {
     addStoreMutation.mutate(data);
   };
@@ -437,6 +476,13 @@ export default function Connections() {
   const openWizard = (store: StoreWithConnection) => {
     setSelectedStore(store);
     setWizardOpen(true);
+  };
+
+  const openDiagnoseDialog = (store: StoreWithConnection) => {
+    setSelectedStore(store);
+    setDiagnoseResult(null);
+    setDiagnoseDialogOpen(true);
+    diagnoseStoreMutation.mutate(store.id);
   };
 
   if (isLoading) {
@@ -611,6 +657,15 @@ export default function Connections() {
                         接続ウィザード
                       </Button>
                     )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openDiagnoseDialog(store)}
+                      data-testid={`button-diagnose-${store.id}`}
+                    >
+                      <Stethoscope className="mr-2 h-3 w-3" />
+                      診断
+                    </Button>
                     <Button
                       variant="ghost"
                       size="sm"
@@ -842,6 +897,138 @@ export default function Connections() {
           onOpenChange={setWizardOpen}
         />
       )}
+
+      <Dialog open={diagnoseDialogOpen} onOpenChange={setDiagnoseDialogOpen}>
+        <DialogContent className="sm:max-w-[520px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Stethoscope className="h-5 w-5" />
+              ストア診断 - {selectedStore?.name}
+            </DialogTitle>
+            <DialogDescription>
+              接続の健全性を診断しています
+            </DialogDescription>
+          </DialogHeader>
+
+          {diagnoseStoreMutation.isPending ? (
+            <div className="flex flex-col items-center justify-center py-10 gap-3">
+              <Loader2 className="h-10 w-10 animate-spin text-muted-foreground" />
+              <p className="text-sm text-muted-foreground" data-testid="text-diagnose-loading">診断中...</p>
+            </div>
+          ) : diagnoseResult ? (
+            <div className="space-y-5">
+              <div className="flex items-center gap-3 p-4 rounded-md bg-muted" data-testid="status-diagnose-overall">
+                {diagnoseResult.overallStatus === "healthy" ? (
+                  <ShieldCheck className="h-8 w-8 text-green-500 dark:text-green-400 shrink-0" />
+                ) : diagnoseResult.overallStatus === "warning" ? (
+                  <ShieldAlert className="h-8 w-8 text-yellow-500 dark:text-yellow-400 shrink-0" />
+                ) : (
+                  <ShieldX className="h-8 w-8 text-red-500 dark:text-red-400 shrink-0" />
+                )}
+                <div>
+                  <p className="font-semibold text-base">
+                    {diagnoseResult.overallStatus === "healthy"
+                      ? "健全"
+                      : diagnoseResult.overallStatus === "warning"
+                        ? "警告あり"
+                        : "エラーあり"}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {diagnoseResult.overallStatus === "healthy"
+                      ? "すべてのチェックが正常です"
+                      : diagnoseResult.overallStatus === "warning"
+                        ? "一部の項目に注意が必要です"
+                        : "対処が必要な問題があります"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-sm font-medium text-muted-foreground">チェック項目</p>
+                <div className="space-y-2">
+                  {diagnoseResult.checks.map((check, index) => (
+                    <div
+                      key={index}
+                      className="flex items-start gap-3 p-3 rounded-md border"
+                      data-testid={`row-diagnose-check-${index}`}
+                    >
+                      {check.status === "ok" ? (
+                        <CheckCircle className="h-4 w-4 text-green-500 dark:text-green-400 mt-0.5 shrink-0" />
+                      ) : check.status === "warning" ? (
+                        <AlertTriangle className="h-4 w-4 text-yellow-500 dark:text-yellow-400 mt-0.5 shrink-0" />
+                      ) : (
+                        <XCircle className="h-4 w-4 text-red-500 dark:text-red-400 mt-0.5 shrink-0" />
+                      )}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Badge variant="secondary" className="text-xs">
+                            {check.category === "credentials"
+                              ? "認証情報"
+                              : check.category === "connection"
+                                ? "API接続"
+                                : "同期状態"}
+                          </Badge>
+                          <span className="text-sm font-medium">{check.message}</span>
+                        </div>
+                        {check.detail && (
+                          <p className="text-xs text-muted-foreground mt-1">{check.detail}</p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {diagnoseResult.suggestions.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-sm font-medium text-muted-foreground flex items-center gap-1">
+                    <Lightbulb className="h-3.5 w-3.5" />
+                    対処提案
+                  </p>
+                  <div className="space-y-1.5">
+                    {diagnoseResult.suggestions.map((suggestion, index) => (
+                      <p
+                        key={index}
+                        className="text-sm text-muted-foreground pl-5 relative before:content-[''] before:absolute before:left-1.5 before:top-2 before:h-1 before:w-1 before:rounded-full before:bg-muted-foreground"
+                        data-testid={`text-diagnose-suggestion-${index}`}
+                      >
+                        {suggestion}
+                      </p>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : null}
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setDiagnoseDialogOpen(false)}
+              data-testid="button-close-diagnose"
+            >
+              閉じる
+            </Button>
+            {selectedStore && (
+              <Button
+                onClick={() => {
+                  setDiagnoseResult(null);
+                  diagnoseStoreMutation.mutate(selectedStore.id);
+                }}
+                disabled={diagnoseStoreMutation.isPending}
+                data-testid="button-re-diagnose"
+              >
+                {diagnoseStoreMutation.isPending ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <RefreshCw className="mr-2 h-4 w-4" />
+                )}
+                再診断
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -362,3 +362,252 @@ export async function deleteStoreUseCase(
   }
   return true;
 }
+
+const PLATFORM_REQUIRED_CREDS: Record<string, { key: string; label: string }[]> = {
+  amazon_jp: [
+    { key: "clientId", label: "Client ID" },
+    { key: "clientSecret", label: "Client Secret" },
+    { key: "refreshToken", label: "Refresh Token" },
+    { key: "sellerId", label: "Seller ID" },
+  ],
+  amazon_us: [
+    { key: "clientId", label: "Client ID" },
+    { key: "clientSecret", label: "Client Secret" },
+    { key: "refreshToken", label: "Refresh Token" },
+    { key: "sellerId", label: "Seller ID" },
+  ],
+  shopify: [
+    { key: "shopDomain", label: "Shop Domain" },
+    { key: "clientId", label: "Client ID / Access Token" },
+  ],
+  wix: [
+    { key: "siteId", label: "Site ID" },
+    { key: "accessToken", label: "Access Token" },
+  ],
+  rakuten: [
+    { key: "serviceSecret", label: "Service Secret" },
+    { key: "licenseKey", label: "License Key" },
+  ],
+  yahoo_shopping: [
+    { key: "accessToken", label: "Access Token" },
+    { key: "sellerId", label: "Seller ID" },
+  ],
+  base: [
+    { key: "accessToken", label: "Access Token" },
+  ],
+  color_me: [
+    { key: "accessToken", label: "Access Token" },
+  ],
+  qoo10: [
+    { key: "apiKey", label: "API Key" },
+  ],
+  ebay: [
+    { key: "clientId", label: "Client ID (App ID)" },
+    { key: "clientSecret", label: "Client Secret (Cert ID)" },
+    { key: "refreshToken", label: "Refresh Token" },
+  ],
+  etsy: [
+    { key: "apiKey", label: "API Keystring" },
+    { key: "accessToken", label: "Access Token" },
+    { key: "shopId", label: "Shop ID" },
+  ],
+  makeshop: [
+    { key: "shopId", label: "Shop ID" },
+    { key: "authToken", label: "認証トークン" },
+  ],
+  au_pay: [
+    { key: "shopId", label: "Shop ID" },
+    { key: "accessToken", label: "Access Token" },
+  ],
+  mercari_shops: [
+    { key: "shopId", label: "Shop ID" },
+    { key: "accessToken", label: "Access Token" },
+  ],
+  stores_jp: [
+    { key: "accessToken", label: "Access Token" },
+    { key: "storeId", label: "Store ID" },
+  ],
+  futureshop: [
+    { key: "shopId", label: "Shop ID" },
+    { key: "apiKey", label: "API Key" },
+  ],
+};
+
+interface DiagnosticCheck {
+  category: string;
+  status: "ok" | "warning" | "error";
+  message: string;
+  detail?: string;
+}
+
+export async function diagnoseStoreUseCase(
+  storeId: string,
+  orgId: string | null | undefined,
+) {
+  const store = await getStoreWithOwnershipCheck(storeId, orgId);
+  const checks: DiagnosticCheck[] = [];
+  const suggestions: string[] = [];
+
+  const rawCreds = store.connection?.additionalData as Record<string, string> | null;
+  const requiredFields = PLATFORM_REQUIRED_CREDS[store.platform] || [];
+
+  if (!rawCreds || Object.keys(rawCreds).length === 0) {
+    checks.push({
+      category: "credentials",
+      status: "error",
+      message: "認証情報が未設定です",
+      detail: "接続ウィザードまたは店舗設定から認証情報を入力してください",
+    });
+    suggestions.push("接続ウィザードから認証情報を設定してください");
+  } else {
+    let creds: Record<string, string>;
+    try {
+      creds = decryptCredentials(rawCreds);
+    } catch {
+      checks.push({
+        category: "credentials",
+        status: "error",
+        message: "認証情報の復号に失敗しました",
+        detail: "認証情報が破損している可能性があります。再設定してください",
+      });
+      suggestions.push("認証情報を再度入力してください");
+      const overallStatus = "error";
+      return { overallStatus, checks, suggestions };
+    }
+
+    creds = await mergeSystemCredentialsForPlatform(store.platform, creds);
+
+    const missingFields: string[] = [];
+    for (const field of requiredFields) {
+      if (!creds[field.key] || creds[field.key].trim() === "") {
+        missingFields.push(field.label);
+      }
+    }
+
+    if (missingFields.length === 0) {
+      checks.push({
+        category: "credentials",
+        status: "ok",
+        message: "認証情報がすべて設定済みです",
+        detail: `${requiredFields.length}項目すべて確認済み`,
+      });
+    } else if (missingFields.length === requiredFields.length) {
+      checks.push({
+        category: "credentials",
+        status: "error",
+        message: "認証情報が未設定です",
+        detail: `不足: ${missingFields.join(", ")}`,
+      });
+      suggestions.push(`以下の認証情報を設定してください: ${missingFields.join(", ")}`);
+    } else {
+      checks.push({
+        category: "credentials",
+        status: "warning",
+        message: "一部の認証情報が不足しています",
+        detail: `不足: ${missingFields.join(", ")}`,
+      });
+      suggestions.push(`以下の認証情報を追加してください: ${missingFields.join(", ")}`);
+    }
+
+    try {
+      await testPlatformConnection(store.platform, creds);
+      checks.push({
+        category: "connection",
+        status: "ok",
+        message: "API接続が正常です",
+        detail: "プラットフォームAPIへのアクセスを確認しました",
+      });
+    } catch (error) {
+      let errorDetail = "APIに接続できません";
+      if (error instanceof Error) {
+        if (error.message.includes("401") || error.message.includes("Unauthorized") || error.message.includes("認証")) {
+          errorDetail = "認証エラー: 認証情報が無効か期限切れです";
+          suggestions.push("認証情報を再設定してください。OAuth連携の場合は再認可が必要です");
+        } else if (error.message.includes("403") || error.message.includes("Forbidden") || error.message.includes("権限")) {
+          errorDetail = "権限エラー: 必要なAPIスコープ/権限が不足しています";
+          suggestions.push("プラットフォーム側でアプリの権限設定を確認してください");
+        } else if (error.message.includes("fetch failed") || error.message.includes("ENOTFOUND")) {
+          errorDetail = "ネットワークエラー: APIサーバーに接続できません";
+          suggestions.push("ネットワーク接続を確認してください");
+        } else if (error.message.includes("429") || error.message.includes("rate")) {
+          errorDetail = "レート制限: APIリクエスト制限に達しています";
+          suggestions.push("しばらく待ってから再度お試しください");
+        } else {
+          errorDetail = error.message;
+        }
+      }
+      checks.push({
+        category: "connection",
+        status: "error",
+        message: "API接続に失敗しました",
+        detail: errorDetail,
+      });
+    }
+  }
+
+  const syncLogs = await storage.getSyncLogs({ organizationId: orgId || undefined });
+  const storeLogs = syncLogs.filter((l) => l.storeId === storeId);
+  const recentLogs = storeLogs
+    .filter((l) => l.action !== "store_created" && l.action !== "credentials_updated" && l.action !== "connection_test")
+    .slice(0, 20);
+
+  if (recentLogs.length === 0) {
+    checks.push({
+      category: "sync",
+      status: "warning",
+      message: "同期履歴がありません",
+      detail: "まだデータ同期が実行されていません",
+    });
+    suggestions.push("接続ページから注文同期を実行してみてください");
+  } else {
+    const successCount = recentLogs.filter((l) => l.status === "success").length;
+    const errorCount = recentLogs.filter((l) => l.status === "error").length;
+    const successRate = Math.round((successCount / recentLogs.length) * 100);
+
+    const lastSync = store.connection?.lastSyncAt;
+    const daysSinceLastSync = lastSync
+      ? Math.floor((Date.now() - new Date(lastSync).getTime()) / (1000 * 60 * 60 * 24))
+      : null;
+
+    if (errorCount === 0) {
+      checks.push({
+        category: "sync",
+        status: "ok",
+        message: "同期状態は良好です",
+        detail: `直近${recentLogs.length}件: 成功率${successRate}%${lastSync ? ` / 最終同期: ${daysSinceLastSync}日前` : ""}`,
+      });
+    } else if (successRate >= 50) {
+      checks.push({
+        category: "sync",
+        status: "warning",
+        message: "一部の同期でエラーが発生しています",
+        detail: `直近${recentLogs.length}件: 成功${successCount}件, エラー${errorCount}件 (成功率${successRate}%)`,
+      });
+      suggestions.push("同期ログを確認して、エラーの原因を特定してください");
+    } else {
+      checks.push({
+        category: "sync",
+        status: "error",
+        message: "同期エラーが頻発しています",
+        detail: `直近${recentLogs.length}件: 成功${successCount}件, エラー${errorCount}件 (成功率${successRate}%)`,
+      });
+      suggestions.push("認証情報の再設定やプラットフォーム側の設定確認をお勧めします");
+    }
+
+    if (daysSinceLastSync !== null && daysSinceLastSync > 3) {
+      checks.push({
+        category: "sync",
+        status: "warning",
+        message: `最終同期から${daysSinceLastSync}日が経過しています`,
+        detail: "定期的な同期を確認してください",
+      });
+      suggestions.push("同期スケジュールが正しく設定されているか確認してください");
+    }
+  }
+
+  const hasError = checks.some((c) => c.status === "error");
+  const hasWarning = checks.some((c) => c.status === "warning");
+  const overallStatus: "healthy" | "warning" | "error" = hasError ? "error" : hasWarning ? "warning" : "healthy";
+
+  return { overallStatus, checks, suggestions };
+}
