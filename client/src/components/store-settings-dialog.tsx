@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   Dialog,
   DialogContent,
@@ -141,6 +141,11 @@ export function StoreSettingsDialog({ store, open, onOpenChange }: StoreSettings
   const isRakuten = store.platform === "rakuten";
   const isYahooShopping = store.platform === "yahoo_shopping";
   const isBase = store.platform === "base";
+  const { data: baseApiStatus } = useQuery<{ systemCredentialsConfigured: boolean; oauthSupported: boolean }>({
+    queryKey: ["/api/settings/base-api/status"],
+    enabled: open && isBase,
+  });
+  const baseSystemConfigured = baseApiStatus?.systemCredentialsConfigured ?? false;
   const isColorMe = store.platform === "color_me";
   const isQoo10 = store.platform === "qoo10";
   const isEbay = store.platform === "ebay";
@@ -305,19 +310,34 @@ export function StoreSettingsDialog({ store, open, onOpenChange }: StoreSettings
 
         {isBase && (
           <GenericCredentialsForm
-            schema={baseCredentialsSchema}
-            fields={[
-              { name: "clientId", label: "Client ID", placeholder: "xxxxx", description: "BASEデベロッパーで取得したClient ID" },
-              { name: "clientSecret", label: "Client Secret", placeholder: "xxxxx", type: "password" },
-              { name: "accessToken", label: "Access Token", placeholder: "xxxxx", type: "password", description: "OAuth認証で取得" },
-              { name: "refreshToken", label: "Refresh Token", placeholder: "xxxxx", type: "password" },
-            ]}
+            schema={baseSystemConfigured
+              ? z.object({
+                  accessToken: z.string().min(1, "Access Tokenは必須です"),
+                  refreshToken: z.string().min(1, "Refresh Tokenは必須です"),
+                })
+              : baseCredentialsSchema
+            }
+            fields={baseSystemConfigured
+              ? [
+                  { name: "accessToken", label: "Access Token", placeholder: "xxxxx", type: "password", description: "OAuth認証で取得（システム設定済みの場合は接続ウィザードからOAuth認可推奨）" },
+                  { name: "refreshToken", label: "Refresh Token", placeholder: "xxxxx", type: "password" },
+                ]
+              : [
+                  { name: "clientId", label: "Client ID", placeholder: "xxxxx", description: "BASEデベロッパーで取得したClient ID" },
+                  { name: "clientSecret", label: "Client Secret", placeholder: "xxxxx", type: "password" },
+                  { name: "accessToken", label: "Access Token", placeholder: "xxxxx", type: "password", description: "OAuth認証で取得" },
+                  { name: "refreshToken", label: "Refresh Token", placeholder: "xxxxx", type: "password" },
+                ]
+            }
             existingCredentials={existingCredentials}
             onSubmit={(data) => updateCredentialsMutation.mutate(data)}
             onTestConnection={() => testConnectionMutation.mutate()}
             isSubmitting={updateCredentialsMutation.isPending}
             isTesting={testConnectionMutation.isPending}
-            infoText="BASE APIを利用するには、BASE Developersでアプリケーションを作成し、OAuth認証を完了してください。"
+            infoText={baseSystemConfigured
+              ? "システムにBASE API認証情報が設定済みです。接続ウィザードからOAuth認可で接続するか、手動でトークンを入力できます。"
+              : "BASE APIを利用するには、BASE Developersでアプリケーションを作成し、OAuth認証を完了してください。"
+            }
           />
         )}
 

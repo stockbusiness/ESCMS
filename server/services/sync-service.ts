@@ -71,6 +71,8 @@ export async function syncStoreOrders(store: StoreWithConnection): Promise<SyncR
 
   if (store.platform === "amazon_jp" || store.platform === "amazon_us") {
     decryptedCreds = await mergeSystemAmazonCredentials(decryptedCreds);
+  } else if (store.platform === "base") {
+    decryptedCreds = await mergeSystemBaseCredentials(decryptedCreds);
   }
 
   if (!hasValidCredentials(store.platform as PlatformType, decryptedCreds)) {
@@ -183,6 +185,34 @@ function decryptCredentials(credentials: Record<string, string>): Record<string,
   }
   
   return decrypted;
+}
+
+export async function mergeSystemBaseCredentials(credentials: Record<string, string>): Promise<Record<string, string>> {
+  const merged = { ...credentials };
+
+  if (merged.clientId && merged.clientSecret) {
+    return merged;
+  }
+
+  try {
+    const [clientIdSetting, clientSecretSetting] = await Promise.all([
+      storage.getSystemSetting("base_api_client_id"),
+      storage.getSystemSetting("base_api_client_secret"),
+    ]);
+
+    if (!merged.clientId && clientIdSetting?.value) {
+      merged.clientId = clientIdSetting.value;
+    }
+    if (!merged.clientSecret && clientSecretSetting?.value) {
+      merged.clientSecret = clientSecretSetting.isEncrypted
+        ? (decryptToken(clientSecretSetting.value) || clientSecretSetting.value)
+        : clientSecretSetting.value;
+    }
+  } catch (error) {
+    console.error("[sync] Failed to load system BASE API credentials:", error);
+  }
+
+  return merged;
 }
 
 export async function mergeSystemAmazonCredentials(credentials: Record<string, string>): Promise<Record<string, string>> {
@@ -692,6 +722,8 @@ export async function syncStoreProducts(store: StoreWithConnection): Promise<Pro
 
   if (store.platform === "amazon_jp" || store.platform === "amazon_us") {
     decryptedCreds = await mergeSystemAmazonCredentials(decryptedCreds);
+  } else if (store.platform === "base") {
+    decryptedCreds = await mergeSystemBaseCredentials(decryptedCreds);
   }
 
   if (!hasValidCredentials(store.platform as PlatformType, decryptedCreds)) {
@@ -972,6 +1004,8 @@ export async function syncStoreInventory(store: StoreWithConnection): Promise<In
   let decryptedCredsInv = decryptCredentials(credentials);
   if (store.platform === "amazon_jp" || store.platform === "amazon_us") {
     decryptedCredsInv = await mergeSystemAmazonCredentials(decryptedCredsInv);
+  } else if (store.platform === "base") {
+    decryptedCredsInv = await mergeSystemBaseCredentials(decryptedCredsInv);
   }
   if (!hasValidCredentials(store.platform as PlatformType, decryptedCredsInv)) {
     return { success: false, totalCount: 0, updatedCount: 0, skippedCount: 0, errors: ["認証情報が不完全です"] };

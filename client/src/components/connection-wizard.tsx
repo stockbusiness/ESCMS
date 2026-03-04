@@ -53,6 +53,7 @@ export function ConnectionWizard({ store, open, onOpenChange }: ConnectionWizard
   const isAmazon = store.platform === "amazon_jp" || store.platform === "amazon_us";
   const isShopify = store.platform === "shopify";
   const isWix = store.platform === "wix";
+  const isBase = store.platform === "base";
   if (isAmazon) {
     return <AmazonWizard store={store} open={open} onOpenChange={onOpenChange} />;
   }
@@ -62,7 +63,149 @@ export function ConnectionWizard({ store, open, onOpenChange }: ConnectionWizard
   if (isWix) {
     return <WixWizard store={store} open={open} onOpenChange={onOpenChange} />;
   }
+  if (isBase) {
+    return <BaseWizard store={store} open={open} onOpenChange={onOpenChange} />;
+  }
   return <GenericPlatformWizard store={store} open={open} onOpenChange={onOpenChange} />;
+}
+
+function BaseWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
+  const { toast } = useToast();
+  const [oauthLoading, setOauthLoading] = useState(false);
+  const [step, setStep] = useState<"intro" | "complete">("intro");
+
+  const { data: baseApiStatus } = useQuery<{ systemCredentialsConfigured: boolean; oauthSupported: boolean }>({
+    queryKey: ["/api/settings/base-api/status"],
+    enabled: open,
+  });
+  const oauthSupported = baseApiStatus?.oauthSupported ?? false;
+
+  const oauthInitiateMutation = useMutation({
+    mutationFn: async (storeId: string) => {
+      const res = await apiRequest("GET", `/api/base/oauth/initiate?storeId=${storeId}`);
+      return res.json() as Promise<{ authUrl: string }>;
+    },
+  });
+
+  const handleOAuthFlow = async () => {
+    setOauthLoading(true);
+    try {
+      const result = await oauthInitiateMutation.mutateAsync(store.id);
+
+      const oauthWindow = window.open(result.authUrl, "base-oauth", "width=800,height=700,scrollbars=yes");
+
+      const handleMessage = (event: MessageEvent) => {
+        if (event.origin !== window.location.origin) return;
+        if (event.data?.type === "base-oauth-result") {
+          window.removeEventListener("message", handleMessage);
+          if (event.data.success) {
+            queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+            setStep("complete");
+            toast({
+              title: "接続成功",
+              description: "BASEとの接続が完了しました",
+            });
+          } else {
+            toast({
+              title: "接続失敗",
+              description: "BASE認可に失敗しました。再度お試しください。",
+              variant: "destructive",
+            });
+          }
+          setOauthLoading(false);
+        }
+      };
+
+      window.addEventListener("message", handleMessage);
+
+      const pollTimer = setInterval(() => {
+        if (oauthWindow?.closed) {
+          clearInterval(pollTimer);
+          window.removeEventListener("message", handleMessage);
+          setOauthLoading(false);
+        }
+      }, 1000);
+    } catch (error) {
+      toast({
+        title: "エラー",
+        description: "OAuth認可の開始に失敗しました",
+        variant: "destructive",
+      });
+      setOauthLoading(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { if (!oauthLoading) { onOpenChange(v); setStep("intro"); } }}>
+      <DialogContent className="max-w-md" data-testid="dialog-base-wizard">
+        <DialogHeader>
+          <DialogTitle>BASE 接続設定</DialogTitle>
+          <DialogDescription>
+            BASEショップとの連携設定
+          </DialogDescription>
+        </DialogHeader>
+
+        {step === "complete" ? (
+          <div className="flex flex-col items-center gap-4 py-8">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30">
+              <CheckCircle2 className="h-8 w-8 text-green-600" />
+            </div>
+            <p className="text-lg font-medium text-center">接続完了</p>
+            <p className="text-sm text-muted-foreground text-center">
+              BASEショップとの接続が完了しました。注文データの同期を開始できます。
+            </p>
+            <Button onClick={() => { onOpenChange(false); setStep("intro"); }} data-testid="button-base-complete-close">
+              閉じる
+            </Button>
+          </div>
+        ) : oauthSupported ? (
+          <div className="flex flex-col items-center gap-4 py-8">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
+              <CheckCircle2 className="h-8 w-8 text-primary" />
+            </div>
+            <p className="text-lg font-medium text-center">BASEアカウントで認可</p>
+            <p className="text-sm text-muted-foreground text-center">
+              ボタンをクリックするとBASEの認可画面が開きます。ESCMSからのアクセスを許可してください。
+            </p>
+            <Button
+              onClick={handleOAuthFlow}
+              disabled={oauthLoading}
+              className="gap-2"
+              data-testid="button-base-oauth"
+            >
+              {oauthLoading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  認可中...
+                </>
+              ) : (
+                <>
+                  <ExternalLink className="h-4 w-4" />
+                  BASEで認可する
+                </>
+              )}
+            </Button>
+            <Button variant="outline" onClick={() => onOpenChange(false)} data-testid="button-base-cancel">
+              キャンセル
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center gap-4 py-8">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
+              <CheckCircle2 className="h-8 w-8 text-primary" />
+            </div>
+            <p className="text-lg font-medium text-center">API連携対応済み</p>
+            <p className="text-sm text-muted-foreground text-center">
+              BASEのAPI連携機能が利用可能です。店舗設定画面からAPI認証情報を入力して接続してください。
+            </p>
+            <Button variant="outline" onClick={() => onOpenChange(false)} data-testid="button-base-close">
+              閉じる
+            </Button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 function GenericPlatformWizard({ store, open, onOpenChange }: ConnectionWizardProps) {

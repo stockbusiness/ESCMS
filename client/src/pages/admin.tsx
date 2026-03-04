@@ -175,6 +175,8 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
   const [spApiAwsAccessKeyId, setSpApiAwsAccessKeyId] = useState("");
   const [spApiAwsSecretAccessKey, setSpApiAwsSecretAccessKey] = useState("");
   const [spApiApplicationId, setSpApiApplicationId] = useState("");
+  const [baseApiClientId, setBaseApiClientId] = useState("");
+  const [baseApiClientSecret, setBaseApiClientSecret] = useState("");
 
   const [smtpHost, setSmtpHost] = useState("");
   const [smtpPort, setSmtpPort] = useState(587);
@@ -263,6 +265,11 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
 
   const { data: amazonSpApiSettings } = useQuery<{ hasClientId: boolean; hasClientSecret: boolean; hasAwsAccessKeyId: boolean; hasAwsSecretAccessKey: boolean; clientIdPreview: string | null; awsAccessKeyIdPreview: string | null }>({
     queryKey: ["/api/admin/settings/amazon-sp-api"],
+    enabled: isSystemAdmin,
+  });
+
+  const { data: baseApiSettings } = useQuery<{ hasClientId: boolean; hasClientSecret: boolean; clientIdPreview: string | null }>({
+    queryKey: ["/api/admin/settings/base-api"],
     enabled: isSystemAdmin,
   });
 
@@ -659,6 +666,20 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/settings/amazon-sp-api"] });
       toast({ title: "Amazon SP-API設定を保存しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "設定の保存に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const saveBaseApiSettingsMutation = useMutation({
+    mutationFn: async (data: { clientId?: string; clientSecret?: string }) => {
+      const res = await apiRequest("PUT", "/api/admin/settings/base-api", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/settings/base-api"] });
+      toast({ title: "BASE API設定を保存しました" });
     },
     onError: () => {
       toast({ title: "エラー", description: "設定の保存に失敗しました", variant: "destructive" });
@@ -1651,6 +1672,76 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                 >
                   <Save className="w-4 h-4 mr-2" />
                   {saveAmazonSpApiSettingsMutation.isPending ? "保存中..." : "設定を保存"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Store className="w-5 h-5" />
+                BASE API設定
+              </CardTitle>
+              <CardDescription>
+                BASE開発者アプリの認証情報を一括管理します。設定すると、テナントはOAuth認可するだけでBASEショップを接続できます。
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex flex-wrap gap-3 mb-4">
+                <Badge variant={baseApiSettings?.hasClientId ? "default" : "secondary"} data-testid="badge-base-clientid">
+                  {baseApiSettings?.hasClientId ? <Check className="w-3 h-3 mr-1" /> : null}
+                  Client ID: {baseApiSettings?.hasClientId ? "設定済み" : "未設定"}
+                </Badge>
+                <Badge variant={baseApiSettings?.hasClientSecret ? "default" : "secondary"} data-testid="badge-base-clientsecret">
+                  {baseApiSettings?.hasClientSecret ? <Check className="w-3 h-3 mr-1" /> : null}
+                  Client Secret: {baseApiSettings?.hasClientSecret ? "設定済み" : "未設定"}
+                </Badge>
+              </div>
+
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="base-clientid">Client ID</Label>
+                  <Input
+                    id="base-clientid"
+                    placeholder={baseApiSettings?.hasClientId ? `${baseApiSettings.clientIdPreview}（変更する場合のみ入力）` : "BASE開発者アプリのClient ID"}
+                    value={baseApiClientId}
+                    onChange={(e) => setBaseApiClientId(e.target.value)}
+                    data-testid="input-base-client-id"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="base-clientsecret">Client Secret</Label>
+                  <Input
+                    id="base-clientsecret"
+                    type="password"
+                    placeholder={baseApiSettings?.hasClientSecret ? "設定済み（変更する場合のみ入力）" : "BASE開発者アプリのClient Secret"}
+                    value={baseApiClientSecret}
+                    onChange={(e) => setBaseApiClientSecret(e.target.value)}
+                    data-testid="input-base-client-secret"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  BASE Developers（https://developers.thebase.in/）でアプリを作成し、Client IDとClient Secretを取得してください。リダイレクトURIには <code className="bg-muted px-1 rounded">{window.location.origin}/api/base/oauth/callback</code> を設定してください。
+                </p>
+                <Button
+                  onClick={() => {
+                    const data: Record<string, string> = {};
+                    if (baseApiClientId) data.clientId = baseApiClientId;
+                    if (baseApiClientSecret) data.clientSecret = baseApiClientSecret;
+                    if (Object.keys(data).length === 0) {
+                      toast({ title: "変更がありません", variant: "destructive" });
+                      return;
+                    }
+                    saveBaseApiSettingsMutation.mutate(data);
+                    setBaseApiClientId("");
+                    setBaseApiClientSecret("");
+                  }}
+                  disabled={saveBaseApiSettingsMutation.isPending || (!baseApiClientId && !baseApiClientSecret)}
+                  data-testid="button-save-base-settings"
+                >
+                  <Save className="w-4 h-4 mr-2" />
+                  {saveBaseApiSettingsMutation.isPending ? "保存中..." : "設定を保存"}
                 </Button>
               </div>
             </CardContent>

@@ -813,16 +813,17 @@ router.get("/amazon/oauth/callback", async (req, res) => {
   }
 });
 
-function renderOAuthResultPage(success: boolean, message: string): string {
+function renderOAuthResultPage(success: boolean, message: string, messageType: string = "amazon-oauth-result"): string {
   const icon = success
     ? '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'
     : '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>';
+  const title = messageType === "base-oauth-result" ? "BASE認可 - ESCMS" : "Amazon認可 - ESCMS";
   return `<!DOCTYPE html>
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Amazon認可 - ESCMS</title>
+  <title>${title}</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background: #f8fafc; }
     .card { background: white; border-radius: 12px; padding: 40px; text-align: center; box-shadow: 0 4px 6px -1px rgba(0,0,0,.1); max-width: 400px; }
@@ -843,13 +844,219 @@ function renderOAuthResultPage(success: boolean, message: string): string {
   <script>
     if (window.opener) {
       try {
-        window.opener.postMessage({ type: 'amazon-oauth-result', success: ${success} }, window.location.origin);
+        window.opener.postMessage({ type: '${messageType}', success: ${success} }, window.location.origin);
       } catch(e) {}
     }
   </script>
 </body>
 </html>`;
 }
+
+router.put("/admin/settings/base-api", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const { clientId, clientSecret } = req.body;
+    const { encryptToken } = await import("../encryption");
+
+    if (clientId !== undefined) {
+      await storage.setSystemSetting("base_api_client_id", clientId || null, false);
+    }
+    if (clientSecret !== undefined) {
+      const encrypted = clientSecret ? encryptToken(clientSecret) : null;
+      await storage.setSystemSetting("base_api_client_secret", encrypted as string | null, true);
+    }
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to update BASE API settings:", error);
+    res.status(500).json({ error: "BASE API設定の更新に失敗しました" });
+  }
+});
+
+router.get("/admin/settings/base-api", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const clientId = await storage.getSystemSetting("base_api_client_id");
+    const clientSecret = await storage.getSystemSetting("base_api_client_secret");
+    res.json({
+      hasClientId: !!clientId?.value,
+      hasClientSecret: !!clientSecret?.value,
+      clientIdPreview: clientId?.value ? clientId.value.substring(0, 20) + "..." : null,
+    });
+  } catch (error) {
+    console.error("Failed to get BASE API settings:", error);
+    res.status(500).json({ error: "BASE API設定の取得に失敗しました" });
+  }
+});
+
+router.get("/settings/base-api/status", requireAuth, async (req, res) => {
+  try {
+    const { decryptToken } = await import("../encryption");
+    const clientId = await storage.getSystemSetting("base_api_client_id");
+    const clientSecret = await storage.getSystemSetting("base_api_client_secret");
+
+    const hasClientId = !!(clientId?.value);
+    const hasClientSecret = !!(clientSecret?.value && (clientSecret.isEncrypted ? decryptToken(clientSecret.value) : clientSecret.value));
+
+    const isConfigured = hasClientId && hasClientSecret;
+    res.json({ systemCredentialsConfigured: isConfigured, oauthSupported: isConfigured });
+  } catch (error) {
+    res.json({ systemCredentialsConfigured: false, oauthSupported: false });
+  }
+});
+
+router.get("/base/oauth/initiate", requireAuth, async (req, res) => {
+  try {
+    const { storeId } = req.query;
+    if (!storeId || typeof storeId !== "string") {
+      return res.status(400).json({ error: "storeIdが必要です" });
+    }
+
+    const orgId = await getUserOrgId(req);
+    const store = await storage.getStore(storeId);
+    if (!store || store.organizationId !== orgId) {
+      return res.status(404).json({ error: "店舗が見つかりません" });
+    }
+
+    if (store.platform !== "base") {
+      return res.status(400).json({ error: "BASE店舗ではありません" });
+    }
+
+    const { encryptToken, decryptToken } = await import("../encryption");
+    const clientIdSetting = await storage.getSystemSetting("base_api_client_id");
+    if (!clientIdSetting?.value) {
+      return res.status(400).json({ error: "BASE Client IDが設定されていません。システム管理者に連絡してください。" });
+    }
+
+    const crypto = await import("crypto");
+    const nonce = crypto.default.randomBytes(16).toString("hex");
+    await storage.setSystemSetting(`oauth_nonce_base_${nonce}`, "1", false);
+
+    const user = req.user as { id: string };
+    const stateData = JSON.stringify({ storeId, userId: user.id, orgId, platform: "base", ts: Date.now(), nonce });
+    const encryptedState = encryptToken(stateData);
+
+    const protocol = req.headers["x-forwarded-proto"] || req.protocol;
+    const host = req.headers["x-forwarded-host"] || req.headers.host;
+    const redirectUri = `${protocol}://${host}/api/base/oauth/callback`;
+
+    const scope = "read_orders read_items write_items read_users";
+    const authUrl = `https://api.thebase.in/1/oauth/authorize?response_type=code&client_id=${encodeURIComponent(clientIdSetting.value)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&state=${encodeURIComponent(encryptedState!)}`;
+
+    res.json({ authUrl });
+  } catch (error: any) {
+    console.error("BASE OAuth initiate error:", error);
+    res.status(500).json({ error: "OAuth認可URLの生成に失敗しました" });
+  }
+});
+
+router.get("/base/oauth/callback", async (req, res) => {
+  try {
+    const { state, code } = req.query;
+
+    if (!state || !code) {
+      return res.status(400).send(renderOAuthResultPage(false, "認可パラメータが不足しています", "base-oauth-result"));
+    }
+
+    const { decryptToken, encryptToken } = await import("../encryption");
+
+    let stateData: { storeId: string; userId: string; orgId: string; platform: string; ts: number; nonce: string };
+    try {
+      const decrypted = decryptToken(state as string);
+      stateData = JSON.parse(decrypted);
+    } catch {
+      return res.status(400).send(renderOAuthResultPage(false, "無効なstateパラメータです", "base-oauth-result"));
+    }
+
+    if (!stateData.nonce) {
+      return res.status(400).send(renderOAuthResultPage(false, "無効なstateパラメータです", "base-oauth-result"));
+    }
+
+    const storedNonce = await storage.getSystemSetting(`oauth_nonce_base_${stateData.nonce}`);
+    if (!storedNonce?.value) {
+      return res.status(400).send(renderOAuthResultPage(false, "この認可URLは既に使用済みか無効です。再度お試しください。", "base-oauth-result"));
+    }
+    await storage.setSystemSetting(`oauth_nonce_base_${stateData.nonce}`, null, false);
+
+    const elapsed = Date.now() - stateData.ts;
+    if (elapsed > 10 * 60 * 1000) {
+      return res.status(400).send(renderOAuthResultPage(false, "認可URLの有効期限が切れました。再度お試しください。", "base-oauth-result"));
+    }
+
+    const store = await storage.getStore(stateData.storeId);
+    if (!store || store.organizationId !== stateData.orgId) {
+      return res.status(400).send(renderOAuthResultPage(false, "店舗の検証に失敗しました", "base-oauth-result"));
+    }
+
+    const clientIdSetting = await storage.getSystemSetting("base_api_client_id");
+    const clientSecretSetting = await storage.getSystemSetting("base_api_client_secret");
+
+    if (!clientIdSetting?.value || !clientSecretSetting?.value) {
+      return res.status(500).send(renderOAuthResultPage(false, "システムBASE API設定が不完全です", "base-oauth-result"));
+    }
+
+    const clientId = clientIdSetting.value;
+    const clientSecret = clientSecretSetting.isEncrypted
+      ? decryptToken(clientSecretSetting.value)
+      : clientSecretSetting.value;
+
+    const protocol = req.headers["x-forwarded-proto"] || req.protocol;
+    const host = req.headers["x-forwarded-host"] || req.headers.host;
+    const redirectUri = `${protocol}://${host}/api/base/oauth/callback`;
+
+    const tokenResponse = await fetch("https://api.thebase.in/1/oauth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        client_id: clientId,
+        client_secret: clientSecret,
+        code: code as string,
+        redirect_uri: redirectUri,
+      }),
+    });
+
+    if (!tokenResponse.ok) {
+      const errBody = await tokenResponse.text();
+      console.error("BASE OAuth token exchange failed:", errBody);
+      return res.status(400).send(renderOAuthResultPage(false, "アクセストークンの取得に失敗しました。再度お試しください。", "base-oauth-result"));
+    }
+
+    const tokenData = await tokenResponse.json() as { access_token: string; refresh_token: string };
+
+    const { encryptCredentials } = await import("../usecases/helpers/credential-helpers");
+    const credentials: Record<string, unknown> = {
+      clientId,
+      clientSecret,
+      accessToken: tokenData.access_token,
+      refreshToken: tokenData.refresh_token,
+    };
+    const encrypted = encryptCredentials(credentials);
+
+    await storage.upsertConnection({
+      storeId: store.id,
+      accessToken: encrypted.accessToken || null,
+      refreshToken: encrypted.refreshToken || null,
+      tokenExpiresAt: null,
+      webhookSecret: store.connection?.webhookSecret || null,
+      additionalData: encrypted,
+      lastSyncAt: store.connection?.lastSyncAt || null,
+    });
+
+    await storage.createSyncLog({
+      storeId: store.id,
+      action: "credentials_updated",
+      status: "success",
+      message: "BASE OAuth認可によりアクセストークンを自動取得しました",
+      details: { platform: "base", method: "oauth" },
+      duration: null,
+      recordsProcessed: null,
+    });
+
+    return res.send(renderOAuthResultPage(true, "BASE接続が完了しました", "base-oauth-result"));
+  } catch (error: any) {
+    console.error("BASE OAuth callback error:", error);
+    return res.status(500).send(renderOAuthResultPage(false, "OAuth処理中にエラーが発生しました", "base-oauth-result"));
+  }
+});
 
 router.get("/organizations/:orgId/plugins", requireAuth, requireOrgMembership, async (req, res) => {
   try {
