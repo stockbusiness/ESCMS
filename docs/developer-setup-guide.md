@@ -93,8 +93,8 @@
 ### 取得が必要な情報
 | 項目 | 説明 |
 |------|------|
-| API Key | Shopifyアプリの Client ID |
-| API Secret Key | Shopifyアプリの Client Secret |
+| Client ID | Shopifyアプリの Client ID |
+| Client Secret | Shopifyアプリの Client Secret |
 
 ### 手順
 
@@ -106,7 +106,7 @@
 4. 「Create app manually」を選択
 5. アプリ名に `ESCMS連携` と入力して「Create」をクリック
 
-#### ステップ2: アプリの設定
+#### ステップ2: URLの設定
 
 1. 作成したアプリの詳細画面を開く
 2. 「Configuration」タブをクリック
@@ -115,29 +115,40 @@
      - 例: `https://your-escms.replit.app`
    - **Allowed redirection URL(s)**: `{あなたのESCMS URL}/api/shopify/oauth/callback`
      - 例: `https://your-escms.replit.app/api/shopify/oauth/callback`
-4. 「Access scopes」セクションで以下のスコープを追加:
-   - `read_products` - 商品情報の読み取り
-   - `write_products` - 商品情報の書き込み
-   - `read_orders` - 注文情報の読み取り
-   - `write_orders` - 注文情報の書き込み
-   - `read_customers` - 顧客情報の読み取り
-   - `read_inventory` - 在庫情報の読み取り
-   - `write_inventory` - 在庫情報の書き込み
-   - `read_shipping` - 配送情報の読み取り
-   - `write_shipping` - 配送情報の書き込み
-   - `read_fulfillments` - フルフィルメント情報の読み取り
-   - `write_fulfillments` - フルフィルメント情報の書き込み
-5. 「Save」をクリック
+4. 「Save and release」をクリック
 
-#### ステップ3: API資格情報を取得
+#### ステップ3: APIスコープの設定
+
+1. 「Configuration」タブの「Access scopes」セクションを探す
+2. 「Configure」または「スコープを選択」をクリックすると、スコープ選択ダイアログが開く
+3. ダイアログ上部のAPI種類フィルターで **「Admin API」** を選択（Customer Account APIやStorefront APIではありません）
+4. 検索ボックスを使って以下のスコープを検索し、**Admin API** の列にチェックを入れてください:
+
+| 検索キーワード | 選択するスコープ（Admin API） | 用途 |
+|---|---|---|
+| `products` | `read_products`, `write_products` | 商品情報の読み書き |
+| `orders` | `read_orders`, `write_orders` | 注文情報の読み書き |
+| `customers` | `read_customers` | 顧客情報の読み取り |
+| `inventory` | `read_inventory`, `write_inventory` | 在庫情報の読み書き |
+| `shipping` | `read_shipping`, `write_shipping` | 配送情報の読み書き |
+| `fulfillments` | `read_fulfillments`, `write_fulfillments` | フルフィルメント情報の読み書き |
+
+> **重要**: スコープ選択ダイアログでは「Admin API」「Customer Account API」「Storefront API」の3種類が表示されます。ESCMSが使用するのは **Admin API** のスコープのみです。間違えて他のAPIのスコープを選択しないようご注意ください。
+
+5. すべてのスコープにチェックを入れたら「完了」をクリック
+6. 「Save and release」をクリックして設定を保存
+
+> **注意**: 一部のスコープは、バージョンに含める前にShopifyの許可が必要な場合があります。「アクセスをリクエスト」リンクが表示された場合は、リンクからリクエストを送信してください。
+
+#### ステップ4: API資格情報を取得
 
 1. 「Overview」タブに戻る
 2. 「Client credentials」セクションを確認
 3. 以下をメモ:
-   - **Client ID（API Key）**: 英数字の文字列
-   - **Client Secret（API Secret Key）**: 「Show」をクリックしてコピー
+   - **Client ID**: 英数字の文字列
+   - **Client Secret**: 「Show」をクリックしてコピー
 
-#### ステップ4: ESCMSに設定
+#### ステップ5: ESCMSに設定
 
 1. ESCMSの管理画面 `/admin/settings` を開く
 2. 「Shopify API設定」セクションを見つける
