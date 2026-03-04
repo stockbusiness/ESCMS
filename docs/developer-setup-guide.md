@@ -398,8 +398,14 @@ ESCMSが使用するEtsy APIスコープ:
 3. 以下の情報を入力:
    - **アプリケーション名**: `ESCMS連携`
    - **アプリケーションの説明**: `EC統合管理システムとの連携`
+   - **アプリURL**: `{あなたのESCMS URL}`
+     - 例: `https://escms.work`
    - **リダイレクトURL**: `{あなたのESCMS URL}/api/colorme/oauth/callback`
-     - 例: `https://your-escms.replit.app/api/colorme/oauth/callback`
+     - 例: `https://escms.work/api/colorme/oauth/callback`
+   - **アプリ設定ページ等URL**: `{あなたのESCMS URL}/apps/colorme`
+     - 例: `https://escms.work/apps/colorme`
+     - ※ カラーミーショップオーナーがアプリ詳細ページの「設定」ボタンを押した際に遷移するページです
+   - **アプリのロゴ画像**: 120px×120px以上の正方形のESCMSロゴ画像
 4. 「作成」をクリック
 
 #### ステップ3: API資格情報を取得

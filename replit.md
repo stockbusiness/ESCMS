@@ -77,6 +77,7 @@ Communication language: Japanese preferred.
 - **アップセルモニター (Admin)**: Real-time upsell monitoring with automated offer system based on 12 trigger conditions, scoring engine, in-app notifications, and A/B testing.
 - **プラン設定管理 (Admin)**: Dynamic plan configuration via UI for feature flags and limits.
 - **プラットフォーム接続診断 (Free)**: Admin-side system-level API credential diagnostic dashboard (all 6 OAuth platforms) with completion rates, callback URLs, and per-item checks. Tenant-side per-store one-click diagnostic with credential validation, API connection test, sync history analysis, and actionable suggestions.
+- **カラーミーアプリ設定ページ**: Public-facing app settings page (`/apps/colorme`) for ColorMe Shop app publication. Includes app description, connection guide, permissions info, and links to manual/terms/privacy/contact. Follows ColorMe's アプリ設定ページ等URL guidelines.
 - **申し込みワークフロー**: Gated signup flow via a public application form, managed by admin, with status tracking and organization/user account auto-creation upon contract.
 
 ## External Dependencies

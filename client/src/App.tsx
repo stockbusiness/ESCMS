@@ -69,6 +69,7 @@ import ReviewsPage from "@/pages/reviews";
 import ReturnsPage from "@/pages/returns";
 import YupuriSettings from "@/pages/yupuri-settings";
 import Apply from "@/pages/apply";
+import ColorMeApp from "@/pages/colorme-app";
 import NotFound from "@/pages/not-found";
 
 function AccessDenied() {
@@ -257,6 +258,7 @@ function AppContent() {
       <Route path="/privacy" component={Privacy} />
       <Route path="/terms" component={Terms} />
       <Route path="/apply" component={Apply} />
+      <Route path="/apps/colorme" component={ColorMeApp} />
       <Route path="/auth">
         {isAuthenticated ? <Redirect to="/" /> : <AuthPage />}
       </Route>
