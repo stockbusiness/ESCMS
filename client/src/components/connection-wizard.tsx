@@ -855,10 +855,31 @@ const amazonStep4Schema = z.object({
   refreshToken: z.string().min(1, "Refresh Tokenを入力してください"),
 });
 
+interface ManualFallbackStep {
+  title: string;
+  instructions: string[];
+  externalUrl?: string;
+  externalLabel?: string;
+}
+
+interface ManualFallbackField {
+  name: string;
+  label: string;
+  placeholder: string;
+  type?: "text" | "password";
+  description?: string;
+}
+
+interface ManualFallbackConfig {
+  steps: ManualFallbackStep[];
+  fields: ManualFallbackField[];
+  schema: z.ZodObject<any>;
+}
+
 function OAuthPlatformWizard({
   store, open, onOpenChange,
   platformName, platformKey, statusEndpoint, oauthInitEndpoint,
-  messageType, extraFields,
+  messageType, extraFields, permissionDescription, manualFallback,
 }: ConnectionWizardProps & {
   platformName: string;
   platformKey: string;
@@ -866,14 +887,37 @@ function OAuthPlatformWizard({
   oauthInitEndpoint: string;
   messageType: string;
   extraFields?: { name: string; label: string; placeholder: string; }[];
+  permissionDescription?: string;
+  manualFallback?: ManualFallbackConfig;
 }) {
-  const [step, setStep] = useState<"intro" | "oauth" | "complete">("intro");
+  const [step, setStep] = useState<"intro" | "oauth" | "manual-form" | "verify" | "complete">("intro");
   const [oauthLoading, setOauthLoading] = useState(false);
   const [extraValues, setExtraValues] = useState<Record<string, string>>({});
+  const [manualStep, setManualStep] = useState(0);
   const { toast } = useToast();
 
   const { data: platformStatus } = useQuery<{ systemCredentialsConfigured: boolean; oauthSupported: boolean }>({
     queryKey: [statusEndpoint],
+  });
+
+  const manualForm = useForm({
+    resolver: manualFallback ? zodResolver(manualFallback.schema) : undefined,
+    defaultValues: manualFallback?.fields.reduce((acc, f) => ({ ...acc, [f.name]: "" }), {} as Record<string, string>) ?? {},
+  });
+
+  const saveCredentialsMutation = useMutation({
+    mutationFn: async (credentials: Record<string, string>) => {
+      return apiRequest("PUT", `/api/stores/${store.id}/credentials`, { credentials });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+    },
+  });
+
+  const testConnectionMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("POST", `/api/stores/${store.id}/test-connection`);
+    },
   });
 
   const handleOAuthStart = async () => {
@@ -917,11 +961,159 @@ function OAuthPlatformWizard({
     }
   };
 
+  const handleManualSubmit = async (data: Record<string, string>) => {
+    setStep("verify");
+    try {
+      await saveCredentialsMutation.mutateAsync(data);
+      await testConnectionMutation.mutateAsync();
+      setStep("complete");
+      toast({ title: "接続成功", description: `${platformName}との接続が完了しました` });
+    } catch (error) {
+      let errorMessage = "認証情報を確認してください";
+      if (error instanceof Error) errorMessage = error.message;
+      toast({ title: "接続エラー", description: errorMessage, variant: "destructive" });
+      setStep("manual-form");
+    }
+  };
+
   const handleClose = () => {
     if (oauthLoading) return;
     onOpenChange(false);
-    setTimeout(() => { setStep("intro"); setOauthLoading(false); setExtraValues({}); }, 300);
+    setTimeout(() => { setStep("intro"); setOauthLoading(false); setExtraValues({}); setManualStep(0); manualForm.reset(); }, 300);
   };
+
+  if (!platformStatus?.oauthSupported && manualFallback) {
+    const totalSteps = manualFallback.steps.length;
+    const currentStepData = manualFallback.steps[manualStep];
+
+    return (
+      <Dialog open={open} onOpenChange={handleClose}>
+        <DialogContent className="max-w-xl" data-testid={`dialog-${platformKey}-wizard`}>
+          <DialogHeader>
+            <DialogTitle>{platformName} 接続設定</DialogTitle>
+            <DialogDescription>{platformName}との手動連携設定</DialogDescription>
+          </DialogHeader>
+
+          {step === "intro" && manualStep < totalSteps && currentStepData && (
+            <div className="space-y-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm">{manualStep + 1}</span>
+                    {currentStepData.title}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3 text-sm">
+                  <ol className="list-decimal pl-5 space-y-2 text-muted-foreground">
+                    {currentStepData.instructions.map((inst, i) => (
+                      <li key={i}>{inst}</li>
+                    ))}
+                  </ol>
+                  {currentStepData.externalUrl && (
+                    <Button variant="outline" className="w-full" asChild>
+                      <a href={currentStepData.externalUrl} target="_blank" rel="noopener noreferrer">
+                        <ExternalLink className="mr-2 h-4 w-4" />
+                        {currentStepData.externalLabel || "外部サイトを開く"}
+                      </a>
+                    </Button>
+                  )}
+                </CardContent>
+              </Card>
+
+              <div className="flex justify-between gap-2">
+                {manualStep > 0 ? (
+                  <Button variant="outline" onClick={() => setManualStep(manualStep - 1)} data-testid={`button-${platformKey}-manual-back`}>
+                    <ArrowLeft className="mr-2 h-4 w-4" /> 戻る
+                  </Button>
+                ) : (
+                  <Button variant="outline" onClick={() => onOpenChange(false)} data-testid={`button-${platformKey}-manual-cancel`}>
+                    キャンセル
+                  </Button>
+                )}
+                {manualStep < totalSteps - 1 ? (
+                  <Button onClick={() => setManualStep(manualStep + 1)} data-testid={`button-${platformKey}-manual-next`}>
+                    完了したので次へ <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                ) : (
+                  <Button onClick={() => setStep("manual-form")} data-testid={`button-${platformKey}-manual-to-form`}>
+                    認証情報を入力 <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {step === "manual-form" && (
+            <div className="space-y-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm">{totalSteps + 1}</span>
+                    認証情報を入力
+                  </CardTitle>
+                </CardHeader>
+              </Card>
+              <Form {...manualForm}>
+                <form onSubmit={manualForm.handleSubmit(handleManualSubmit)} className="space-y-4">
+                  {manualFallback.fields.map((field) => (
+                    <FormField
+                      key={field.name}
+                      control={manualForm.control}
+                      name={field.name}
+                      render={({ field: formField }) => (
+                        <FormItem>
+                          <FormLabel>{field.label}</FormLabel>
+                          <FormControl>
+                            <Input
+                              type={field.type || "text"}
+                              placeholder={field.placeholder}
+                              data-testid={`input-wizard-${platformKey}-${field.name}`}
+                              {...formField}
+                            />
+                          </FormControl>
+                          {field.description && <FormDescription>{field.description}</FormDescription>}
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  ))}
+                  <div className="flex justify-between gap-2">
+                    <Button variant="outline" type="button" onClick={() => { setStep("intro"); setManualStep(totalSteps - 1); }} data-testid={`button-${platformKey}-form-back`}>
+                      <ArrowLeft className="mr-2 h-4 w-4" /> 戻る
+                    </Button>
+                    <Button type="submit" disabled={saveCredentialsMutation.isPending} data-testid={`button-${platformKey}-manual-submit`}>
+                      {saveCredentialsMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                      接続をテスト <ArrowRight className="ml-2 h-4 w-4" />
+                    </Button>
+                  </div>
+                </form>
+              </Form>
+            </div>
+          )}
+
+          {step === "verify" && (
+            <div className="flex flex-col items-center justify-center py-8 space-y-4">
+              <Loader2 className="h-12 w-12 animate-spin text-primary" />
+              <p className="text-lg font-medium">接続を確認中...</p>
+            </div>
+          )}
+
+          {step === "complete" && (
+            <div className="flex flex-col items-center justify-center py-8 space-y-4">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-green-100 dark:bg-green-900">
+                <CheckCircle2 className="h-8 w-8 text-green-600 dark:text-green-400" />
+              </div>
+              <p className="text-lg font-medium">接続が完了しました</p>
+              <p className="text-sm text-muted-foreground text-center">
+                {platformName}との連携が正常に設定されました。<br />注文の同期を開始できます。
+              </p>
+              <Button onClick={handleClose} data-testid={`button-${platformKey}-wizard-complete`}>完了</Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   if (!platformStatus?.oauthSupported) {
     return <GenericPlatformWizard store={store} open={open} onOpenChange={onOpenChange} />;
@@ -945,6 +1137,13 @@ function OAuthPlatformWizard({
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
+                {permissionDescription && (
+                  <Alert>
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertTitle>必要な権限</AlertTitle>
+                    <AlertDescription>{permissionDescription}</AlertDescription>
+                  </Alert>
+                )}
                 {extraFields && extraFields.map((field) => (
                   <div key={field.name} className="space-y-2">
                     <label className="text-sm font-medium">{field.label}</label>
@@ -965,8 +1164,73 @@ function OAuthPlatformWizard({
                   {oauthLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ExternalLink className="mr-2 h-4 w-4" />}
                   {oauthLoading ? "認可中..." : `${platformName}で認可する`}
                 </Button>
+                {manualFallback && (
+                  <Button
+                    variant="link"
+                    className="w-full text-xs text-muted-foreground"
+                    onClick={() => setStep("manual-form")}
+                    data-testid={`button-${platformKey}-manual-switch`}
+                  >
+                    手動でAPI認証情報を入力する
+                  </Button>
+                )}
               </CardContent>
             </Card>
+          </div>
+        )}
+
+        {step === "manual-form" && manualFallback && (
+          <div className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">認証情報を手動入力</CardTitle>
+                <CardDescription>
+                  OAuth認可が利用できない場合は、API認証情報を直接入力して接続できます。
+                </CardDescription>
+              </CardHeader>
+            </Card>
+            <Form {...manualForm}>
+              <form onSubmit={manualForm.handleSubmit(handleManualSubmit)} className="space-y-4">
+                {manualFallback.fields.map((field) => (
+                  <FormField
+                    key={field.name}
+                    control={manualForm.control}
+                    name={field.name}
+                    render={({ field: formField }) => (
+                      <FormItem>
+                        <FormLabel>{field.label}</FormLabel>
+                        <FormControl>
+                          <Input
+                            type={field.type || "text"}
+                            placeholder={field.placeholder}
+                            data-testid={`input-wizard-${platformKey}-${field.name}`}
+                            {...formField}
+                          />
+                        </FormControl>
+                        {field.description && <FormDescription>{field.description}</FormDescription>}
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                ))}
+                <div className="flex justify-between gap-2">
+                  <Button variant="outline" type="button" onClick={() => setStep("intro")} data-testid={`button-${platformKey}-oauth-form-back`}>
+                    <ArrowLeft className="mr-2 h-4 w-4" /> 戻る
+                  </Button>
+                  <Button type="submit" disabled={saveCredentialsMutation.isPending} data-testid={`button-${platformKey}-oauth-manual-submit`}>
+                    {saveCredentialsMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    接続をテスト <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                </div>
+              </form>
+            </Form>
+          </div>
+        )}
+
+        {step === "verify" && (
+          <div className="flex flex-col items-center justify-center py-8 space-y-4">
+            <Loader2 className="h-12 w-12 animate-spin text-primary" />
+            <p className="text-lg font-medium">接続を確認中...</p>
           </div>
         )}
 
@@ -987,6 +1251,12 @@ function OAuthPlatformWizard({
   );
 }
 
+const ebayManualSchema = z.object({
+  clientId: z.string().min(1, "Client ID（App ID）を入力してください"),
+  clientSecret: z.string().min(1, "Client Secret（Cert ID）を入力してください"),
+  refreshToken: z.string().min(1, "Refresh Tokenを入力してください"),
+});
+
 function EbayWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
   return (
     <OAuthPlatformWizard
@@ -996,9 +1266,55 @@ function EbayWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
       statusEndpoint="/api/settings/ebay-api/status"
       oauthInitEndpoint="/api/ebay/oauth/initiate"
       messageType="ebay-oauth-result"
+      permissionDescription="注文情報の取得、在庫の更新、商品情報の読み取りなど、eBayセラーアカウントの基本的な販売管理権限が必要です。"
+      manualFallback={{
+        steps: [
+          {
+            title: "eBay Developer Programに登録",
+            instructions: [
+              "eBay Developer Program（developer.ebay.com）にアクセス",
+              "「Join」からデベロッパーアカウントを作成（eBayアカウントでログイン）",
+              "メールアドレスの確認を完了",
+            ],
+            externalUrl: "https://developer.ebay.com/",
+            externalLabel: "eBay Developer Programを開く",
+          },
+          {
+            title: "アプリケーションを作成",
+            instructions: [
+              "Developer Portalにログイン後「Hi [名前]」→「Application access keys」を選択",
+              "「Create a keyset」でProduction Keysetを作成",
+              "表示されるApp ID（Client ID）とCert ID（Client Secret）をメモ",
+            ],
+            externalUrl: "https://developer.ebay.com/my/keys",
+            externalLabel: "Application Keysページを開く",
+          },
+          {
+            title: "User Tokenを取得",
+            instructions: [
+              "Application Keysページで「User Tokens」をクリック",
+              "「Get a Token from eBay via Your Application」を選択",
+              "eBayアカウントで認可し、表示されるRefresh Tokenをコピー",
+              "Refresh Tokenは長期間有効（通常18ヶ月）です",
+            ],
+          },
+        ],
+        fields: [
+          { name: "clientId", label: "Client ID（App ID）", placeholder: "YourApp-PRD-xxxxxxxxx-xxxxxxxx", description: "eBay Developer Portalで取得したApp ID" },
+          { name: "clientSecret", label: "Client Secret（Cert ID）", placeholder: "PRD-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx", type: "password", description: "eBay Developer Portalで取得したCert ID" },
+          { name: "refreshToken", label: "Refresh Token", placeholder: "v^1.1#i^1#p^3#...", type: "password", description: "User Token取得で発行されたRefresh Token" },
+        ],
+        schema: ebayManualSchema,
+      }}
     />
   );
 }
+
+const etsyManualSchema = z.object({
+  apiKey: z.string().min(1, "API Key（Keystring）を入力してください"),
+  accessToken: z.string().min(1, "Access Tokenを入力してください"),
+  shopId: z.string().min(1, "Shop IDを入力してください"),
+});
 
 function EtsyWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
   return (
@@ -1010,9 +1326,53 @@ function EtsyWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
       oauthInitEndpoint="/api/etsy/oauth/initiate"
       messageType="etsy-oauth-result"
       extraFields={[{ name: "shopId", label: "Shop ID", placeholder: "EtsyのShop IDを入力" }]}
+      permissionDescription="ショップの注文情報、在庫、商品リスティングの読み取りおよび更新権限が必要です。transactions_r、listings_r、listings_w スコープを使用します。"
+      manualFallback={{
+        steps: [
+          {
+            title: "Etsy Developer Portalに登録",
+            instructions: [
+              "Etsy Developer Portal（developers.etsy.com）にアクセス",
+              "Etsyアカウントでログイン",
+              "開発者利用規約に同意してデベロッパー登録を完了",
+            ],
+            externalUrl: "https://developers.etsy.com/",
+            externalLabel: "Etsy Developer Portalを開く",
+          },
+          {
+            title: "アプリケーションを作成しAPI Keyを取得",
+            instructions: [
+              "Developer Portalで「Create a new app」をクリック",
+              "アプリ名と説明を入力して作成",
+              "作成後に表示される「Keystring」がAPI Keyです。メモしてください",
+              "「Callback URLs」にESCMSのコールバックURLを追加",
+            ],
+            externalUrl: "https://www.etsy.com/developers/your-apps",
+            externalLabel: "Etsy Apps管理画面を開く",
+          },
+          {
+            title: "Access TokenとShop IDを取得",
+            instructions: [
+              "OAuth2フローまたはEtsy API v3のトークン生成で Access Token を取得",
+              "Shop IDはEtsyショップのURL（etsy.com/shop/YourShop）の「YourShop」部分、またはAPI経由で数値IDを取得",
+              "Etsy管理画面の「Shop Manager」→「Settings」でもShop IDを確認可能",
+            ],
+          },
+        ],
+        fields: [
+          { name: "apiKey", label: "API Key（Keystring）", placeholder: "xxxxxxxxxxxxxxxxxxxxxxxx", description: "Etsy Developer Portalで取得したKeystring" },
+          { name: "accessToken", label: "Access Token", placeholder: "xxxxxxxx.xxxxxxxxxxxxxxxxxxxxxxxxx", type: "password", description: "OAuth2認証で取得したAccess Token" },
+          { name: "shopId", label: "Shop ID", placeholder: "12345678", description: "EtsyショップのIDまたはショップ名" },
+        ],
+        schema: etsyManualSchema,
+      }}
     />
   );
 }
+
+const colormeManualSchema = z.object({
+  accessToken: z.string().min(1, "Access Tokenを入力してください"),
+});
 
 function ColorMeWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
   return (
@@ -1023,6 +1383,36 @@ function ColorMeWizard({ store, open, onOpenChange }: ConnectionWizardProps) {
       statusEndpoint="/api/settings/colorme-api/status"
       oauthInitEndpoint="/api/colorme/oauth/initiate"
       messageType="colorme-oauth-result"
+      permissionDescription="注文情報、商品情報、在庫情報、顧客情報の読み取りおよび更新権限が必要です。read_products、write_products、read_sales、read_customers スコープを使用します。"
+      manualFallback={{
+        steps: [
+          {
+            title: "カラーミーデベロッパーに登録",
+            instructions: [
+              "カラーミーショップ デベロッパーサイト（api.shop-pro.jp）にアクセス",
+              "カラーミーショップのアカウントでログイン",
+              "デベロッパー登録を完了（未登録の場合）",
+            ],
+            externalUrl: "https://api.shop-pro.jp/",
+            externalLabel: "カラーミーデベロッパーを開く",
+          },
+          {
+            title: "アプリケーションを作成してAccess Tokenを取得",
+            instructions: [
+              "デベロッパーページで「アプリケーション一覧」→「新規作成」をクリック",
+              "アプリ名、リダイレクトURLを入力して作成",
+              "OAuth認証を行い、Access Tokenを取得",
+              "または管理画面の「アプリストア」→「APIアクセストークン発行」からトークンを直接発行可能",
+            ],
+            externalUrl: "https://api.shop-pro.jp/developers",
+            externalLabel: "アプリケーション管理画面を開く",
+          },
+        ],
+        fields: [
+          { name: "accessToken", label: "Access Token", placeholder: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", type: "password", description: "カラーミーショップAPIのアクセストークン" },
+        ],
+        schema: colormeManualSchema,
+      }}
     />
   );
 }
