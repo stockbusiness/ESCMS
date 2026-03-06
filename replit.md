@@ -114,3 +114,6 @@ Communication language: Japanese preferred.
 
 ### File Management
 - **Downloadable Files**: System admins can upload files (ZIP/EXE/MSI) for client download. Files are stored locally and accessed via dedicated API routes. Currently supports `yupuri` category for ゆうプリR desktop app.
+
+### Roadmap Documentation
+- **Competitive Feature Roadmap**: `docs/roadmap-competitive-features.md` — クロスマ（crossma.jp）との比較分析に基づく追加実装計画。倉庫連携（FBA/openlogi）、出荷完全自動化、価格自動ルール、出品テンプレート、コンプライアンスチェック（特許回避）、仕入れ連携の8機能をフェーズ分けで計画。
