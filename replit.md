@@ -78,6 +78,10 @@ Communication language: Japanese preferred.
 - **プラン設定管理 (Admin)**: Dynamic plan configuration via UI for feature flags and limits.
 - **プラットフォーム接続診断 (Free)**: Admin-side system-level API credential diagnostic dashboard (all 6 OAuth platforms) with completion rates, callback URLs, and per-item checks. Tenant-side per-store one-click diagnostic with credential validation, API connection test, sync history analysis, and actionable suggestions.
 - **カラーミーアプリ設定ページ**: Public-facing app settings page (`/apps/colorme`) for ColorMe Shop app publication. Includes app description, connection guide, permissions info, and links to manual/terms/privacy/contact. Follows ColorMe's アプリ設定ページ等URL guidelines.
+- **倉庫連携 (Free)**: Warehouse integration with FBA Multi-Channel, OpenLogi, StockCrew support. Warehouse master CRUD, shipment submission, status tracking, tracking number retrieval, and retry for failed shipments. Management UI at `/warehouses`.
+- **出荷自動化パイプライン**: Automation rule extension with `warehouse_ship` action and `shipment_completed` trigger for full order→warehouse→tracking→platform sync automation.
+- **価格自動ルール (Standard+)**: Automatic price adjustment rules based on source platform prices. Rule types: fixed_add, percentage, match_lowest, profit_margin. Min/max price bounds, manual execution, simulation, and execution logs. Management UI at `/price-rules`.
+- **出品テンプレート (Free)**: Listing template management with HTML templates, variable placeholders ({{var}}), platform targeting, preview rendering, and copy-to-clipboard. Management UI at `/listing-templates`.
 - **申し込みワークフロー**: Gated signup flow via a public application form, managed by admin, with status tracking and organization/user account auto-creation upon contract.
 
 ## External Dependencies

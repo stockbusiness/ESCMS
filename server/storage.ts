@@ -94,6 +94,12 @@ import {
   type YupuriBatch, type InsertYupuriBatch, type YupuriBatchStatus,
   carrierDriveFolders,
   type CarrierDriveFolder, type InsertCarrierDriveFolder, type CarrierType,
+  warehouses, warehouseShipments, priceRules, priceRuleLogs, listingTemplates,
+  type Warehouse, type InsertWarehouse,
+  type WarehouseShipment, type InsertWarehouseShipment,
+  type PriceRule, type InsertPriceRule,
+  type PriceRuleLog, type InsertPriceRuleLog,
+  type ListingTemplate, type InsertListingTemplate,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, sql, gte, lte, count, sum, avg, inArray, isNull, or, ilike } from "drizzle-orm";
@@ -505,6 +511,35 @@ export interface IStorage {
   // Carrier Drive Folders (Yamato/Sagawa)
   getCarrierDriveFolders(organizationId: string, carrierType: CarrierType): Promise<CarrierDriveFolder | undefined>;
   upsertCarrierDriveFolders(data: Partial<InsertCarrierDriveFolder> & { organizationId: string; carrierType: CarrierType }): Promise<CarrierDriveFolder>;
+
+  // Warehouses
+  getWarehouses(organizationId: string): Promise<Warehouse[]>;
+  getWarehouse(id: string): Promise<Warehouse | undefined>;
+  createWarehouse(data: InsertWarehouse): Promise<Warehouse>;
+  updateWarehouse(id: string, data: Partial<InsertWarehouse>): Promise<Warehouse | undefined>;
+  deleteWarehouse(id: string): Promise<boolean>;
+
+  // Warehouse Shipments
+  getWarehouseShipments(filters?: { organizationId?: string; warehouseId?: string; status?: string }): Promise<(WarehouseShipment & { order?: Order; warehouse?: Warehouse })[]>;
+  getWarehouseShipment(id: string): Promise<WarehouseShipment | undefined>;
+  createWarehouseShipment(data: InsertWarehouseShipment): Promise<WarehouseShipment>;
+  updateWarehouseShipment(id: string, data: Partial<InsertWarehouseShipment>): Promise<WarehouseShipment | undefined>;
+
+  // Price Rules
+  getPriceRules(organizationId: string): Promise<PriceRule[]>;
+  getPriceRule(id: string): Promise<PriceRule | undefined>;
+  createPriceRule(data: InsertPriceRule): Promise<PriceRule>;
+  updatePriceRule(id: string, data: Partial<InsertPriceRule>): Promise<PriceRule | undefined>;
+  deletePriceRule(id: string): Promise<boolean>;
+  getPriceRuleLogs(priceRuleId: string, limit?: number): Promise<PriceRuleLog[]>;
+  createPriceRuleLog(data: InsertPriceRuleLog): Promise<PriceRuleLog>;
+
+  // Listing Templates
+  getListingTemplates(organizationId: string): Promise<ListingTemplate[]>;
+  getListingTemplate(id: string): Promise<ListingTemplate | undefined>;
+  createListingTemplate(data: InsertListingTemplate): Promise<ListingTemplate>;
+  updateListingTemplate(id: string, data: Partial<InsertListingTemplate>): Promise<ListingTemplate | undefined>;
+  deleteListingTemplate(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3891,6 +3926,132 @@ export class DatabaseStorage implements IStorage {
     }
     const [created] = await db.insert(carrierDriveFolders).values(data as any).returning();
     return created;
+  }
+
+  // Warehouses
+  async getWarehouses(organizationId: string): Promise<Warehouse[]> {
+    return db.select().from(warehouses).where(eq(warehouses.organizationId, organizationId)).orderBy(desc(warehouses.createdAt));
+  }
+
+  async getWarehouse(id: string): Promise<Warehouse | undefined> {
+    const [w] = await db.select().from(warehouses).where(eq(warehouses.id, id));
+    return w;
+  }
+
+  async createWarehouse(data: InsertWarehouse): Promise<Warehouse> {
+    const [w] = await db.insert(warehouses).values(data).returning();
+    return w;
+  }
+
+  async updateWarehouse(id: string, data: Partial<InsertWarehouse>): Promise<Warehouse | undefined> {
+    const [w] = await db.update(warehouses).set({ ...data, updatedAt: new Date() }).where(eq(warehouses.id, id)).returning();
+    return w;
+  }
+
+  async deleteWarehouse(id: string): Promise<boolean> {
+    const result = await db.delete(warehouses).where(eq(warehouses.id, id));
+    return (result as any).rowCount > 0;
+  }
+
+  // Warehouse Shipments
+  async getWarehouseShipments(filters?: { organizationId?: string; warehouseId?: string; status?: string }): Promise<(WarehouseShipment & { order?: Order; warehouse?: Warehouse })[]> {
+    let query = db.select({
+      warehouseShipment: warehouseShipments,
+      order: orders,
+      warehouse: warehouses,
+    }).from(warehouseShipments)
+      .leftJoin(orders, eq(warehouseShipments.orderId, orders.id))
+      .leftJoin(warehouses, eq(warehouseShipments.warehouseId, warehouses.id))
+      .orderBy(desc(warehouseShipments.createdAt));
+
+    const conditions: any[] = [];
+    if (filters?.warehouseId) conditions.push(eq(warehouseShipments.warehouseId, filters.warehouseId));
+    if (filters?.status) conditions.push(eq(warehouseShipments.status, filters.status as any));
+    if (filters?.organizationId) conditions.push(eq(warehouses.organizationId, filters.organizationId));
+
+    const rows = conditions.length > 0
+      ? await (query as any).where(and(...conditions))
+      : await query;
+
+    return rows.map((r: any) => ({
+      ...r.warehouseShipment,
+      order: r.order || undefined,
+      warehouse: r.warehouse || undefined,
+    }));
+  }
+
+  async getWarehouseShipment(id: string): Promise<WarehouseShipment | undefined> {
+    const [ws] = await db.select().from(warehouseShipments).where(eq(warehouseShipments.id, id));
+    return ws;
+  }
+
+  async createWarehouseShipment(data: InsertWarehouseShipment): Promise<WarehouseShipment> {
+    const [ws] = await db.insert(warehouseShipments).values(data).returning();
+    return ws;
+  }
+
+  async updateWarehouseShipment(id: string, data: Partial<InsertWarehouseShipment>): Promise<WarehouseShipment | undefined> {
+    const [ws] = await db.update(warehouseShipments).set({ ...data, updatedAt: new Date() }).where(eq(warehouseShipments.id, id)).returning();
+    return ws;
+  }
+
+  // Price Rules
+  async getPriceRules(organizationId: string): Promise<PriceRule[]> {
+    return db.select().from(priceRules).where(eq(priceRules.organizationId, organizationId)).orderBy(desc(priceRules.createdAt));
+  }
+
+  async getPriceRule(id: string): Promise<PriceRule | undefined> {
+    const [r] = await db.select().from(priceRules).where(eq(priceRules.id, id));
+    return r;
+  }
+
+  async createPriceRule(data: InsertPriceRule): Promise<PriceRule> {
+    const [r] = await db.insert(priceRules).values(data).returning();
+    return r;
+  }
+
+  async updatePriceRule(id: string, data: Partial<InsertPriceRule>): Promise<PriceRule | undefined> {
+    const [r] = await db.update(priceRules).set({ ...data, updatedAt: new Date() }).where(eq(priceRules.id, id)).returning();
+    return r;
+  }
+
+  async deletePriceRule(id: string): Promise<boolean> {
+    const result = await db.delete(priceRules).where(eq(priceRules.id, id));
+    return (result as any).rowCount > 0;
+  }
+
+  async getPriceRuleLogs(priceRuleId: string, limit: number = 50): Promise<PriceRuleLog[]> {
+    return db.select().from(priceRuleLogs).where(eq(priceRuleLogs.priceRuleId, priceRuleId)).orderBy(desc(priceRuleLogs.executedAt)).limit(limit);
+  }
+
+  async createPriceRuleLog(data: InsertPriceRuleLog): Promise<PriceRuleLog> {
+    const [l] = await db.insert(priceRuleLogs).values(data).returning();
+    return l;
+  }
+
+  // Listing Templates
+  async getListingTemplates(organizationId: string): Promise<ListingTemplate[]> {
+    return db.select().from(listingTemplates).where(eq(listingTemplates.organizationId, organizationId)).orderBy(desc(listingTemplates.createdAt));
+  }
+
+  async getListingTemplate(id: string): Promise<ListingTemplate | undefined> {
+    const [t] = await db.select().from(listingTemplates).where(eq(listingTemplates.id, id));
+    return t;
+  }
+
+  async createListingTemplate(data: InsertListingTemplate): Promise<ListingTemplate> {
+    const [t] = await db.insert(listingTemplates).values(data).returning();
+    return t;
+  }
+
+  async updateListingTemplate(id: string, data: Partial<InsertListingTemplate>): Promise<ListingTemplate | undefined> {
+    const [t] = await db.update(listingTemplates).set({ ...data, updatedAt: new Date() }).where(eq(listingTemplates.id, id)).returning();
+    return t;
+  }
+
+  async deleteListingTemplate(id: string): Promise<boolean> {
+    const result = await db.delete(listingTemplates).where(eq(listingTemplates.id, id));
+    return (result as any).rowCount > 0;
   }
 }
 

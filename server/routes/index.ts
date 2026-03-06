@@ -23,6 +23,9 @@ import carrierAutoRouter from "./carrier-automation-routes";
 import applicationRouter from "./application-routes";
 import upsellRouter from "./upsell-routes";
 import downloadRouter from "./download-routes";
+import priceRuleRouter from "./price-rule-routes";
+import warehouseRouter from "./warehouse-routes";
+import listingTemplateRouter from "./listing-template-routes";
 
 export function registerSplitRoutes(app: Express) {
   app.use("/api/os/v1", osRouter);
@@ -50,4 +53,7 @@ export function registerSplitRoutes(app: Express) {
   app.use("/api/admin", adminSupportRouter);
   app.use("/api", upsellRouter);
   app.use("/api", downloadRouter);
+  app.use("/api", warehouseRouter);
+  app.use("/api", priceRuleRouter);
+  app.use("/api/listing-templates", listingTemplateRouter);
 }

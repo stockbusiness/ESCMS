@@ -68,6 +68,9 @@ import Messages from "@/pages/messages";
 import ReviewsPage from "@/pages/reviews";
 import ReturnsPage from "@/pages/returns";
 import YupuriSettings from "@/pages/yupuri-settings";
+import Warehouses from "@/pages/warehouses";
+import PriceRulesPage from "@/pages/price-rules";
+import ListingTemplates from "@/pages/listing-templates";
 import Apply from "@/pages/apply";
 import ColorMeApp from "@/pages/colorme-app";
 import NotFound from "@/pages/not-found";
@@ -175,6 +178,9 @@ function Router() {
       <Route path="/reviews">{() => <StaffGuard pageKey="orders"><ReviewsPage /></StaffGuard>}</Route>
       <Route path="/returns">{() => <StaffGuard pageKey="orders"><ReturnsPage /></StaffGuard>}</Route>
       <Route path="/yupuri-settings">{() => <StaffGuard pageKey="shipments"><YupuriSettings /></StaffGuard>}</Route>
+      <Route path="/warehouses">{() => <StaffGuard pageKey="warehouses"><Warehouses /></StaffGuard>}</Route>
+      <Route path="/price-rules">{() => <StaffGuard pageKey="price_rules"><PriceRulesPage /></StaffGuard>}</Route>
+      <Route path="/listing-templates">{() => <StaffGuard pageKey="listing_templates"><ListingTemplates /></StaffGuard>}</Route>
       <Route path="/plan" component={Plan} />
       <Route path="/support">{() => <StaffGuard pageKey="support"><Support /></StaffGuard>}</Route>
       <Route path="/support/tickets/:id">{() => <StaffGuard pageKey="support"><SupportTicketDetail /></StaffGuard>}</Route>

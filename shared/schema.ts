@@ -59,6 +59,9 @@ export const staffPageKeys = [
   "email_templates",
   "inventory_optimization",
   "purchase_orders",
+  "warehouses",
+  "price_rules",
+  "listing_templates",
 ] as const;
 export type StaffPageKey = typeof staffPageKeys[number];
 
@@ -83,6 +86,9 @@ export const staffPageLabels: Record<StaffPageKey, string> = {
   email_templates: "メールテンプレート",
   inventory_optimization: "在庫最適化",
   purchase_orders: "発注・仕入管理",
+  warehouses: "倉庫連携",
+  price_rules: "価格自動ルール",
+  listing_templates: "出品テンプレート",
 };
 
 export const staffPageToUrl: Record<StaffPageKey, string> = {
@@ -106,6 +112,9 @@ export const staffPageToUrl: Record<StaffPageKey, string> = {
   email_templates: "/email-templates",
   inventory_optimization: "/inventory-optimization",
   purchase_orders: "/purchase-orders",
+  warehouses: "/warehouses",
+  price_rules: "/price-rules",
+  listing_templates: "/listing-templates",
 };
 
 // プランタイプ
@@ -2188,3 +2197,107 @@ export const upsellScores = pgTable("upsell_scores", {
 export const insertUpsellScoreSchema = createInsertSchema(upsellScores).omit({ id: true, calculatedAt: true });
 export type UpsellScore = typeof upsellScores.$inferSelect;
 export type InsertUpsellScore = z.infer<typeof insertUpsellScoreSchema>;
+
+// 倉庫タイプ
+export const warehouseTypes = ["fba", "openlogi", "stockcrew", "other"] as const;
+export type WarehouseType = typeof warehouseTypes[number];
+
+// 倉庫出荷ステータス
+export const warehouseShipmentStatuses = ["pending", "submitted", "processing", "shipped", "failed", "cancelled"] as const;
+export type WarehouseShipmentStatus = typeof warehouseShipmentStatuses[number];
+
+// 価格ルールタイプ
+export const priceRuleTypes = ["fixed_add", "percentage", "match_lowest", "profit_margin"] as const;
+export type PriceRuleType = typeof priceRuleTypes[number];
+
+// 倉庫マスタテーブル
+export const warehouses = pgTable("warehouses", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  type: text("type").notNull().$type<WarehouseType>(),
+  apiEndpoint: text("api_endpoint"),
+  credentials: jsonb("credentials"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// 倉庫出荷指示テーブル
+export const warehouseShipments = pgTable("warehouse_shipments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  orderId: varchar("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
+  warehouseId: varchar("warehouse_id").notNull().references(() => warehouses.id, { onDelete: "cascade" }),
+  externalShipmentId: text("external_shipment_id"),
+  status: text("status").notNull().$type<WarehouseShipmentStatus>().default("pending"),
+  trackingNumber: text("tracking_number"),
+  carrier: text("carrier"),
+  submittedAt: timestamp("submitted_at"),
+  shippedAt: timestamp("shipped_at"),
+  errorMessage: text("error_message"),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// 価格自動ルールテーブル
+export const priceRules = pgTable("price_rules", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  sourcePlatform: text("source_platform").notNull().$type<PlatformType>(),
+  targetPlatform: text("target_platform").notNull().$type<PlatformType>(),
+  ruleType: text("rule_type").notNull().$type<PriceRuleType>(),
+  ruleValue: decimal("rule_value", { precision: 12, scale: 2 }).notNull(),
+  minPrice: decimal("min_price", { precision: 12, scale: 2 }),
+  maxPrice: decimal("max_price", { precision: 12, scale: 2 }),
+  lastExecutedAt: timestamp("last_executed_at"),
+  executionCount: integer("execution_count").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// 価格変更ログテーブル
+export const priceRuleLogs = pgTable("price_rule_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  priceRuleId: varchar("price_rule_id").notNull().references(() => priceRules.id, { onDelete: "cascade" }),
+  productId: varchar("product_id").references(() => products.id, { onDelete: "set null" }),
+  productName: text("product_name"),
+  oldPrice: decimal("old_price", { precision: 12, scale: 2 }).notNull(),
+  newPrice: decimal("new_price", { precision: 12, scale: 2 }).notNull(),
+  platform: text("platform").notNull(),
+  executedAt: timestamp("executed_at").notNull().defaultNow(),
+});
+
+// 出品テンプレートテーブル
+export const listingTemplates = pgTable("listing_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  targetPlatform: text("target_platform").$type<PlatformType>(),
+  htmlTemplate: text("html_template").notNull(),
+  variables: jsonb("variables").$type<string[]>().default([]),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Insert schemas
+export const insertWarehouseSchema = createInsertSchema(warehouses).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertWarehouseShipmentSchema = createInsertSchema(warehouseShipments).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertPriceRuleSchema = createInsertSchema(priceRules).omit({ id: true, createdAt: true, updatedAt: true, executionCount: true, lastExecutedAt: true });
+export const insertPriceRuleLogSchema = createInsertSchema(priceRuleLogs).omit({ id: true, executedAt: true });
+export const insertListingTemplateSchema = createInsertSchema(listingTemplates).omit({ id: true, createdAt: true, updatedAt: true });
+
+// Types
+export type Warehouse = typeof warehouses.$inferSelect;
+export type InsertWarehouse = z.infer<typeof insertWarehouseSchema>;
+export type WarehouseShipment = typeof warehouseShipments.$inferSelect;
+export type InsertWarehouseShipment = z.infer<typeof insertWarehouseShipmentSchema>;
+export type PriceRule = typeof priceRules.$inferSelect;
+export type InsertPriceRule = z.infer<typeof insertPriceRuleSchema>;
+export type PriceRuleLog = typeof priceRuleLogs.$inferSelect;
+export type InsertPriceRuleLog = z.infer<typeof insertPriceRuleLogSchema>;
+export type ListingTemplate = typeof listingTemplates.$inferSelect;
+export type InsertListingTemplate = z.infer<typeof insertListingTemplateSchema>;

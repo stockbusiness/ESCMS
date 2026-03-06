@@ -34,6 +34,7 @@ const triggerLabels: Record<string, string> = {
   order_created: "注文作成時",
   order_status_changed: "ステータス変更時",
   order_amount: "金額条件",
+  shipment_completed: "倉庫出荷完了時",
 };
 
 const conditionFieldLabels: Record<string, string> = {
@@ -56,6 +57,7 @@ const actionTypeLabels: Record<string, string> = {
   send_email: "メール送信",
   add_tag: "タグ追加",
   notify_webhook: "Webhook通知",
+  warehouse_ship: "倉庫出荷指示",
 };
 
 interface RuleFormData {
@@ -422,6 +424,7 @@ export default function AutomationRules() {
                   <SelectItem value="order_created">注文作成時</SelectItem>
                   <SelectItem value="order_status_changed">ステータス変更時</SelectItem>
                   <SelectItem value="order_amount">金額条件</SelectItem>
+                  <SelectItem value="shipment_completed">倉庫出荷完了時</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -526,6 +529,7 @@ export default function AutomationRules() {
                       <SelectItem value="send_email">メール送信</SelectItem>
                       <SelectItem value="add_tag">タグ追加</SelectItem>
                       <SelectItem value="notify_webhook">Webhook通知</SelectItem>
+                      <SelectItem value="warehouse_ship">倉庫出荷指示</SelectItem>
                     </SelectContent>
                   </Select>
                   <Input
@@ -537,6 +541,7 @@ export default function AutomationRules() {
                       action.type === "send_email" ? "メール件名/本文を入力" :
                       action.type === "add_tag" ? "タグ名を入力" :
                       action.type === "notify_webhook" ? "Webhook URLを入力" :
+                      action.type === "warehouse_ship" ? "倉庫IDを入力" :
                       "値を入力"
                     }
                     className="flex-1 min-w-[160px]"

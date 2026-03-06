@@ -103,6 +103,7 @@ const escmsCategories: MenuCategory[] = [
     items: [
       { title: "受注一覧", url: "/orders", icon: ShoppingCart, pluginId: null, adminOnly: false, staffPageKey: "orders" },
       { title: "出荷管理", url: "/shipments", icon: Truck, pluginId: null, adminOnly: false, staffPageKey: "shipments" },
+      { title: "倉庫連携", url: "/warehouses", icon: Building2, pluginId: null, adminOnly: false, staffPageKey: "warehouses" },
     ],
   },
   {
@@ -125,6 +126,7 @@ const escmsCategories: MenuCategory[] = [
       { title: "メッセージ統合", url: "/messages", icon: MessageSquare, pluginId: null, adminOnly: false, staffPageKey: "orders" },
       { title: "レビュー管理", url: "/reviews", icon: Star, pluginId: null, adminOnly: false, staffPageKey: "orders" },
       { title: "返品・返金管理", url: "/returns", icon: RotateCcw, pluginId: null, adminOnly: false, staffPageKey: "orders" },
+      { title: "出品テンプレート", url: "/listing-templates", icon: FileText, pluginId: null, adminOnly: false, staffPageKey: "listing_templates" },
     ],
   },
   {
@@ -144,6 +146,7 @@ const escmsCategories: MenuCategory[] = [
     icon: Zap,
     items: [
       { title: "自動処理ルール", url: "/automation-rules", icon: Zap, pluginId: null, adminOnly: false, staffPageKey: "orders" },
+      { title: "価格自動ルール", url: "/price-rules", icon: DollarSign, pluginId: null, adminOnly: false, staffPageKey: "price_rules" },
       { title: "メール通知", url: "/email-templates", icon: Mail, pluginId: null, adminOnly: false, staffPageKey: "settings" },
       { title: "Webhook管理", url: "/webhooks", icon: Webhook, pluginId: null, adminOnly: false, staffPageKey: "settings" },
     ],

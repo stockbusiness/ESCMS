@@ -2,6 +2,7 @@ import { storage } from "../storage";
 import type { Order, AutomationRule } from "@shared/schema";
 import { EmailService } from "./email-service";
 import { dispatchWebhook } from "./webhook-service";
+import { submitWarehouseShipment } from "./warehouse-service";
 
 interface RuleCondition {
   field: string;
@@ -122,6 +123,22 @@ async function executeAction(action: RuleAction, order: Order): Promise<boolean>
           console.log(`[Automation] Order ${order.id}: tag "${tagValue}" added`);
         }
         return true;
+      }
+
+      case "warehouse_ship": {
+        const warehouseId = action.value?.trim();
+        if (!warehouseId) {
+          console.warn(`[Automation] Order ${order.id}: no warehouse ID, skipping warehouse_ship`);
+          return false;
+        }
+        try {
+          const shipment = await submitWarehouseShipment(warehouseId, order.id);
+          console.log(`[Automation] Order ${order.id}: warehouse shipment submitted (${shipment.id})`);
+          return true;
+        } catch (err: any) {
+          console.error(`[Automation] Order ${order.id}: warehouse shipment failed: ${err.message}`);
+          return false;
+        }
       }
 
       case "notify_webhook": {
@@ -252,4 +269,8 @@ export async function onOrderStatusChanged(order: Order): Promise<void> {
 
 export async function onOrderAmountThreshold(order: Order): Promise<void> {
   await evaluateRulesForOrder(order, "amount_threshold");
+}
+
+export async function onWarehouseShipmentCompleted(order: Order): Promise<void> {
+  await evaluateRulesForOrder(order, "shipment_completed");
 }
