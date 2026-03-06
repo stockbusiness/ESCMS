@@ -1,0 +1,54 @@
+Warning: Constant ANTHROPIC_API_KEY already defined in /home/dzdspowl/public_html/topping-donuts.com/auto_list/config.php on line 17
+
+Warning: Constant DEFAULT_SERPAPI_KEY already defined in /home/dzdspowl/public_html/topping-donuts.com/auto_list/config.php on line 18
+
+Warning: Constant SENDER_COMPANY already defined in /home/dzdspowl/public_html/topping-donuts.com/auto_list/config.php on line 19
+
+Warning: Constant SENDER_NAME already defined in /home/dzdspowl/public_html/topping-donuts.com/auto_list/config.php on line 20
+=== DB テーブル確認 ===
+
+Warning: Undefined variable $cnt件 in /home/dzdspowl/public_html/topping-donuts.com/auto_list/debug.php on line 21
+users: OK ()
+
+Warning: Undefined variable $cnt件 in /home/dzdspowl/public_html/topping-donuts.com/auto_list/debug.php on line 21
+projects: OK ()
+
+Warning: Undefined variable $cnt件 in /home/dzdspowl/public_html/topping-donuts.com/auto_list/debug.php on line 21
+companies: OK ()
+
+Warning: Undefined variable $cnt件 in /home/dzdspowl/public_html/topping-donuts.com/auto_list/debug.php on line 21
+project_companies: OK ()
+
+Warning: Undefined variable $cnt件 in /home/dzdspowl/public_html/topping-donuts.com/auto_list/debug.php on line 21
+project_scoring_rules: OK ()
+
+Warning: Undefined variable $cnt件 in /home/dzdspowl/public_html/topping-donuts.com/auto_list/debug.php on line 21
+project_categories: OK ()
+
+Warning: Undefined variable $cnt件 in /home/dzdspowl/public_html/topping-donuts.com/auto_list/debug.php on line 21
+project_competitors: OK ()
+
+Warning: Undefined variable $cnt件 in /home/dzdspowl/public_html/topping-donuts.com/auto_list/debug.php on line 21
+keywords: OK ()
+
+Warning: Undefined variable $cnt件 in /home/dzdspowl/public_html/topping-donuts.com/auto_list/debug.php on line 21
+msg_templates: OK ()
+
+Warning: Undefined variable $cnt件 in /home/dzdspowl/public_html/topping-donuts.com/auto_list/debug.php on line 21
+settings: OK ()
+
+=== 関数テスト ===
+current_project_id: 1
+get_stats: OK
+get_companies ERROR: SQLSTATE[42S22]: Column not found: 1054 Unknown column 'c.sns_accounts' in 'SELECT'
+get_today_tasks: OK
+
+=== ページ生成テスト ===
+page[dashboard] ERROR: Call to undefined function get_page_content() at line 42
+page[companies] ERROR: Call to undefined function get_page_content() at line 42
+page[collect] ERROR: Call to undefined function get_page_content() at line 42
+page[sales] ERROR: Call to undefined function get_page_content() at line 42
+page[report] ERROR: Call to undefined function get_page_content() at line 42
+page[settings] ERROR: Call to undefined function get_page_content() at line 42
+
+index.phpへ

@@ -120,6 +120,8 @@ export default function Warehouses() {
   const [formType, setFormType] = useState<WarehouseType>("fba");
   const [formEndpoint, setFormEndpoint] = useState("");
   const [formIsActive, setFormIsActive] = useState(true);
+  const [formApiKey, setFormApiKey] = useState("");
+  const [formApiSecret, setFormApiSecret] = useState("");
 
   const { data: warehouses, isLoading: warehousesLoading } = useQuery<Warehouse[]>({
     queryKey: ["/api/warehouses"],
@@ -194,6 +196,8 @@ export default function Warehouses() {
     setFormType("fba");
     setFormEndpoint("");
     setFormIsActive(true);
+    setFormApiKey("");
+    setFormApiSecret("");
     setDialogOpen(true);
   }
 
@@ -203,22 +207,28 @@ export default function Warehouses() {
     setFormType(warehouse.type as WarehouseType);
     setFormEndpoint(warehouse.apiEndpoint || "");
     setFormIsActive(warehouse.isActive);
+    setFormApiKey("");
+    setFormApiSecret("");
     setDialogOpen(true);
   }
 
   function closeDialog() {
     setDialogOpen(false);
     setEditingWarehouse(null);
+    setFormApiKey("");
+    setFormApiSecret("");
   }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const payload = {
+    const payload: Record<string, any> = {
       name: formName,
       type: formType,
       apiEndpoint: formEndpoint || undefined,
       isActive: formIsActive,
     };
+    if (formApiKey) payload.apiKey = formApiKey;
+    if (formApiSecret) payload.apiSecret = formApiSecret;
     if (editingWarehouse) {
       updateMutation.mutate({ id: editingWarehouse.id, data: payload });
     } else {
@@ -328,6 +338,7 @@ export default function Warehouses() {
                         <TableHead className="font-semibold">倉庫名</TableHead>
                         <TableHead className="font-semibold">タイプ</TableHead>
                         <TableHead className="font-semibold">APIエンドポイント</TableHead>
+                        <TableHead className="font-semibold">API認証</TableHead>
                         <TableHead className="font-semibold">ステータス</TableHead>
                         <TableHead className="font-semibold">登録日</TableHead>
                         <TableHead className="font-semibold text-right">操作</TableHead>
@@ -346,6 +357,24 @@ export default function Warehouses() {
                           </TableCell>
                           <TableCell className="text-sm text-muted-foreground max-w-[200px] truncate">
                             {warehouse.apiEndpoint || "-"}
+                          </TableCell>
+                          <TableCell>
+                            {(warehouse.credentials as any)?.apiKey || (warehouse.credentials as any)?.apiSecret ? (
+                              <div className="flex gap-1">
+                                {(warehouse.credentials as any)?.apiKey && (
+                                  <Badge variant="default" className="text-xs" data-testid={`badge-warehouse-apikey-${warehouse.id}`}>
+                                    <CheckCircle className="w-3 h-3 mr-1" />Key
+                                  </Badge>
+                                )}
+                                {(warehouse.credentials as any)?.apiSecret && (
+                                  <Badge variant="default" className="text-xs" data-testid={`badge-warehouse-apisecret-${warehouse.id}`}>
+                                    <CheckCircle className="w-3 h-3 mr-1" />Secret
+                                  </Badge>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-sm text-muted-foreground">未設定</span>
+                            )}
                           </TableCell>
                           <TableCell>
                             <Badge
@@ -536,6 +565,42 @@ export default function Warehouses() {
                 data-testid="input-warehouse-endpoint"
               />
             </div>
+            {formType !== "other" && (
+              <div className="border rounded-lg p-4 space-y-3 bg-muted/30">
+                <p className="text-sm font-medium flex items-center gap-2">
+                  <Package className="h-4 w-4" />
+                  API認証情報
+                </p>
+                {editingWarehouse && (editingWarehouse.credentials as any)?.apiKey && (
+                  <p className="text-xs text-muted-foreground">API Keyは設定済みです。変更する場合のみ入力してください。</p>
+                )}
+                {editingWarehouse && (editingWarehouse.credentials as any)?.apiSecret && (
+                  <p className="text-xs text-muted-foreground">API Secretは設定済みです。変更する場合のみ入力してください。</p>
+                )}
+                <div className="space-y-2">
+                  <Label htmlFor="wh-apikey">API Key</Label>
+                  <Input
+                    id="wh-apikey"
+                    type="password"
+                    value={formApiKey}
+                    onChange={(e) => setFormApiKey(e.target.value)}
+                    placeholder={editingWarehouse && (editingWarehouse.credentials as any)?.apiKey ? "設定済み（変更する場合のみ入力）" : "API Key"}
+                    data-testid="input-warehouse-api-key"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="wh-apisecret">API Secret</Label>
+                  <Input
+                    id="wh-apisecret"
+                    type="password"
+                    value={formApiSecret}
+                    onChange={(e) => setFormApiSecret(e.target.value)}
+                    placeholder={editingWarehouse && (editingWarehouse.credentials as any)?.apiSecret ? "設定済み（変更する場合のみ入力）" : "API Secret"}
+                    data-testid="input-warehouse-api-secret"
+                  />
+                </div>
+              </div>
+            )}
             <div className="flex items-center gap-2">
               <input
                 type="checkbox"
