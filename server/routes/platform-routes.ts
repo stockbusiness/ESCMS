@@ -2639,4 +2639,82 @@ router.get("/admin/diagnostics/platforms", requireSystemAdmin, async (req, res) 
   }
 });
 
+router.put("/admin/settings/warehouse-api", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const { fbaAccessKeyId, fbaSecretAccessKey, fbaRegion, openlogiApiKey, openlogiApiSecret, openlogiEndpoint, stockcrewApiKey, stockcrewApiSecret, stockcrewEndpoint } = req.body;
+    const { encryptToken } = await import("../encryption");
+
+    if (fbaAccessKeyId !== undefined) {
+      const encrypted = fbaAccessKeyId ? encryptToken(fbaAccessKeyId) : null;
+      await storage.setSystemSetting("warehouse_fba_access_key_id", encrypted as string | null, true);
+    }
+    if (fbaSecretAccessKey !== undefined) {
+      const encrypted = fbaSecretAccessKey ? encryptToken(fbaSecretAccessKey) : null;
+      await storage.setSystemSetting("warehouse_fba_secret_access_key", encrypted as string | null, true);
+    }
+    if (fbaRegion !== undefined) await storage.setSystemSetting("warehouse_fba_region", fbaRegion || null, false);
+    if (openlogiApiKey !== undefined) {
+      const encrypted = openlogiApiKey ? encryptToken(openlogiApiKey) : null;
+      await storage.setSystemSetting("warehouse_openlogi_api_key", encrypted as string | null, true);
+    }
+    if (openlogiApiSecret !== undefined) {
+      const encrypted = openlogiApiSecret ? encryptToken(openlogiApiSecret) : null;
+      await storage.setSystemSetting("warehouse_openlogi_api_secret", encrypted as string | null, true);
+    }
+    if (openlogiEndpoint !== undefined) await storage.setSystemSetting("warehouse_openlogi_endpoint", openlogiEndpoint || null, false);
+    if (stockcrewApiKey !== undefined) {
+      const encrypted = stockcrewApiKey ? encryptToken(stockcrewApiKey) : null;
+      await storage.setSystemSetting("warehouse_stockcrew_api_key", encrypted as string | null, true);
+    }
+    if (stockcrewApiSecret !== undefined) {
+      const encrypted = stockcrewApiSecret ? encryptToken(stockcrewApiSecret) : null;
+      await storage.setSystemSetting("warehouse_stockcrew_api_secret", encrypted as string | null, true);
+    }
+    if (stockcrewEndpoint !== undefined) await storage.setSystemSetting("warehouse_stockcrew_endpoint", stockcrewEndpoint || null, false);
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to update warehouse API settings:", error);
+    res.status(500).json({ error: "倉庫API設定の更新に失敗しました" });
+  }
+});
+
+router.get("/admin/settings/warehouse-api", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const fbaAccessKeyId = await storage.getSystemSetting("warehouse_fba_access_key_id");
+    const fbaSecretAccessKey = await storage.getSystemSetting("warehouse_fba_secret_access_key");
+    const fbaRegion = await storage.getSystemSetting("warehouse_fba_region");
+    const openlogiApiKey = await storage.getSystemSetting("warehouse_openlogi_api_key");
+    const openlogiApiSecret = await storage.getSystemSetting("warehouse_openlogi_api_secret");
+    const openlogiEndpoint = await storage.getSystemSetting("warehouse_openlogi_endpoint");
+    const stockcrewApiKey = await storage.getSystemSetting("warehouse_stockcrew_api_key");
+    const stockcrewApiSecret = await storage.getSystemSetting("warehouse_stockcrew_api_secret");
+    const stockcrewEndpoint = await storage.getSystemSetting("warehouse_stockcrew_endpoint");
+
+    res.json({
+      fba: {
+        hasAccessKeyId: !!fbaAccessKeyId?.value,
+        hasSecretAccessKey: !!fbaSecretAccessKey?.value,
+        hasRegion: !!fbaRegion?.value,
+        region: fbaRegion?.value || null,
+      },
+      openlogi: {
+        hasApiKey: !!openlogiApiKey?.value,
+        hasApiSecret: !!openlogiApiSecret?.value,
+        hasEndpoint: !!openlogiEndpoint?.value,
+        endpoint: openlogiEndpoint?.value || null,
+      },
+      stockcrew: {
+        hasApiKey: !!stockcrewApiKey?.value,
+        hasApiSecret: !!stockcrewApiSecret?.value,
+        hasEndpoint: !!stockcrewEndpoint?.value,
+        endpoint: stockcrewEndpoint?.value || null,
+      },
+    });
+  } catch (error) {
+    console.error("Failed to get warehouse API settings:", error);
+    res.status(500).json({ error: "倉庫API設定の取得に失敗しました" });
+  }
+});
+
 export default router;

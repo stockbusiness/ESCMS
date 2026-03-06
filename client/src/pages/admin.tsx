@@ -205,6 +205,16 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
   const [colormeApiClientId, setColormeApiClientId] = useState("");
   const [colormeApiClientSecret, setColormeApiClientSecret] = useState("");
 
+  const [warehouseFbaAccessKeyId, setWarehouseFbaAccessKeyId] = useState("");
+  const [warehouseFbaSecretAccessKey, setWarehouseFbaSecretAccessKey] = useState("");
+  const [warehouseFbaRegion, setWarehouseFbaRegion] = useState("");
+  const [warehouseOpenlogiApiKey, setWarehouseOpenlogiApiKey] = useState("");
+  const [warehouseOpenlogiApiSecret, setWarehouseOpenlogiApiSecret] = useState("");
+  const [warehouseOpenlogiEndpoint, setWarehouseOpenlogiEndpoint] = useState("");
+  const [warehouseStockcrewApiKey, setWarehouseStockcrewApiKey] = useState("");
+  const [warehouseStockcrewApiSecret, setWarehouseStockcrewApiSecret] = useState("");
+  const [warehouseStockcrewEndpoint, setWarehouseStockcrewEndpoint] = useState("");
+
   const [smtpHost, setSmtpHost] = useState("");
   const [smtpPort, setSmtpPort] = useState(587);
   const [smtpSecure, setSmtpSecure] = useState(false);
@@ -317,6 +327,15 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
 
   const { data: colormeApiSettings } = useQuery<{ hasClientId: boolean; hasClientSecret: boolean; clientIdPreview: string | null }>({
     queryKey: ["/api/admin/settings/colorme-api"],
+    enabled: isSystemAdmin,
+  });
+
+  const { data: warehouseApiSettings } = useQuery<{
+    fba: { hasAccessKeyId: boolean; hasSecretAccessKey: boolean; hasRegion: boolean; region: string | null };
+    openlogi: { hasApiKey: boolean; hasApiSecret: boolean; hasEndpoint: boolean; endpoint: string | null };
+    stockcrew: { hasApiKey: boolean; hasApiSecret: boolean; hasEndpoint: boolean; endpoint: string | null };
+  }>({
+    queryKey: ["/api/admin/settings/warehouse-api"],
     enabled: isSystemAdmin,
   });
 
@@ -805,6 +824,20 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/settings/colorme-api"] });
       toast({ title: "カラーミーショップ API設定を保存しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "設定の保存に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const saveWarehouseApiSettingsMutation = useMutation({
+    mutationFn: async (data: Record<string, string>) => {
+      const res = await apiRequest("PUT", "/api/admin/settings/warehouse-api", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/settings/warehouse-api"] });
+      toast({ title: "倉庫API設定を保存しました" });
     },
     onError: () => {
       toast({ title: "エラー", description: "設定の保存に失敗しました", variant: "destructive" });
@@ -2257,6 +2290,209 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                   {saveColormeApiSettingsMutation.isPending ? "保存中..." : "設定を保存"}
                 </Button>
               </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Package className="w-5 h-5" />
+                倉庫API設定
+              </CardTitle>
+              <CardDescription>
+                FBAマルチチャネル、OpenLogi、StockCrewのAPI認証情報を管理します。テナントが倉庫連携を利用する際に使用されます。
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div>
+                <h4 className="text-sm font-semibold mb-3">FBA マルチチャネル</h4>
+                <div className="flex flex-wrap gap-3 mb-4">
+                  <Badge variant={warehouseApiSettings?.fba?.hasAccessKeyId ? "default" : "secondary"} data-testid="badge-fba-accesskey">
+                    {warehouseApiSettings?.fba?.hasAccessKeyId ? <Check className="w-3 h-3 mr-1" /> : null}
+                    Access Key: {warehouseApiSettings?.fba?.hasAccessKeyId ? "設定済み" : "未設定"}
+                  </Badge>
+                  <Badge variant={warehouseApiSettings?.fba?.hasSecretAccessKey ? "default" : "secondary"} data-testid="badge-fba-secretkey">
+                    {warehouseApiSettings?.fba?.hasSecretAccessKey ? <Check className="w-3 h-3 mr-1" /> : null}
+                    Secret Key: {warehouseApiSettings?.fba?.hasSecretAccessKey ? "設定済み" : "未設定"}
+                  </Badge>
+                  <Badge variant={warehouseApiSettings?.fba?.hasRegion ? "default" : "secondary"} data-testid="badge-fba-region">
+                    {warehouseApiSettings?.fba?.hasRegion ? <Check className="w-3 h-3 mr-1" /> : null}
+                    Region: {warehouseApiSettings?.fba?.region || "未設定"}
+                  </Badge>
+                </div>
+                <div className="space-y-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="fba-accesskey">AWS Access Key ID</Label>
+                    <Input
+                      id="fba-accesskey"
+                      type="password"
+                      placeholder={warehouseApiSettings?.fba?.hasAccessKeyId ? "設定済み（変更する場合のみ入力）" : "AKIAxxxxxxxx"}
+                      value={warehouseFbaAccessKeyId}
+                      onChange={(e) => setWarehouseFbaAccessKeyId(e.target.value)}
+                      data-testid="input-fba-access-key"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="fba-secretkey">AWS Secret Access Key</Label>
+                    <Input
+                      id="fba-secretkey"
+                      type="password"
+                      placeholder={warehouseApiSettings?.fba?.hasSecretAccessKey ? "設定済み（変更する場合のみ入力）" : "Secret Key"}
+                      value={warehouseFbaSecretAccessKey}
+                      onChange={(e) => setWarehouseFbaSecretAccessKey(e.target.value)}
+                      data-testid="input-fba-secret-key"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="fba-region">リージョン</Label>
+                    <Input
+                      id="fba-region"
+                      placeholder={warehouseApiSettings?.fba?.region || "us-east-1"}
+                      value={warehouseFbaRegion}
+                      onChange={(e) => setWarehouseFbaRegion(e.target.value)}
+                      data-testid="input-fba-region"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t pt-4">
+                <h4 className="text-sm font-semibold mb-3">OpenLogi</h4>
+                <div className="flex flex-wrap gap-3 mb-4">
+                  <Badge variant={warehouseApiSettings?.openlogi?.hasApiKey ? "default" : "secondary"} data-testid="badge-openlogi-apikey">
+                    {warehouseApiSettings?.openlogi?.hasApiKey ? <Check className="w-3 h-3 mr-1" /> : null}
+                    API Key: {warehouseApiSettings?.openlogi?.hasApiKey ? "設定済み" : "未設定"}
+                  </Badge>
+                  <Badge variant={warehouseApiSettings?.openlogi?.hasApiSecret ? "default" : "secondary"} data-testid="badge-openlogi-apisecret">
+                    {warehouseApiSettings?.openlogi?.hasApiSecret ? <Check className="w-3 h-3 mr-1" /> : null}
+                    API Secret: {warehouseApiSettings?.openlogi?.hasApiSecret ? "設定済み" : "未設定"}
+                  </Badge>
+                  <Badge variant={warehouseApiSettings?.openlogi?.hasEndpoint ? "default" : "secondary"} data-testid="badge-openlogi-endpoint">
+                    {warehouseApiSettings?.openlogi?.hasEndpoint ? <Check className="w-3 h-3 mr-1" /> : null}
+                    Endpoint: {warehouseApiSettings?.openlogi?.endpoint || "未設定"}
+                  </Badge>
+                </div>
+                <div className="space-y-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="openlogi-apikey">API Key</Label>
+                    <Input
+                      id="openlogi-apikey"
+                      type="password"
+                      placeholder={warehouseApiSettings?.openlogi?.hasApiKey ? "設定済み（変更する場合のみ入力）" : "API Key"}
+                      value={warehouseOpenlogiApiKey}
+                      onChange={(e) => setWarehouseOpenlogiApiKey(e.target.value)}
+                      data-testid="input-openlogi-api-key"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="openlogi-apisecret">API Secret</Label>
+                    <Input
+                      id="openlogi-apisecret"
+                      type="password"
+                      placeholder={warehouseApiSettings?.openlogi?.hasApiSecret ? "設定済み（変更する場合のみ入力）" : "API Secret"}
+                      value={warehouseOpenlogiApiSecret}
+                      onChange={(e) => setWarehouseOpenlogiApiSecret(e.target.value)}
+                      data-testid="input-openlogi-api-secret"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="openlogi-endpoint">エンドポイントURL</Label>
+                    <Input
+                      id="openlogi-endpoint"
+                      placeholder={warehouseApiSettings?.openlogi?.endpoint || "https://api.openlogi.com/api/v2"}
+                      value={warehouseOpenlogiEndpoint}
+                      onChange={(e) => setWarehouseOpenlogiEndpoint(e.target.value)}
+                      data-testid="input-openlogi-endpoint"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t pt-4">
+                <h4 className="text-sm font-semibold mb-3">StockCrew</h4>
+                <div className="flex flex-wrap gap-3 mb-4">
+                  <Badge variant={warehouseApiSettings?.stockcrew?.hasApiKey ? "default" : "secondary"} data-testid="badge-stockcrew-apikey">
+                    {warehouseApiSettings?.stockcrew?.hasApiKey ? <Check className="w-3 h-3 mr-1" /> : null}
+                    API Key: {warehouseApiSettings?.stockcrew?.hasApiKey ? "設定済み" : "未設定"}
+                  </Badge>
+                  <Badge variant={warehouseApiSettings?.stockcrew?.hasApiSecret ? "default" : "secondary"} data-testid="badge-stockcrew-apisecret">
+                    {warehouseApiSettings?.stockcrew?.hasApiSecret ? <Check className="w-3 h-3 mr-1" /> : null}
+                    API Secret: {warehouseApiSettings?.stockcrew?.hasApiSecret ? "設定済み" : "未設定"}
+                  </Badge>
+                  <Badge variant={warehouseApiSettings?.stockcrew?.hasEndpoint ? "default" : "secondary"} data-testid="badge-stockcrew-endpoint">
+                    {warehouseApiSettings?.stockcrew?.hasEndpoint ? <Check className="w-3 h-3 mr-1" /> : null}
+                    Endpoint: {warehouseApiSettings?.stockcrew?.endpoint || "未設定"}
+                  </Badge>
+                </div>
+                <div className="space-y-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="stockcrew-apikey">API Key</Label>
+                    <Input
+                      id="stockcrew-apikey"
+                      type="password"
+                      placeholder={warehouseApiSettings?.stockcrew?.hasApiKey ? "設定済み（変更する場合のみ入力）" : "API Key"}
+                      value={warehouseStockcrewApiKey}
+                      onChange={(e) => setWarehouseStockcrewApiKey(e.target.value)}
+                      data-testid="input-stockcrew-api-key"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="stockcrew-apisecret">API Secret</Label>
+                    <Input
+                      id="stockcrew-apisecret"
+                      type="password"
+                      placeholder={warehouseApiSettings?.stockcrew?.hasApiSecret ? "設定済み（変更する場合のみ入力）" : "API Secret"}
+                      value={warehouseStockcrewApiSecret}
+                      onChange={(e) => setWarehouseStockcrewApiSecret(e.target.value)}
+                      data-testid="input-stockcrew-api-secret"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="stockcrew-endpoint">エンドポイントURL</Label>
+                    <Input
+                      id="stockcrew-endpoint"
+                      placeholder={warehouseApiSettings?.stockcrew?.endpoint || "https://api.stockcrew.jp/v1"}
+                      value={warehouseStockcrewEndpoint}
+                      onChange={(e) => setWarehouseStockcrewEndpoint(e.target.value)}
+                      data-testid="input-stockcrew-endpoint"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <Button
+                onClick={() => {
+                  const data: Record<string, string> = {};
+                  if (warehouseFbaAccessKeyId) data.fbaAccessKeyId = warehouseFbaAccessKeyId;
+                  if (warehouseFbaSecretAccessKey) data.fbaSecretAccessKey = warehouseFbaSecretAccessKey;
+                  if (warehouseFbaRegion) data.fbaRegion = warehouseFbaRegion;
+                  if (warehouseOpenlogiApiKey) data.openlogiApiKey = warehouseOpenlogiApiKey;
+                  if (warehouseOpenlogiApiSecret) data.openlogiApiSecret = warehouseOpenlogiApiSecret;
+                  if (warehouseOpenlogiEndpoint) data.openlogiEndpoint = warehouseOpenlogiEndpoint;
+                  if (warehouseStockcrewApiKey) data.stockcrewApiKey = warehouseStockcrewApiKey;
+                  if (warehouseStockcrewApiSecret) data.stockcrewApiSecret = warehouseStockcrewApiSecret;
+                  if (warehouseStockcrewEndpoint) data.stockcrewEndpoint = warehouseStockcrewEndpoint;
+                  if (Object.keys(data).length === 0) {
+                    toast({ title: "変更がありません", variant: "destructive" });
+                    return;
+                  }
+                  saveWarehouseApiSettingsMutation.mutate(data);
+                  setWarehouseFbaAccessKeyId("");
+                  setWarehouseFbaSecretAccessKey("");
+                  setWarehouseFbaRegion("");
+                  setWarehouseOpenlogiApiKey("");
+                  setWarehouseOpenlogiApiSecret("");
+                  setWarehouseOpenlogiEndpoint("");
+                  setWarehouseStockcrewApiKey("");
+                  setWarehouseStockcrewApiSecret("");
+                  setWarehouseStockcrewEndpoint("");
+                }}
+                disabled={saveWarehouseApiSettingsMutation.isPending || (!warehouseFbaAccessKeyId && !warehouseFbaSecretAccessKey && !warehouseFbaRegion && !warehouseOpenlogiApiKey && !warehouseOpenlogiApiSecret && !warehouseOpenlogiEndpoint && !warehouseStockcrewApiKey && !warehouseStockcrewApiSecret && !warehouseStockcrewEndpoint)}
+                data-testid="button-save-warehouse-settings"
+              >
+                <Save className="w-4 h-4 mr-2" />
+                {saveWarehouseApiSettingsMutation.isPending ? "保存中..." : "設定を保存"}
+              </Button>
             </CardContent>
           </Card>
 
