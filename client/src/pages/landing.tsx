@@ -53,6 +53,8 @@ import {
   Calendar,
   Handshake,
   Rocket,
+  Warehouse,
+  Tag,
 } from "lucide-react";
 import { SiAmazon, SiShopify, SiWix } from "react-icons/si";
 import heroImage from "../assets/images/hero-ecommerce.png";
@@ -171,7 +173,7 @@ export default function Landing() {
     {
       icon: BookOpen,
       title: "マニュアル・FAQ",
-      description: "5カテゴリ30セクション以上の包括的なユーザーマニュアル。クイックスタートガイドと19件のFAQで迷わず操作。"
+      description: "5カテゴリ30セクション以上の包括的なユーザーマニュアル。クイックスタートガイドと23件のFAQで迷わず操作。"
     },
     {
       icon: Shield,
@@ -208,6 +210,21 @@ export default function Landing() {
       title: "返品・返金管理",
       description: "返品・返金処理を一つの画面から実行。注文IDと理由を入力し、対象店舗を選択して処理。処理履歴はログで確認。"
     },
+    {
+      icon: Warehouse,
+      title: "倉庫連携（FBA・OpenLogi・StockCrew）",
+      description: "外部倉庫サービスと連携し、出荷指示の送信・ステータス追跡・追跡番号の自動取得を実現。API認証情報は暗号化して安全に管理。"
+    },
+    {
+      icon: Package,
+      title: "出荷自動化パイプライン",
+      description: "自動化ルールと倉庫連携を組み合わせ、注文受付→倉庫出荷→追跡番号取得→ステータス更新→EC同期まで完全自動化。"
+    },
+    {
+      icon: FileText,
+      title: "出品テンプレート",
+      description: "HTMLベースのテンプレートで商品説明を効率作成。{{変数}}で商品情報を自動展開し、プラットフォーム別に管理。プレビュー対応。"
+    },
   ];
 
   const paidFeatures = [
@@ -217,6 +234,7 @@ export default function Landing() {
         "詳細利益分析（SKU別）・チャネル別利益分析",
         "正確なLTV分析（顧客セグメント別）・高精度ROAS分析",
         "SKU横断最適化・ABC分析・在庫最適化・在庫ロス分析",
+        "価格自動ルール（固定額上乗せ・割合・最安値合わせ・利益率確保の4種類）",
         "異常原因の分解分析・トレンド異常解析",
         "広告費管理・広告効果レポート（高度）",
         "キャッシュフロー分析（基礎）・改善優先度ランキング",
@@ -255,6 +273,10 @@ export default function Landing() {
     "Google Drive連携で送り状印刷から出荷登録まで完全自動化",
     "発注・仕入管理で入荷までのワークフローを完全管理",
     "SMTP連携でメール自動配信、送信ログで結果を可視化",
+    "外部倉庫（FBA・OpenLogi・StockCrew）連携で出荷指示を自動化",
+    "出荷自動化パイプラインで注文→出荷→追跡→EC同期まで完全自動",
+    "出品テンプレートで複数プラットフォームの商品説明を効率作成",
+    "価格自動ルールでプラットフォーム間の価格を自動調整（Standard+）",
     "公開REST APIと Webhook通知で外部システムと連携",
     "アプリ内サポートチケットと包括的なマニュアル完備",
   ];
@@ -496,6 +518,10 @@ export default function Landing() {
                     { feature: "返品・返金一括処理", escms: true, a: false, b: false, c: false },
                     { feature: "メール自動配信", escms: true, a: "partial", b: false, c: true },
                     { feature: "発注・仕入管理", escms: true, a: false, b: false, c: "partial" },
+                    { feature: "倉庫連携（FBA・OpenLogi）", escms: true, a: "partial", b: false, c: "partial" },
+                    { feature: "出荷自動化パイプライン", escms: true, a: false, b: false, c: false },
+                    { feature: "出品テンプレート", escms: true, a: false, b: false, c: "partial" },
+                    { feature: "価格自動ルール", escms: "Standard", a: false, b: false, c: "partial" },
                     { feature: "異常検知・アラート", escms: true, a: false, b: false, c: false },
                     { feature: "依存度分析（HHI）", escms: true, a: false, b: false, c: false },
                     { feature: "Webhook / 公開API", escms: true, a: "partial", b: false, c: "partial" },
