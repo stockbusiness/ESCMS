@@ -46,6 +46,9 @@ EC運営の日常業務を支える基盤機能。特記のない機能は **Fre
 | 14 | 送り状連携（3社対応） | ヤマトB2・佐川e飛伝・日本郵便ゆうプリRに対応。送り状CSVの出力・取込で追跡番号を一括登録。差出人設定管理 | `/shipments` |
 | 15 | 発注・仕入管理 | 仕入先マスタ管理、発注書作成、ステータスワークフロー（下書き→発注済→一部入荷→入荷完了→キャンセル）、品目単位の入荷処理、在庫配分ルール | `/purchase-orders` |
 | 16 | メール自動配信 | SMTP連携でメールを自動送信。注文確認・発送通知・フォローアップのテンプレート管理、接続テスト、送信ログの確認 | `/email-templates` |
+| 17 | 倉庫連携（FBA・OpenLogi・StockCrew） | 外部倉庫サービスと連携し、出荷指示の送信・ステータス追跡・追跡番号の自動取得を実現。倉庫マスタCRUD、API認証情報はAES-256-GCM暗号化で安全に管理。テナント側ワンクリック接続、管理者側システムレベル設定の二層構造 | `/warehouses` |
+| 17a | 出荷自動化パイプライン | 自動化ルールの `warehouse_ship` アクションと `shipment_completed` トリガーにより、注文受付→倉庫出荷指示→追跡番号取得→ステータス更新→ECプラットフォーム同期まで完全自動化。失敗時のリトライ機能搭載 | `/warehouses` |
+| 17b | 出品テンプレート | HTMLベースのテンプレートで商品説明を効率作成。`{{変数}}`プレースホルダーで商品情報を自動展開し、プラットフォーム別にテンプレートを管理。プレビューレンダリング、コピー機能対応 | `/listing-templates` |
 
 ### 5. 監視・分析
 
@@ -67,7 +70,7 @@ EC運営の日常業務を支える基盤機能。特記のない機能は **Fre
 | 26 | Webhook通知 | HMAC-SHA256署名付きイベント配信。リトライ機能搭載。アラート・在庫変動等を外部システムにリアルタイム通知 | `/webhooks` |
 | 27 | CommitRev連携 | パートナー紹介トラッキングシステムとの連携。HMAC-SHA256署名付きイベント送信（`/v1/events`、`/v1/track`）、組織ごとの設定管理（エンドポイントURL・テナントID・HMAC秘密鍵を暗号化保存）、接続テスト、送信ログ記録・確認UI | `/commitrev` |
 | 28 | サポートチケット | アプリ内からサポートチケットを送信。カテゴリ選択、ステータス追跡、スレッド形式でのやり取り | `/support` |
-| 29 | マニュアル・FAQ | 5カテゴリ25セクションの包括的なユーザーマニュアル。クイックスタートガイドと16件のFAQ | `/manual` |
+| 29 | マニュアル・FAQ | 5カテゴリ30セクション以上の包括的なユーザーマニュアル。クイックスタートガイドと23件のFAQ | `/manual` |
 | 30 | セキュリティ | API認証情報はAES-256-GCM暗号化で保護。bcryptハッシュ化によるパスワード管理。HTTPS/TLS通信 | - |
 
 ---
@@ -90,6 +93,7 @@ OS Engine は `server/os/` に分離配置され、フロントSaaSとは独立�
 | S2 | 在庫最適化（ABC分析・発注点計算） | ABC分析による商品ランク分類、発注点（ROP）計算、在庫最適化レコメンド | `/inventory-optimization` |
 | S3 | ROAS最適化分析 | 広告効果レポート、ROAS最適化提案。広告投資の費用対効果を深掘り分析 | `/ad-costs` |
 | S4 | キャッシュフロー分析 | 在庫拘束日数、粗利キャッシュ推定、広告前払いインパクトを含むCF健全度評価 | `/decision-os` |
+| S5 | 価格自動ルール | ソースプラットフォーム価格に基づく自動価格調整。固定額上乗せ（fixed_add）・割合（percentage）・最安値合わせ（match_lowest）・利益率確保（profit_margin）の4種類。最小/最大価格制限、シミュレーション、実行ログ | `/price-rules` |
 
 ### Pro プラン機能
 
@@ -192,7 +196,10 @@ server/os/
 | データ接続 | 16プラットフォーム・無制限 | 同左 | 同左 |
 | データ保存 | SKU数・履歴・CSV 無制限 | 同左 | 同左 |
 | 可視化・事実提示 | ダッシュボード・分析・異常検知 | 同左 | 同左 |
+| 倉庫連携・出荷自動化 | FBA・OpenLogi・StockCrew連携、自動パイプライン | 同左 | 同左 |
+| 出品テンプレート | HTMLテンプレート・変数展開・プレビュー | 同左 | 同左 |
 | 最適化ロジック | - | SKU横断・在庫ABC・ROAS・CF分析 | 同左 |
+| 価格自動ルール | - | 4種類の自動価格調整・シミュレーション | 同左 |
 | 経営判断エンジン | - | - | 6エンジン + シミュレーション |
 | AI分析 | - | - | GPT-4o レポート |
 | 自動レポート | - | - | 月次自動 + PDF出力 |
@@ -226,11 +233,23 @@ server/os/
 | GET/POST | `/api/email-templates` | メールテンプレートの管理 |
 | GET/POST/PUT | `/api/purchase-orders` | 発注・仕入管理 |
 | GET/POST | `/api/carrier/*` | 送り状連携 |
+| GET/POST/PUT/DELETE | `/api/warehouses` | 倉庫マスタの管理 |
+| POST | `/api/warehouses/:warehouseId/ship/:orderId` | 倉庫出荷指示の送信 |
+| GET | `/api/warehouse-shipments` | 倉庫出荷一覧の取得 |
+| POST | `/api/warehouse-shipments/:id/retry` | 倉庫出荷のリトライ |
+| GET/POST/PUT/DELETE | `/api/price-rules` | 価格自動ルールの管理 |
+| POST | `/api/price-rules/:id/execute` | 価格ルールの手動実行 |
+| POST | `/api/price-rules/simulate` | 価格ルールのシミュレーション |
+| GET | `/api/price-rules/:id/logs` | 価格ルール実行ログの取得 |
+| PATCH | `/api/price-rules/:id/toggle` | 価格ルールの有効/無効切替 |
+| GET/POST/PUT/DELETE | `/api/listing-templates` | 出品テンプレートの管理 |
+| POST | `/api/listing-templates/:id/preview` | テンプレートのプレビューレンダリング |
 | GET/PUT/DELETE | `/api/commitrev/config` | CommitRev連携設定 |
 | GET | `/api/commitrev/logs` | CommitRev送信ログ取得 |
 | POST | `/api/commitrev/test` | CommitRev接続テスト |
 | POST | `/api/commitrev/send-event` | CommitRevイベント送信 |
 | POST | `/api/commitrev/track` | CommitRevトラッキング送信 |
+| GET/PUT | `/api/admin/settings/warehouse-api` | 倉庫APIシステム設定（管理者） |
 | GET | `/api/v1/*` | 公開API（APIキー認証）**【一時停止中】** |
 
 ### 判断OS API（`/api/os/v1/*`）
