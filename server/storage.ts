@@ -100,6 +100,10 @@ import {
   type PriceRule, type InsertPriceRule,
   type PriceRuleLog, type InsertPriceRuleLog,
   type ListingTemplate, type InsertListingTemplate,
+  featureUnlocks, activityTracking, appNotifications,
+  type FeatureUnlock, type InsertFeatureUnlock,
+  type ActivityTracking,
+  type AppNotification, type InsertAppNotification,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, sql, gte, lte, count, sum, avg, inArray, isNull, or, ilike } from "drizzle-orm";
@@ -540,6 +544,23 @@ export interface IStorage {
   createListingTemplate(data: InsertListingTemplate): Promise<ListingTemplate>;
   updateListingTemplate(id: string, data: Partial<InsertListingTemplate>): Promise<ListingTemplate | undefined>;
   deleteListingTemplate(id: string): Promise<boolean>;
+
+  // Feature Unlocks
+  getFeatureUnlocks(orgId: string): Promise<FeatureUnlock[]>;
+  unlockFeature(orgId: string, featureKey: string, unlockedBy: string, adminUserId?: number): Promise<FeatureUnlock>;
+  lockFeature(orgId: string, featureKey: string): Promise<void>;
+  isFeatureUnlocked(orgId: string, featureKey: string): Promise<boolean>;
+
+  // Activity Tracking
+  trackActivity(orgId: string, activityType: string, incrementBy?: number): Promise<ActivityTracking>;
+  getActivityTracking(orgId: string): Promise<ActivityTracking[]>;
+
+  // App Notifications
+  createAppNotification(data: InsertAppNotification): Promise<AppNotification>;
+  getAppNotifications(orgId: string, userId?: number): Promise<AppNotification[]>;
+  markNotificationRead(id: number): Promise<void>;
+  markAllNotificationsRead(orgId: string, userId: number): Promise<void>;
+  getUnreadNotificationCount(orgId: string, userId: number): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -4052,6 +4073,97 @@ export class DatabaseStorage implements IStorage {
   async deleteListingTemplate(id: string): Promise<boolean> {
     const result = await db.delete(listingTemplates).where(eq(listingTemplates.id, id));
     return (result as any).rowCount > 0;
+  }
+
+  async getFeatureUnlocks(orgId: string): Promise<FeatureUnlock[]> {
+    return db.select().from(featureUnlocks).where(eq(featureUnlocks.organizationId, orgId));
+  }
+
+  async unlockFeature(orgId: string, featureKey: string, unlockedBy: string, adminUserId?: number): Promise<FeatureUnlock> {
+    const [result] = await db
+      .insert(featureUnlocks)
+      .values({ organizationId: orgId, featureKey, unlockedBy, adminUserId: adminUserId ?? null })
+      .onConflictDoUpdate({
+        target: [featureUnlocks.organizationId, featureUnlocks.featureKey],
+        set: { unlockedBy, adminUserId: adminUserId ?? null, unlockedAt: new Date() },
+      })
+      .returning();
+    return result;
+  }
+
+  async lockFeature(orgId: string, featureKey: string): Promise<void> {
+    await db.delete(featureUnlocks).where(
+      and(eq(featureUnlocks.organizationId, orgId), eq(featureUnlocks.featureKey, featureKey))
+    );
+  }
+
+  async isFeatureUnlocked(orgId: string, featureKey: string): Promise<boolean> {
+    const [result] = await db.select().from(featureUnlocks).where(
+      and(eq(featureUnlocks.organizationId, orgId), eq(featureUnlocks.featureKey, featureKey))
+    );
+    return !!result;
+  }
+
+  async trackActivity(orgId: string, activityType: string, incrementBy: number = 1): Promise<ActivityTracking> {
+    const [result] = await db
+      .insert(activityTracking)
+      .values({ organizationId: orgId, activityType, count: incrementBy })
+      .onConflictDoUpdate({
+        target: [activityTracking.organizationId, activityTracking.activityType],
+        set: {
+          count: sql`${activityTracking.count} + ${incrementBy}`,
+          lastOccurredAt: new Date(),
+        },
+      })
+      .returning();
+    return result;
+  }
+
+  async getActivityTracking(orgId: string): Promise<ActivityTracking[]> {
+    return db.select().from(activityTracking).where(eq(activityTracking.organizationId, orgId));
+  }
+
+  async createAppNotification(data: InsertAppNotification): Promise<AppNotification> {
+    const [result] = await db.insert(appNotifications).values(data).returning();
+    return result;
+  }
+
+  async getAppNotifications(orgId: string, userId?: number): Promise<AppNotification[]> {
+    const conditions = [eq(appNotifications.organizationId, orgId)];
+    if (userId !== undefined) {
+      conditions.push(or(isNull(appNotifications.userId), eq(appNotifications.userId, userId))!);
+    }
+    return db.select().from(appNotifications)
+      .where(and(...conditions))
+      .orderBy(desc(appNotifications.createdAt))
+      .limit(50);
+  }
+
+  async markNotificationRead(id: number): Promise<void> {
+    await db.update(appNotifications).set({ isRead: true }).where(eq(appNotifications.id, id));
+  }
+
+  async markAllNotificationsRead(orgId: string, userId: number): Promise<void> {
+    await db.update(appNotifications).set({ isRead: true }).where(
+      and(
+        eq(appNotifications.organizationId, orgId),
+        or(isNull(appNotifications.userId), eq(appNotifications.userId, userId))
+      )
+    );
+  }
+
+  async getUnreadNotificationCount(orgId: string, userId: number): Promise<number> {
+    const [result] = await db
+      .select({ count: count() })
+      .from(appNotifications)
+      .where(
+        and(
+          eq(appNotifications.organizationId, orgId),
+          eq(appNotifications.isRead, false),
+          or(isNull(appNotifications.userId), eq(appNotifications.userId, userId))
+        )
+      );
+    return result?.count ?? 0;
   }
 }
 

@@ -18,6 +18,8 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { format } from "date-fns";
 import { ja } from "date-fns/locale";
 import type { Organization, User as UserType, OrganizationMember, Plugin, Inquiry, Application } from "@shared/schema";
+import { featureKeyLabels, phase2FeatureKeys, type FeatureKey } from "@shared/schema";
+import { Switch } from "@/components/ui/switch";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Progress } from "@/components/ui/progress";
@@ -284,6 +286,39 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
     enabled: !!selectedOrgId && isSystemAdmin,
     staleTime: 30 * 1000,
   });
+
+  interface FeatureUnlockInfo {
+    featureKey: string;
+    unlockedAt: string;
+    unlockedBy: string;
+  }
+  interface FeatureProgressItem {
+    featureKey: string;
+    label: string;
+    isUnlocked: boolean;
+    unlockedBy?: string;
+    unlockedAt?: string;
+    condition: string;
+    benefit: string;
+    progress: Array<{ label: string; current: number; required: number; met: boolean }>;
+  }
+
+  const { data: orgFeatureData, isLoading: unlocksLoading } = useQuery<{
+    progress: FeatureProgressItem[];
+    unlocks: FeatureUnlockInfo[];
+    activities: Array<{ activityType: string; count: number }>;
+  }>({
+    queryKey: ["/api/admin/feature-unlocks", selectedOrgId],
+    queryFn: async () => {
+      const res = await apiRequest("GET", `/api/admin/feature-unlocks/${selectedOrgId}`);
+      return res.json();
+    },
+    enabled: !!selectedOrgId && isSystemAdmin,
+    staleTime: 10 * 1000,
+  });
+
+  const orgUnlocks = orgFeatureData?.unlocks ?? [];
+  const orgProgress = orgFeatureData?.progress ?? [];
 
   const { data: allPlugins = [], isLoading: pluginsLoading } = useQuery<Plugin[]>({
     queryKey: ["/api/admin/plugins"],
@@ -622,6 +657,62 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
       setShowEditOrgDialog(false);
       setEditingOrg(null);
       toast({ title: "組織を更新しました" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "エラー", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const toggleFeatureUnlockMutation = useMutation({
+    mutationFn: async ({ orgId, featureKey, action }: { orgId: string; featureKey: string; action: "unlock" | "lock" }) => {
+      const res = await apiRequest("POST", `/api/admin/feature-unlocks/${orgId}`, { featureKey, action });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || "操作に失敗しました");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/feature-unlocks", selectedOrgId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/feature-unlocks", selectedOrgId, "progress"] });
+    },
+    onError: (error: Error) => {
+      toast({ title: "エラー", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const unlockAllFeaturesMutation = useMutation({
+    mutationFn: async (orgId: string) => {
+      const res = await apiRequest("POST", `/api/admin/feature-unlocks/${orgId}/unlock-all`);
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || "一括アンロックに失敗しました");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/feature-unlocks", selectedOrgId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/feature-unlocks", selectedOrgId, "progress"] });
+      toast({ title: "全機能をアンロックしました" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "エラー", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const initializeFeaturesMutation = useMutation({
+    mutationFn: async (orgId: string) => {
+      const res = await apiRequest("POST", `/api/admin/feature-unlocks/${orgId}/initialize`);
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || "初期化に失敗しました");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/feature-unlocks", selectedOrgId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/feature-unlocks", selectedOrgId, "progress"] });
+      toast({ title: "Phase 1機能を初期化しました" });
     },
     onError: (error: Error) => {
       toast({ title: "エラー", description: error.message, variant: "destructive" });
@@ -1278,6 +1369,93 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                 )}
               </CardContent>
             </Card>
+
+            {selectedOrg && (
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+                  <div>
+                    <CardTitle className="text-lg">機能アンロック管理</CardTitle>
+                    <CardDescription>Phase 2機能の手動アンロック/ロック</CardDescription>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => initializeFeaturesMutation.mutate(selectedOrg.id)}
+                      disabled={initializeFeaturesMutation.isPending}
+                      data-testid="button-initialize-features"
+                    >
+                      Phase 1初期化
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => unlockAllFeaturesMutation.mutate(selectedOrg.id)}
+                      disabled={unlockAllFeaturesMutation.isPending}
+                      data-testid="button-unlock-all-features"
+                    >
+                      <Check className="w-4 h-4 mr-1" />
+                      全機能アンロック
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {unlocksLoading ? (
+                    <div className="text-center py-4 text-muted-foreground">読み込み中...</div>
+                  ) : (
+                    <div className="space-y-3">
+                      {(phase2FeatureKeys as readonly string[]).map((fk) => {
+                        const unlock = orgUnlocks.find((u) => u.featureKey === fk);
+                        const progress = orgProgress.find((p) => p.featureKey === fk);
+                        const isCurrentlyUnlocked = !!unlock;
+                        const label = featureKeyLabels[fk as FeatureKey] ?? fk;
+
+                        return (
+                          <div
+                            key={fk}
+                            className="flex items-center justify-between p-3 rounded-md border"
+                            data-testid={`feature-unlock-row-${fk}`}
+                          >
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium text-sm">{label}</span>
+                                {isCurrentlyUnlocked ? (
+                                  <Badge variant={unlock.unlockedBy === "admin" ? "default" : "secondary"} className="text-xs">
+                                    {unlock.unlockedBy === "admin" ? "管理者" : "自動"}
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="outline" className="text-xs">ロック中</Badge>
+                                )}
+                              </div>
+                              {progress && progress.progress.length > 0 && !isCurrentlyUnlocked && (
+                                <div className="mt-1 flex gap-3 text-xs text-muted-foreground">
+                                  {progress.progress.map((p, i) => (
+                                    <span key={i} className={p.met ? "text-green-600" : ""}>
+                                      {p.label}: {p.current}/{p.required}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                            <Switch
+                              checked={isCurrentlyUnlocked}
+                              onCheckedChange={(checked) => {
+                                toggleFeatureUnlockMutation.mutate({
+                                  orgId: selectedOrg.id,
+                                  featureKey: fk,
+                                  action: checked ? "unlock" : "lock",
+                                });
+                              }}
+                              disabled={toggleFeatureUnlockMutation.isPending}
+                              data-testid={`switch-feature-${fk}`}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
           </div>
         </TabsContent>
 

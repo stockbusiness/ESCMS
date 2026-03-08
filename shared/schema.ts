@@ -1,10 +1,98 @@
 import { sql, relations } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, decimal, boolean, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, timestamp, decimal, boolean, jsonb, serial, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
 // Export auth models
 export * from "./models/auth";
+
+// 機能公開ロードマップ: Phase 1（即時解放）/ Phase 2（個別アンロック）
+export const phase1FeatureKeys = [
+  "dashboard",
+  "orders",
+  "connections",
+  "shipments",
+  "products",
+  "members",
+  "support",
+  "manual",
+  "sync_logs",
+] as const;
+
+export const phase2FeatureKeys = [
+  "customers",
+  "analytics",
+  "reports",
+  "sku_mappings",
+  "csv_export",
+  "carrier",
+  "email_automation",
+  "alerts",
+  "multi_tenant",
+] as const;
+
+export const allFeatureKeys = [...phase1FeatureKeys, ...phase2FeatureKeys] as const;
+export type FeatureKey = typeof allFeatureKeys[number];
+
+export const featureKeyLabels: Record<FeatureKey, string> = {
+  dashboard: "ダッシュボード",
+  orders: "受注管理",
+  connections: "マルチチャネル接続",
+  shipments: "出荷管理",
+  products: "在庫管理・CSV取込",
+  members: "メンバー管理",
+  support: "サポートチケット",
+  manual: "マニュアル・FAQ",
+  sync_logs: "同期ログ",
+  customers: "顧客管理・名寄せ",
+  analytics: "利益分析・LTV",
+  reports: "高度な分析・レポート",
+  sku_mappings: "SKUマッピング",
+  csv_export: "CSVエクスポート",
+  carrier: "送り状連携",
+  email_automation: "メール自動配信",
+  alerts: "アラートシステム",
+  multi_tenant: "マルチテナント管理",
+};
+
+export const phase2UnlockDescriptions: Record<typeof phase2FeatureKeys[number], { condition: string; benefit: string }> = {
+  customers: {
+    condition: "注文データ同期50件以上",
+    benefit: "メールアドレスベースの顧客名寄せ、購入履歴追跡、リピーター分析ができます。",
+  },
+  analytics: {
+    condition: "モール接続2つ以上 & 同期7日経過",
+    benefit: "クロスプラットフォームの利益分析、商品別利益ランキング、顧客LTV分析ができます。",
+  },
+  reports: {
+    condition: "ダッシュボード訪問10回以上",
+    benefit: "プラットフォーム比較チャート、売上トレンド分析、売れ筋商品ランキングを確認できます。",
+  },
+  sku_mappings: {
+    condition: "接続モール2つ以上 & 商品同期あり",
+    benefit: "異なるプラットフォーム間のSKU紐付けで同一商品を横断的に把握できます。",
+  },
+  csv_export: {
+    condition: "分析ページ訪問3回以上",
+    benefit: "注文・商品・分析データなどのCSV出力が無制限で利用できます。",
+  },
+  carrier: {
+    condition: "出荷登録10件以上",
+    benefit: "ヤマト・佐川・日本郵便の送り状を自動出力し、作業時間を大幅に短縮できます。",
+  },
+  email_automation: {
+    condition: "注文同期100件以上",
+    benefit: "注文確認・発送通知・フォローアップのメールを自動送信できます。",
+  },
+  alerts: {
+    condition: "同期14日継続 & 商品数10SKU以上",
+    benefit: "利益率低下・売上急減・欠品リスクを自動検知します。",
+  },
+  multi_tenant: {
+    condition: "メンバー招待1人以上",
+    benefit: "複数事業部門やクライアント企業を独立環境で管理できます。",
+  },
+};
 
 // ECプラットフォームの種類
 export const platformTypes = ["amazon_jp", "amazon_us", "shopify", "wix", "rakuten", "yahoo_shopping", "au_pay", "mercari_shops", "base", "stores_jp", "color_me", "makeshop", "futureshop", "qoo10", "ebay", "etsy"] as const;
@@ -2301,3 +2389,51 @@ export type PriceRuleLog = typeof priceRuleLogs.$inferSelect;
 export type InsertPriceRuleLog = z.infer<typeof insertPriceRuleLogSchema>;
 export type ListingTemplate = typeof listingTemplates.$inferSelect;
 export type InsertListingTemplate = z.infer<typeof insertListingTemplateSchema>;
+
+// 機能アンロック管理テーブル
+export const featureUnlocks = pgTable("feature_unlocks", {
+  id: serial("id").primaryKey(),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  featureKey: text("feature_key").notNull(),
+  unlockedAt: timestamp("unlocked_at").notNull().defaultNow(),
+  unlockedBy: text("unlocked_by").notNull().default("system"),
+  adminUserId: integer("admin_user_id"),
+}, (table) => [
+  uniqueIndex("feature_unlocks_org_feature_idx").on(table.organizationId, table.featureKey),
+]);
+
+// アクティビティトラッキングテーブル
+export const activityTracking = pgTable("activity_tracking", {
+  id: serial("id").primaryKey(),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  activityType: text("activity_type").notNull(),
+  count: integer("count").notNull().default(1),
+  firstOccurredAt: timestamp("first_occurred_at").notNull().defaultNow(),
+  lastOccurredAt: timestamp("last_occurred_at").notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("activity_tracking_org_type_idx").on(table.organizationId, table.activityType),
+]);
+
+// アプリ内通知テーブル
+export const appNotifications = pgTable("app_notifications", {
+  id: serial("id").primaryKey(),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: integer("user_id"),
+  type: text("type").notNull().default("system"),
+  title: text("title").notNull(),
+  message: text("message").notNull(),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+  isRead: boolean("is_read").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertFeatureUnlockSchema = createInsertSchema(featureUnlocks).omit({ id: true, unlockedAt: true });
+export const insertActivityTrackingSchema = createInsertSchema(activityTracking).omit({ id: true, firstOccurredAt: true, lastOccurredAt: true });
+export const insertAppNotificationSchema = createInsertSchema(appNotifications).omit({ id: true, createdAt: true, isRead: true });
+
+export type FeatureUnlock = typeof featureUnlocks.$inferSelect;
+export type InsertFeatureUnlock = z.infer<typeof insertFeatureUnlockSchema>;
+export type ActivityTracking = typeof activityTracking.$inferSelect;
+export type InsertActivityTracking = z.infer<typeof insertActivityTrackingSchema>;
+export type AppNotification = typeof appNotifications.$inferSelect;
+export type InsertAppNotification = z.infer<typeof insertAppNotificationSchema>;

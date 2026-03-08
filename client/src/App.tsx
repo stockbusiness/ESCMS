@@ -14,6 +14,7 @@ import { BrandContext, createBrandConfig, useBrand } from "@/hooks/use-brand";
 import { Loader2, Activity, ShoppingCart } from "lucide-react";
 import type { StaffPageKey } from "@shared/schema";
 import { UpsellNotification } from "@/components/upsell-notification";
+import { FeatureGate } from "@/components/feature-gate";
 
 import Landing from "@/pages/landing";
 import Company from "@/pages/company";
@@ -135,9 +136,9 @@ function Router() {
       <Route path="/">{() => <StaffGuard pageKey="dashboard"><Dashboard /></StaffGuard>}</Route>
       <Route path="/orders">{() => <StaffGuard pageKey="orders"><Orders /></StaffGuard>}</Route>
       <Route path="/orders/:id">{() => <StaffGuard pageKey="orders"><OrderDetail /></StaffGuard>}</Route>
-      <Route path="/customers">{() => <StaffGuard pageKey="customers"><Customers /></StaffGuard>}</Route>
-      <Route path="/customers/merge">{() => <StaffGuard pageKey="customer_merge"><CustomerMerge /></StaffGuard>}</Route>
-      <Route path="/customers/:id">{() => <StaffGuard pageKey="customers"><CustomerDetail /></StaffGuard>}</Route>
+      <Route path="/customers">{() => <StaffGuard pageKey="customers"><FeatureGate featureKey="customers"><Customers /></FeatureGate></StaffGuard>}</Route>
+      <Route path="/customers/merge">{() => <StaffGuard pageKey="customer_merge"><FeatureGate featureKey="customers"><CustomerMerge /></FeatureGate></StaffGuard>}</Route>
+      <Route path="/customers/:id">{() => <StaffGuard pageKey="customers"><FeatureGate featureKey="customers"><CustomerDetail /></FeatureGate></StaffGuard>}</Route>
       <Route path="/connections">{() => <StaffGuard pageKey="connections"><Connections /></StaffGuard>}</Route>
       <Route path="/shipments">{() => <StaffGuard pageKey="shipments"><Shipments /></StaffGuard>}</Route>
       <Route path="/purchase-orders">{() => <StaffGuard pageKey="purchase_orders"><PurchaseOrders /></StaffGuard>}</Route>
@@ -151,15 +152,15 @@ function Router() {
       <Route path="/admin/upsell-monitor">{() => <SystemAdminGuard><Admin section="upsell-monitor" /></SystemAdminGuard>}</Route>
       <Route path="/admin">{() => <SystemAdminGuard><Admin section="organizations" /></SystemAdminGuard>}</Route>
       <Route path="/products">{() => <StaffGuard pageKey="products"><Products /></StaffGuard>}</Route>
-      <Route path="/sku-mappings">{() => <StaffGuard pageKey="sku_mappings"><SkuMappings /></StaffGuard>}</Route>
+      <Route path="/sku-mappings">{() => <StaffGuard pageKey="sku_mappings"><FeatureGate featureKey="sku_mappings"><SkuMappings /></FeatureGate></StaffGuard>}</Route>
       <Route path="/plugin-settings">{() => <AdminOnlyGuard><PluginSettings /></AdminOnlyGuard>}</Route>
       <Route path="/automation-rules">{() => <StaffGuard pageKey="automation_rules"><AutomationRules /></StaffGuard>}</Route>
-      <Route path="/email-templates">{() => <StaffGuard pageKey="email_templates"><EmailTemplates /></StaffGuard>}</Route>
-      <Route path="/analytics">{() => <StaffGuard pageKey="analytics"><Analytics /></StaffGuard>}</Route>
-      <Route path="/ad-costs">{() => <StaffGuard pageKey="analytics"><AdCosts /></StaffGuard>}</Route>
-      <Route path="/reports">{() => <StaffGuard pageKey="analytics"><Reports /></StaffGuard>}</Route>
+      <Route path="/email-templates">{() => <StaffGuard pageKey="email_templates"><FeatureGate featureKey="email_automation"><EmailTemplates /></FeatureGate></StaffGuard>}</Route>
+      <Route path="/analytics">{() => <StaffGuard pageKey="analytics"><FeatureGate featureKey="analytics"><Analytics /></FeatureGate></StaffGuard>}</Route>
+      <Route path="/ad-costs">{() => <StaffGuard pageKey="analytics"><FeatureGate featureKey="analytics"><AdCosts /></FeatureGate></StaffGuard>}</Route>
+      <Route path="/reports">{() => <StaffGuard pageKey="analytics"><FeatureGate featureKey="reports"><Reports /></FeatureGate></StaffGuard>}</Route>
       <Route path="/settings">{() => <StaffGuard pageKey="settings"><Settings /></StaffGuard>}</Route>
-      <Route path="/alerts">{() => <StaffGuard pageKey="alerts"><Alerts /></StaffGuard>}</Route>
+      <Route path="/alerts">{() => <StaffGuard pageKey="alerts"><FeatureGate featureKey="alerts"><Alerts /></FeatureGate></StaffGuard>}</Route>
       <Route path="/dependency-analysis">{() => <StaffGuard pageKey="dependency_analysis"><DependencyAnalysis /></StaffGuard>}</Route>
       <Route path="/webhooks">{() => <StaffGuard pageKey="settings"><Webhooks /></StaffGuard>}</Route>
       <Route path="/insights">{() => <StaffGuard pageKey="insights"><Insights /></StaffGuard>}</Route>
@@ -177,7 +178,7 @@ function Router() {
       <Route path="/messages">{() => <StaffGuard pageKey="orders"><Messages /></StaffGuard>}</Route>
       <Route path="/reviews">{() => <StaffGuard pageKey="orders"><ReviewsPage /></StaffGuard>}</Route>
       <Route path="/returns">{() => <StaffGuard pageKey="orders"><ReturnsPage /></StaffGuard>}</Route>
-      <Route path="/yupuri-settings">{() => <StaffGuard pageKey="shipments"><YupuriSettings /></StaffGuard>}</Route>
+      <Route path="/yupuri-settings">{() => <StaffGuard pageKey="shipments"><FeatureGate featureKey="carrier"><YupuriSettings /></FeatureGate></StaffGuard>}</Route>
       <Route path="/warehouses">{() => <StaffGuard pageKey="warehouses"><Warehouses /></StaffGuard>}</Route>
       <Route path="/price-rules">{() => <StaffGuard pageKey="price_rules"><PriceRulesPage /></StaffGuard>}</Route>
       <Route path="/listing-templates">{() => <StaffGuard pageKey="listing_templates"><ListingTemplates /></StaffGuard>}</Route>

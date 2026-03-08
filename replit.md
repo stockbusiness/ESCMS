@@ -83,6 +83,7 @@ Communication language: Japanese preferred.
 - **価格自動ルール (Standard+)**: Automatic price adjustment rules based on source platform prices. Rule types: fixed_add, percentage, match_lowest, profit_margin. Min/max price bounds, manual execution, simulation, and execution logs. Management UI at `/price-rules`.
 - **出品テンプレート (Free)**: Listing template management with HTML templates, variable placeholders ({{var}}), platform targeting, preview rendering, and copy-to-clipboard. Management UI at `/listing-templates`.
 - **申し込みワークフロー**: Gated signup flow via a public application form, managed by admin, with status tracking and organization/user account auto-creation upon contract.
+- **機能公開ロードマップ (Phase 1+2)**: Progressive feature unlock system. Phase 1 (9 core features unlocked immediately on signup: dashboard, orders, connections, shipments, products, members, support, manual, sync_logs). Phase 2 (9 features unlocked by user behavior: customers, analytics, reports, sku_mappings, csv_export, carrier, email_automation, alerts, multi_tenant). Admin manual override via toggle UI. DB tables: `feature_unlocks`, `activity_tracking`, `app_notifications`. Engine: `server/services/feature-unlock-engine.ts`. Frontend: `FeatureGate` component for page-level access control, `NotificationBell` for unlock notifications, sidebar filtering by `featureKey`. Admin UI: Feature unlock management in organization detail with progress display and toggle switches.
 
 ## External Dependencies
 

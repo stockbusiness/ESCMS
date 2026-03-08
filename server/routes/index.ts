@@ -26,6 +26,9 @@ import downloadRouter from "./download-routes";
 import priceRuleRouter from "./price-rule-routes";
 import warehouseRouter from "./warehouse-routes";
 import listingTemplateRouter from "./listing-template-routes";
+import featureUnlockRouter from "./feature-unlock-routes";
+import activityRouter from "./activity-routes";
+import notificationRouter from "./notification-routes";
 
 export function registerSplitRoutes(app: Express) {
   app.use("/api/os/v1", osRouter);
@@ -56,4 +59,7 @@ export function registerSplitRoutes(app: Express) {
   app.use("/api", warehouseRouter);
   app.use("/api", priceRuleRouter);
   app.use("/api/listing-templates", listingTemplateRouter);
+  app.use("/api", featureUnlockRouter);
+  app.use("/api", activityRouter);
+  app.use("/api", notificationRouter);
 }

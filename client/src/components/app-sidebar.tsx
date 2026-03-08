@@ -71,6 +71,8 @@ import {
 } from "@/components/ui/collapsible";
 
 import type { StaffPageKey } from "@shared/schema";
+import { NotificationBell } from "@/components/notification-bell";
+import { useFeatureUnlocks } from "@/hooks/use-feature-unlocks";
 
 interface MenuItem {
   title: string;
@@ -79,6 +81,7 @@ interface MenuItem {
   pluginId: string | null;
   adminOnly: boolean;
   staffPageKey: StaffPageKey | null;
+  featureKey?: string;
 }
 
 interface MenuCategory {
@@ -110,10 +113,10 @@ const escmsCategories: MenuCategory[] = [
     label: "顧客・商品",
     icon: Users,
     items: [
-      { title: "顧客管理", url: "/customers", icon: Users, pluginId: null, adminOnly: false, staffPageKey: "customers" },
-      { title: "名寄せ管理", url: "/customers/merge", icon: Merge, pluginId: null, adminOnly: false, staffPageKey: "customer_merge" },
+      { title: "顧客管理", url: "/customers", icon: Users, pluginId: null, adminOnly: false, staffPageKey: "customers", featureKey: "customers" },
+      { title: "名寄せ管理", url: "/customers/merge", icon: Merge, pluginId: null, adminOnly: false, staffPageKey: "customer_merge", featureKey: "customers" },
       { title: "在庫・商品管理", url: "/products", icon: Package, pluginId: null, adminOnly: false, staffPageKey: "products" },
-      { title: "SKUマッピング", url: "/sku-mappings", icon: Link2, pluginId: null, adminOnly: false, staffPageKey: "sku_mappings" },
+      { title: "SKUマッピング", url: "/sku-mappings", icon: Link2, pluginId: null, adminOnly: false, staffPageKey: "sku_mappings", featureKey: "sku_mappings" },
       { title: "発注・仕入管理", url: "/purchase-orders", icon: ClipboardList, pluginId: null, adminOnly: false, staffPageKey: "purchase_orders" },
     ],
   },
@@ -133,11 +136,11 @@ const escmsCategories: MenuCategory[] = [
     label: "分析・レポート",
     icon: BarChart3,
     items: [
-      { title: "売上分析", url: "/analytics", icon: BarChart3, pluginId: null, adminOnly: false, staffPageKey: "analytics" },
-      { title: "広告費管理", url: "/ad-costs", icon: Megaphone, pluginId: null, adminOnly: false, staffPageKey: "analytics" },
+      { title: "売上分析", url: "/analytics", icon: BarChart3, pluginId: null, adminOnly: false, staffPageKey: "analytics", featureKey: "analytics" },
+      { title: "広告費管理", url: "/ad-costs", icon: Megaphone, pluginId: null, adminOnly: false, staffPageKey: "analytics", featureKey: "analytics" },
       { title: "依存度分析", url: "/dependency-analysis", icon: GitBranch, pluginId: null, adminOnly: false, staffPageKey: "dependency_analysis" },
-      { title: "月次レポート", url: "/reports", icon: FileBarChart, pluginId: null, adminOnly: false, staffPageKey: "analytics" },
-      { title: "アラート", url: "/alerts", icon: Bell, pluginId: null, adminOnly: false, staffPageKey: "alerts" },
+      { title: "月次レポート", url: "/reports", icon: FileBarChart, pluginId: null, adminOnly: false, staffPageKey: "analytics", featureKey: "reports" },
+      { title: "アラート", url: "/alerts", icon: Bell, pluginId: null, adminOnly: false, staffPageKey: "alerts", featureKey: "alerts" },
       { title: "INSIGHT", url: "/insights", icon: Brain, pluginId: null, adminOnly: false, staffPageKey: "insights" },
     ],
   },
@@ -147,7 +150,7 @@ const escmsCategories: MenuCategory[] = [
     items: [
       { title: "自動処理ルール", url: "/automation-rules", icon: Zap, pluginId: null, adminOnly: false, staffPageKey: "orders" },
       { title: "価格自動ルール", url: "/price-rules", icon: DollarSign, pluginId: null, adminOnly: false, staffPageKey: "price_rules" },
-      { title: "メール通知", url: "/email-templates", icon: Mail, pluginId: null, adminOnly: false, staffPageKey: "settings" },
+      { title: "メール通知", url: "/email-templates", icon: Mail, pluginId: null, adminOnly: false, staffPageKey: "settings", featureKey: "email_automation" },
       { title: "Webhook管理", url: "/webhooks", icon: Webhook, pluginId: null, adminOnly: false, staffPageKey: "settings" },
     ],
   },
@@ -177,7 +180,7 @@ const settingsMenuItems: MenuItem[] = [
   { title: "プラグイン設定", url: "/plugin-settings", icon: Puzzle, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "CommitRev連携", url: "/commitrev", icon: Zap, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "プラン管理", url: "/plan", icon: CreditCard, pluginId: null, adminOnly: false, staffPageKey: "settings" },
-  { title: "送り状自動化", url: "/yupuri-settings", icon: Printer, pluginId: null, adminOnly: false, staffPageKey: "shipments" },
+  { title: "送り状自動化", url: "/yupuri-settings", icon: Printer, pluginId: null, adminOnly: false, staffPageKey: "shipments", featureKey: "carrier" },
   { title: "アカウント設定", url: "/settings", icon: Settings, pluginId: null, adminOnly: false, staffPageKey: "settings" },
 ];
 
@@ -234,11 +237,12 @@ function getRoleBadge(role: string) {
   }
 }
 
-function filterItems(items: MenuItem[], activePlugins: string[], isOrgAdmin: boolean, isStaff: boolean, hasPageAccess: (key: StaffPageKey) => boolean) {
+function filterItems(items: MenuItem[], activePlugins: string[], isOrgAdmin: boolean, isStaff: boolean, hasPageAccess: (key: StaffPageKey) => boolean, isFeatureUnlocked?: (key: string) => boolean) {
   return items.filter(item => {
     if (item.pluginId !== null && !activePlugins.includes(item.pluginId)) return false;
     if (item.adminOnly && !isOrgAdmin) return false;
     if (isStaff && item.staffPageKey && !hasPageAccess(item.staffPageKey)) return false;
+    if (item.featureKey && isFeatureUnlocked && !isFeatureUnlocked(item.featureKey)) return false;
     return true;
   });
 }
@@ -314,6 +318,7 @@ export function AppSidebar() {
   const { user, logout, isLoggingOut } = useAuth();
   const { role, isOrgAdmin, isSystemAdmin, isStaff, hasPageAccess } = useUserRole();
   const { mode } = useBrand();
+  const { isUnlocked } = useFeatureUnlocks();
 
   const { data: pluginsData } = useQuery<{ plugins: string[] }>({
     queryKey: ["/api/user/plugins"],
@@ -326,14 +331,16 @@ export function AppSidebar() {
   const showEscms = mode === "escms" || mode === "both";
   const showOs = mode === "os" || mode === "both";
 
-  const visibleOsItems = showOs ? filterItems(osMenuItems, activePlugins, isOrgAdmin, isStaff, hasPageAccess) : [];
-  const visibleSettingsItems = filterItems(settingsMenuItems, activePlugins, isOrgAdmin, isStaff, hasPageAccess);
+  const featureCheck = isSystemAdmin ? undefined : isUnlocked;
+
+  const visibleOsItems = showOs ? filterItems(osMenuItems, activePlugins, isOrgAdmin, isStaff, hasPageAccess, featureCheck) : [];
+  const visibleSettingsItems = filterItems(settingsMenuItems, activePlugins, isOrgAdmin, isStaff, hasPageAccess, featureCheck);
 
   const visibleCategories = showEscms
     ? escmsCategories
         .map(cat => ({
           ...cat,
-          items: filterItems(cat.items, activePlugins, isOrgAdmin, isStaff, hasPageAccess),
+          items: filterItems(cat.items, activePlugins, isOrgAdmin, isStaff, hasPageAccess, featureCheck),
         }))
         .filter(cat => cat.items.length > 0)
     : [];
@@ -364,13 +371,18 @@ export function AppSidebar() {
         ) : (
           <div className="flex items-center gap-3">
             <img src="/escms-logo.png" alt="ESCMS" className="h-9 w-auto" data-testid="img-brand-logo" />
-            <div>
+            <div className="flex-1">
               <h1 className="text-base font-semibold leading-tight" data-testid="text-brand-name">ESCMS</h1>
               <p className="text-[10px] text-muted-foreground tracking-wide">Ecommerce Strategic Control Management System</p>
             </div>
           </div>
         )}
       </SidebarHeader>
+      {!isSystemAdmin && user && (
+        <div className="px-4 pb-2 flex justify-end">
+          <NotificationBell />
+        </div>
+      )}
       <SidebarContent>
         {isSystemAdmin ? (
           <>

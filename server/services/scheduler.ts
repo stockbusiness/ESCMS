@@ -80,6 +80,15 @@ async function runScheduledSync(): Promise<void> {
         });
 
         syncLog.info(`Store ${store.name} synced: ${result.newOrdersCount} new orders`);
+
+        if (result.newOrdersCount > 0 && store.organizationId) {
+          try {
+            const { storage: st } = await import("../storage");
+            const { checkAndUnlockFeatures } = await import("./feature-unlock-engine");
+            await st.trackActivity(store.organizationId, "order_sync", result.newOrdersCount);
+            await checkAndUnlockFeatures(store.organizationId);
+          } catch (_e) { /* non-critical */ }
+        }
       } catch (error: any) {
         const errMsg = error?.message || String(error);
         syncLog.warn(`Sync failed for store "${store.name}" (${store.platform}): ${errMsg}`);

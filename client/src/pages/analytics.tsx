@@ -179,6 +179,11 @@ export default function Analytics() {
 
   useEffect(() => {
     sendUpsellEvent("report_view_weekly_3plus", "usage", { page: "analytics" });
+    fetch("/api/activity/track", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ activityType: "analytics_visit" }),
+    }).catch(() => {});
   }, []);
 
   const queryParams = new URLSearchParams();

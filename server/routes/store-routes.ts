@@ -134,6 +134,10 @@ router.post("/stores/:id/sync", async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
     const result = await syncStoreUseCase(req.params.id, orgId);
+    if (orgId && result?.newOrdersCount > 0) {
+      storage.trackActivity(orgId, "order_sync", result.newOrdersCount).catch(() => {});
+      import("../services/feature-unlock-engine").then(m => m.checkAndUnlockFeatures(orgId)).catch(() => {});
+    }
     res.json(result);
   } catch (error) {
     handleUseCaseError(res, error, "同期に失敗しました");
