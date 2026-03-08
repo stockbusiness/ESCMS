@@ -462,3 +462,87 @@ ESCMSは「段階的アンロック」モデルを採用し、ユーザーの利
 | `client/src/components/app-sidebar.tsx`          | サイドバーフィルタリング                         |
 | `client/src/hooks/use-feature-unlocks.ts`        | アンロック状態取得フック                         |
 | `client/src/pages/landing.tsx`                   | LP（Phase 1+2 説明）                            |
+| `server/services/global-trigger-engine.ts`       | Phase 3 全体トリガーエンジン                     |
+| `server/routes/global-trigger-routes.ts`         | Phase 3 APIエンドポイント                        |
+
+---
+
+## Phase 3: 全体トリガー（グローバルアンロック）
+
+### 概要
+
+Phase 1・2の個別アンロックとは独立したエンジン。アクティブ組織数の達成（100/300/500/1,000社）を起点に、全ユーザーへ機能を一斉解放する。
+
+### アクティブ組織数の定義
+
+| 項目 | 定義 |
+|------|------|
+| カウント対象 | アクティブ組織数（accounts_active） |
+| 定義 | モール接続済み（stores テーブルに1件以上）かつ直近30日以内にログインあり |
+| 除外対象 | アカウント作成のみでモール未接続の組織・30日以上ログインなしの休眠組織 |
+| キャッシュ | 1時間ごとに集計バッチを実行してキャッシュ値を更新 |
+
+### トリガー定義
+
+| trigger_key | 閾値 | 解放機能 | featureKey |
+|-------------|------|----------|------------|
+| trigger_100 | 100社 | 異常検知（INSIGHT） | `insights` |
+| trigger_300 | 300社 | 依存度分析、在庫履歴・回転率 | `dependency_analysis`, `inventory_history` |
+| trigger_500 | 500社 | 倉庫連携、出荷自動化パイプライン | `warehouses` |
+| trigger_1000 | 1,000社 | 出品テンプレート、発注・仕入管理、顧客マージ | `listing_templates`, `purchase_orders`, `customer_merge` |
+
+### データベーステーブル
+
+- `global_triggers`: トリガーの定義・達成状況・告知状況を管理
+- `org_phase3_unlocks`: Phase 3の解放をPhase 2の feature_unlocks と分離して管理（不可逆）
+
+### 解放の不可逆性
+
+- 一度 triggered_at が記録されたトリガーは再評価しない（社数が下回っても再ロックしない）
+- org_phase3_unlocks テーブルへの DELETE は禁止
+
+### エンジン処理フロー
+
+1. 1時間ごとのバッチ処理が起動（または管理者手動実行）
+2. アクティブ組織数を集計
+3. 未達成トリガー（triggered_at IS NULL）を取得
+4. active_org_count ≥ threshold を満たすトリガーを特定
+5. 対象トリガーの feature_keys を全組織に一括解放（org_phase3_unlocks に INSERT）
+6. triggered_at を更新
+7. 全組織の全ユーザーに app_notifications を作成（type: "global_feature_unlock"）
+8. announcement_sent_at を更新
+9. 72時間告知インターバルルール適用
+
+### 告知設計
+
+- アプリ内通知: type: "global_feature_unlock"
+- 72時間インターバル: 複数トリガーが短期間に連続達成した場合の通知疲れ防止
+- ダッシュボードバナー: 解放後7日間表示
+
+### ダッシュボードカウンターUI
+
+- 表示位置: ダッシュボード上部（統計カードの上）
+- 表示内容: 「次の機能解放まで あと ◯社」+ 次に解放される機能名
+- 紹介ボタン: 「紹介リンクをコピー」+ クリップボードコピー機能
+- 全トリガー達成後: カウンター非表示
+
+### APIエンドポイント
+
+| METHOD | パス | 説明 |
+|--------|------|------|
+| GET | `/api/global-triggers/current` | カウンター表示用データ（次トリガー・アクティブ組織数） |
+| GET | `/api/global-triggers` | 全トリガーの一覧・達成状況 |
+| POST | `/api/admin/global-triggers/check` | 管理者手動チェック実行 |
+| GET | `/api/admin/global-stats` | アクティブ組織数・トリガー状況（管理者用） |
+
+### FeatureGate拡張
+
+- Phase 3のfeatureKeyの場合、ロック画面に「全体トリガーで解放予定」のメッセージを表示
+- Globe アイコンで視覚的にPhase 2（Lock）と区別
+- 「ESCMSの利用者数が増えると自動的に解放されます」の案内文を表示
+
+### 管理者UI
+
+- 管理画面 `/admin/global-triggers` に全体トリガー管理セクション
+- アクティブ組織数表示、手動チェック実行ボタン
+- 各トリガーの閾値・解放機能・進捗・達成日時・告知送信日時を一覧表示

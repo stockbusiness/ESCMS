@@ -150,6 +150,7 @@ function Router() {
       <Route path="/admin/applications">{() => <SystemAdminGuard><Admin section="applications" /></SystemAdminGuard>}</Route>
       <Route path="/admin/tenant-analysis">{() => <SystemAdminGuard><Admin section="tenant-analysis" /></SystemAdminGuard>}</Route>
       <Route path="/admin/upsell-monitor">{() => <SystemAdminGuard><Admin section="upsell-monitor" /></SystemAdminGuard>}</Route>
+      <Route path="/admin/global-triggers">{() => <SystemAdminGuard><Admin section="global-triggers" /></SystemAdminGuard>}</Route>
       <Route path="/admin">{() => <SystemAdminGuard><Admin section="organizations" /></SystemAdminGuard>}</Route>
       <Route path="/products">{() => <StaffGuard pageKey="products"><Products /></StaffGuard>}</Route>
       <Route path="/sku-mappings">{() => <StaffGuard pageKey="sku_mappings"><FeatureGate featureKey="sku_mappings"><SkuMappings /></FeatureGate></StaffGuard>}</Route>

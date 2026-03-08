@@ -43,6 +43,7 @@ import {
   Building2,
   FileText,
   TrendingUp,
+  Target,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -211,6 +212,7 @@ const adminCategories: MenuCategory[] = [
     items: [
       { title: "テナント分析", url: "/admin/tenant-analysis", icon: BarChart3, pluginId: null, adminOnly: false, staffPageKey: null },
       { title: "アップセルモニター", url: "/admin/upsell-monitor", icon: Zap, pluginId: null, adminOnly: false, staffPageKey: null },
+      { title: "全体トリガー", url: "/admin/global-triggers", icon: Target, pluginId: null, adminOnly: false, staffPageKey: null },
     ],
   },
   {

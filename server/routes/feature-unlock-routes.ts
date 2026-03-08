@@ -7,7 +7,7 @@ import {
   unlockAllFeatures,
   initializeNewOrganizationFeatures,
 } from "../services/feature-unlock-engine";
-import { phase1FeatureKeys, phase2FeatureKeys } from "@shared/schema";
+import { phase1FeatureKeys, phase2FeatureKeys, phase3FeatureKeys } from "@shared/schema";
 
 const router = Router();
 
@@ -17,15 +17,20 @@ router.get("/feature-unlocks", requireAuth, async (req, res) => {
     if (!orgId) return res.status(400).json({ error: "Organization not found" });
 
     const unlocks = await storage.getFeatureUnlocks(orgId);
+    const phase3Unlocks = await storage.getPhase3Unlocks(orgId);
     const unlockedKeys = new Set(unlocks.map((u) => u.featureKey));
+    const phase3UnlockedKeys = new Set(phase3Unlocks.map((u) => u.featureKey));
 
     const phase1Set = new Set<string>(phase1FeatureKeys as unknown as string[]);
     const result: Record<string, boolean> = {};
     for (const key of [...phase1FeatureKeys, ...phase2FeatureKeys]) {
       result[key] = phase1Set.has(key) ? true : unlockedKeys.has(key);
     }
+    for (const key of phase3FeatureKeys) {
+      result[key] = phase3UnlockedKeys.has(key);
+    }
 
-    res.json({ unlocks: result, details: unlocks });
+    res.json({ unlocks: result, details: unlocks, phase3Details: phase3Unlocks });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }

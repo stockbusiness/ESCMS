@@ -104,6 +104,9 @@ import {
   type FeatureUnlock, type InsertFeatureUnlock,
   type ActivityTracking,
   type AppNotification, type InsertAppNotification,
+  globalTriggers, orgPhase3Unlocks,
+  type GlobalTrigger, type InsertGlobalTrigger,
+  type OrgPhase3Unlock, type InsertOrgPhase3Unlock,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, sql, gte, lte, count, sum, avg, inArray, isNull, or, ilike } from "drizzle-orm";
@@ -561,6 +564,20 @@ export interface IStorage {
   markNotificationRead(id: number): Promise<void>;
   markAllNotificationsRead(orgId: string, userId: number): Promise<void>;
   getUnreadNotificationCount(orgId: string, userId: number): Promise<number>;
+
+  // Phase 3: Global Triggers
+  getGlobalTriggers(): Promise<GlobalTrigger[]>;
+  getUnreachedGlobalTriggers(): Promise<GlobalTrigger[]>;
+  getGlobalTrigger(triggerKey: string): Promise<GlobalTrigger | undefined>;
+  upsertGlobalTrigger(data: InsertGlobalTrigger): Promise<GlobalTrigger>;
+  markGlobalTriggerReached(triggerKey: string, triggeredBy: string): Promise<GlobalTrigger>;
+  updateAnnouncementSent(triggerKey: string): Promise<void>;
+
+  // Phase 3: Org Phase 3 Unlocks
+  createPhase3Unlock(orgId: string, featureKey: string, triggerKey: string, method: string): Promise<OrgPhase3Unlock>;
+  getPhase3Unlocks(orgId: string): Promise<OrgPhase3Unlock[]>;
+  getActiveOrganizationCount(): Promise<number>;
+  getAllOrganizationIds(): Promise<string[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -4164,6 +4181,89 @@ export class DatabaseStorage implements IStorage {
         )
       );
     return result?.count ?? 0;
+  }
+
+  async getGlobalTriggers(): Promise<GlobalTrigger[]> {
+    return db.select().from(globalTriggers).orderBy(asc(globalTriggers.threshold));
+  }
+
+  async getUnreachedGlobalTriggers(): Promise<GlobalTrigger[]> {
+    return db.select().from(globalTriggers)
+      .where(isNull(globalTriggers.triggeredAt))
+      .orderBy(asc(globalTriggers.threshold));
+  }
+
+  async getGlobalTrigger(triggerKey: string): Promise<GlobalTrigger | undefined> {
+    const [result] = await db.select().from(globalTriggers)
+      .where(eq(globalTriggers.triggerKey, triggerKey));
+    return result;
+  }
+
+  async upsertGlobalTrigger(data: InsertGlobalTrigger): Promise<GlobalTrigger> {
+    const [result] = await db
+      .insert(globalTriggers)
+      .values(data)
+      .onConflictDoUpdate({
+        target: [globalTriggers.triggerKey],
+        set: { threshold: data.threshold, featureKeys: data.featureKeys },
+      })
+      .returning();
+    return result;
+  }
+
+  async markGlobalTriggerReached(triggerKey: string, triggeredBy: string): Promise<GlobalTrigger> {
+    const [result] = await db
+      .update(globalTriggers)
+      .set({ triggeredAt: new Date(), triggeredBy })
+      .where(and(eq(globalTriggers.triggerKey, triggerKey), isNull(globalTriggers.triggeredAt)))
+      .returning();
+    return result;
+  }
+
+  async updateAnnouncementSent(triggerKey: string): Promise<void> {
+    await db
+      .update(globalTriggers)
+      .set({ announcementSentAt: new Date() })
+      .where(eq(globalTriggers.triggerKey, triggerKey));
+  }
+
+  async createPhase3Unlock(orgId: string, featureKey: string, triggerKey: string, method: string): Promise<OrgPhase3Unlock> {
+    const existing = await db.select().from(orgPhase3Unlocks).where(
+      and(eq(orgPhase3Unlocks.organizationId, orgId), eq(orgPhase3Unlocks.featureKey, featureKey))
+    );
+    if (existing.length > 0) return existing[0];
+    const [result] = await db
+      .insert(orgPhase3Unlocks)
+      .values({ organizationId: orgId, featureKey, triggerKey, unlockMethod: method })
+      .returning();
+    return result;
+  }
+
+  async getPhase3Unlocks(orgId: string): Promise<OrgPhase3Unlock[]> {
+    return db.select().from(orgPhase3Unlocks)
+      .where(eq(orgPhase3Unlocks.organizationId, orgId));
+  }
+
+  async getActiveOrganizationCount(): Promise<number> {
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const [result] = await db
+      .select({ count: count() })
+      .from(organizations)
+      .where(
+        and(
+          eq(organizations.isActive, true),
+          sql`EXISTS (SELECT 1 FROM stores WHERE stores.organization_id = ${organizations.id})`,
+          sql`EXISTS (SELECT 1 FROM users u JOIN organization_members om ON om.user_id = u.id WHERE om.organization_id = ${organizations.id} AND u.updated_at >= ${thirtyDaysAgo})`
+        )
+      );
+    return result?.count ?? 0;
+  }
+
+  async getAllOrganizationIds(): Promise<string[]> {
+    const results = await db.select({ id: organizations.id }).from(organizations)
+      .where(eq(organizations.isActive, true));
+    return results.map(r => r.id);
   }
 }
 

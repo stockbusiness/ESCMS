@@ -1,8 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ShoppingCart, Truck, AlertCircle, CheckCircle, Package, TrendingUp, BarChart3, Activity, Sparkles, PackageSearch, ShieldAlert, ArrowRight, Lightbulb } from "lucide-react";
+import { ShoppingCart, Truck, AlertCircle, CheckCircle, Package, TrendingUp, BarChart3, Activity, Sparkles, PackageSearch, ShieldAlert, ArrowRight, Lightbulb, Target, Copy, Check, Users, PartyPopper } from "lucide-react";
 import { PlatformBadge, StatusBadge } from "@/components/status-badge";
 import { formatCurrency } from "@/lib/format";
 import { Link } from "wouter";
@@ -12,6 +12,8 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { useBrand } from "@/hooks/use-brand";
 import { useUserRole } from "@/hooks/use-user-role";
 import { usePlan } from "@/hooks/use-plan";
+import { useToast } from "@/hooks/use-toast";
+import { featureKeyLabels, type FeatureKey } from "@shared/schema";
 import type { Order, Store, SyncLog } from "@shared/schema";
 
 interface DashboardStats {
@@ -73,6 +75,8 @@ export default function Dashboard() {
         <h1 className="text-2xl font-semibold">ダッシュボード</h1>
         <p className="text-muted-foreground">受注状況の概要を確認できます</p>
       </div>
+
+      <GlobalTriggerCounter />
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
@@ -538,5 +542,114 @@ function DashboardSkeleton() {
         ))}
       </div>
     </div>
+  );
+}
+
+interface GlobalTriggerInfo {
+  activeOrgCount: number;
+  nextTrigger: {
+    triggerKey: string;
+    threshold: number;
+    featureKeys: string[];
+    remaining: number;
+  } | null;
+  recentlyTriggered: {
+    triggerKey: string;
+    featureKeys: string[];
+    triggeredAt: string;
+  } | null;
+}
+
+function GlobalTriggerCounter() {
+  const { toast } = useToast();
+  const [copied, setCopied] = useState(false);
+  const { data, isLoading } = useQuery<GlobalTriggerInfo>({
+    queryKey: ["/api/global-triggers/current"],
+    staleTime: 60000,
+    refetchInterval: 300000,
+  });
+
+  if (isLoading || !data) return null;
+
+  const handleCopyReferralLink = async () => {
+    const url = `${window.location.origin}/apply?ref=invite`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      toast({ title: "紹介リンクをコピーしました" });
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast({ title: "コピーに失敗しました", variant: "destructive" });
+    }
+  };
+
+  if (data.recentlyTriggered) {
+    const featureNames = data.recentlyTriggered.featureKeys
+      .map(k => featureKeyLabels[k as FeatureKey] ?? k)
+      .join("・");
+    return (
+      <Card className="border-green-200 bg-green-50 dark:border-green-800 dark:bg-green-950/30" data-testid="card-global-trigger-banner">
+        <CardContent className="flex items-center gap-4 py-4">
+          <div className="flex-shrink-0">
+            <div className="w-10 h-10 rounded-full bg-green-100 dark:bg-green-900 flex items-center justify-center">
+              <PartyPopper className="h-5 w-5 text-green-600 dark:text-green-400" />
+            </div>
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium text-green-800 dark:text-green-200" data-testid="text-trigger-celebration">
+              新機能が解放されました
+            </p>
+            <p className="text-xs text-green-600 dark:text-green-400 mt-0.5">
+              「{featureNames}」が全ユーザーに解放されました
+            </p>
+          </div>
+          {data.nextTrigger && (
+            <div className="flex-shrink-0 text-right">
+              <p className="text-xs text-green-600 dark:text-green-400">
+                次の解放まで あと {data.nextTrigger.remaining}社
+              </p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (!data.nextTrigger) return null;
+
+  const nextFeatureNames = data.nextTrigger.featureKeys
+    .map(k => featureKeyLabels[k as FeatureKey] ?? k)
+    .join("・");
+
+  return (
+    <Card className="border-primary/20 bg-primary/5" data-testid="card-global-trigger-counter">
+      <CardContent className="flex items-center gap-4 py-4">
+        <div className="flex-shrink-0">
+          <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+            <Target className="h-5 w-5 text-primary" />
+          </div>
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-medium" data-testid="text-trigger-remaining">
+            次の機能解放まで あと <span className="text-lg font-bold text-primary">{data.nextTrigger.remaining}</span> 社
+          </p>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            {data.nextTrigger.threshold}社達成で「{nextFeatureNames}」が全ユーザーに解放されます
+          </p>
+        </div>
+        <div className="flex-shrink-0">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleCopyReferralLink}
+            className="gap-1.5"
+            data-testid="button-copy-referral"
+          >
+            {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+            <span className="hidden sm:inline">{copied ? "コピー済" : "紹介リンクをコピー"}</span>
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

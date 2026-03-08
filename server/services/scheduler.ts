@@ -3,12 +3,15 @@ import { syncStoreOrders } from "./sync-service";
 import { saasLogger } from "../os/logger";
 import { scheduleDailyBatch, stopDailyBatch } from "../os/jobs/profit-aggregation";
 import { scheduleUpsellBatch, stopUpsellBatch } from "../os/jobs/upsell-scoring";
+import { seedGlobalTriggers, checkGlobalTriggers } from "./global-trigger-engine";
 
 const syncLog = saasLogger("scheduler-sync");
 
 let syncIntervalId: NodeJS.Timeout | null = null;
+let globalTriggerIntervalId: NodeJS.Timeout | null = null;
 
-const SYNC_INTERVAL_MS = 15 * 60 * 1000; // 15 minutes
+const SYNC_INTERVAL_MS = 15 * 60 * 1000;
+const GLOBAL_TRIGGER_CHECK_MS = 60 * 60 * 1000;
 
 export function startScheduler(): void {
   if (syncIntervalId) {
@@ -28,12 +31,34 @@ export function startScheduler(): void {
 
   scheduleDailyBatch();
   scheduleUpsellBatch();
+
+  seedGlobalTriggers().then(() => {
+    syncLog.info("Global triggers seeded");
+  }).catch(e => {
+    syncLog.error(`Global triggers seed failed: ${e}`);
+  });
+
+  setTimeout(() => {
+    checkGlobalTriggers("system").catch(e => {
+      syncLog.error(`Global trigger check failed: ${e}`);
+    });
+  }, 60000);
+
+  globalTriggerIntervalId = setInterval(() => {
+    checkGlobalTriggers("system").catch(e => {
+      syncLog.error(`Global trigger check failed: ${e}`);
+    });
+  }, GLOBAL_TRIGGER_CHECK_MS);
 }
 
 export function stopScheduler(): void {
   if (syncIntervalId) {
     clearInterval(syncIntervalId);
     syncIntervalId = null;
+  }
+  if (globalTriggerIntervalId) {
+    clearInterval(globalTriggerIntervalId);
+    globalTriggerIntervalId = null;
   }
   stopDailyBatch();
   stopUpsellBatch();

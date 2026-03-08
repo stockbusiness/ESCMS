@@ -1,7 +1,7 @@
 import { useFeatureUnlocks, useFeatureProgress } from "@/hooks/use-feature-unlocks";
 import { useUserRole } from "@/hooks/use-user-role";
-import { featureKeyLabels, phase2UnlockDescriptions, phase2ActionGuides, type FeatureKey } from "@shared/schema";
-import { Lock, TrendingUp, ArrowRight } from "lucide-react";
+import { featureKeyLabels, phase2UnlockDescriptions, phase2ActionGuides, phase3UnlockDescriptions, type FeatureKey } from "@shared/schema";
+import { Lock, TrendingUp, ArrowRight, Globe } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 
@@ -33,9 +33,15 @@ export function FeatureGate({ featureKey, children }: FeatureGateProps) {
 
 function LockedFeatureScreen({ featureKey }: { featureKey: string }) {
   const { data: progressList, isLoading } = useFeatureProgress();
+  const { isPhase3Feature } = useFeatureUnlocks();
   const label = featureKeyLabels[featureKey as FeatureKey] ?? featureKey;
-  const desc = phase2UnlockDescriptions[featureKey as keyof typeof phase2UnlockDescriptions];
-  const actionGuide = phase2ActionGuides[featureKey as keyof typeof phase2ActionGuides];
+  const isPhase3 = isPhase3Feature(featureKey);
+  const desc = isPhase3
+    ? phase3UnlockDescriptions[featureKey as keyof typeof phase3UnlockDescriptions]
+    : phase2UnlockDescriptions[featureKey as keyof typeof phase2UnlockDescriptions];
+  const actionGuide = isPhase3
+    ? undefined
+    : phase2ActionGuides[featureKey as keyof typeof phase2ActionGuides];
 
   const featureProgress = progressList?.find((p) => p.featureKey === featureKey);
 
@@ -44,18 +50,22 @@ function LockedFeatureScreen({ featureKey }: { featureKey: string }) {
       <Card className="max-w-md w-full">
         <CardHeader className="text-center">
           <div className="mx-auto w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-4">
-            <Lock className="h-8 w-8 text-muted-foreground" />
+            {isPhase3 ? (
+              <Globe className="h-8 w-8 text-muted-foreground" />
+            ) : (
+              <Lock className="h-8 w-8 text-muted-foreground" />
+            )}
           </div>
           <CardTitle className="text-xl" data-testid="text-locked-feature-name">{label}</CardTitle>
           <p className="text-sm text-muted-foreground mt-2">
-            この機能はまだ利用できません
+            {isPhase3 ? "この機能はアクティブ組織数の達成により解放されます" : "この機能はまだ利用できません"}
           </p>
         </CardHeader>
         <CardContent className="space-y-4">
           {desc && (
             <>
               <div className="rounded-lg bg-muted/50 p-4">
-                <p className="text-sm font-medium mb-1">アンロック条件</p>
+                <p className="text-sm font-medium mb-1">{isPhase3 ? "解放条件" : "アンロック条件"}</p>
                 <p className="text-sm text-muted-foreground" data-testid="text-unlock-condition">{desc.condition}</p>
               </div>
               <div className="rounded-lg bg-primary/5 p-4">
@@ -68,7 +78,7 @@ function LockedFeatureScreen({ featureKey }: { featureKey: string }) {
             </>
           )}
 
-          {!isLoading && featureProgress && featureProgress.progress.length > 0 && (
+          {!isPhase3 && !isLoading && featureProgress && featureProgress.progress.length > 0 && (
             <div className="space-y-3">
               <p className="text-sm font-medium">進捗状況</p>
               {featureProgress.progress.map((p, i) => {
@@ -92,6 +102,17 @@ function LockedFeatureScreen({ featureKey }: { featureKey: string }) {
                   </div>
                 );
               })}
+            </div>
+          )}
+
+          {isPhase3 && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30 p-4" data-testid="text-phase3-info">
+              <div className="flex items-start gap-2">
+                <Globe className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <p className="text-sm text-amber-700 dark:text-amber-300">
+                  ESCMSの利用者数が増えると自動的に解放されます。友人のEC事業者をご紹介いただくことで解放を早めることができます。
+                </p>
+              </div>
             </div>
           )}
 

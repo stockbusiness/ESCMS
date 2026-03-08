@@ -12,13 +12,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check, MessageSquare, Brain, FileText, ClipboardList, Calendar, Ban, Handshake, Copy, TrendingUp, BarChart3, AlertTriangle, ArrowUpRight, Store, Package, ShoppingCart, DollarSign, Activity, X, ChevronRight, ChevronDown, Zap, MousePointerClick, XCircle, ShieldCheck, Upload, Download, Mail, Send, Stethoscope, RefreshCw, Globe, CheckCircle2 } from "lucide-react";
+import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check, MessageSquare, Brain, FileText, ClipboardList, Calendar, Ban, Handshake, Copy, TrendingUp, BarChart3, AlertTriangle, ArrowUpRight, Store, Package, ShoppingCart, DollarSign, Activity, X, ChevronRight, ChevronDown, Zap, MousePointerClick, XCircle, ShieldCheck, Upload, Download, Mail, Send, Stethoscope, RefreshCw, Globe, CheckCircle2, Target, Play } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { format } from "date-fns";
 import { ja } from "date-fns/locale";
 import type { Organization, User as UserType, OrganizationMember, Plugin, Inquiry, Application } from "@shared/schema";
-import { featureKeyLabels, phase2FeatureKeys, type FeatureKey } from "@shared/schema";
+import { featureKeyLabels, phase2FeatureKeys, phase3FeatureKeys, type FeatureKey } from "@shared/schema";
 import { Switch } from "@/components/ui/switch";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
@@ -146,6 +146,7 @@ const sectionTitles: Record<string, { title: string; description: string }> = {
   applications: { title: "申し込み管理", description: "申し込みの確認と成約処理" },
   "tenant-analysis": { title: "テナント分析", description: "テナントの利用状況とアップセル候補の分析" },
   "upsell-monitor": { title: "アップセルモニター", description: "自動オファーの監視とA/Bテスト分析" },
+  "global-triggers": { title: "全体トリガー管理", description: "アクティブ組織数に基づく機能一斉解放の管理" },
 };
 
 function AdminPage({ section = "organizations" }: { section?: string }) {
@@ -3766,6 +3767,10 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
             </>
           )}
         </TabsContent>
+
+        <TabsContent value="global-triggers" className="space-y-4">
+          <GlobalTriggersSection />
+        </TabsContent>
       </Tabs>
 
       <Sheet open={!!selectedTenant} onOpenChange={(open) => !open && setSelectedTenant(null)}>
@@ -4353,6 +4358,160 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
           setConfirmAction(null);
         }}
       />
+    </div>
+  );
+}
+
+function GlobalTriggersSection() {
+  const { toast } = useToast();
+
+  interface GlobalTriggerData {
+    triggers: Array<{
+      id: number;
+      triggerKey: string;
+      threshold: number;
+      featureKeys: string[];
+      triggeredAt: string | null;
+      triggeredBy: string | null;
+      announcementSentAt: string | null;
+    }>;
+    activeOrgCount: number;
+  }
+
+  const { data, isLoading } = useQuery<GlobalTriggerData>({
+    queryKey: ["/api/admin/global-stats"],
+  });
+
+  const checkMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/admin/global-triggers/check");
+      return res.json();
+    },
+    onSuccess: (result: { triggered: string[]; activeOrgCount: number }) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/global-stats"] });
+      if (result.triggered.length > 0) {
+        toast({ title: `${result.triggered.length}件のトリガーが達成されました` });
+      } else {
+        toast({ title: "新たに達成されたトリガーはありません" });
+      }
+    },
+    onError: () => {
+      toast({ title: "チェックに失敗しました", variant: "destructive" });
+    },
+  });
+
+  if (isLoading) {
+    return <div className="flex items-center gap-2 p-8"><Loader2 className="h-5 w-5 animate-spin" /> 読み込み中...</div>;
+  }
+
+  return (
+    <div className="space-y-4">
+      <Card data-testid="card-global-trigger-overview">
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Target className="h-5 w-5" />
+                全体トリガー概要
+              </CardTitle>
+              <CardDescription>アクティブ組織数に基づく機能一斉解放</CardDescription>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="text-right">
+                <p className="text-sm text-muted-foreground">アクティブ組織数</p>
+                <p className="text-2xl font-bold" data-testid="text-active-org-count">
+                  {data?.activeOrgCount ?? 0}社
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => checkMutation.mutate()}
+                disabled={checkMutation.isPending}
+                data-testid="button-check-triggers"
+              >
+                {checkMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                ) : (
+                  <Play className="h-4 w-4 mr-1" />
+                )}
+                手動チェック
+              </Button>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>トリガー</TableHead>
+                <TableHead>閾値</TableHead>
+                <TableHead>解放機能</TableHead>
+                <TableHead>ステータス</TableHead>
+                <TableHead>達成日時</TableHead>
+                <TableHead>告知送信</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {data?.triggers?.map((trigger) => {
+                const isReached = !!trigger.triggeredAt;
+                const progressPct = Math.min(100, Math.round(((data?.activeOrgCount ?? 0) / trigger.threshold) * 100));
+                return (
+                  <TableRow key={trigger.triggerKey} data-testid={`row-trigger-${trigger.triggerKey}`}>
+                    <TableCell className="font-medium">{trigger.triggerKey}</TableCell>
+                    <TableCell>{trigger.threshold}社</TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-1">
+                        {trigger.featureKeys.map((fk) => (
+                          <Badge key={fk} variant="outline" className="text-xs">
+                            {featureKeyLabels[fk as FeatureKey] ?? fk}
+                          </Badge>
+                        ))}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {isReached ? (
+                        <Badge className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
+                          <Check className="h-3 w-3 mr-1" />
+                          達成済
+                        </Badge>
+                      ) : (
+                        <div className="space-y-1">
+                          <Badge variant="secondary">{progressPct}%</Badge>
+                          <Progress value={progressPct} className="h-1.5 w-20" />
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground">
+                      {trigger.triggeredAt
+                        ? format(new Date(trigger.triggeredAt), "yyyy/MM/dd HH:mm", { locale: ja })
+                        : "—"}
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground">
+                      {trigger.announcementSentAt
+                        ? format(new Date(trigger.announcementSentAt), "yyyy/MM/dd HH:mm", { locale: ja })
+                        : "—"}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">アクティブ組織の定義</CardTitle>
+        </CardHeader>
+        <CardContent className="text-sm text-muted-foreground space-y-2">
+          <p>以下の条件を両方満たす組織がアクティブとしてカウントされます：</p>
+          <ul className="list-disc list-inside space-y-1">
+            <li>モール接続済み（storesテーブルに1件以上のレコードあり）</li>
+            <li>直近30日以内にメンバーがログインあり</li>
+          </ul>
+          <p className="text-xs">集計は1時間ごとのキャッシュ値を使用しています。</p>
+        </CardContent>
+      </Card>
     </div>
   );
 }

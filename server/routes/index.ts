@@ -29,6 +29,7 @@ import listingTemplateRouter from "./listing-template-routes";
 import featureUnlockRouter from "./feature-unlock-routes";
 import activityRouter from "./activity-routes";
 import notificationRouter from "./notification-routes";
+import globalTriggerRouter from "./global-trigger-routes";
 
 export function registerSplitRoutes(app: Express) {
   app.use("/api/os/v1", osRouter);
@@ -62,4 +63,5 @@ export function registerSplitRoutes(app: Express) {
   app.use("/api", featureUnlockRouter);
   app.use("/api", activityRouter);
   app.use("/api", notificationRouter);
+  app.use("/api", globalTriggerRouter);
 }

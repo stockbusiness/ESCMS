@@ -30,7 +30,17 @@ export const phase2FeatureKeys = [
   "alerts",
 ] as const;
 
-export const allFeatureKeys = [...phase1FeatureKeys, ...phase2FeatureKeys] as const;
+export const phase3FeatureKeys = [
+  "insights",
+  "dependency_analysis",
+  "inventory_history",
+  "warehouses",
+  "listing_templates",
+  "purchase_orders",
+  "customer_merge",
+] as const;
+
+export const allFeatureKeys = [...phase1FeatureKeys, ...phase2FeatureKeys, ...phase3FeatureKeys] as const;
 export type FeatureKey = typeof allFeatureKeys[number];
 
 export const featureKeyLabels: Record<FeatureKey, string> = {
@@ -51,6 +61,13 @@ export const featureKeyLabels: Record<FeatureKey, string> = {
   carrier: "送り状連携",
   email_automation: "メール自動配信",
   alerts: "アラートシステム",
+  insights: "異常検知（INSIGHT）",
+  dependency_analysis: "依存度分析",
+  inventory_history: "在庫履歴・回転率",
+  warehouses: "倉庫連携",
+  listing_templates: "出品テンプレート",
+  purchase_orders: "発注・仕入管理",
+  customer_merge: "顧客マージ",
 };
 
 export const phase2UnlockDescriptions: Record<typeof phase2FeatureKeys[number], { condition: string; benefit: string }> = {
@@ -132,6 +149,66 @@ export const phase2ActionGuides: Record<typeof phase2FeatureKeys[number], string
   carrier: "出荷管理ページから出荷を登録すると、自動的に解放されます。",
   email_automation: "注文の同期を続けてください。100件に達すると自動的に解放されます。",
   alerts: "データ同期を継続し、商品を10SKU以上登録してください。",
+};
+
+// Phase 3: 全体トリガー通知文
+export const globalTriggerNotifications: Record<string, { title: string; message: string }> = {
+  trigger_100: {
+    title: '新機能「異常検知」が解放されました',
+    message: "ESCMSの登録が100社を突破しました。利益率低下・売上急減・欠品リスクを統計的に自動検知する「異常検知（INSIGHT）」が全ユーザーに解放されました。",
+  },
+  trigger_300: {
+    title: "新機能2つが解放されました",
+    message: "登録300社を達成しました。「依存度分析」「在庫履歴・回転率」が全ユーザーに解放されました。モール依存リスクと在庫トレンドを可視化できます。",
+  },
+  trigger_500: {
+    title: '新機能「倉庫連携」が解放されました',
+    message: "登録500社を達成しました。FBA・OpenLogi・StockCrewとの倉庫連携および出荷自動化パイプラインが解放されました。",
+  },
+  trigger_1000: {
+    title: "新機能3つが解放されました",
+    message: "登録1,000社を達成しました。「出品テンプレート」「発注・仕入管理」「顧客マージ」が全ユーザーに解放されました。",
+  },
+};
+
+// Phase 3: トリガー定義
+export const globalTriggerDefinitions = [
+  { triggerKey: "trigger_100", threshold: 100, featureKeys: ["insights"] },
+  { triggerKey: "trigger_300", threshold: 300, featureKeys: ["dependency_analysis", "inventory_history"] },
+  { triggerKey: "trigger_500", threshold: 500, featureKeys: ["warehouses"] },
+  { triggerKey: "trigger_1000", threshold: 1000, featureKeys: ["listing_templates", "purchase_orders", "customer_merge"] },
+] as const;
+
+// Phase 3: ロック画面説明文
+export const phase3UnlockDescriptions: Record<typeof phase3FeatureKeys[number], { condition: string; benefit: string }> = {
+  insights: {
+    condition: "全体トリガー: アクティブ組織数100社達成で解放",
+    benefit: "利益率低下・売上急減・欠品リスクを統計的に自動検知します。",
+  },
+  dependency_analysis: {
+    condition: "全体トリガー: アクティブ組織数300社達成で解放",
+    benefit: "HHI（ハーフィンダール指数）によるモール依存リスクを可視化します。",
+  },
+  inventory_history: {
+    condition: "全体トリガー: アクティブ組織数300社達成で解放",
+    benefit: "在庫の日次スナップショットから回転率・売り切れリスクを分析します。",
+  },
+  warehouses: {
+    condition: "全体トリガー: アクティブ組織数500社達成で解放",
+    benefit: "FBA・OpenLogi・StockCrewとの倉庫連携および出荷自動化パイプラインが使えます。",
+  },
+  listing_templates: {
+    condition: "全体トリガー: アクティブ組織数1,000社達成で解放",
+    benefit: "HTML出品テンプレートで商品説明を統一的に管理・適用できます。",
+  },
+  purchase_orders: {
+    condition: "全体トリガー: アクティブ組織数1,000社達成で解放",
+    benefit: "仕入先マスタ・発注・入荷・在庫引当の一連のフローを管理します。",
+  },
+  customer_merge: {
+    condition: "全体トリガー: アクティブ組織数1,000社達成で解放",
+    benefit: "複数プラットフォームにまたがる顧客データを統合・マージします。",
+  },
 };
 
 // ECプラットフォームの種類
@@ -2477,3 +2554,33 @@ export type ActivityTracking = typeof activityTracking.$inferSelect;
 export type InsertActivityTracking = z.infer<typeof insertActivityTrackingSchema>;
 export type AppNotification = typeof appNotifications.$inferSelect;
 export type InsertAppNotification = z.infer<typeof insertAppNotificationSchema>;
+
+// Phase 3: 全体トリガーテーブル
+export const globalTriggers = pgTable("global_triggers", {
+  id: serial("id").primaryKey(),
+  triggerKey: text("trigger_key").notNull().unique(),
+  threshold: integer("threshold").notNull(),
+  featureKeys: text("feature_keys").array().notNull(),
+  triggeredAt: timestamp("triggered_at"),
+  triggeredBy: text("triggered_by"),
+  announcementSentAt: timestamp("announcement_sent_at"),
+  nextTriggerAnnouncedAt: timestamp("next_trigger_announced_at"),
+});
+
+// Phase 3: 組織別Phase 3アンロック
+export const orgPhase3Unlocks = pgTable("org_phase3_unlocks", {
+  id: serial("id").primaryKey(),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  featureKey: text("feature_key").notNull(),
+  triggerKey: text("trigger_key").notNull(),
+  unlockedAt: timestamp("unlocked_at").notNull().defaultNow(),
+  unlockMethod: text("unlock_method").notNull().default("batch"),
+});
+
+export const insertGlobalTriggerSchema = createInsertSchema(globalTriggers).omit({ id: true });
+export const insertOrgPhase3UnlockSchema = createInsertSchema(orgPhase3Unlocks).omit({ id: true, unlockedAt: true });
+
+export type GlobalTrigger = typeof globalTriggers.$inferSelect;
+export type InsertGlobalTrigger = z.infer<typeof insertGlobalTriggerSchema>;
+export type OrgPhase3Unlock = typeof orgPhase3Unlocks.$inferSelect;
+export type InsertOrgPhase3Unlock = z.infer<typeof insertOrgPhase3UnlockSchema>;
