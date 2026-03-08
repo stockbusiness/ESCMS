@@ -226,6 +226,12 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
   const [smtpFromEmail, setSmtpFromEmail] = useState("");
   const [smtpFromName, setSmtpFromName] = useState("");
 
+  const [arAppSubject, setArAppSubject] = useState("");
+  const [arAppBody, setArAppBody] = useState("");
+  const [arConsSubject, setArConsSubject] = useState("");
+  const [arConsBody, setArConsBody] = useState("");
+  const [arPreviewType, setArPreviewType] = useState<"application" | "consultation">("application");
+
   const [uploadVersion, setUploadVersion] = useState("");
   const [uploadDescription, setUploadDescription] = useState("");
   const [isUploading, setIsUploading] = useState(false);
@@ -835,6 +841,41 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
     },
     onError: (error: any) => {
       toast({ title: "SMTP接続テスト失敗", description: error.message, variant: "destructive" });
+    },
+  });
+
+  type AutoreplyTemplates = {
+    autoreply_application_subject: string;
+    autoreply_application_body: string;
+    autoreply_consultation_subject: string;
+    autoreply_consultation_body: string;
+  };
+
+  const { data: autoreplyTemplates, refetch: refetchAutoreply } = useQuery<AutoreplyTemplates>({
+    queryKey: ["/api/admin/settings/autoreply-templates"],
+    enabled: section === "settings",
+  });
+
+  const [arLoaded, setArLoaded] = useState(false);
+  if (autoreplyTemplates && !arLoaded) {
+    setArAppSubject(autoreplyTemplates.autoreply_application_subject || "");
+    setArAppBody(autoreplyTemplates.autoreply_application_body || "");
+    setArConsSubject(autoreplyTemplates.autoreply_consultation_subject || "");
+    setArConsBody(autoreplyTemplates.autoreply_consultation_body || "");
+    setArLoaded(true);
+  }
+
+  const saveAutoreplyMutation = useMutation({
+    mutationFn: async (data: Partial<AutoreplyTemplates>) => {
+      const res = await apiRequest("PUT", "/api/admin/settings/autoreply-templates", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/settings/autoreply-templates"] });
+      toast({ title: "自動返信テンプレートを保存しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "テンプレートの保存に失敗しました", variant: "destructive" });
     },
   });
 
@@ -2803,6 +2844,125 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                 >
                   <Send className="w-4 h-4 mr-2" />
                   {testSmtpMutation.isPending ? "テスト中..." : "接続テスト"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Mail className="w-5 h-5" />
+                自動返信メールテンプレート
+              </CardTitle>
+              <CardDescription>
+                申し込み・相談フォーム送信時の自動返信メールの件名と本文を編集できます。空欄の場合はデフォルトテンプレートが使用されます。
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="rounded-lg border p-3 bg-muted/50">
+                <p className="text-sm font-medium mb-1">利用可能な変数</p>
+                <div className="flex flex-wrap gap-2">
+                  {["{{担当者名}}", "{{会社名}}", "{{メールアドレス}}", "{{電話番号}}", "{{受付番号}}", "{{種別}}"].map(v => (
+                    <Badge key={v} variant="outline" className="font-mono text-xs" data-testid={`badge-var-${v}`}>{v}</Badge>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground mt-2">本文はHTML形式で記述できます。変数は送信時に実際の値に置換されます。</p>
+              </div>
+
+              <Tabs value={arPreviewType} onValueChange={(v) => setArPreviewType(v as "application" | "consultation")}>
+                <TabsList className="grid w-full grid-cols-2">
+                  <TabsTrigger value="application" data-testid="tab-autoreply-application">申し込み</TabsTrigger>
+                  <TabsTrigger value="consultation" data-testid="tab-autoreply-consultation">相談</TabsTrigger>
+                </TabsList>
+                <TabsContent value="application" className="space-y-4 mt-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="ar-app-subject">件名</Label>
+                    <Input
+                      id="ar-app-subject"
+                      placeholder={autoreplyTemplates?.autoreply_application_subject || "【ESCMS】お申し込みを受け付けました"}
+                      value={arAppSubject}
+                      onChange={(e) => setArAppSubject(e.target.value)}
+                      data-testid="input-autoreply-app-subject"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="ar-app-body">本文（HTML）</Label>
+                    <Textarea
+                      id="ar-app-body"
+                      rows={12}
+                      className="font-mono text-sm"
+                      placeholder={autoreplyTemplates?.autoreply_application_body || "デフォルトテンプレートを使用中"}
+                      value={arAppBody}
+                      onChange={(e) => setArAppBody(e.target.value)}
+                      data-testid="input-autoreply-app-body"
+                    />
+                  </div>
+                </TabsContent>
+                <TabsContent value="consultation" className="space-y-4 mt-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="ar-cons-subject">件名</Label>
+                    <Input
+                      id="ar-cons-subject"
+                      placeholder={autoreplyTemplates?.autoreply_consultation_subject || "【ESCMS】ご相談を受け付けました"}
+                      value={arConsSubject}
+                      onChange={(e) => setArConsSubject(e.target.value)}
+                      data-testid="input-autoreply-cons-subject"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="ar-cons-body">本文（HTML）</Label>
+                    <Textarea
+                      id="ar-cons-body"
+                      rows={12}
+                      className="font-mono text-sm"
+                      placeholder={autoreplyTemplates?.autoreply_consultation_body || "デフォルトテンプレートを使用中"}
+                      value={arConsBody}
+                      onChange={(e) => setArConsBody(e.target.value)}
+                      data-testid="input-autoreply-cons-body"
+                    />
+                  </div>
+                </TabsContent>
+              </Tabs>
+
+              <div className="flex gap-2">
+                <Button
+                  onClick={() => {
+                    saveAutoreplyMutation.mutate({
+                      autoreply_application_subject: arAppSubject,
+                      autoreply_application_body: arAppBody,
+                      autoreply_consultation_subject: arConsSubject,
+                      autoreply_consultation_body: arConsBody,
+                    });
+                  }}
+                  disabled={saveAutoreplyMutation.isPending}
+                  data-testid="button-save-autoreply"
+                >
+                  <Save className="w-4 h-4 mr-2" />
+                  {saveAutoreplyMutation.isPending ? "保存中..." : "テンプレートを保存"}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setArAppSubject("");
+                    setArAppBody("");
+                    setArConsSubject("");
+                    setArConsBody("");
+                    saveAutoreplyMutation.mutate({
+                      autoreply_application_subject: "",
+                      autoreply_application_body: "",
+                      autoreply_consultation_subject: "",
+                      autoreply_consultation_body: "",
+                    }, {
+                      onSuccess: () => {
+                        setArLoaded(false);
+                      }
+                    });
+                  }}
+                  disabled={saveAutoreplyMutation.isPending}
+                  data-testid="button-reset-autoreply"
+                >
+                  デフォルトに戻す
                 </Button>
               </div>
             </CardContent>

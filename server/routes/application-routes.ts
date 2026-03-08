@@ -70,16 +70,39 @@ router.post("/applications", applicationRateLimit, async (req, res) => {
       const { EmailService } = await import("../services/email-service");
       const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
       const isConsultation = parsed.data.inquiryType === "consultation";
-      const subject = isConsultation
+
+      const subjectKey = isConsultation ? "autoreply_consultation_subject" : "autoreply_application_subject";
+      const bodyKey = isConsultation ? "autoreply_consultation_body" : "autoreply_application_body";
+
+      const customSubject = await storage.getSystemSetting(subjectKey);
+      const customBody = await storage.getSystemSetting(bodyKey);
+
+      const defaultSubject = isConsultation
         ? "【ESCMS】ご相談を受け付けました"
         : "【ESCMS】お申し込みを受け付けました";
       const heading = isConsultation ? "ご相談の受付完了" : "お申し込みの受付完了";
       const typeLabel = isConsultation ? "ご相談" : "お申し込み";
 
-      await EmailService.sendSystemEmail(
-        application.email,
-        subject,
-        `
+      const variables: Record<string, string> = {
+        "{{担当者名}}": esc(application.contactName),
+        "{{会社名}}": esc(application.companyName),
+        "{{メールアドレス}}": esc(application.email),
+        "{{電話番号}}": application.phone ? esc(application.phone) : "",
+        "{{受付番号}}": esc(application.id),
+        "{{種別}}": typeLabel,
+      };
+
+      const replaceVars = (text: string) => {
+        let result = text;
+        for (const [key, value] of Object.entries(variables)) {
+          result = result.replace(new RegExp(key.replace(/[{}]/g, '\\$&'), 'g'), value);
+        }
+        return result;
+      };
+
+      const subject = customSubject?.value ? replaceVars(customSubject.value) : defaultSubject;
+
+      const defaultBody = `
         <div style="font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
           <div style="background: #2563eb; padding: 24px; border-radius: 8px 8px 0 0;">
             <h1 style="color: #fff; margin: 0; font-size: 20px;">ESCMS</h1>
@@ -105,9 +128,11 @@ router.post("/applications", applicationRateLimit, async (req, res) => {
               お心当たりのない場合は、本メールを破棄してください。
             </p>
           </div>
-        </div>
-        `,
-      );
+        </div>`;
+
+      const bodyHtml = customBody?.value ? replaceVars(customBody.value) : defaultBody;
+
+      await EmailService.sendSystemEmail(application.email, subject, bodyHtml);
     } catch (err) {
       console.error("Auto-reply email failed (non-critical):", err);
     }

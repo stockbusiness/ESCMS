@@ -630,6 +630,41 @@ router.post("/admin/settings/smtp/test", requireAuth, requireSystemAdmin, async 
   }
 });
 
+const AUTOREPLY_KEYS = [
+  "autoreply_application_subject",
+  "autoreply_application_body",
+  "autoreply_consultation_subject",
+  "autoreply_consultation_body",
+] as const;
+
+router.get("/admin/settings/autoreply-templates", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const result: Record<string, string> = {};
+    for (const key of AUTOREPLY_KEYS) {
+      const setting = await storage.getSystemSetting(key);
+      result[key] = setting?.value || "";
+    }
+    res.json(result);
+  } catch (error) {
+    console.error("Failed to get autoreply templates:", error);
+    res.status(500).json({ error: "自動返信テンプレートの取得に失敗しました" });
+  }
+});
+
+router.put("/admin/settings/autoreply-templates", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    for (const key of AUTOREPLY_KEYS) {
+      if (req.body[key] !== undefined) {
+        await storage.setSystemSetting(key, req.body[key] || null, false);
+      }
+    }
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to save autoreply templates:", error);
+    res.status(500).json({ error: "自動返信テンプレートの保存に失敗しました" });
+  }
+});
+
 router.get("/settings/amazon-sp-api/status", requireAuth, async (req, res) => {
   try {
     const { decryptToken } = await import("../encryption");
