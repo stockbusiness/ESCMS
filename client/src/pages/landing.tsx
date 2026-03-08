@@ -91,7 +91,7 @@ export default function Landing() {
     { icon: Boxes, title: "在庫管理・CSV取込", description: "商品マスター・在庫追跡・CSV一括取込" },
     { icon: Users, title: "メンバー管理", description: "4段階ロールでアクセス権限を最適化" },
     { icon: LifeBuoy, title: "サポートチケット", description: "アプリ内からサポートに問い合わせ" },
-    { icon: BookOpen, title: "マニュアル・FAQ", description: "30セクション以上の包括的なガイド" },
+    { icon: BookOpen, title: "マニュアル・FAQ", description: "6カテゴリ50セクション超・29件のFAQ" },
     { icon: Activity, title: "同期ログ", description: "データ同期の実行履歴・エラーを確認" },
   ];
 

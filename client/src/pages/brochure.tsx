@@ -171,7 +171,7 @@ export default function Brochure() {
               { icon: Activity, title: "在庫履歴・回転率", desc: "日次スナップショット蓄積、回転率・消化率の自動算出、欠品発生の検知と期間記録で在庫トレンドを可視化。" },
               { icon: Webhook, title: "Webhook通知", desc: "HMAC-SHA256署名付きイベント配信。リトライ機能搭載。アラート・在庫変動等を外部システムにリアルタイム通知。" },
               { icon: LifeBuoy, title: "サポートチケット", desc: "アプリ内からサポートチケットを送信。カテゴリ選択、ステータス追跡、スレッド形式でのやり取りに対応。" },
-              { icon: BookOpen, title: "マニュアル・FAQ", desc: "5カテゴリ25セクションの包括的なユーザーマニュアル。クイックスタートガイドと16件のFAQで迷わず操作。" },
+              { icon: BookOpen, title: "マニュアル・FAQ", desc: "6カテゴリ50セクション超の包括的なユーザーマニュアル（システム管理者マニュアル含む）。クイックスタートガイドと29件のFAQで迷わず操作。" },
             ].map((f, i) => (
               <div key={i} className="flex gap-3">
                 <f.icon className="h-5 w-5 text-blue-600 mt-0.5 shrink-0" />
