@@ -45,7 +45,6 @@ const UNLOCK_CONDITIONS: Record<string, UnlockCondition> = {
       { type: "product_count", threshold: 10 },
     ],
   },
-  multi_tenant: { type: "activity_count", activityType: "member_invited", threshold: 1 },
 };
 
 export interface FeatureProgress {

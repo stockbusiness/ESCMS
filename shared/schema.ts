@@ -28,7 +28,6 @@ export const phase2FeatureKeys = [
   "carrier",
   "email_automation",
   "alerts",
-  "multi_tenant",
 ] as const;
 
 export const allFeatureKeys = [...phase1FeatureKeys, ...phase2FeatureKeys] as const;
@@ -52,7 +51,6 @@ export const featureKeyLabels: Record<FeatureKey, string> = {
   carrier: "送り状連携",
   email_automation: "メール自動配信",
   alerts: "アラートシステム",
-  multi_tenant: "マルチテナント管理",
 };
 
 export const phase2UnlockDescriptions: Record<typeof phase2FeatureKeys[number], { condition: string; benefit: string }> = {
@@ -87,10 +85,6 @@ export const phase2UnlockDescriptions: Record<typeof phase2FeatureKeys[number], 
   alerts: {
     condition: "同期14日継続 & 商品数10SKU以上",
     benefit: "利益率低下・売上急減・欠品リスクを自動検知します。",
-  },
-  multi_tenant: {
-    condition: "メンバー招待1人以上",
-    benefit: "複数事業部門やクライアント企業を独立環境で管理できます。",
   },
 };
 

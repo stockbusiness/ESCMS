@@ -58,7 +58,6 @@ import {
   ChevronRight,
   Gift,
   Target,
-  Layers,
 } from "lucide-react";
 import { SiAmazon, SiShopify, SiWix } from "react-icons/si";
 import heroImage from "../assets/images/hero-ecommerce.png";
@@ -160,14 +159,6 @@ export default function Landing() {
       condition: "同期14日継続 & 商品数10SKU以上",
       benefit: "利益率低下・売上急減・欠品リスクを自動検知",
       progress: 45,
-    },
-    {
-      icon: Layers,
-      title: "マルチテナント管理",
-      featureKey: "multi_tenant",
-      condition: "メンバー招待1人以上",
-      benefit: "複数事業部門やクライアント企業を独立環境で管理",
-      progress: 10,
     },
   ];
 
@@ -286,7 +277,7 @@ export default function Landing() {
               <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-how">使うほど、できることが増える</h2>
               <p className="text-muted-foreground max-w-2xl mx-auto">
                 ESCMSは「段階的アンロック」モデルを採用。登録直後は9つの基盤機能からスタートし、
-                使い続けるだけで残り9つの高度な機能が自動的に解放されます。
+                使い続けるだけで残り8つの高度な機能が自動的に解放されます。
               </p>
             </div>
 
@@ -336,7 +327,7 @@ export default function Landing() {
                 <div className="inline-flex items-center gap-3 px-6 py-3 rounded-full bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800">
                   <Infinity className="h-5 w-5 text-green-600 dark:text-green-400" />
                   <span className="text-sm font-medium">
-                    全18機能、すべて<span className="text-green-600 dark:text-green-400 font-bold">無料</span>で利用可能
+                    全17機能、すべて<span className="text-green-600 dark:text-green-400 font-bold">無料</span>で利用可能
                   </span>
                 </div>
               </div>
@@ -388,7 +379,7 @@ export default function Landing() {
                 <Lock className="h-3.5 w-3.5 mr-1.5" />
                 Phase 2 — 使うほどアンロック
               </Badge>
-              <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-phase2">行動で解放される9つの機能</h2>
+              <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-phase2">行動で解放される8つの機能</h2>
               <p className="text-muted-foreground max-w-2xl mx-auto">
                 日常の業務を行うだけで条件を達成。新しい機能が自動的にアンロックされます。
                 進捗状況はアプリ内でいつでも確認でき、条件達成時には通知でお知らせします。
@@ -466,7 +457,7 @@ export default function Landing() {
                   { day: "3日目", action: "2つ目のモールを接続、商品データも同期", unlocks: ["SKUマッピング"], icon: Tag },
                   { day: "7日目", action: "注文同期50件達成、ダッシュボードを頻繁に確認", unlocks: ["顧客管理・名寄せ", "高度なレポート"], icon: Users },
                   { day: "10日目", action: "出荷を10件以上登録、分析ページもチェック", unlocks: ["送り状連携", "CSVエクスポート"], icon: Printer },
-                  { day: "14日目", action: "同期2週間継続、商品10SKU以上、メンバーを招待", unlocks: ["アラートシステム", "マルチテナント管理"], icon: Bell },
+                  { day: "14日目", action: "同期2週間継続、商品10SKU以上", unlocks: ["アラートシステム"], icon: Bell },
                   { day: "30日目", action: "注文同期100件達成、分析を活用した経営改善を開始", unlocks: ["売上・利益分析", "メール自動配信"], icon: BarChart3 },
                 ].map((step, i) => (
                   <div key={step.day} className="flex gap-4 md:gap-6" data-testid={`timeline-step-${i}`}>
@@ -525,7 +516,7 @@ export default function Landing() {
               </Badge>
               <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-paid-features">有料プランの追加機能</h2>
               <p className="text-muted-foreground max-w-2xl mx-auto">
-                無料の18機能に加えて、SKU最適化・AI分析・経営判断支援レイヤーを追加できます。
+                無料の17機能に加えて、SKU最適化・AI分析・経営判断支援レイヤーを追加できます。
               </p>
             </div>
 
@@ -648,7 +639,7 @@ export default function Landing() {
                   EC統合は<span className="text-green-600 dark:text-green-400">無料</span>、経営判断は有料
                 </h2>
                 <p className="text-muted-foreground">
-                  ESCMSが18機能を無料で提供する理由と、段階的アンロックを採用する理由。
+                  ESCMSが17機能を無料で提供する理由と、段階的アンロックを採用する理由。
                 </p>
               </div>
 
@@ -676,11 +667,11 @@ export default function Landing() {
                         <div className="text-xs text-muted-foreground">初日から使える</div>
                       </div>
                       <div className="p-3 rounded-lg bg-muted/50 text-center">
-                        <div className="text-2xl font-bold text-primary">+9</div>
+                        <div className="text-2xl font-bold text-primary">+8</div>
                         <div className="text-xs text-muted-foreground">行動でアンロック</div>
                       </div>
                       <div className="p-3 rounded-lg bg-muted/50 text-center">
-                        <div className="text-2xl font-bold text-foreground">18</div>
+                        <div className="text-2xl font-bold text-foreground">17</div>
                         <div className="text-xs text-muted-foreground">合計（全て無料）</div>
                       </div>
                     </div>
@@ -792,7 +783,7 @@ export default function Landing() {
           <div className="container mx-auto px-4 text-center">
             <h2 className="text-3xl md:text-4xl font-bold mb-4">今すぐ始めましょう</h2>
             <p className="text-muted-foreground mb-4 max-w-xl mx-auto">
-              登録してすぐに9機能を使い始め、使うほど18機能すべてが無料でアンロック。
+              登録してすぐに9機能を使い始め、使うほど17機能すべてが無料でアンロック。
             </p>
             <p className="text-sm text-muted-foreground mb-8">クレジットカード不要。追加料金なし。</p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
