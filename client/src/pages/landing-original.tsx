@@ -173,7 +173,7 @@ export default function Landing() {
     {
       icon: BookOpen,
       title: "マニュアル・FAQ",
-      description: "5カテゴリ30セクション以上の包括的なユーザーマニュアル。クイックスタートガイドと23件のFAQで迷わず操作。"
+      description: "6カテゴリ50セクション超の包括的なユーザーマニュアル（システム管理者マニュアル含む）。クイックスタートガイドと29件のFAQで迷わず操作。"
     },
     {
       icon: Shield,

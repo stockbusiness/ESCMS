@@ -17,6 +17,19 @@
 | [ESCMS_現状システム把握_回答書.md](technical/ESCMS_現状システム把握_回答書.md) | システム全体像のQ&A形式まとめ |
 | [design_guidelines.md](technical/design_guidelines.md) | UIデザインガイドライン |
 
+## 📄 機能仕様書
+
+| ファイル | 内容 |
+|---------|------|
+| [feature-unlock-spec.md](feature-unlock-spec.md) | 機能公開ロードマップ仕様書（Phase 1 + Phase 2 アンロック仕様） |
+| [roadmap-competitive-features.md](roadmap-competitive-features.md) | 競合分析に基づく追加実装ロードマップ |
+| [upsell-monitor-guide.md](upsell-monitor-guide.md) | アップセルモニター運用ガイド |
+| [yupuri-exe-escms-integration-spec.md](yupuri-exe-escms-integration-spec.md) | ゆうプリR EXE連携仕様 |
+| [comparison-smaregi-ec.md](comparison-smaregi-ec.md) | スマレジ・EC比較分析 |
+| [competitive-analysis.md](competitive-analysis.md) | 競合分析ドキュメント |
+| [developer-setup-guide.md](developer-setup-guide.md) | 開発者向けセットアップガイド |
+| [commitrev-webhook-guide.md](commitrev-webhook-guide.md) | CommitRev Webhook連携ガイド |
+
 ## 📁 api-setup/ — ECプラットフォームAPI設定マニュアル
 
 | ファイル | 内容 |
@@ -49,5 +62,5 @@
 ### 整理方針
 
 - **重複削除**: `ESCMS_サービス資料.md`（営業資料の簡易版）と `機能一覧.md`（FEATURES.mdの簡易版）を統合・削除
-- **用途別分類**: 営業 / 技術 / API設定 / OS設計 / パートナー連携の5カテゴリ
+- **用途別分類**: 営業 / 技術 / API設定 / 機能仕様 / OS設計 / パートナー連携の6カテゴリ
 - **正本**: システム全体の設定・状態は `replit.md`（プロジェクトルート）を参照

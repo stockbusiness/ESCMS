@@ -68,7 +68,7 @@ Communication language: Japanese preferred.
 - **Dependency Analysis (Free)**: HHI concentration analysis with historical tracking.
 - **Support Tickets (Free)**: In-app support system.
 - **Member Management (Free)**: 4-tier RBAC with page-level access control.
-- **Manual Page**: Comprehensive user manual.
+- **Manual Page**: Comprehensive user manual with 6 categories, 50+ sections (including dedicated system admin manual), and 29 FAQs.
 - **送り状連携 (Free)**: Semi-automated carrier CSV integration (ヤマト運輸 B2, 佐川急便 e飛伝, 日本郵便 ゆうプリR) for shipment creation, status updates, and tracking number sync.
 - **送り状自動化連携 (Free)**: Google Drive-based full automation for shipping labels across ゆうプリR, ヤマトB2クラウド, 佐川e飛伝, integrating with external EXEs/PADs and polling results for auto-shipment creation and tracking sync.
 - **発注・仕入管理 (Free)**: Purchase order management with supplier master, PO creation, receiving, and inventory allocation.
