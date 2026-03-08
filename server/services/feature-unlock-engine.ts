@@ -4,6 +4,7 @@ import {
   phase2FeatureKeys,
   featureKeyLabels,
   phase2UnlockDescriptions,
+  phase2NotificationMessages,
   type FeatureKey,
 } from "@shared/schema";
 
@@ -45,6 +46,15 @@ const UNLOCK_CONDITIONS: Record<string, UnlockCondition> = {
       { type: "product_count", threshold: 10 },
     ],
   },
+};
+
+const ACTIVITY_FEATURE_MAP: Record<string, string[]> = {
+  order_sync: ["customers", "analytics", "email_automation"],
+  dashboard_visit: ["reports"],
+  analytics_visit: ["csv_export"],
+  shipment_created: ["carrier"],
+  store_connected: ["analytics", "sku_mappings"],
+  product_synced: ["sku_mappings", "alerts"],
 };
 
 export interface FeatureProgress {
@@ -152,6 +162,39 @@ export async function evaluateCondition(
   return { met: false, progress: [] };
 }
 
+async function unlockFeatureWithNotification(orgId: string, featureKey: string): Promise<void> {
+  await storage.unlockFeature(orgId, featureKey, "system");
+  const notif = phase2NotificationMessages[featureKey as keyof typeof phase2NotificationMessages];
+  await storage.createAppNotification({
+    organizationId: orgId,
+    type: "feature_unlock",
+    title: notif.title,
+    message: notif.message,
+    metadata: { featureKey },
+  });
+}
+
+export async function checkAndUnlockByActivity(orgId: string, activityType: string): Promise<string[]> {
+  const targetFeatureKeys = ACTIVITY_FEATURE_MAP[activityType];
+  if (!targetFeatureKeys || targetFeatureKeys.length === 0) return [];
+
+  const existingUnlocks = await storage.getFeatureUnlocks(orgId);
+  const unlockedKeys = new Set(existingUnlocks.map((u) => u.featureKey));
+  const newlyUnlocked: string[] = [];
+
+  for (const featureKey of targetFeatureKeys) {
+    if (unlockedKeys.has(featureKey)) continue;
+
+    const { met } = await evaluateCondition(orgId, featureKey);
+    if (met) {
+      await unlockFeatureWithNotification(orgId, featureKey);
+      newlyUnlocked.push(featureKey);
+    }
+  }
+
+  return newlyUnlocked;
+}
+
 export async function checkAndUnlockFeatures(orgId: string): Promise<string[]> {
   const existingUnlocks = await storage.getFeatureUnlocks(orgId);
   const unlockedKeys = new Set(existingUnlocks.map((u) => u.featureKey));
@@ -162,16 +205,7 @@ export async function checkAndUnlockFeatures(orgId: string): Promise<string[]> {
 
     const { met } = await evaluateCondition(orgId, featureKey);
     if (met) {
-      await storage.unlockFeature(orgId, featureKey, "system");
-      const desc = phase2UnlockDescriptions[featureKey];
-      const label = featureKeyLabels[featureKey as FeatureKey];
-      await storage.createAppNotification({
-        organizationId: orgId,
-        type: "feature_unlock",
-        title: `🎉「${label}」が使えるようになりました`,
-        message: desc.benefit,
-        metadata: { featureKey },
-      });
+      await unlockFeatureWithNotification(orgId, featureKey);
       newlyUnlocked.push(featureKey);
     }
   }

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { storage } from "../storage";
 import { requireAuth } from "../middleware";
-import { checkAndUnlockFeatures } from "../services/feature-unlock-engine";
+import { checkAndUnlockByActivity } from "../services/feature-unlock-engine";
 
 const router = Router();
 
@@ -21,6 +21,8 @@ router.post("/activity/track", requireAuth, async (req, res) => {
       "order_sync",
       "shipment_created",
       "member_invited",
+      "store_connected",
+      "product_synced",
     ];
 
     if (!validTypes.includes(activityType)) {
@@ -28,9 +30,27 @@ router.post("/activity/track", requireAuth, async (req, res) => {
     }
 
     await storage.trackActivity(orgId, activityType, count || 1);
-    const newlyUnlocked = await checkAndUnlockFeatures(orgId);
+    const newUnlocks = await checkAndUnlockByActivity(orgId, activityType);
 
-    res.json({ success: true, newlyUnlocked });
+    let notifications: Array<{ title: string; message: string; featureKey: string }> = [];
+    if (newUnlocks.length > 0) {
+      const allNotifications = await storage.getAppNotifications(orgId);
+      notifications = newUnlocks.map((fk) => {
+        const notif = allNotifications.find(
+          (n) => n.type === "feature_unlock" && (n.metadata as any)?.featureKey === fk
+        );
+        return {
+          title: notif?.title ?? "",
+          message: notif?.message ?? "",
+          featureKey: fk,
+        };
+      });
+    }
+
+    const allUnlocks = await storage.getFeatureUnlocks(orgId);
+    const currentUnlocks = allUnlocks.map((u) => u.featureKey);
+
+    res.json({ newUnlocks, notifications, currentUnlocks });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }

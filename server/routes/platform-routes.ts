@@ -259,7 +259,6 @@ router.post("/org/members", requireAuth, requireOrgAdmin, async (req, res) => {
       role: role as "org_admin" | "member",
     });
     storage.trackActivity(orgId, "member_invited").catch(() => {});
-    import("../services/feature-unlock-engine").then(m => m.checkAndUnlockFeatures(orgId)).catch(() => {});
     res.status(201).json(member);
   } catch (error) {
     console.error("Failed to add org member:", error);

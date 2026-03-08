@@ -82,7 +82,7 @@ router.post("/orders/:id/shipment", async (req, res) => {
     const result = await createShipmentUseCase(req.params.id, orgId, req.body, userId);
     if (orgId) {
       storage.trackActivity(orgId, "shipment_created").catch(() => {});
-      import("../services/feature-unlock-engine").then(m => m.checkAndUnlockFeatures(orgId)).catch(() => {});
+      import("../services/feature-unlock-engine").then(m => m.checkAndUnlockByActivity(orgId, "shipment_created")).catch(() => {});
     }
     res.status(201).json(result);
   } catch (error) {
@@ -95,6 +95,10 @@ router.post("/orders/bulk-shipment", async (req, res) => {
     const orgId = await getUserOrgId(req);
     const userId = (req.user as any)?.id || null;
     const result = await bulkCreateShipmentsUseCase(orgId, req.body, userId);
+    if (orgId && result?.successCount > 0) {
+      storage.trackActivity(orgId, "shipment_created", result.successCount).catch(() => {});
+      import("../services/feature-unlock-engine").then(m => m.checkAndUnlockByActivity(orgId, "shipment_created")).catch(() => {});
+    }
     res.json(result);
   } catch (error) {
     handleUseCaseError(res, error, "一括出荷登録に失敗しました");

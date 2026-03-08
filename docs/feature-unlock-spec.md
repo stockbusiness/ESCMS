@@ -54,6 +54,49 @@ ESCMSは「段階的アンロック」モデルを採用し、ユーザーの利
 
 ---
 
+## アンロックチェックのトリガータイミング
+
+### 方式: バックエンドのアクティビティ記録時に自動チェック
+
+**採用理由**:
+- フロントエンドが毎ページ遷移でAPIを叩く方式と比較して、サーバー負荷が予測しやすい
+- ユーザー操作の直後にチェックが走るため、アンロック通知のリアルタイム性が担保される
+- フロントエンドの実装変更が不要で、バックエンド側に処理を集中させられる
+
+### 処理フロー
+
+```
+① アクティビティ発生（例: 出荷登録・注文同期・ページ訪問）
+② activity_tracking テーブルの count をインクリメント / first_occurred_at を記録
+③ そのアクティビティタイプに関連する featureKey を特定（ACTIVITY_FEATURE_MAP）
+④ checkAndUnlockByActivity() を呼び出し（対象 featureKey のみ評価）
+⑤ evaluateCondition() で条件判定 → 達成していれば feature_unlocks に INSERT
+⑥ app_notifications に通知を作成 → サイドバーのベルアイコンに表示
+```
+
+### ACTIVITY_FEATURE_MAP（アクティビティ → チェック対象機能の対応表）
+
+アクティビティ記録時に全 featureKey を評価するのではなく、関連する featureKey のみを絞り込んでチェックする。
+
+| activityType       | チェック対象 featureKey                  | 備考                                   |
+|--------------------|------------------------------------------|----------------------------------------|
+| `order_sync`       | customers, analytics, email_automation   | 注文同期件数・100件を参照する機能      |
+| `dashboard_visit`  | reports                                  | ダッシュボード訪問10回                 |
+| `analytics_visit`  | csv_export                               | 分析ページ訪問3回                      |
+| `shipment_created` | carrier                                  | 出荷登録10件                           |
+| `store_connected`  | analytics, sku_mappings                  | モール接続数2つ以上を参照する機能      |
+| `product_synced`   | sku_mappings, alerts                     | 商品同期あり・SKU数10以上              |
+
+### エンドポイントの役割分担
+
+| エンドポイント                   | 用途                                              |
+|----------------------------------|---------------------------------------------------|
+| `POST /api/activity/track`       | アクティビティ記録 + 自動アンロックチェック（通常利用） |
+| `POST /api/feature-unlocks/check`| 手動再評価（管理者デバッグ・初期データ修正用）     |
+| `GET /api/feature-unlocks/progress` | 進捗取得（FeatureGate のロック画面表示用）      |
+
+---
+
 ## アンロック条件の詳細
 
 ### 条件タイプ
@@ -77,20 +120,32 @@ ESCMSは「段階的アンロック」モデルを採用し、ユーザーの利
 | サブ条件タイプ           | 判定内容                                   | 取得元                       |
 |--------------------------|--------------------------------------------|------------------------------|
 | `activity_count`         | 特定アクティビティの累積回数               | `activity_tracking` テーブル |
-| `store_count`            | 接続済みストアの数                         | `stores` テーブル            |
-| `days_since_first_sync`  | 初回同期からの経過日数                     | `activity_tracking.firstOccurredAt` |
+| `store_count`            | 接続済みストアの数                         | `stores` テーブル（直接参照）|
+| `days_since_first_sync`  | 初回同期からの経過日数                     | `activity_tracking` テーブルの `order_sync` レコードの `first_occurred_at` |
 | `has_synced_products`    | 商品データが1件以上存在するか              | `products` テーブル          |
 | `product_count`          | 登録済み商品数（SKU数）                    | `products` テーブル          |
 
+### `days_since_first_sync` の参照基準
+
+| 項目         | 定義                                                                      |
+|--------------|---------------------------------------------------------------------------|
+| 参照テーブル | `activity_tracking`                                                       |
+| 参照レコード | `activity_type = "order_sync"` の行                                       |
+| 参照カラム   | `first_occurred_at`（初回注文同期日時）                                   |
+| 計算式       | `CURRENT_TIMESTAMP - first_occurred_at ≥ 7日`                            |
+| 注意点       | `order_sync` レコードが存在しない場合は条件未達成として扱う（null safe） |
+
 ### アクティビティトラッキング対象
 
-| activityType       | トリガー箇所                       |
-|--------------------|------------------------------------|
-| `order_sync`       | 注文データ同期処理                 |
-| `dashboard_visit`  | ダッシュボードページ訪問           |
-| `analytics_visit`  | 分析ページ訪問                     |
-| `shipment_created` | 出荷登録                           |
-| `member_invited`   | メンバー招待（対象外機能のため参考）|
+| activityType       | トリガー箇所                       | 備考                                                     |
+|--------------------|------------------------------------|----------------------------------------------------------|
+| `order_sync`       | 注文データ同期処理                 | 同期された注文件数を count に加算                        |
+| `dashboard_visit`  | ダッシュボードページ訪問           | フロントエンドから POST /api/activity/track で記録       |
+| `analytics_visit`  | 分析ページ訪問                     | フロントエンドから POST /api/activity/track で記録       |
+| `shipment_created` | 出荷登録                           | 出荷API成功時にバックエンドで自動記録                    |
+| `member_invited`   | メンバー招待                       | 招待API成功時に記録（現在アンロック対象外）               |
+| `store_connected`  | `POST /api/stores` 成功時          | count はインクリメント、store_count 条件は stores テーブル直接参照 |
+| `product_synced`   | 商品データ同期処理完了時           | has_synced_products / product_count 条件に使用           |
 
 ---
 
@@ -142,11 +197,30 @@ ESCMSは「段階的アンロック」モデルを採用し、ユーザーの利
 
 ### テナント向け（認証必須）
 
-| メソッド | パス                            | 説明                                         |
-|----------|---------------------------------|----------------------------------------------|
-| GET      | `/api/feature-unlocks`          | 現在のアンロック状態を取得                    |
-| GET      | `/api/feature-unlocks/progress` | Phase 2 各機能の進捗状況を取得                |
-| POST     | `/api/feature-unlocks/check`    | アンロック条件を再評価し、新規アンロックを実行 |
+| メソッド | パス                            | 説明                                                          |
+|----------|---------------------------------|---------------------------------------------------------------|
+| GET      | `/api/feature-unlocks`          | 現在のアンロック状態を取得                                    |
+| GET      | `/api/feature-unlocks/progress` | Phase 2 各機能の進捗状況を取得                                |
+| POST     | `/api/feature-unlocks/check`    | アンロック条件を再評価し、新規アンロックを実行（手動/デバッグ）|
+| POST     | `/api/activity/track`           | アクティビティ記録 + 関連機能の自動アンロックチェック          |
+| GET      | `/api/activity/tracking`        | 組織のアクティビティトラッキング一覧を取得                    |
+
+### `POST /api/activity/track` のリクエスト・レスポンス
+
+**リクエスト**:
+```json
+{
+  "activityType": "order_sync",
+  "count": 5
+}
+```
+
+**レスポンス**:
+| フィールド       | 型       | 説明                                                            |
+|------------------|----------|-----------------------------------------------------------------|
+| `newUnlocks`     | string[] | 今回新たにアンロックされた featureKey の配列（空 = 新規なし）   |
+| `notifications`  | object[] | 作成された通知の配列（title, message, featureKey）               |
+| `currentUnlocks` | string[] | 組織の全アンロック済み featureKey の配列（現在の全解放状態）     |
 
 ### 管理者向け（system_admin 権限必須）
 
@@ -162,9 +236,35 @@ ESCMSは「段階的アンロック」モデルを採用し、ユーザーの利
 ```json
 {
   "featureKey": "analytics",
-  "action": "unlock"   // "unlock" | "lock"
+  "action": "unlock"
 }
 ```
+- `action`: `"unlock"` | `"lock"`
+
+---
+
+## アンロック通知文（app_notifications）
+
+### 設計原則
+
+1. タイトルは「{機能名}が使えるようになりました」で統一
+2. メッセージは「何の条件を達成したか」+「何ができるようになるか」の2文構成
+3. 「機能が追加された」ではなく「あなたの使い方が進化した」というトーンを維持
+
+### featureKey 別通知文
+
+| featureKey         | title                                        | message                                                                                                        |
+|--------------------|----------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
+| `customers`        | 顧客管理・名寄せが使えるようになりました     | 注文データが50件に達しました。複数モールにまたがる顧客を自動で名寄せし、リピーター分析が可能になります。         |
+| `analytics`        | 利益分析・LTVが使えるようになりました         | 2つ目のモール接続から7日が経過しました。クロスプラットフォームの利益率・顧客LTVを確認できます。                 |
+| `reports`          | 高度な分析・レポートが使えるようになりました | ダッシュボードを10回確認されました。プラットフォーム比較・売上トレンド・売れ筋ランキングの詳細分析が使えます。   |
+| `sku_mappings`     | SKUマッピングが使えるようになりました         | 複数モールの商品データが揃いました。異なるプラットフォーム間のSKUを紐付け、横断管理できます。                   |
+| `csv_export`       | CSVエクスポートが使えるようになりました       | 分析ページを3回確認されました。注文・商品・分析データをCSVで自由に出力できます。                               |
+| `carrier`          | 送り状連携が使えるようになりました           | 出荷登録が10件を超えました。ヤマト・佐川・日本郵便の送り状を自動出力し、追跡番号を一括登録できます。           |
+| `email_automation` | メール自動配信が使えるようになりました       | 注文データが100件に達しました。注文確認・発送通知・フォローアップメールを自動化できます。                       |
+| `alerts`           | アラートシステムが使えるようになりました     | 14日間のデータが蓄積されました。利益率低下・売上急減・欠品リスクを自動検知してお知らせします。                 |
+
+通知文は `shared/schema.ts` の `phase2NotificationMessages` に定義。
 
 ---
 
@@ -181,8 +281,65 @@ ESCMSは「段階的アンロック」モデルを採用し、ユーザーの利
 ### FeatureGate の動作
 
 - `featureKey` を受け取り、該当機能がアンロック済みかチェック
-- 未アンロック時はロック画面を表示（条件と進捗を表示）
+- 未アンロック時はロック画面を表示
 - **system_admin はバイパス**（全機能アクセス可能）
+
+### FeatureGate ロック画面の表示仕様
+
+| 項目         | 仕様                                                                            |
+|--------------|---------------------------------------------------------------------------------|
+| 表示条件     | 該当 featureKey が feature_unlocks に存在しない、かつ system_admin ではない      |
+| 表示内容①   | 機能名と説明（何ができるか）                                                    |
+| 表示内容②   | 現在の進捗（例: 出荷登録 3 / 10件）をプログレスバーで表示                       |
+| 表示内容③   | 残りの条件（あと◯件・◯日）をテキストで表示                                     |
+| 表示内容④   | 「どうすれば解放されるか」のアクション誘導文                                    |
+| system_admin | featureKey を無視してコンテンツをそのまま表示（バイパス）                        |
+| 進捗データ   | `GET /api/feature-unlocks/progress` のレスポンスを利用                           |
+
+**表示例（carrier / 送り状連携）**:
+```
+🔒 送り状連携
+
+ヤマト・佐川・日本郵便の送り状を自動出力し、追跡番号を一括登録できます。
+
+解放条件: 出荷登録 10件
+現在の進捗: ████████░░  8 / 10件
+             あと 2件
+
+→ 出荷管理ページから出荷を登録すると、自動的に解放されます。
+```
+
+### アクション誘導文（featureKey別）
+
+| featureKey         | アクション誘導文                                                 |
+|--------------------|------------------------------------------------------------------|
+| `customers`        | 受注管理ページで注文を同期すると、自動的に解放されます。         |
+| `analytics`        | マルチチャネル接続ページから2つ目のモールを接続してください。     |
+| `reports`          | ダッシュボードを定期的に確認してください。                       |
+| `sku_mappings`     | 2つ目のモールを接続し、商品データを同期してください。             |
+| `csv_export`       | 分析ページを確認してください。                                   |
+| `carrier`          | 出荷管理ページから出荷を登録すると、自動的に解放されます。       |
+| `email_automation` | 注文の同期を続けてください。100件に達すると自動的に解放されます。 |
+| `alerts`           | データ同期を継続し、商品を10SKU以上登録してください。             |
+
+アクション誘導文は `shared/schema.ts` の `phase2ActionGuides` に定義。
+
+### 進捗 API レスポンス仕様（GET /api/feature-unlocks/progress）
+
+| フィールド      | 型       | 内容                                                   |
+|-----------------|----------|--------------------------------------------------------|
+| `featureKey`    | string   | 機能キー                                               |
+| `label`         | string   | 機能名（日本語）                                       |
+| `isUnlocked`    | boolean  | アンロック済みかどうか                                 |
+| `unlockedBy`    | string?  | `"system"` or `"admin"`                                |
+| `unlockedAt`    | Date?    | アンロック日時                                         |
+| `condition`     | string   | アンロック条件の説明文                                 |
+| `benefit`       | string   | 機能の利用メリット                                     |
+| `progress[]`    | array    | 各条件の進捗配列                                       |
+| `progress.label`   | string | 条件の説明文（例: 出荷登録 10件）                   |
+| `progress.current` | number | 現在値（例: 8）                                     |
+| `progress.required`| number | 目標値（例: 10）                                    |
+| `progress.met`     | boolean| この条件を満たしているか                             |
 
 ### サイドバーの動作
 
@@ -190,18 +347,49 @@ ESCMSは「段階的アンロック」モデルを採用し、ユーザーの利
 - 未アンロックの機能はサイドバーから非表示（`filterItems` で除外）
 - Phase 1 の機能は常に表示
 
-### アクティビティトラッキングの埋め込み箇所
+### アクティビティトラッキングの埋め込み箇所（フロントエンド）
 
 | ページ         | activityType      | 実装ファイル                        |
 |----------------|-------------------|-------------------------------------|
 | ダッシュボード | `dashboard_visit` | `client/src/pages/dashboard.tsx`    |
 | 分析ページ     | `analytics_visit` | `client/src/pages/analytics.tsx`    |
 
+### アクティビティトラッキングの埋め込み箇所（バックエンド）
+
+| トリガー操作       | activityType       | 実装ファイル                            |
+|--------------------|--------------------|-----------------------------------------|
+| 注文同期           | `order_sync`       | `server/routes/store-routes.ts`         |
+| 出荷登録           | `shipment_created` | `server/routes/order-routes.ts`         |
+| メンバー招待       | `member_invited`   | `server/routes/platform-routes.ts`      |
+| ストア作成         | `store_connected`  | `server/routes/store-routes.ts`         |
+| 商品同期           | `product_synced`   | `server/routes/store-routes.ts`         |
+| スケジューラ注文同期| `order_sync`      | `server/services/scheduler.ts`          |
+
 ---
 
 ## エンジン処理フロー
 
-### アンロックチェック（`checkAndUnlockFeatures`）
+### アクティビティ起点のアンロックチェック（`checkAndUnlockByActivity`）
+
+通常利用で使用される関数。ACTIVITY_FEATURE_MAP で関連する featureKey のみ評価する。
+
+```
+1. ACTIVITY_FEATURE_MAP から activityType に関連する featureKey を取得
+2. 関連する featureKey がなければ空配列を返却
+3. 組織の既存アンロックを取得
+4. 関連 featureKey のみループ
+5. 既にアンロック済みならスキップ
+6. evaluateCondition() で条件を評価
+7. 条件達成 →
+   a. feature_unlocks テーブルに INSERT
+   b. app_notifications テーブルに通知を作成（phase2NotificationMessages の文面を使用）
+   c. 新規アンロックリストに追加
+8. 新規アンロックされた featureKey のリストを返却
+```
+
+### 全 featureKey チェック（`checkAndUnlockFeatures`）
+
+管理者デバッグ・手動再評価用。Phase 2 の全 featureKey を評価する。
 
 ```
 1. 組織の既存アンロックを取得
@@ -260,13 +448,17 @@ ESCMSは「段階的アンロック」モデルを採用し、ユーザーの利
 
 ## 関連ファイル一覧
 
-| ファイル                                        | 内容                                 |
-|-------------------------------------------------|--------------------------------------|
-| `shared/schema.ts`                              | featureKey定義、テーブル定義         |
-| `server/services/feature-unlock-engine.ts`      | アンロックエンジン本体               |
-| `server/routes/feature-unlock-routes.ts`        | APIエンドポイント                    |
-| `server/routes/activity-routes.ts`              | アクティビティ記録API                |
-| `client/src/components/feature-gate.tsx`        | ページレベルアクセス制御              |
-| `client/src/components/app-sidebar.tsx`         | サイドバーフィルタリング              |
-| `client/src/hooks/use-feature-unlocks.ts`       | アンロック状態取得フック              |
-| `client/src/pages/landing.tsx`                  | LP（Phase 1+2 説明）                 |
+| ファイル                                        | 内容                                            |
+|-------------------------------------------------|-------------------------------------------------|
+| `shared/schema.ts`                              | featureKey定義、テーブル定義、通知文、誘導文     |
+| `server/services/feature-unlock-engine.ts`      | アンロックエンジン本体（ACTIVITY_FEATURE_MAP含む）|
+| `server/routes/feature-unlock-routes.ts`        | 機能アンロックAPIエンドポイント                  |
+| `server/routes/activity-routes.ts`              | アクティビティ記録 + 自動アンロックAPI           |
+| `server/routes/store-routes.ts`                 | ストア作成・商品同期時のトリガー埋め込み         |
+| `server/routes/order-routes.ts`                 | 出荷登録時のトリガー埋め込み                     |
+| `server/routes/platform-routes.ts`              | メンバー招待時のトリガー埋め込み                 |
+| `server/services/scheduler.ts`                  | スケジューラ注文同期時のトリガー                 |
+| `client/src/components/feature-gate.tsx`         | ページレベルアクセス制御（ロック画面含む）        |
+| `client/src/components/app-sidebar.tsx`          | サイドバーフィルタリング                         |
+| `client/src/hooks/use-feature-unlocks.ts`        | アンロック状態取得フック                         |
+| `client/src/pages/landing.tsx`                   | LP（Phase 1+2 説明）                            |

@@ -74,6 +74,10 @@ router.post("/stores", async (req, res) => {
     const orgId = await getUserOrgId(req);
     const planInfo = await getUserOrgPlan(req);
     const store = await createStoreUseCase(orgId, planInfo, req.body);
+    if (orgId) {
+      storage.trackActivity(orgId, "store_connected").catch(() => {});
+      import("../services/feature-unlock-engine").then(m => m.checkAndUnlockByActivity(orgId, "store_connected")).catch(() => {});
+    }
     res.status(201).json(store);
   } catch (error) {
     handleUseCaseError(res, error, "店舗の作成に失敗しました");
@@ -136,7 +140,7 @@ router.post("/stores/:id/sync", async (req, res) => {
     const result = await syncStoreUseCase(req.params.id, orgId);
     if (orgId && result?.newOrdersCount > 0) {
       storage.trackActivity(orgId, "order_sync", result.newOrdersCount).catch(() => {});
-      import("../services/feature-unlock-engine").then(m => m.checkAndUnlockFeatures(orgId)).catch(() => {});
+      import("../services/feature-unlock-engine").then(m => m.checkAndUnlockByActivity(orgId, "order_sync")).catch(() => {});
     }
     res.json(result);
   } catch (error) {
@@ -148,6 +152,10 @@ router.post("/stores/:id/sync-products", async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
     const result = await syncProductsUseCase(req.params.id, orgId);
+    if (orgId) {
+      storage.trackActivity(orgId, "product_synced").catch(() => {});
+      import("../services/feature-unlock-engine").then(m => m.checkAndUnlockByActivity(orgId, "product_synced")).catch(() => {});
+    }
     res.json(result);
   } catch (error) {
     handleUseCaseError(res, error, "商品同期に失敗しました");

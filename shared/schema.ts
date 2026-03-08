@@ -88,6 +88,52 @@ export const phase2UnlockDescriptions: Record<typeof phase2FeatureKeys[number], 
   },
 };
 
+export const phase2NotificationMessages: Record<typeof phase2FeatureKeys[number], { title: string; message: string }> = {
+  customers: {
+    title: "顧客管理・名寄せが使えるようになりました",
+    message: "注文データが50件に達しました。複数モールにまたがる顧客を自動で名寄せし、リピーター分析が可能になります。",
+  },
+  analytics: {
+    title: "利益分析・LTVが使えるようになりました",
+    message: "2つ目のモール接続から7日が経過しました。クロスプラットフォームの利益率・顧客LTVを確認できます。",
+  },
+  reports: {
+    title: "高度な分析・レポートが使えるようになりました",
+    message: "ダッシュボードを10回確認されました。プラットフォーム比較・売上トレンド・売れ筋ランキングの詳細分析が使えます。",
+  },
+  sku_mappings: {
+    title: "SKUマッピングが使えるようになりました",
+    message: "複数モールの商品データが揃いました。異なるプラットフォーム間のSKUを紐付け、横断管理できます。",
+  },
+  csv_export: {
+    title: "CSVエクスポートが使えるようになりました",
+    message: "分析ページを3回確認されました。注文・商品・分析データをCSVで自由に出力できます。",
+  },
+  carrier: {
+    title: "送り状連携が使えるようになりました",
+    message: "出荷登録が10件を超えました。ヤマト・佐川・日本郵便の送り状を自動出力し、追跡番号を一括登録できます。",
+  },
+  email_automation: {
+    title: "メール自動配信が使えるようになりました",
+    message: "注文データが100件に達しました。注文確認・発送通知・フォローアップメールを自動化できます。",
+  },
+  alerts: {
+    title: "アラートシステムが使えるようになりました",
+    message: "14日間のデータが蓄積されました。利益率低下・売上急減・欠品リスクを自動検知してお知らせします。",
+  },
+};
+
+export const phase2ActionGuides: Record<typeof phase2FeatureKeys[number], string> = {
+  customers: "受注管理ページで注文を同期すると、自動的に解放されます。",
+  analytics: "マルチチャネル接続ページから2つ目のモールを接続してください。",
+  reports: "ダッシュボードを定期的に確認してください。",
+  sku_mappings: "2つ目のモールを接続し、商品データを同期してください。",
+  csv_export: "分析ページを確認してください。",
+  carrier: "出荷管理ページから出荷を登録すると、自動的に解放されます。",
+  email_automation: "注文の同期を続けてください。100件に達すると自動的に解放されます。",
+  alerts: "データ同期を継続し、商品を10SKU以上登録してください。",
+};
+
 // ECプラットフォームの種類
 export const platformTypes = ["amazon_jp", "amazon_us", "shopify", "wix", "rakuten", "yahoo_shopping", "au_pay", "mercari_shops", "base", "stores_jp", "color_me", "makeshop", "futureshop", "qoo10", "ebay", "etsy"] as const;
 export type PlatformType = typeof platformTypes[number];

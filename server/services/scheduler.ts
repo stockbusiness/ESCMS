@@ -84,9 +84,9 @@ async function runScheduledSync(): Promise<void> {
         if (result.newOrdersCount > 0 && store.organizationId) {
           try {
             const { storage: st } = await import("../storage");
-            const { checkAndUnlockFeatures } = await import("./feature-unlock-engine");
             await st.trackActivity(store.organizationId, "order_sync", result.newOrdersCount);
-            await checkAndUnlockFeatures(store.organizationId);
+            const { checkAndUnlockByActivity } = await import("./feature-unlock-engine");
+            await checkAndUnlockByActivity(store.organizationId, "order_sync");
           } catch (_e) { /* non-critical */ }
         }
       } catch (error: any) {
