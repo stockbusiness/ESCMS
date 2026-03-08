@@ -108,6 +108,42 @@ export class EmailService {
     return this.sendEmail(orgId, to, subject, bodyHtml, templateId);
   }
 
+  static async sendSystemEmail(to: string, subject: string, bodyHtml: string) {
+    const { decryptToken } = await import("../encryption");
+    const host = await storage.getSystemSetting("smtp_host");
+    const port = await storage.getSystemSetting("smtp_port");
+    const secure = await storage.getSystemSetting("smtp_secure");
+    const username = await storage.getSystemSetting("smtp_username");
+    const password = await storage.getSystemSetting("smtp_password");
+    const fromEmail = await storage.getSystemSetting("smtp_from_email");
+    const fromName = await storage.getSystemSetting("smtp_from_name");
+
+    if (!host?.value || !username?.value || !password?.value) {
+      return { success: false, reason: "no_smtp" };
+    }
+
+    const transporter = nodemailer.createTransport({
+      host: host.value,
+      port: port?.value ? parseInt(port.value) : 587,
+      secure: secure?.value === "true",
+      auth: {
+        user: username.value,
+        pass: decryptToken(password.value),
+      },
+    });
+
+    try {
+      const from = fromName?.value
+        ? `"${fromName.value}" <${fromEmail?.value || username.value}>`
+        : fromEmail?.value || username.value;
+      await transporter.sendMail({ from, to, subject, html: bodyHtml });
+      return { success: true };
+    } catch (error: any) {
+      console.error("System email send failed:", error.message);
+      return { success: false, reason: error.message };
+    }
+  }
+
   static async testConnection(orgId: string) {
     const config = await getSmtpConfig(orgId);
     if (!config) {

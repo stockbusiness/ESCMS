@@ -66,6 +66,52 @@ router.post("/applications", applicationRateLimit, async (req, res) => {
       email: application.email,
     });
 
+    try {
+      const { EmailService } = await import("../services/email-service");
+      const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      const isConsultation = parsed.data.inquiryType === "consultation";
+      const subject = isConsultation
+        ? "【ESCMS】ご相談を受け付けました"
+        : "【ESCMS】お申し込みを受け付けました";
+      const heading = isConsultation ? "ご相談の受付完了" : "お申し込みの受付完了";
+      const typeLabel = isConsultation ? "ご相談" : "お申し込み";
+
+      await EmailService.sendSystemEmail(
+        application.email,
+        subject,
+        `
+        <div style="font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
+          <div style="background: #2563eb; padding: 24px; border-radius: 8px 8px 0 0;">
+            <h1 style="color: #fff; margin: 0; font-size: 20px;">ESCMS</h1>
+            <p style="color: #dbeafe; margin: 4px 0 0; font-size: 12px;">Ecommerce Strategic Control Management System</p>
+          </div>
+          <div style="padding: 32px 24px; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 8px 8px;">
+            <h2 style="margin: 0 0 16px; font-size: 18px;">${heading}</h2>
+            <p>${esc(application.contactName)} 様</p>
+            <p>この度は${typeLabel}いただき、誠にありがとうございます。<br>以下の内容で受け付けいたしました。</p>
+            <div style="background: #f9fafb; padding: 16px; border-radius: 8px; margin: 20px 0;">
+              <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+                <tr><td style="padding: 6px 0; color: #6b7280; width: 120px;">受付番号</td><td style="padding: 6px 0; font-weight: 600;">${esc(application.id)}</td></tr>
+                <tr><td style="padding: 6px 0; color: #6b7280;">会社名</td><td style="padding: 6px 0;">${esc(application.companyName)}</td></tr>
+                <tr><td style="padding: 6px 0; color: #6b7280;">ご担当者名</td><td style="padding: 6px 0;">${esc(application.contactName)}</td></tr>
+                <tr><td style="padding: 6px 0; color: #6b7280;">メールアドレス</td><td style="padding: 6px 0;">${esc(application.email)}</td></tr>
+                ${application.phone ? `<tr><td style="padding: 6px 0; color: #6b7280;">電話番号</td><td style="padding: 6px 0;">${esc(application.phone)}</td></tr>` : ""}
+              </table>
+            </div>
+            <p style="font-size: 14px;">担当者より<strong>2営業日以内</strong>にご連絡いたします。<br>しばらくお待ちくださいますようお願いいたします。</p>
+            <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;" />
+            <p style="font-size: 12px; color: #9ca3af; margin: 0;">
+              このメールはESCMSの${typeLabel}フォームから自動送信されています。<br>
+              お心当たりのない場合は、本メールを破棄してください。
+            </p>
+          </div>
+        </div>
+        `,
+      );
+    } catch (err) {
+      console.error("Auto-reply email failed (non-critical):", err);
+    }
+
     res.status(201).json(application);
   } catch (error) {
     console.error("Failed to create application:", error);
