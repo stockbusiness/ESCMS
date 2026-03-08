@@ -58,6 +58,7 @@ import {
   ChevronRight,
   Gift,
   Target,
+  Globe,
 } from "lucide-react";
 import { SiAmazon, SiShopify, SiWix } from "react-icons/si";
 import heroImage from "../assets/images/hero-ecommerce.png";
@@ -162,6 +163,58 @@ export default function Landing() {
     },
   ];
 
+  const phase3Features = [
+    {
+      icon: Activity,
+      title: "異常検知（INSIGHT）",
+      featureKey: "insights",
+      trigger: "100社達成",
+      description: "統計的異常検知で需要スパイク・欠品リスク・売上異常を自動検出",
+    },
+    {
+      icon: PieChart,
+      title: "依存度分析",
+      featureKey: "dependency_analysis",
+      trigger: "300社達成",
+      description: "モール・SKU・顧客のHHI集中度分析で依存リスクを定量評価",
+    },
+    {
+      icon: TrendingUp,
+      title: "在庫履歴・回転率",
+      featureKey: "inventory_history",
+      trigger: "300社達成",
+      description: "日次スナップショット、在庫回転率・消化率の自動算出",
+    },
+    {
+      icon: Warehouse,
+      title: "倉庫連携",
+      featureKey: "warehouses",
+      trigger: "500社達成",
+      description: "FBA・OpenLogi・StockCrewと連携し出荷指示・追跡番号を自動取得",
+    },
+    {
+      icon: FileText,
+      title: "出品テンプレート",
+      featureKey: "listing_templates",
+      trigger: "1,000社達成",
+      description: "HTMLテンプレートで商品説明を効率作成、変数展開・プレビュー対応",
+    },
+    {
+      icon: ClipboardList,
+      title: "発注・仕入管理",
+      featureKey: "purchase_orders",
+      trigger: "1,000社達成",
+      description: "仕入先マスタ管理、発注書作成、入荷処理、在庫配分ルール",
+    },
+    {
+      icon: Users,
+      title: "顧客マージ",
+      featureKey: "customer_merge",
+      trigger: "1,000社達成",
+      description: "重複顧客の統合。購入履歴を維持したまま顧客レコードを統合",
+    },
+  ];
+
   const paidFeatures = [
     {
       tier: "Standard（SKU 3,000まで）",
@@ -198,6 +251,7 @@ export default function Landing() {
             <a href="#how-it-works" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-how">仕組み</a>
             <a href="#phase1" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-phase1">すぐ使える機能</a>
             <a href="#phase2" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-phase2">アンロック機能</a>
+            <a href="#phase3" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-phase3">みんなで解放</a>
             <a href="#platforms" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-platforms">対応プラットフォーム</a>
             <a href="#comparison" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-comparison">比較表</a>
             <Link href="/manual" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-manual">マニュアル</Link>
@@ -443,6 +497,67 @@ export default function Landing() {
           </div>
         </section>
 
+        <section id="phase3" className="py-20 scroll-mt-20">
+          <div className="container mx-auto px-4">
+            <div className="text-center mb-16">
+              <Badge variant="secondary" className="mb-4" data-testid="badge-phase3">
+                <Globe className="h-3.5 w-3.5 mr-1.5" />
+                Phase 3 — みんなで解放
+              </Badge>
+              <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-phase3">利用者が増えると全員に解放される7つの機能</h2>
+              <p className="text-muted-foreground max-w-2xl mx-auto">
+                ESCMSのアクティブ利用者数が増えるごとに、新しい機能が全ユーザーへ一斉解放されます。
+                あなたが使い続けること、そして仲間が増えることで、プラットフォーム全体が進化します。
+              </p>
+            </div>
+
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto mb-12">
+              {phase3Features.map((feature, i) => (
+                <Card key={feature.featureKey} className="hover-elevate" data-testid={`card-phase3-${feature.featureKey}`}>
+                  <CardContent className="p-6">
+                    <div className="flex items-center gap-3 mb-3">
+                      <div className="w-10 h-10 rounded-lg bg-amber-100 dark:bg-amber-950 flex items-center justify-center shrink-0">
+                        <feature.icon className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+                      </div>
+                      <div>
+                        <h4 className="font-semibold" data-testid={`text-phase3-title-${i}`}>{feature.title}</h4>
+                      </div>
+                    </div>
+                    <p className="text-sm text-muted-foreground leading-relaxed mb-3">{feature.description}</p>
+                    <div className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400">
+                      <Globe className="h-3 w-3" />
+                      <span>{feature.trigger}で解放</span>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+
+            <div className="max-w-3xl mx-auto">
+              <Card className="bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800">
+                <CardContent className="p-6">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                    {[
+                      { threshold: "100社", features: "1機能", color: "text-amber-600 dark:text-amber-400" },
+                      { threshold: "300社", features: "+2機能", color: "text-amber-600 dark:text-amber-400" },
+                      { threshold: "500社", features: "+1機能", color: "text-amber-600 dark:text-amber-400" },
+                      { threshold: "1,000社", features: "+3機能", color: "text-amber-600 dark:text-amber-400" },
+                    ].map((step) => (
+                      <div key={step.threshold}>
+                        <div className={`text-2xl font-bold ${step.color}`}>{step.threshold}</div>
+                        <div className="text-xs text-muted-foreground mt-1">{step.features}解放</div>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-center text-sm text-muted-foreground mt-4">
+                    ダッシュボードで次の解放までのカウントダウンをリアルタイム確認できます
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </section>
+
         <section className="py-20 scroll-mt-20">
           <div className="container mx-auto px-4">
             <div className="max-w-4xl mx-auto">
@@ -516,7 +631,7 @@ export default function Landing() {
               </Badge>
               <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-paid-features">有料プランの追加機能</h2>
               <p className="text-muted-foreground max-w-2xl mx-auto">
-                無料の17機能に加えて、SKU最適化・AI分析・経営判断支援レイヤーを追加できます。
+                無料の24機能に加えて、SKU最適化・AI分析・経営判断支援レイヤーを追加できます。
               </p>
             </div>
 
@@ -639,7 +754,7 @@ export default function Landing() {
                   EC統合は<span className="text-green-600 dark:text-green-400">無料</span>、経営判断は有料
                 </h2>
                 <p className="text-muted-foreground">
-                  ESCMSが17機能を無料で提供する理由と、段階的アンロックを採用する理由。
+                  ESCMSが24機能を無料で提供する理由と、段階的アンロックを採用する理由。
                 </p>
               </div>
 
@@ -661,7 +776,7 @@ export default function Landing() {
                       いきなり全機能を見せるのではなく、実際に必要になるタイミングで機能を解放。
                       情報過多を避け、各機能を自然に使いこなせるようになります。
                     </p>
-                    <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
                       <div className="p-3 rounded-lg bg-muted/50 text-center">
                         <div className="text-2xl font-bold text-green-600 dark:text-green-400">9</div>
                         <div className="text-xs text-muted-foreground">初日から使える</div>
@@ -671,7 +786,11 @@ export default function Landing() {
                         <div className="text-xs text-muted-foreground">行動でアンロック</div>
                       </div>
                       <div className="p-3 rounded-lg bg-muted/50 text-center">
-                        <div className="text-2xl font-bold text-foreground">17</div>
+                        <div className="text-2xl font-bold text-amber-600 dark:text-amber-400">+7</div>
+                        <div className="text-xs text-muted-foreground">みんなで解放</div>
+                      </div>
+                      <div className="p-3 rounded-lg bg-muted/50 text-center">
+                        <div className="text-2xl font-bold text-foreground">24</div>
                         <div className="text-xs text-muted-foreground">合計（全て無料）</div>
                       </div>
                     </div>
@@ -783,7 +902,7 @@ export default function Landing() {
           <div className="container mx-auto px-4 text-center">
             <h2 className="text-3xl md:text-4xl font-bold mb-4">今すぐ始めましょう</h2>
             <p className="text-muted-foreground mb-4 max-w-xl mx-auto">
-              登録してすぐに9機能を使い始め、使うほど17機能すべてが無料でアンロック。
+              登録してすぐに9機能を使い始め、使うほど24機能すべてが無料でアンロック。
             </p>
             <p className="text-sm text-muted-foreground mb-8">クレジットカード不要。追加料金なし。</p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">

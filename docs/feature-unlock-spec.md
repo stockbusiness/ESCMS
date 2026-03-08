@@ -1,13 +1,14 @@
-# 機能公開ロードマップ仕様書（Phase 1 + Phase 2）
+# 機能公開ロードマップ仕様書（Phase 1 + Phase 2 + Phase 3）
 
 ## 概要
 
 ESCMSは「段階的アンロック」モデルを採用し、ユーザーの利用状況に応じて機能を順次解放する。
 登録直後は9つの基盤機能（Phase 1）が即座に利用可能となり、日常の業務操作を通じて8つの高度な機能（Phase 2）が自動的にアンロックされる。
+さらに、アクティブ組織数の達成を起点に7つの機能（Phase 3）が全ユーザーに一斉解放される。
 
 **基本方針**: EC統合は無料、経営判断は有料
 
-- Phase 1 + Phase 2 の全17機能は無料プランに含まれる
+- Phase 1 + Phase 2 + Phase 3 の全24機能は無料プランに含まれる
 - 有料プラン（Standard / Pro）は経営判断支援レイヤーを追加提供
 - マルチテナント管理はアンロック対象外（開放しない方針）
 
@@ -86,6 +87,7 @@ ESCMSは「段階的アンロック」モデルを採用し、ユーザーの利
 | `shipment_created` | carrier                                  | 出荷登録10件                           |
 | `store_connected`  | analytics, sku_mappings                  | モール接続数2つ以上を参照する機能      |
 | `product_synced`   | sku_mappings, alerts                     | 商品同期あり・SKU数10以上              |
+| `daily_check`      | analytics, alerts                        | 日次スケジューラ。days_since_first_sync を参照する機能の定期チェック |
 
 ### エンドポイントの役割分担
 
@@ -146,6 +148,7 @@ ESCMSは「段階的アンロック」モデルを採用し、ユーザーの利
 | `member_invited`   | メンバー招待                       | 招待API成功時に記録（現在アンロック対象外）               |
 | `store_connected`  | `POST /api/stores` 成功時          | count はインクリメント、store_count 条件は stores テーブル直接参照 |
 | `product_synced`   | 商品データ同期処理完了時           | has_synced_products / product_count 条件に使用           |
+| `daily_check`      | 日次スケジューラ（24時間ごと）     | days_since_first_sync を参照する analytics / alerts の定期チェック |
 
 ---
 
@@ -387,6 +390,21 @@ ESCMSは「段階的アンロック」モデルを採用し、ユーザーの利
 8. 新規アンロックされた featureKey のリストを返却
 ```
 
+### 日次定期チェック（`runDailyUnlockCheck`）
+
+`days_since_first_sync` を参照する analytics / alerts は、ユーザーが該当日にアクティビティを発火しなくてもアンロックされるべきである。
+日次スケジューラが全組織に対して `daily_check` をトリガーすることで、この問題を解決する。
+
+```
+1. スケジューラが24時間ごとに runDailyUnlockCheck() を起動
+2. 全組織をループ
+3. 各組織に対して checkAndUnlockByActivity(orgId, "daily_check") を実行
+4. daily_check の ACTIVITY_FEATURE_MAP → analytics, alerts を評価
+5. days_since_first_sync ≥ 7 / ≥ 14 が満たされていればアンロック
+6. 各組織のエラーは個別にキャッチ（1組織の失敗が他に影響しない）
+7. 結果ログ: "Daily unlock check: N orgs checked, M unlocked"
+```
+
 ### 全 featureKey チェック（`checkAndUnlockFeatures`）
 
 管理者デバッグ・手動再評価用。Phase 2 の全 featureKey を評価する。
@@ -439,7 +457,7 @@ ESCMSは「段階的アンロック」モデルを採用し、ユーザーの利
 |----------|----------------------------------------------|-----------------------------------|
 | 1日目    | EC接続、注文同期開始                         | —                                 |
 | 3日目    | 2つ目のモール接続、商品同期                  | SKUマッピング                     |
-| 7日目    | 注文同期50件達成、ダッシュボード頻繁確認     | 顧客管理・名寄せ、高度なレポート  |
+| 7日目    | 注文同期50件達成、ダッシュボード頻繁確認     | 顧客管理・名寄せ、高度なレポート、利益分析（※日次チェックで自動検知）  |
 | 10日目   | 出荷10件以上登録、分析ページ確認             | 送り状連携、CSVエクスポート       |
 | 14日目   | 同期2週間継続、商品10SKU以上                 | アラートシステム                  |
 | 30日目   | 注文同期100件達成                             | 売上・利益分析、メール自動配信    |
@@ -457,11 +475,11 @@ ESCMSは「段階的アンロック」モデルを採用し、ユーザーの利
 | `server/routes/store-routes.ts`                 | ストア作成・商品同期時のトリガー埋め込み         |
 | `server/routes/order-routes.ts`                 | 出荷登録時のトリガー埋め込み                     |
 | `server/routes/platform-routes.ts`              | メンバー招待時のトリガー埋め込み                 |
-| `server/services/scheduler.ts`                  | スケジューラ注文同期時のトリガー                 |
+| `server/services/scheduler.ts`                  | スケジューラ注文同期時のトリガー + 日次アンロックチェック |
 | `client/src/components/feature-gate.tsx`         | ページレベルアクセス制御（ロック画面含む）        |
 | `client/src/components/app-sidebar.tsx`          | サイドバーフィルタリング                         |
 | `client/src/hooks/use-feature-unlocks.ts`        | アンロック状態取得フック                         |
-| `client/src/pages/landing.tsx`                   | LP（Phase 1+2 説明）                            |
+| `client/src/pages/landing.tsx`                   | LP（Phase 1+2+3 説明）                          |
 | `server/services/global-trigger-engine.ts`       | Phase 3 全体トリガーエンジン                     |
 | `server/routes/global-trigger-routes.ts`         | Phase 3 APIエンドポイント                        |
 
