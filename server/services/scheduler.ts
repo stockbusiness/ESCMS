@@ -4,14 +4,17 @@ import { saasLogger } from "../os/logger";
 import { scheduleDailyBatch, stopDailyBatch } from "../os/jobs/profit-aggregation";
 import { scheduleUpsellBatch, stopUpsellBatch } from "../os/jobs/upsell-scoring";
 import { seedGlobalTriggers, checkGlobalTriggers } from "./global-trigger-engine";
+import { runDailyUnlockCheck } from "./feature-unlock-engine";
 
 const syncLog = saasLogger("scheduler-sync");
 
 let syncIntervalId: NodeJS.Timeout | null = null;
 let globalTriggerIntervalId: NodeJS.Timeout | null = null;
+let dailyUnlockIntervalId: NodeJS.Timeout | null = null;
 
 const SYNC_INTERVAL_MS = 15 * 60 * 1000;
 const GLOBAL_TRIGGER_CHECK_MS = 60 * 60 * 1000;
+const DAILY_UNLOCK_CHECK_MS = 24 * 60 * 60 * 1000;
 
 export function startScheduler(): void {
   if (syncIntervalId) {
@@ -49,6 +52,22 @@ export function startScheduler(): void {
       syncLog.error(`Global trigger check failed: ${e}`);
     });
   }, GLOBAL_TRIGGER_CHECK_MS);
+
+  setTimeout(() => {
+    runDailyUnlockCheck().then(r => {
+      syncLog.info(`Daily unlock check: ${r.checkedOrgs} orgs checked, ${r.totalUnlocked.length} unlocked`);
+    }).catch(e => {
+      syncLog.error(`Daily unlock check failed: ${e}`);
+    });
+  }, 90000);
+
+  dailyUnlockIntervalId = setInterval(() => {
+    runDailyUnlockCheck().then(r => {
+      syncLog.info(`Daily unlock check: ${r.checkedOrgs} orgs checked, ${r.totalUnlocked.length} unlocked`);
+    }).catch(e => {
+      syncLog.error(`Daily unlock check failed: ${e}`);
+    });
+  }, DAILY_UNLOCK_CHECK_MS);
 }
 
 export function stopScheduler(): void {
@@ -59,6 +78,10 @@ export function stopScheduler(): void {
   if (globalTriggerIntervalId) {
     clearInterval(globalTriggerIntervalId);
     globalTriggerIntervalId = null;
+  }
+  if (dailyUnlockIntervalId) {
+    clearInterval(dailyUnlockIntervalId);
+    dailyUnlockIntervalId = null;
   }
   stopDailyBatch();
   stopUpsellBatch();

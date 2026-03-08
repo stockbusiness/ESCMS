@@ -55,6 +55,7 @@ const ACTIVITY_FEATURE_MAP: Record<string, string[]> = {
   shipment_created: ["carrier"],
   store_connected: ["analytics", "sku_mappings"],
   product_synced: ["sku_mappings", "alerts"],
+  daily_check: ["analytics", "alerts"],
 };
 
 export interface FeatureProgress {
@@ -247,6 +248,23 @@ export async function unlockAllPhase1Features(orgId: string): Promise<void> {
 
 export async function initializeNewOrganizationFeatures(orgId: string): Promise<void> {
   await unlockAllPhase1Features(orgId);
+}
+
+export async function runDailyUnlockCheck(): Promise<{ checkedOrgs: number; totalUnlocked: string[] }> {
+  const orgs = await storage.getOrganizations();
+  const totalUnlocked: string[] = [];
+
+  for (const org of orgs) {
+    try {
+      const unlocked = await checkAndUnlockByActivity(org.id, "daily_check");
+      if (unlocked.length > 0) {
+        totalUnlocked.push(...unlocked.map(k => `${org.id}:${k}`));
+      }
+    } catch (_e) {
+    }
+  }
+
+  return { checkedOrgs: orgs.length, totalUnlocked };
 }
 
 export async function unlockAllFeatures(orgId: string, adminUserId?: number): Promise<void> {
