@@ -32,8 +32,8 @@ export function startScheduler(): void {
     runScheduledSync().catch(console.error);
   }, SYNC_INTERVAL_MS);
 
-  scheduleDailyBatch();
-  scheduleUpsellBatch();
+  scheduleDailyBatch().catch(e => syncLog.error(`Schedule daily batch failed: ${e}`));
+  scheduleUpsellBatch().catch(e => syncLog.error(`Schedule upsell batch failed: ${e}`));
 
   seedGlobalTriggers().then(() => {
     syncLog.info("Global triggers seeded");

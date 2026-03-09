@@ -1,13 +1,27 @@
 import { format } from "date-fns";
 import { ja } from "date-fns/locale";
 
-export function formatJapaneseDate(date: Date | string): string {
+export function formatJapaneseDate(date: Date | string, timezone?: string): string {
   const d = typeof date === "string" ? new Date(date) : date;
+  if (timezone) {
+    return d.toLocaleString("ja-JP", {
+      year: "numeric", month: "long", day: "numeric",
+      hour: "2-digit", minute: "2-digit",
+      timeZone: timezone,
+    });
+  }
   return format(d, "yyyy年MM月dd日 HH:mm", { locale: ja });
 }
 
-export function formatShortDate(date: Date | string): string {
+export function formatShortDate(date: Date | string, timezone?: string): string {
   const d = typeof date === "string" ? new Date(date) : date;
+  if (timezone) {
+    return d.toLocaleString("ja-JP", {
+      month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit",
+      timeZone: timezone,
+    });
+  }
   return format(d, "MM/dd HH:mm", { locale: ja });
 }
 

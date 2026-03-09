@@ -1,14 +1,5 @@
 import { getOsRepositories } from "../repositories";
-
-function toJSTDate(d: Date): Date {
-  return new Date(d.toLocaleString("en-US", { timeZone: "Asia/Tokyo" }));
-}
-
-function jstTodayStart(): Date {
-  const jstNow = toJSTDate(new Date());
-  jstNow.setHours(0, 0, 0, 0);
-  return jstNow;
-}
+import { toSystemDate, getSystemTodayStart } from "../../lib/timezone";
 
 export async function getProfitAnalysisUseCase(
   organizationId: string,
@@ -28,7 +19,7 @@ export async function getProfitAnalysisUseCase(
   }
 
   const storeIds = storePlatforms.map(s => s.id);
-  const todayStart = jstTodayStart();
+  const todayStart = await getSystemTodayStart();
 
   const effectiveTo = dateTo || undefined;
   const requestedTo = effectiveTo ? new Date(effectiveTo) : undefined;

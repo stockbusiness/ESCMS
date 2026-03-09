@@ -43,6 +43,9 @@ export async function registerRoutes(
     if (cleanPath.startsWith("/auth/")) {
       return next();
     }
+    if (cleanPath === "/system/timezone") {
+      return next();
+    }
     return isAuthenticated(req, res, next);
   });
 

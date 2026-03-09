@@ -1,6 +1,8 @@
 import type { Express } from "express";
+import { Router } from "express";
 import osRouter from "./os-routes";
 import adminRouter from "./admin-routes";
+import { getSystemTimezone } from "../lib/timezone";
 import { supportRouter, adminSupportRouter } from "./support-routes";
 import productRouter from "./product-routes";
 import platformRouter from "./platform-routes";
@@ -32,6 +34,17 @@ import notificationRouter from "./notification-routes";
 import globalTriggerRouter from "./global-trigger-routes";
 
 export function registerSplitRoutes(app: Express) {
+  const systemRouter = Router();
+  systemRouter.get("/timezone", async (_req, res) => {
+    try {
+      const timezone = await getSystemTimezone();
+      res.json({ timezone });
+    } catch (error) {
+      res.status(500).json({ error: "タイムゾーンの取得に失敗しました" });
+    }
+  });
+  app.use("/api/system", systemRouter);
+
   app.use("/api/os/v1", osRouter);
   app.use("/api", productRouter);
   app.use("/api", platformRouter);

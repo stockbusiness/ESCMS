@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check, MessageSquare, Brain, FileText, ClipboardList, Calendar, Ban, Handshake, Copy, TrendingUp, BarChart3, AlertTriangle, ArrowUpRight, Store, Package, ShoppingCart, DollarSign, Activity, X, ChevronRight, ChevronDown, Zap, MousePointerClick, XCircle, ShieldCheck, Upload, Download, Mail, Send, Stethoscope, RefreshCw, Globe, CheckCircle2, Target, Play, ExternalLink, BookOpen, Info } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { format } from "date-fns";
 import { ja } from "date-fns/locale";
@@ -850,6 +850,30 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
     autoreply_consultation_subject: string;
     autoreply_consultation_body: string;
   };
+
+  const { data: timezoneData, refetch: refetchTimezone } = useQuery<{ timezone: string }>({
+    queryKey: ["/api/admin/settings/timezone"],
+    enabled: isSystemAdmin && section === "settings",
+  });
+  const [selectedTimezone, setSelectedTimezone] = useState<string>("");
+  useEffect(() => {
+    if (timezoneData?.timezone) {
+      setSelectedTimezone(timezoneData.timezone);
+    }
+  }, [timezoneData?.timezone]);
+  const saveTimezoneMutation = useMutation({
+    mutationFn: async (timezone: string) => {
+      await apiRequest("PUT", "/api/admin/settings/timezone", { timezone });
+    },
+    onSuccess: () => {
+      toast({ title: "タイムゾーンを保存しました" });
+      refetchTimezone();
+      queryClient.invalidateQueries({ queryKey: ["/api/system/timezone"] });
+    },
+    onError: () => {
+      toast({ title: "タイムゾーンの保存に失敗しました", variant: "destructive" });
+    },
+  });
 
   const { data: autoreplyTemplates, refetch: refetchAutoreply } = useQuery<AutoreplyTemplates>({
     queryKey: ["/api/admin/settings/autoreply-templates"],
@@ -1803,6 +1827,65 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
         </TabsContent>
 
         <TabsContent value="settings" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2" data-testid="title-timezone-settings">
+                <Globe className="w-5 h-5" />
+                タイムゾーン設定
+              </CardTitle>
+              <CardDescription>
+                システム全体で使用するタイムゾーンを設定します。バッチ処理のスケジュールや日付表示に影響します。
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-end gap-4">
+                <div className="flex-1 max-w-sm space-y-2">
+                  <Label>タイムゾーン</Label>
+                  <Select value={selectedTimezone} onValueChange={setSelectedTimezone}>
+                    <SelectTrigger data-testid="select-timezone">
+                      <SelectValue placeholder="タイムゾーンを選択" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Asia/Tokyo">Asia/Tokyo (日本標準時 JST)</SelectItem>
+                      <SelectItem value="Asia/Shanghai">Asia/Shanghai (中国標準時 CST)</SelectItem>
+                      <SelectItem value="Asia/Seoul">Asia/Seoul (韓国標準時 KST)</SelectItem>
+                      <SelectItem value="Asia/Taipei">Asia/Taipei (台北標準時 CST)</SelectItem>
+                      <SelectItem value="Asia/Hong_Kong">Asia/Hong_Kong (香港時間 HKT)</SelectItem>
+                      <SelectItem value="Asia/Singapore">Asia/Singapore (シンガポール標準時 SGT)</SelectItem>
+                      <SelectItem value="Asia/Bangkok">Asia/Bangkok (インドシナ時間 ICT)</SelectItem>
+                      <SelectItem value="Asia/Kolkata">Asia/Kolkata (インド標準時 IST)</SelectItem>
+                      <SelectItem value="Asia/Dubai">Asia/Dubai (アラブ首長国連邦標準時 GST)</SelectItem>
+                      <SelectItem value="Europe/London">Europe/London (グリニッジ標準時 GMT)</SelectItem>
+                      <SelectItem value="Europe/Paris">Europe/Paris (中央ヨーロッパ時間 CET)</SelectItem>
+                      <SelectItem value="Europe/Berlin">Europe/Berlin (中央ヨーロッパ時間 CET)</SelectItem>
+                      <SelectItem value="America/New_York">America/New_York (東部標準時 EST)</SelectItem>
+                      <SelectItem value="America/Chicago">America/Chicago (中部標準時 CST)</SelectItem>
+                      <SelectItem value="America/Denver">America/Denver (山岳部標準時 MST)</SelectItem>
+                      <SelectItem value="America/Los_Angeles">America/Los_Angeles (太平洋標準時 PST)</SelectItem>
+                      <SelectItem value="Pacific/Honolulu">Pacific/Honolulu (ハワイ標準時 HST)</SelectItem>
+                      <SelectItem value="Pacific/Auckland">Pacific/Auckland (ニュージーランド標準時 NZST)</SelectItem>
+                      <SelectItem value="Australia/Sydney">Australia/Sydney (オーストラリア東部標準時 AEST)</SelectItem>
+                      <SelectItem value="UTC">UTC (協定世界時)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button
+                  onClick={() => saveTimezoneMutation.mutate(selectedTimezone)}
+                  disabled={saveTimezoneMutation.isPending || !selectedTimezone || selectedTimezone === timezoneData?.timezone}
+                  data-testid="button-save-timezone"
+                >
+                  {saveTimezoneMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
+                  保存
+                </Button>
+              </div>
+              {timezoneData?.timezone && (
+                <p className="text-sm text-muted-foreground mt-3" data-testid="text-current-timezone">
+                  現在の設定: {timezoneData.timezone}
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-2 flex-wrap">
               <div>

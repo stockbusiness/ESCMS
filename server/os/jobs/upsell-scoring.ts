@@ -12,30 +12,19 @@ import {
 } from "../../services/upsell-engine";
 import { getPlanLimits } from "../../services/plan-config-service";
 import { EmailService } from "../../services/email-service";
+import { getNextScheduledTime, getSystemTimezone } from "../../lib/timezone";
 
 const log = osLogger("upsell-scoring");
 
-function getNextJST2AM(): Date {
-  const nowUTC = Date.now();
-  const jstOffset = 9 * 60 * 60 * 1000;
-  const jstNow = new Date(nowUTC + jstOffset);
-
-  const jstTarget = new Date(Date.UTC(jstNow.getUTCFullYear(), jstNow.getUTCMonth(), jstNow.getUTCDate(), 2, 0, 0, 0));
-  if (jstTarget.getTime() <= jstNow.getTime()) {
-    jstTarget.setUTCDate(jstTarget.getUTCDate() + 1);
-  }
-
-  return new Date(jstTarget.getTime() - jstOffset);
-}
-
 let upsellBatchTimeoutId: NodeJS.Timeout | null = null;
 
-export function scheduleUpsellBatch(): void {
+export async function scheduleUpsellBatch(): Promise<void> {
   const now = new Date();
-  const nextRun = getNextJST2AM();
+  const nextRun = await getNextScheduledTime(2);
+  const tz = await getSystemTimezone();
 
   const msUntilNextRun = nextRun.getTime() - now.getTime();
-  log.info(`Upsell scoring batch scheduled at ${nextRun.toISOString()} (JST 02:00, in ${Math.round(msUntilNextRun / 60000)} min)`);
+  log.info(`Upsell scoring batch scheduled at ${nextRun.toISOString()} (${tz} 02:00, in ${Math.round(msUntilNextRun / 60000)} min)`);
 
   upsellBatchTimeoutId = setTimeout(async () => {
     try {

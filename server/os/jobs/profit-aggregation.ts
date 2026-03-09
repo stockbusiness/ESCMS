@@ -1,29 +1,18 @@
 import { getOsRepositories } from "../repositories";
 import { osLogger } from "../logger";
+import { getNextScheduledTime, getSystemTimezone } from "../../lib/timezone";
 
 const log = osLogger("profit-aggregation");
 
-function getNextJST3AM(): Date {
-  const nowUTC = Date.now();
-  const jstOffset = 9 * 60 * 60 * 1000;
-  const jstNow = new Date(nowUTC + jstOffset);
-
-  const jstTarget = new Date(Date.UTC(jstNow.getUTCFullYear(), jstNow.getUTCMonth(), jstNow.getUTCDate(), 3, 0, 0, 0));
-  if (jstTarget.getTime() <= jstNow.getTime()) {
-    jstTarget.setUTCDate(jstTarget.getUTCDate() + 1);
-  }
-
-  return new Date(jstTarget.getTime() - jstOffset);
-}
-
 let dailyBatchTimeoutId: NodeJS.Timeout | null = null;
 
-export function scheduleDailyBatch(): void {
+export async function scheduleDailyBatch(): Promise<void> {
   const now = new Date();
-  const nextRun = getNextJST3AM();
+  const nextRun = await getNextScheduledTime(3);
+  const tz = await getSystemTimezone();
 
   const msUntilNextRun = nextRun.getTime() - now.getTime();
-  log.info(`Daily profit batch scheduled at ${nextRun.toISOString()} (JST 03:00, in ${Math.round(msUntilNextRun / 60000)} min)`);
+  log.info(`Daily profit batch scheduled at ${nextRun.toISOString()} (${tz} 03:00, in ${Math.round(msUntilNextRun / 60000)} min)`);
 
   dailyBatchTimeoutId = setTimeout(async () => {
     try {
@@ -45,16 +34,19 @@ export function stopDailyBatch(): void {
 export async function runDailyProfitAggregation(targetDate?: Date): Promise<void> {
   const repos = getOsRepositories();
 
-  const jstOffset = 9 * 60 * 60 * 1000;
-  const jstNow = new Date(Date.now() + jstOffset);
+  const tz = await getSystemTimezone();
+  const utcStr = new Date().toLocaleString("en-US", { timeZone: "UTC" });
+  const tzStr = new Date().toLocaleString("en-US", { timeZone: tz });
+  const tzOffset = new Date(tzStr).getTime() - new Date(utcStr).getTime();
+  const tzNow = new Date(Date.now() + tzOffset);
   const date = targetDate || (() => {
-    const d = new Date(jstNow);
+    const d = new Date(tzNow);
     d.setUTCDate(d.getUTCDate() - 1);
     return d;
   })();
 
   const dayStart = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), 0, 0, 0, 0));
-  dayStart.setTime(dayStart.getTime() - jstOffset);
+  dayStart.setTime(dayStart.getTime() - tzOffset);
   const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000 - 1);
 
   log.info(`Running daily profit aggregation for ${dayStart.toISOString().split('T')[0]}...`);

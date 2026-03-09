@@ -7,6 +7,9 @@ import { orders, stores, usageCounters, billingEvents, syncLogs } from "@shared/
 import { eq, sql, gte, and, desc } from "drizzle-orm";
 import { defaultPlanLimits } from "@shared/schema";
 import type { PlanType } from "@shared/schema";
+import { isValidTimezone, clearTimezoneCache } from "../lib/timezone";
+import { stopDailyBatch, scheduleDailyBatch } from "../os/jobs/profit-aggregation";
+import { stopUpsellBatch, scheduleUpsellBatch } from "../os/jobs/upsell-scoring";
 
 const router = Router();
 
@@ -472,6 +475,38 @@ router.get("/tenant-health", requireAuth, requireSystemAdmin, async (req, res) =
   } catch (error) {
     console.error("Failed to get tenant health:", error);
     res.status(500).json({ error: "テナント分析データの取得に失敗しました" });
+  }
+});
+
+router.get("/settings/timezone", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const setting = await storage.getSystemSetting("system_timezone");
+    res.json({ timezone: setting?.value || "Asia/Tokyo" });
+  } catch (error) {
+    console.error("Failed to get timezone:", error);
+    res.status(500).json({ error: "タイムゾーンの取得に失敗しました" });
+  }
+});
+
+router.put("/settings/timezone", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const { timezone } = req.body;
+    if (!timezone || typeof timezone !== "string") {
+      return res.status(400).json({ error: "タイムゾーンは必須です" });
+    }
+    if (!isValidTimezone(timezone)) {
+      return res.status(400).json({ error: "無効なタイムゾーンです" });
+    }
+    await storage.setSystemSetting("system_timezone", timezone, false);
+    clearTimezoneCache();
+    stopDailyBatch();
+    stopUpsellBatch();
+    scheduleDailyBatch().catch(e => console.error("Reschedule daily batch failed:", e));
+    scheduleUpsellBatch().catch(e => console.error("Reschedule upsell batch failed:", e));
+    res.json({ timezone });
+  } catch (error) {
+    console.error("Failed to set timezone:", error);
+    res.status(500).json({ error: "タイムゾーンの保存に失敗しました" });
   }
 });
 
