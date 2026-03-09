@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check, MessageSquare, Brain, FileText, ClipboardList, Calendar, Ban, Handshake, Copy, TrendingUp, BarChart3, AlertTriangle, ArrowUpRight, Store, Package, ShoppingCart, DollarSign, Activity, X, ChevronRight, ChevronDown, Zap, MousePointerClick, XCircle, ShieldCheck, Upload, Download, Mail, Send, Stethoscope, RefreshCw, Globe, CheckCircle2, Target, Play } from "lucide-react";
+import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check, MessageSquare, Brain, FileText, ClipboardList, Calendar, Ban, Handshake, Copy, TrendingUp, BarChart3, AlertTriangle, ArrowUpRight, Store, Package, ShoppingCart, DollarSign, Activity, X, ChevronRight, ChevronDown, Zap, MousePointerClick, XCircle, ShieldCheck, Upload, Download, Mail, Send, Stethoscope, RefreshCw, Globe, CheckCircle2, Target, Play, ExternalLink, BookOpen, Info } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { format } from "date-fns";
@@ -342,7 +342,7 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
     enabled: isSystemAdmin,
   });
 
-  const { data: amazonSpApiSettings } = useQuery<{ hasClientId: boolean; hasClientSecret: boolean; hasAwsAccessKeyId: boolean; hasAwsSecretAccessKey: boolean; clientIdPreview: string | null; awsAccessKeyIdPreview: string | null }>({
+  const { data: amazonSpApiSettings } = useQuery<{ hasClientId: boolean; hasClientSecret: boolean; hasAwsAccessKeyId: boolean; hasAwsSecretAccessKey: boolean; hasApplicationId: boolean; clientIdPreview: string | null; awsAccessKeyIdPreview: string | null; applicationIdPreview: string | null }>({
     queryKey: ["/api/admin/settings/amazon-sp-api"],
     enabled: isSystemAdmin,
   });
@@ -2061,6 +2061,171 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              <Collapsible>
+                <CollapsibleTrigger className="flex items-center gap-2 text-sm font-medium text-primary hover:underline cursor-pointer w-full" data-testid="trigger-spapi-setup-guide">
+                  <BookOpen className="w-4 h-4" />
+                  設定手順ガイドを表示
+                  <ChevronRight className="w-4 h-4 ml-auto transition-transform [[data-state=open]>&]:rotate-90" />
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                  <div className="mt-3 space-y-4 rounded-lg border p-4 bg-muted/30 text-sm" data-testid="section-spapi-setup-guide">
+                    <div className="rounded-md bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 p-3">
+                      <p className="text-xs text-blue-700 dark:text-blue-300 flex items-center gap-1.5">
+                        <Info className="w-3.5 h-3.5 flex-shrink-0" />
+                        この設定はシステム管理者が1回だけ行います。完了後、テナントはOAuth認可ボタンを押すだけで接続できます。
+                      </p>
+                    </div>
+
+                    <div>
+                      <h4 className="font-semibold mb-2 flex items-center gap-1.5">
+                        <span className="flex items-center justify-center w-5 h-5 rounded-full bg-primary text-primary-foreground text-xs font-bold">1</span>
+                        Amazon開発者アカウントの登録
+                      </h4>
+                      <ol className="list-decimal list-inside space-y-1 text-muted-foreground ml-7">
+                        <li>
+                          <a href="https://sellercentral.amazon.co.jp" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">
+                            セラーセントラル<ExternalLink className="w-3 h-3" />
+                          </a>
+                          にログイン
+                        </li>
+                        <li>「アプリとサービス」→「アプリの開発」を開く</li>
+                        <li>開発者プロファイルを作成（初回のみ）
+                          <ul className="list-disc list-inside ml-4 mt-1 space-y-0.5 text-xs">
+                            <li>データアクセス: 「プライベート開発者」を選択</li>
+                            <li>ロール: Orders API を選択</li>
+                          </ul>
+                        </li>
+                        <li>Amazonの審査完了を待つ（追加書類を求められた場合は5日以内に対応）</li>
+                      </ol>
+                    </div>
+
+                    <div>
+                      <h4 className="font-semibold mb-2 flex items-center gap-1.5">
+                        <span className="flex items-center justify-center w-5 h-5 rounded-full bg-primary text-primary-foreground text-xs font-bold">2</span>
+                        AWS IAMの設定
+                      </h4>
+                      <ol className="list-decimal list-inside space-y-1 text-muted-foreground ml-7">
+                        <li>
+                          <a href="https://console.aws.amazon.com/iam/" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">
+                            AWSコンソール<ExternalLink className="w-3 h-3" />
+                          </a>
+                          でIAMポリシーを作成
+                          <div className="mt-1 rounded bg-muted p-2 font-mono text-xs overflow-x-auto">
+                            {`{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"execute-api:Invoke","Resource":"arn:aws:execute-api:*:*:*"}]}`}
+                          </div>
+                        </li>
+                        <li>IAMユーザーを作成（例: <code className="bg-muted px-1 rounded">escms-sp-api</code>）→ ポリシーをアタッチ</li>
+                        <li>
+                          <strong>AWS Access Key ID</strong> と <strong>AWS Secret Access Key</strong> を取得・保存
+                          <span className="text-destructive text-xs ml-1">※Secret Keyは一度しか表示されません</span>
+                        </li>
+                        <li>IAMロールを作成 → 同じポリシーをアタッチ → <strong>ARN</strong> を記録</li>
+                      </ol>
+                    </div>
+
+                    <div>
+                      <h4 className="font-semibold mb-2 flex items-center gap-1.5">
+                        <span className="flex items-center justify-center w-5 h-5 rounded-full bg-primary text-primary-foreground text-xs font-bold">3</span>
+                        SP-APIアプリの登録
+                      </h4>
+                      <ol className="list-decimal list-inside space-y-1 text-muted-foreground ml-7">
+                        <li>セラーセントラル →「アプリの開発」→「新しいアプリクライアントを追加」</li>
+                        <li>アプリ名を入力（例: <code className="bg-muted px-1 rounded">ESCMS受注管理</code>）</li>
+                        <li>IAM ARN にステップ2で取得したロールARNを設定</li>
+                        <li>
+                          OAuth設定（重要）:
+                          <div className="mt-1 rounded border bg-background p-2 space-y-1">
+                            <div className="flex items-center gap-2 text-xs">
+                              <span className="text-muted-foreground w-28 flex-shrink-0">Login URI:</span>
+                              <code className="bg-muted px-1.5 py-0.5 rounded text-xs">{`https://<あなたのドメイン>/api/amazon/oauth/initiate`}</code>
+                            </div>
+                            <div className="flex items-center gap-2 text-xs">
+                              <span className="text-muted-foreground w-28 flex-shrink-0">Redirect URI:</span>
+                              <code className="bg-muted px-1.5 py-0.5 rounded text-xs">{`https://<あなたのドメイン>/api/amazon/oauth/callback`}</code>
+                            </div>
+                          </div>
+                        </li>
+                        <li><strong>LWA Client ID</strong> と <strong>LWA Client Secret</strong> を取得</li>
+                      </ol>
+                    </div>
+
+                    <div>
+                      <h4 className="font-semibold mb-2 flex items-center gap-1.5">
+                        <span className="flex items-center justify-center w-5 h-5 rounded-full bg-primary text-primary-foreground text-xs font-bold">4</span>
+                        下記フォームに入力して保存
+                      </h4>
+                      <div className="ml-7">
+                        <div className="rounded border bg-background p-2 space-y-1">
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className="text-muted-foreground w-36 flex-shrink-0">LWA Client ID →</span>
+                            <span>下記「LWA Client ID」欄</span>
+                          </div>
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className="text-muted-foreground w-36 flex-shrink-0">LWA Client Secret →</span>
+                            <span>下記「LWA Client Secret」欄</span>
+                          </div>
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className="text-muted-foreground w-36 flex-shrink-0">AWS Access Key ID →</span>
+                            <span>下記「AWS Access Key ID」欄</span>
+                          </div>
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className="text-muted-foreground w-36 flex-shrink-0">AWS Secret Access Key →</span>
+                            <span>下記「AWS Secret Access Key」欄</span>
+                          </div>
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className="text-muted-foreground w-36 flex-shrink-0">Application ID →</span>
+                            <span>下記「Application ID」欄（OAuth認可フローに必要）</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 p-3 space-y-1.5">
+                      <p className="text-xs font-medium text-amber-800 dark:text-amber-300">トラブルシューティング</p>
+                      <ul className="text-xs text-amber-700 dark:text-amber-400 space-y-1 list-disc list-inside">
+                        <li><strong>InvalidGrant</strong> → テナントに再認可を依頼</li>
+                        <li><strong>AccessDenied</strong> → IAMポリシーに <code className="bg-amber-100 dark:bg-amber-900 px-1 rounded">execute-api:Invoke</code> 権限があるか確認</li>
+                        <li><strong>InvalidSignature</strong> → AWS Access Key / Secret Key を再確認</li>
+                        <li><strong>Unauthorized</strong> → LWA Client ID / Secret を再確認</li>
+                      </ul>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1">
+                      <a
+                        href="https://developer-docs.amazon.com/sp-api/docs/sp-api-registration-overview"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-primary hover:underline flex items-center gap-1"
+                        data-testid="link-spapi-docs"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        SP-API公式ドキュメント
+                      </a>
+                      <span className="text-muted-foreground text-xs">|</span>
+                      <a
+                        href="https://sellercentral.amazon.co.jp/help"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-primary hover:underline flex items-center gap-1"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        セラーセントラル ヘルプ
+                      </a>
+                      <span className="text-muted-foreground text-xs">|</span>
+                      <a
+                        href="https://docs.aws.amazon.com/iam/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-primary hover:underline flex items-center gap-1"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        AWS IAMドキュメント
+                      </a>
+                    </div>
+                  </div>
+                </CollapsibleContent>
+              </Collapsible>
+
               <div className="flex flex-wrap gap-3 mb-4">
                 <Badge variant={amazonSpApiSettings?.hasClientId ? "default" : "secondary"} data-testid="badge-spapi-clientid">
                   {amazonSpApiSettings?.hasClientId ? <Check className="w-3 h-3 mr-1" /> : null}
