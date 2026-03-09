@@ -74,6 +74,7 @@ import PriceRulesPage from "@/pages/price-rules";
 import ListingTemplates from "@/pages/listing-templates";
 import Apply from "@/pages/apply";
 import ColorMeApp from "@/pages/colorme-app";
+import ColorMeComplete from "@/pages/colorme-complete";
 import NotFound from "@/pages/not-found";
 
 function AccessDenied() {
@@ -267,6 +268,7 @@ function AppContent() {
       <Route path="/terms" component={Terms} />
       <Route path="/apply" component={Apply} />
       <Route path="/apps/colorme" component={ColorMeApp} />
+      <Route path="/apps/colorme/complete" component={ColorMeComplete} />
       <Route path="/auth">
         {isAuthenticated ? <Redirect to="/" /> : <AuthPage />}
       </Route>

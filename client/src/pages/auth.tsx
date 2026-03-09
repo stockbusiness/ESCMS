@@ -25,7 +25,13 @@ export default function AuthPage() {
         title: "ログイン成功",
         description: "ダッシュボードにリダイレクトします",
       });
-      setLocation("/");
+      const params = new URLSearchParams(window.location.search);
+      const redirectTo = params.get("redirect");
+      if (redirectTo && redirectTo.startsWith("/") && !redirectTo.startsWith("//")) {
+        setLocation(redirectTo);
+      } else {
+        setLocation("/");
+      }
     } catch (error) {
       toast({
         title: "エラー",

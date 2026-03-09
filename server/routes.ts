@@ -28,6 +28,8 @@ export async function registerRoutes(
     "/ebay/oauth/callback",
     "/etsy/oauth/callback",
     "/colorme/oauth/callback",
+    "/colorme/install",
+    "/colorme/install/callback",
   ]);
 
   app.use("/api", (req: Request, res: Response, next: NextFunction) => {

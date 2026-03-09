@@ -1885,6 +1885,214 @@ router.get("/colorme/oauth/callback", async (req, res) => {
   }
 });
 
+router.get("/colorme/install", async (req, res) => {
+  try {
+    const clientIdSetting = await storage.getSystemSetting("colorme_api_client_id");
+    if (!clientIdSetting?.value) {
+      return res.status(500).send("カラーミーショップ API設定がされていません。");
+    }
+
+    const { encryptToken } = await import("../encryption");
+    const crypto = await import("crypto");
+    const nonce = crypto.default.randomBytes(16).toString("hex");
+    await storage.setSystemSetting(`oauth_nonce_colorme_install_${nonce}`, "1", false);
+
+    const stateData = JSON.stringify({ platform: "color_me", ts: Date.now(), nonce, flow: "install" });
+    const encryptedState = encryptToken(stateData);
+
+    const protocol = req.headers["x-forwarded-proto"] || req.protocol;
+    const host = req.headers["x-forwarded-host"] || req.headers.host;
+    const redirectUri = `${protocol}://${host}/api/colorme/install/callback`;
+
+    const scope = "read_products write_products read_sales write_sales";
+    const authUrl = `https://api.shop-pro.jp/oauth/authorize?response_type=code&client_id=${encodeURIComponent(clientIdSetting.value)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&state=${encodeURIComponent(encryptedState!)}`;
+
+    res.redirect(authUrl);
+  } catch (error: any) {
+    console.error("ColorMe install initiate error:", error);
+    res.status(500).send("OAuth認可URLの生成に失敗しました");
+  }
+});
+
+router.get("/colorme/install/callback", async (req, res) => {
+  try {
+    const { state, code } = req.query;
+    if (!state || !code) {
+      return res.redirect("/apps/colorme?error=missing_params");
+    }
+
+    const { decryptToken, encryptToken } = await import("../encryption");
+    let stateData: { platform: string; ts: number; nonce: string; flow: string };
+    try {
+      const decrypted = decryptToken(state as string);
+      stateData = JSON.parse(decrypted);
+    } catch {
+      return res.redirect("/apps/colorme?error=invalid_state");
+    }
+
+    if (stateData.flow !== "install" || !stateData.nonce) {
+      return res.redirect("/apps/colorme?error=invalid_state");
+    }
+
+    const storedNonce = await storage.getSystemSetting(`oauth_nonce_colorme_install_${stateData.nonce}`);
+    if (!storedNonce?.value) {
+      return res.redirect("/apps/colorme?error=nonce_used");
+    }
+    await storage.setSystemSetting(`oauth_nonce_colorme_install_${stateData.nonce}`, null, false);
+
+    const elapsed = Date.now() - stateData.ts;
+    if (elapsed > 10 * 60 * 1000) {
+      return res.redirect("/apps/colorme?error=expired");
+    }
+
+    const clientIdSetting = await storage.getSystemSetting("colorme_api_client_id");
+    const clientSecretSetting = await storage.getSystemSetting("colorme_api_client_secret");
+    if (!clientIdSetting?.value || !clientSecretSetting?.value) {
+      return res.redirect("/apps/colorme?error=system_config");
+    }
+
+    const clientId = clientIdSetting.value;
+    const clientSecret = clientSecretSetting.isEncrypted
+      ? decryptToken(clientSecretSetting.value)
+      : clientSecretSetting.value;
+
+    const protocol = req.headers["x-forwarded-proto"] || req.protocol;
+    const host = req.headers["x-forwarded-host"] || req.headers.host;
+    const redirectUri = `${protocol}://${host}/api/colorme/install/callback`;
+
+    const tokenResponse = await fetch("https://api.shop-pro.jp/oauth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        client_id: clientId,
+        client_secret: clientSecret,
+        code: code as string,
+        redirect_uri: redirectUri,
+      }),
+    });
+
+    if (!tokenResponse.ok) {
+      const errBody = await tokenResponse.text();
+      console.error("ColorMe install token exchange failed:", errBody);
+      return res.redirect("/apps/colorme?error=token_failed");
+    }
+
+    const tokenData = await tokenResponse.json() as { access_token: string };
+
+    const crypto = await import("crypto");
+    const linkToken = crypto.default.randomBytes(32).toString("hex");
+
+    const linkData = JSON.stringify({
+      accessToken: tokenData.access_token,
+      clientId,
+      clientSecret: clientSecretSetting.value,
+      clientSecretEncrypted: !!clientSecretSetting.isEncrypted,
+      ts: Date.now(),
+    });
+    const encryptedLinkData = encryptToken(linkData);
+
+    await storage.setSystemSetting(`colorme_install_token_${linkToken}`, encryptedLinkData!, false);
+
+    res.redirect(`/apps/colorme/complete?token=${linkToken}`);
+  } catch (error: any) {
+    console.error("ColorMe install callback error:", error);
+    res.redirect("/apps/colorme?error=unknown");
+  }
+});
+
+router.post("/colorme/install/link", requireAuth, async (req, res) => {
+  try {
+    const { token } = req.body;
+    if (!token || typeof token !== "string") {
+      return res.status(400).json({ error: "トークンが必要です" });
+    }
+
+    const tokenSetting = await storage.getSystemSetting(`colorme_install_token_${token}`);
+    if (!tokenSetting?.value) {
+      return res.status(400).json({ error: "無効または期限切れのトークンです。カラーミーショップのアプリストアから再度インストールしてください。" });
+    }
+
+    const { decryptToken, encryptToken } = await import("../encryption");
+    let linkData: { accessToken: string; clientId: string; clientSecret: string; clientSecretEncrypted: boolean; ts: number };
+    try {
+      const decrypted = decryptToken(tokenSetting.value);
+      linkData = JSON.parse(decrypted);
+    } catch {
+      await storage.setSystemSetting(`colorme_install_token_${token}`, null, false);
+      return res.status(400).json({ error: "トークンデータが無効です" });
+    }
+
+    const elapsed = Date.now() - linkData.ts;
+    if (elapsed > 30 * 60 * 1000) {
+      await storage.setSystemSetting(`colorme_install_token_${token}`, null, false);
+      return res.status(400).json({ error: "トークンの有効期限（30分）が切れました。カラーミーショップのアプリストアから再度インストールしてください。" });
+    }
+
+    const orgId = await getUserOrgId(req);
+    if (!orgId) {
+      return res.status(400).json({ error: "組織に所属していません。先に組織を作成してください。トークンは有効のままです。組織作成後に再度お試しください。" });
+    }
+
+    await storage.setSystemSetting(`colorme_install_token_${token}`, null, false);
+
+    let shopName = "カラーミーショップ";
+    try {
+      const shopResponse = await fetch("https://api.shop-pro.jp/v1/shop.json", {
+        headers: { "Authorization": `Bearer ${linkData.accessToken}` },
+      });
+      if (shopResponse.ok) {
+        const shopData = await shopResponse.json() as { shop?: { name?: string; display_name?: string } };
+        shopName = shopData.shop?.display_name || shopData.shop?.name || shopName;
+      }
+    } catch {}
+
+    const store = await storage.createStore({
+      organizationId: orgId,
+      name: shopName,
+      platform: "color_me" as any,
+      isActive: true,
+    });
+    await storage.incrementMallCount(orgId);
+
+    const { encryptCredentials } = await import("../usecases/helpers/credential-helpers");
+    const clientSecret = linkData.clientSecretEncrypted
+      ? decryptToken(linkData.clientSecret)
+      : linkData.clientSecret;
+    const credentials: Record<string, unknown> = {
+      clientId: linkData.clientId,
+      clientSecret,
+      accessToken: linkData.accessToken,
+    };
+    const encrypted = encryptCredentials(credentials);
+
+    await storage.upsertConnection({
+      storeId: store.id,
+      accessToken: encrypted.accessToken || null,
+      refreshToken: null,
+      tokenExpiresAt: null,
+      webhookSecret: null,
+      additionalData: encrypted,
+      lastSyncAt: null,
+    });
+
+    await storage.createSyncLog({
+      storeId: store.id,
+      action: "credentials_updated",
+      status: "success",
+      message: "カラーミーショップ アプリストアからのインストールによりアクセストークンを自動取得しました",
+      details: { platform: "color_me", method: "app_store_install" },
+      duration: null,
+      recordsProcessed: null,
+    });
+
+    res.json({ success: true, storeId: store.id, storeName: shopName });
+  } catch (error: any) {
+    console.error("ColorMe install link error:", error);
+    res.status(500).json({ error: "店舗の自動作成に失敗しました" });
+  }
+});
+
 router.get("/organizations/:orgId/plugins", requireAuth, requireOrgMembership, async (req, res) => {
   try {
     const orgPlugins = await storage.getOrganizationPlugins(req.params.orgId);
