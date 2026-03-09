@@ -2584,3 +2584,40 @@ export type GlobalTrigger = typeof globalTriggers.$inferSelect;
 export type InsertGlobalTrigger = z.infer<typeof insertGlobalTriggerSchema>;
 export type OrgPhase3Unlock = typeof orgPhase3Unlocks.$inferSelect;
 export type InsertOrgPhase3Unlock = z.infer<typeof insertOrgPhase3UnlockSchema>;
+
+export const auditLogs = pgTable("audit_logs", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id"),
+  action: varchar("action").notNull(),
+  entityType: varchar("entity_type"),
+  entityId: varchar("entity_id"),
+  details: jsonb("details"),
+  ipAddress: varchar("ip_address"),
+  userAgent: varchar("user_agent"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const loginAttempts = pgTable("login_attempts", {
+  email: varchar("email").primaryKey(),
+  count: integer("count").notNull().default(0),
+  lastAttempt: timestamp("last_attempt").notNull().defaultNow(),
+  lockedUntil: timestamp("locked_until"),
+});
+
+export const systemBackups = pgTable("system_backups", {
+  id: serial("id").primaryKey(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  createdBy: varchar("created_by"),
+  sizeBytes: integer("size_bytes"),
+  status: varchar("status").notNull().default("completed"),
+  note: text("note"),
+  filename: varchar("filename"),
+});
+
+export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({ id: true, createdAt: true });
+export const insertSystemBackupSchema = createInsertSchema(systemBackups).omit({ id: true, createdAt: true });
+
+export type AuditLog = typeof auditLogs.$inferSelect;
+export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
+export type SystemBackup = typeof systemBackups.$inferSelect;
+export type InsertSystemBackup = z.infer<typeof insertSystemBackupSchema>;

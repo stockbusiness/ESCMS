@@ -55,6 +55,10 @@ Communication language: Japanese preferred.
 - **Automatic Pricing Rules (Standard+)**: Rules for price adjustment based on source platforms.
 - **Listing Templates**: HTML templates with variable placeholders for product listings.
 - **Feature Unlock System**: Progressive feature unlocking based on user activity and global triggers, managed via `feature_unlocks`, `activity_tracking`, `app_notifications`, `global_triggers`, `org_phase3_unlocks` tables.
+- **Security Layer**: CSP + Helmet headers, strict auth rate limiting (20 req/15min), admin rate limiting (60 req/min), SALT_ROUNDS=12, session maxAge=8h with `sameSite=strict` in production, cookie name `__esid`.
+- **Audit Logging**: `audit_logs` table tracks admin operations (org create/delete, timezone change, backup events) with userId, action, entityType, entityId, ipAddress, userAgent.
+- **Database Backups**: `server/services/backup-service.ts` creates pg_dump + gzip backups to `backups/` directory with 30-day retention. API: `POST/GET/DELETE /api/admin/backups`, `/api/admin/backups/:id/download`. Admin UI at `/admin/security`.
+- **Login Attempt Persistence**: `login_attempts` table (email, count, lastAttempt, lockedUntil) persists lockouts across server restarts. Max 5 attempts, 15-min lockout.
 
 ## External Dependencies
 

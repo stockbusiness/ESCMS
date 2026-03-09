@@ -4,8 +4,8 @@ import connectPgSimple from "connect-pg-simple";
 import bcrypt from "bcrypt";
 import crypto from "crypto";
 import { db } from "./db";
-import { users, organizationMembers } from "@shared/schema";
-import { eq, and, isNull, gt } from "drizzle-orm";
+import { users, organizationMembers, loginAttempts as loginAttemptsTable } from "@shared/schema";
+import { eq, and, isNull, gt, lt } from "drizzle-orm";
 import { registerSchema, loginSchema, changePasswordSchema, resetPasswordSchema, passwordResetTokens, type User } from "@shared/models/auth";
 
 const PgSession = connectPgSimple(session);
@@ -24,59 +24,58 @@ declare global {
   }
 }
 
-const SALT_ROUNDS = 10;
-
-const loginAttempts = new Map<string, { count: number; lastAttempt: number; lockedUntil?: number }>();
+const SALT_ROUNDS = 12;
 const MAX_LOGIN_ATTEMPTS = 5;
-const LOCKOUT_DURATION = 15 * 60 * 1000;
-const ATTEMPT_WINDOW = 15 * 60 * 1000;
+const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
+const ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
 
-function checkRateLimit(key: string): { allowed: boolean; remainingAttempts: number; lockoutSeconds?: number } {
-  const now = Date.now();
-  const record = loginAttempts.get(key);
+async function checkRateLimit(email: string): Promise<{ allowed: boolean; remainingAttempts: number; lockoutSeconds?: number }> {
+  const now = new Date();
+  const [record] = await db.select().from(loginAttemptsTable).where(eq(loginAttemptsTable.email, email)).limit(1);
 
   if (!record) {
     return { allowed: true, remainingAttempts: MAX_LOGIN_ATTEMPTS };
   }
 
   if (record.lockedUntil && now < record.lockedUntil) {
-    const lockoutSeconds = Math.ceil((record.lockedUntil - now) / 1000);
+    const lockoutSeconds = Math.ceil((record.lockedUntil.getTime() - now.getTime()) / 1000);
     return { allowed: false, remainingAttempts: 0, lockoutSeconds };
   }
 
-  if (now - record.lastAttempt > ATTEMPT_WINDOW) {
-    loginAttempts.delete(key);
+  const timeSinceLastAttempt = now.getTime() - record.lastAttempt.getTime();
+  if (timeSinceLastAttempt > ATTEMPT_WINDOW_MS) {
+    await db.delete(loginAttemptsTable).where(eq(loginAttemptsTable.email, email));
     return { allowed: true, remainingAttempts: MAX_LOGIN_ATTEMPTS };
   }
 
-  return { allowed: true, remainingAttempts: MAX_LOGIN_ATTEMPTS - record.count };
+  return { allowed: true, remainingAttempts: Math.max(0, MAX_LOGIN_ATTEMPTS - record.count) };
 }
 
-function recordFailedAttempt(key: string): void {
-  const now = Date.now();
-  const record = loginAttempts.get(key) || { count: 0, lastAttempt: now };
-  record.count += 1;
-  record.lastAttempt = now;
+async function recordFailedAttempt(email: string): Promise<void> {
+  const now = new Date();
+  const [existing] = await db.select().from(loginAttemptsTable).where(eq(loginAttemptsTable.email, email)).limit(1);
 
-  if (record.count >= MAX_LOGIN_ATTEMPTS) {
-    record.lockedUntil = now + LOCKOUT_DURATION;
+  if (existing) {
+    const newCount = existing.count + 1;
+    const lockedUntil = newCount >= MAX_LOGIN_ATTEMPTS ? new Date(now.getTime() + LOCKOUT_DURATION_MS) : null;
+    await db.update(loginAttemptsTable)
+      .set({ count: newCount, lastAttempt: now, lockedUntil })
+      .where(eq(loginAttemptsTable.email, email));
+  } else {
+    await db.insert(loginAttemptsTable).values({ email, count: 1, lastAttempt: now });
   }
-
-  loginAttempts.set(key, record);
 }
 
-function clearAttempts(key: string): void {
-  loginAttempts.delete(key);
+async function clearAttempts(email: string): Promise<void> {
+  await db.delete(loginAttemptsTable).where(eq(loginAttemptsTable.email, email));
 }
 
-setInterval(() => {
-  const now = Date.now();
-  for (const [key, record] of Array.from(loginAttempts.entries())) {
-    if (now - record.lastAttempt > ATTEMPT_WINDOW && (!record.lockedUntil || now > record.lockedUntil)) {
-      loginAttempts.delete(key);
-    }
-  }
-}, 5 * 60 * 1000);
+setInterval(async () => {
+  try {
+    const cutoff = new Date(Date.now() - ATTEMPT_WINDOW_MS * 2);
+    await db.delete(loginAttemptsTable).where(lt(loginAttemptsTable.lastAttempt, cutoff));
+  } catch {}
+}, 60 * 60 * 1000);
 
 export function setupAuth(app: Express) {
   const sessionSecret = process.env.SESSION_SECRET;
@@ -89,21 +88,25 @@ export function setupAuth(app: Express) {
     app.set("trust proxy", 1);
   }
 
+  const isProduction = process.env.NODE_ENV === "production";
   app.use(
     session({
       store: new PgSession({
         conString: process.env.DATABASE_URL,
         tableName: "sessions",
         createTableIfMissing: true,
+        pruneSessionInterval: 60 * 60,
+        ttl: 8 * 60 * 60,
       }),
       secret: sessionSecret,
       resave: false,
       saveUninitialized: false,
+      name: "__esid",
       cookie: {
-        secure: process.env.NODE_ENV === "production",
+        secure: isProduction,
         httpOnly: true,
-        maxAge: 24 * 60 * 60 * 1000, // 24 hours
-        sameSite: "lax",
+        maxAge: 8 * 60 * 60 * 1000,
+        sameSite: isProduction ? "strict" : "lax",
       },
     })
   );
@@ -145,7 +148,7 @@ export function registerAuthRoutes(app: Express) {
       const { email, password } = parsed.data;
       const rateLimitKey = email.toLowerCase();
 
-      const rateCheck = checkRateLimit(rateLimitKey);
+      const rateCheck = await checkRateLimit(rateLimitKey);
       if (!rateCheck.allowed) {
         return res.status(429).json({
           error: `ログイン試行回数が上限に達しました。${Math.ceil((rateCheck.lockoutSeconds || 0) / 60)}分後に再試行してください。`,
@@ -158,21 +161,21 @@ export function registerAuthRoutes(app: Express) {
       });
 
       if (!user) {
-        recordFailedAttempt(rateLimitKey);
+        await recordFailedAttempt(rateLimitKey);
         return res.status(401).json({ error: "メールアドレスまたはパスワードが正しくありません" });
       }
 
       const isValid = await bcrypt.compare(password, user.password);
       if (!isValid) {
-        recordFailedAttempt(rateLimitKey);
-        const updated = checkRateLimit(rateLimitKey);
+        await recordFailedAttempt(rateLimitKey);
+        const updated = await checkRateLimit(rateLimitKey);
         const msg = updated.remainingAttempts <= 2
           ? `メールアドレスまたはパスワードが正しくありません（残り${updated.remainingAttempts}回）`
           : "メールアドレスまたはパスワードが正しくありません";
         return res.status(401).json({ error: msg });
       }
 
-      clearAttempts(rateLimitKey);
+      await clearAttempts(rateLimitKey);
 
       // Regenerate session to prevent session fixation
       req.session.regenerate((err) => {

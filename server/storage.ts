@@ -6,6 +6,7 @@ import {
   systemSettings, subscriptions,
   skuMappings, customerIdentifiers, changeHistory,
   dailySummaries, productPerformance,
+  auditLogs, systemBackups,
   type Store, type InsertStore,
   type Connection, type InsertConnection,
   type Order, type InsertOrder, type OrderWithItems,
@@ -107,6 +108,8 @@ import {
   globalTriggers, orgPhase3Unlocks,
   type GlobalTrigger, type InsertGlobalTrigger,
   type OrgPhase3Unlock, type InsertOrgPhase3Unlock,
+  type AuditLog, type InsertAuditLog,
+  type SystemBackup,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, sql, gte, lte, count, sum, avg, inArray, isNull, or, ilike } from "drizzle-orm";
@@ -233,6 +236,13 @@ export interface IStorage {
   getSystemSetting(key: string): Promise<SystemSetting | undefined>;
   setSystemSetting(key: string, value: string | null, isEncrypted?: boolean): Promise<SystemSetting>;
   getSystemSettings(): Promise<SystemSetting[]>;
+
+  // Audit Logs
+  createAuditLog(data: InsertAuditLog): Promise<AuditLog>;
+  getAuditLogs(limit?: number, offset?: number): Promise<{ logs: AuditLog[]; total: number }>;
+
+  // System Backups
+  getSystemBackups(): Promise<SystemBackup[]>;
 
   // Subscriptions
   getSubscription(organizationId: string, pluginId: string): Promise<Subscription | undefined>;
@@ -4264,6 +4274,24 @@ export class DatabaseStorage implements IStorage {
     const results = await db.select({ id: organizations.id }).from(organizations)
       .where(eq(organizations.isActive, true));
     return results.map(r => r.id);
+  }
+
+  async createAuditLog(data: InsertAuditLog): Promise<AuditLog> {
+    const [log] = await db.insert(auditLogs).values(data).returning();
+    return log;
+  }
+
+  async getAuditLogs(limit = 50, offset = 0): Promise<{ logs: AuditLog[]; total: number }> {
+    const [{ total }] = await db.select({ total: count() }).from(auditLogs);
+    const logs = await db.select().from(auditLogs)
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(limit)
+      .offset(offset);
+    return { logs, total: Number(total) };
+  }
+
+  async getSystemBackups(): Promise<SystemBackup[]> {
+    return await db.select().from(systemBackups).orderBy(desc(systemBackups.createdAt));
   }
 }
 

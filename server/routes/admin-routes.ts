@@ -10,8 +10,32 @@ import type { PlanType } from "@shared/schema";
 import { isValidTimezone, clearTimezoneCache } from "../lib/timezone";
 import { stopDailyBatch, scheduleDailyBatch } from "../os/jobs/profit-aggregation";
 import { stopUpsellBatch, scheduleUpsellBatch } from "../os/jobs/upsell-scoring";
+import { createDatabaseBackup, listBackups, deleteBackup, getBackupFilePath } from "../services/backup-service";
+import { createReadStream, existsSync } from "fs";
+import type { Request } from "express";
 
 const router = Router();
+
+function getClientIp(req: Request): string {
+  const forwarded = req.headers["x-forwarded-for"];
+  if (typeof forwarded === "string") return forwarded.split(",")[0].trim();
+  return req.socket?.remoteAddress || "unknown";
+}
+
+async function auditLog(req: Request, action: string, entityType?: string, entityId?: string, details?: object) {
+  const user = req.user as any;
+  try {
+    await storage.createAuditLog({
+      userId: user?.id || null,
+      action,
+      entityType: entityType || null,
+      entityId: entityId || null,
+      details: details || null,
+      ipAddress: getClientIp(req),
+      userAgent: req.headers["user-agent"] || null,
+    });
+  } catch {}
+}
 
 router.get("/organizations", requireAuth, requireSystemAdmin, async (req, res) => {
   try {
@@ -30,6 +54,7 @@ router.post("/organizations", requireAuth, requireSystemAdmin, async (req, res) 
       return res.status(400).json({ error: "組織名は必須です" });
     }
     const org = await storage.createOrganization({ name, description });
+    await auditLog(req, "organization.create", "organization", org.id, { name });
     res.status(201).json(org);
   } catch (error) {
     console.error("Failed to create organization:", error);
@@ -57,6 +82,7 @@ router.delete("/organizations/:id", requireAuth, requireSystemAdmin, async (req,
     if (!deleted) {
       return res.status(404).json({ error: "組織が見つかりません" });
     }
+    await auditLog(req, "organization.delete", "organization", req.params.id);
     res.json({ success: true });
   } catch (error) {
     console.error("Failed to delete organization:", error);
@@ -503,10 +529,82 @@ router.put("/settings/timezone", requireAuth, requireSystemAdmin, async (req, re
     stopUpsellBatch();
     scheduleDailyBatch().catch(e => console.error("Reschedule daily batch failed:", e));
     scheduleUpsellBatch().catch(e => console.error("Reschedule upsell batch failed:", e));
+    await auditLog(req, "settings.timezone.change", "system_setting", "system_timezone", { newValue: timezone });
     res.json({ timezone });
   } catch (error) {
     console.error("Failed to set timezone:", error);
     res.status(500).json({ error: "タイムゾーンの保存に失敗しました" });
+  }
+});
+
+router.get("/audit-logs", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const limit = Math.min(Number(req.query.limit) || 50, 200);
+    const offset = Number(req.query.offset) || 0;
+    const result = await storage.getAuditLogs(limit, offset);
+    res.json(result);
+  } catch (error) {
+    console.error("Failed to get audit logs:", error);
+    res.status(500).json({ error: "監査ログの取得に失敗しました" });
+  }
+});
+
+router.get("/backups", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const backups = await storage.getSystemBackups();
+    res.json(backups);
+  } catch (error) {
+    console.error("Failed to get backups:", error);
+    res.status(500).json({ error: "バックアップ一覧の取得に失敗しました" });
+  }
+});
+
+router.post("/backups", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const user = req.user as any;
+    const { note } = req.body;
+    const id = await createDatabaseBackup(user?.id, note);
+    await auditLog(req, "backup.create", "system_backup", String(id), { note });
+    res.json({ id, message: "バックアップを作成しました" });
+  } catch (error) {
+    console.error("Failed to create backup:", error);
+    res.status(500).json({ error: `バックアップの作成に失敗しました: ${String(error)}` });
+  }
+});
+
+router.get("/backups/:id/download", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const backups = await storage.getSystemBackups();
+    const backup = backups.find(b => b.id === Number(req.params.id));
+    if (!backup || !backup.filename) {
+      return res.status(404).json({ error: "バックアップが見つかりません" });
+    }
+    const filePath = getBackupFilePath(backup.filename);
+    if (!existsSync(filePath)) {
+      return res.status(404).json({ error: "バックアップファイルが見つかりません" });
+    }
+    await auditLog(req, "backup.download", "system_backup", String(backup.id), { filename: backup.filename });
+    res.setHeader("Content-Type", "application/gzip");
+    res.setHeader("Content-Disposition", `attachment; filename="${backup.filename}"`);
+    const stream = createReadStream(filePath);
+    stream.pipe(res);
+  } catch (error) {
+    console.error("Failed to download backup:", error);
+    res.status(500).json({ error: "バックアップのダウンロードに失敗しました" });
+  }
+});
+
+router.delete("/backups/:id", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const deleted = await deleteBackup(Number(req.params.id));
+    if (!deleted) {
+      return res.status(404).json({ error: "バックアップが見つかりません" });
+    }
+    await auditLog(req, "backup.delete", "system_backup", req.params.id);
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to delete backup:", error);
+    res.status(500).json({ error: "バックアップの削除に失敗しました" });
   }
 });
 

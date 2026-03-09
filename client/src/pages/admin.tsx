@@ -147,6 +147,7 @@ const sectionTitles: Record<string, { title: string; description: string }> = {
   "tenant-analysis": { title: "テナント分析", description: "テナントの利用状況とアップセル候補の分析" },
   "upsell-monitor": { title: "アップセルモニター", description: "自動オファーの監視とA/Bテスト分析" },
   "global-triggers": { title: "全体トリガー管理", description: "アクティブ組織数に基づく機能一斉解放の管理" },
+  "security": { title: "セキュリティ", description: "バックアップ管理・監査ログ" },
 };
 
 function AdminPage({ section = "organizations" }: { section?: string }) {
@@ -855,6 +856,18 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
     queryKey: ["/api/admin/settings/timezone"],
     enabled: isSystemAdmin && section === "settings",
   });
+
+  type BackupRecord = { id: number; createdAt: string; createdBy: string | null; sizeBytes: number | null; status: string; note: string | null; filename: string | null };
+  type AuditLogRecord = { id: number; userId: string | null; action: string; entityType: string | null; entityId: string | null; details: any; ipAddress: string | null; userAgent: string | null; createdAt: string };
+  const { data: backupsData, refetch: refetchBackups, isLoading: backupsLoading } = useQuery<BackupRecord[]>({
+    queryKey: ["/api/admin/backups"],
+    enabled: isSystemAdmin && section === "security",
+  });
+  const { data: auditLogsData, refetch: refetchAuditLogs, isLoading: auditLogsLoading } = useQuery<{ logs: AuditLogRecord[]; total: number }>({
+    queryKey: ["/api/admin/audit-logs"],
+    enabled: isSystemAdmin && section === "security",
+  });
+  const [isCreatingBackup, setIsCreatingBackup] = useState(false);
   const [selectedTimezone, setSelectedTimezone] = useState<string>("");
   useEffect(() => {
     if (timezoneData?.timezone) {
@@ -4178,6 +4191,155 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
 
         <TabsContent value="global-triggers" className="space-y-4">
           <GlobalTriggersSection />
+        </TabsContent>
+
+        <TabsContent value="security" className="space-y-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-2 flex-wrap">
+              <div>
+                <CardTitle className="text-lg flex items-center gap-2" data-testid="title-backup-management">
+                  <Download className="w-5 h-5" />
+                  データベースバックアップ
+                </CardTitle>
+                <CardDescription>
+                  バックアップを作成してダウンロードできます。バックアップは30日間保存されます。
+                </CardDescription>
+              </div>
+              <Button
+                onClick={async () => {
+                  setIsCreatingBackup(true);
+                  try {
+                    await apiRequest("POST", "/api/admin/backups", {});
+                    toast({ title: "バックアップを作成しました" });
+                    refetchBackups();
+                  } catch (e: any) {
+                    toast({ title: "バックアップの作成に失敗しました", description: e?.message, variant: "destructive" });
+                  } finally {
+                    setIsCreatingBackup(false);
+                  }
+                }}
+                disabled={isCreatingBackup}
+                data-testid="button-create-backup"
+              >
+                {isCreatingBackup ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Download className="w-4 h-4 mr-2" />}
+                バックアップ作成
+              </Button>
+            </CardHeader>
+            <CardContent>
+              {backupsLoading ? (
+                <div className="flex items-center py-4 text-muted-foreground">
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />読み込み中...
+                </div>
+              ) : !backupsData || backupsData.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-4" data-testid="text-no-backups">バックアップはまだありません</p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>作成日時</TableHead>
+                      <TableHead>サイズ</TableHead>
+                      <TableHead>ステータス</TableHead>
+                      <TableHead>備考</TableHead>
+                      <TableHead className="text-right">操作</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {backupsData.map((backup) => (
+                      <TableRow key={backup.id} data-testid={`row-backup-${backup.id}`}>
+                        <TableCell className="text-sm">{new Date(backup.createdAt).toLocaleString("ja-JP")}</TableCell>
+                        <TableCell className="text-sm">{backup.sizeBytes ? `${(backup.sizeBytes / 1024 / 1024).toFixed(1)} MB` : "-"}</TableCell>
+                        <TableCell>
+                          <Badge variant={backup.status === "completed" ? "default" : "destructive"}>
+                            {backup.status === "completed" ? "完了" : "失敗"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">{backup.note || "-"}</TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-2">
+                            {backup.filename && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => window.open(`/api/admin/backups/${backup.id}/download`, "_blank")}
+                                data-testid={`button-download-backup-${backup.id}`}
+                              >
+                                <Download className="w-3 h-3 mr-1" />DL
+                              </Button>
+                            )}
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              onClick={async () => {
+                                if (!confirm("このバックアップを削除しますか？")) return;
+                                await apiRequest("DELETE", `/api/admin/backups/${backup.id}`, {});
+                                refetchBackups();
+                              }}
+                              data-testid={`button-delete-backup-${backup.id}`}
+                            >
+                              <X className="w-3 h-3" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-2 flex-wrap">
+              <div>
+                <CardTitle className="text-lg flex items-center gap-2" data-testid="title-audit-logs">
+                  <Shield className="w-5 h-5" />
+                  監査ログ
+                </CardTitle>
+                <CardDescription>
+                  システム管理者の操作履歴を確認できます
+                </CardDescription>
+              </div>
+              <Button variant="outline" onClick={() => refetchAuditLogs()} disabled={auditLogsLoading} data-testid="button-refresh-audit-logs">
+                <RefreshCw className={`w-4 h-4 mr-2 ${auditLogsLoading ? "animate-spin" : ""}`} />
+                更新
+              </Button>
+            </CardHeader>
+            <CardContent>
+              {auditLogsLoading ? (
+                <div className="flex items-center py-4 text-muted-foreground">
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />読み込み中...
+                </div>
+              ) : !auditLogsData?.logs || auditLogsData.logs.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-4" data-testid="text-no-audit-logs">監査ログはまだありません</p>
+              ) : (
+                <>
+                  <p className="text-sm text-muted-foreground mb-3">全 {auditLogsData.total} 件（最新50件表示）</p>
+                  <div className="space-y-2 max-h-[500px] overflow-y-auto">
+                    {auditLogsData.logs.map((log) => (
+                      <div key={log.id} className="flex items-start gap-3 p-3 border rounded-lg text-sm" data-testid={`row-audit-log-${log.id}`}>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <Badge variant="outline" className="font-mono text-xs">{log.action}</Badge>
+                            {log.entityType && <span className="text-muted-foreground text-xs">{log.entityType}{log.entityId ? ` #${log.entityId}` : ""}</span>}
+                          </div>
+                          <div className="mt-1 text-xs text-muted-foreground">
+                            {new Date(log.createdAt).toLocaleString("ja-JP")}
+                            {log.ipAddress && ` · ${log.ipAddress}`}
+                            {log.userId && ` · UID:${log.userId.slice(0, 8)}…`}
+                          </div>
+                          {log.details && Object.keys(log.details as object).length > 0 && (
+                            <div className="mt-1 text-xs font-mono text-muted-foreground truncate">
+                              {JSON.stringify(log.details)}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
 

@@ -20,8 +20,33 @@ declare module "http" {
 app.set("trust proxy", 1);
 
 app.use(helmet({
-  contentSecurityPolicy: false,
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", "data:", "blob:"],
+      connectSrc: ["'self'", "wss:", "ws:"],
+      fontSrc: ["'self'", "data:"],
+      objectSrc: ["'none'"],
+      mediaSrc: ["'self'"],
+      frameSrc: ["'none'"],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
+      upgradeInsecureRequests: [],
+    },
+  },
+  referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+  permittedCrossDomainPolicies: false,
+  crossOriginEmbedderPolicy: false,
 }));
+
+app.use((_req, res, next) => {
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  next();
+});
 
 const apiLimiter = rateLimit({
   windowMs: 1 * 60 * 1000,
@@ -32,12 +57,30 @@ const apiLimiter = rateLimit({
   skip: (req) => {
     if (!req.path.startsWith("/api")) return true;
     if (req.path.startsWith("/api/stripe/webhook")) return true;
-    // Public API v1 is currently suspended
-    // if (req.path.startsWith("/api/v1")) return true;
     return false;
   },
 });
 app.use(apiLimiter);
+
+const strictAuthLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "試行回数が上限に達しました。15分後に再試行してください。" },
+  skip: (req) => !req.path.startsWith("/api/auth/login") && !req.path.startsWith("/api/auth/register"),
+});
+app.use(strictAuthLimiter);
+
+const adminLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "管理APIのリクエスト数が上限に達しました。" },
+  skip: (req) => !req.path.startsWith("/api/admin"),
+});
+app.use(adminLimiter);
 
 app.use(
   express.json({
