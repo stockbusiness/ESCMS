@@ -608,4 +608,50 @@ router.delete("/backups/:id", requireAuth, requireSystemAdmin, async (req, res) 
   }
 });
 
+router.get("/settings/tokusho", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const setting = await storage.getSystemSetting("tokusho_data");
+    if (!setting?.value) {
+      return res.json({});
+    }
+    try {
+      return res.json(JSON.parse(setting.value));
+    } catch {
+      return res.json({});
+    }
+  } catch (error) {
+    console.error("Failed to get tokusho settings:", error);
+    res.status(500).json({ error: "特定商取引法設定の取得に失敗しました" });
+  }
+});
+
+router.put("/settings/tokusho", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const schema = z.object({
+      sellerName: z.string().default(""),
+      representative: z.string().default(""),
+      address: z.string().default(""),
+      phone: z.string().default(""),
+      email: z.string().default(""),
+      serviceUrl: z.string().default(""),
+      priceDescription: z.string().default(""),
+      paymentMethods: z.string().default(""),
+      paymentTiming: z.string().default(""),
+      deliveryTiming: z.string().default(""),
+      returns: z.string().default(""),
+      other: z.string().default(""),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: "入力データが不正です" });
+    }
+    await storage.setSystemSetting("tokusho_data", JSON.stringify(parsed.data), false);
+    await auditLog(req, "tokusho.update", "system_settings", "tokusho_data");
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to save tokusho settings:", error);
+    res.status(500).json({ error: "特定商取引法設定の保存に失敗しました" });
+  }
+});
+
 export default router;

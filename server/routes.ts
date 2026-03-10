@@ -30,6 +30,7 @@ export async function registerRoutes(
     "/colorme/oauth/callback",
     "/colorme/install",
     "/colorme/install/callback",
+    "/tokusho",
   ]);
 
   app.use("/api", (req: Request, res: Response, next: NextFunction) => {

@@ -69,6 +69,8 @@ Communication language: Japanese preferred.
 - **PII Log Masking**: Express response logger masks sensitive data for `/auth/`, `/customers`, `/orders`, `/shipments`, `/export/` paths — only counts/totals are logged, never personal data.
 - **Export Security**: `/export/orders`, `/export/customers`, `/export/shipments`, `/carrier/export/:format` all require `requireOrgAdmin` + dedicated rate limiter (10 exports/hour). Customer/shipment exports now enforce monthly `csvExportMonthly` plan limits. All exports create audit log entries.
 - **API Pagination Cap**: `/api/customers` and `/api/orders` enforce max `limit=200` per page to prevent bulk data scraping.
+- **特定商取引法ページ**: 公開ページ `/tokusho` (認証不要) に特定商取引法に基づく表記を表示。管理画面 `/admin/settings` の「特定商取引法に基づく表記」セクションから編集可能。データは `system_settings` テーブルの `tokusho_data` キー（JSON）に保存。公開API: `GET /api/tokusho`、管理API: `GET/PUT /api/admin/settings/tokusho`。
+- **セキュリティ修正 (2026-03)**: CSVフォーミュラインジェクション対策（`=`/`+`/`-`/`@`プレフィックス変換）、carrier-automation-routesのエラーメッセージ漏洩修正、DBコネクションプール設定 (max:20、idleTimeout:30s、connectionTimeout:5s)、`ADMIN_EMAIL`/`ADMIN_PASSWORD` secretを本番値に設定。
 
 ## External Dependencies
 

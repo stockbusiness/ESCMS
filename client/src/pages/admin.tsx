@@ -392,6 +392,41 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
     enabled: isSystemAdmin,
   });
 
+  interface TokushoFormData {
+    sellerName: string; representative: string; address: string; phone: string;
+    email: string; serviceUrl: string; priceDescription: string;
+    paymentMethods: string; paymentTiming: string; deliveryTiming: string;
+    returns: string; other: string;
+  }
+  const { data: tokushoData } = useQuery<TokushoFormData>({
+    queryKey: ["/api/admin/settings/tokusho"],
+    enabled: isSystemAdmin && section === "settings",
+  });
+  const [tokushoForm, setTokushoForm] = useState<TokushoFormData>({
+    sellerName: "", representative: "", address: "", phone: "",
+    email: "", serviceUrl: "", priceDescription: "",
+    paymentMethods: "", paymentTiming: "", deliveryTiming: "",
+    returns: "", other: "",
+  });
+  useEffect(() => {
+    if (tokushoData) {
+      setTokushoForm({
+        sellerName: tokushoData.sellerName || "",
+        representative: tokushoData.representative || "",
+        address: tokushoData.address || "",
+        phone: tokushoData.phone || "",
+        email: tokushoData.email || "",
+        serviceUrl: tokushoData.serviceUrl || "",
+        priceDescription: tokushoData.priceDescription || "",
+        paymentMethods: tokushoData.paymentMethods || "",
+        paymentTiming: tokushoData.paymentTiming || "",
+        deliveryTiming: tokushoData.deliveryTiming || "",
+        returns: tokushoData.returns || "",
+        other: tokushoData.other || "",
+      });
+    }
+  }, [tokushoData]);
+
   const { data: platformDiagnostics, isLoading: diagnosticsLoading, refetch: refetchDiagnostics } = useQuery<PlatformDiagnosticsResponse>({
     queryKey: ["/api/admin/diagnostics/platforms"],
     enabled: isSystemAdmin && section === "settings",
@@ -842,6 +877,20 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
     },
     onError: (error: any) => {
       toast({ title: "SMTP接続テスト失敗", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const saveTokushoMutation = useMutation({
+    mutationFn: async (data: typeof tokushoForm) => {
+      const res = await apiRequest("PUT", "/api/admin/settings/tokusho", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/settings/tokusho"] });
+      toast({ title: "特定商取引法ページを保存しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "保存に失敗しました", variant: "destructive" });
     },
   });
 
@@ -3341,6 +3390,73 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                     </div>
                   )}
                 </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <FileText className="w-5 h-5" />
+                特定商取引法に基づく表記
+              </CardTitle>
+              <CardDescription>
+                Stripeの審査や法的要件を満たすための表記ページを管理します。公開URL: <a href="/tokusho" target="_blank" rel="noopener noreferrer" className="text-primary underline">/tokusho</a>
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {([
+                { key: "sellerName", label: "販売業者名", placeholder: "株式会社〇〇" },
+                { key: "representative", label: "代表者名", placeholder: "山田 太郎" },
+                { key: "address", label: "所在地", placeholder: "〒000-0000 東京都〇〇区〇〇1-1-1" },
+                { key: "phone", label: "電話番号", placeholder: "03-0000-0000" },
+                { key: "email", label: "メールアドレス", placeholder: "info@example.com" },
+                { key: "serviceUrl", label: "サービスURL", placeholder: "https://example.com" },
+              ] as const).map(({ key, label, placeholder }) => (
+                <div key={key} className="grid grid-cols-[180px_1fr] items-center gap-4">
+                  <Label className="text-sm font-medium">{label}</Label>
+                  <Input
+                    value={tokushoForm[key]}
+                    onChange={(e) => setTokushoForm(prev => ({ ...prev, [key]: e.target.value }))}
+                    placeholder={placeholder}
+                    data-testid={`input-tokusho-${key}`}
+                  />
+                </div>
+              ))}
+              {([
+                { key: "priceDescription", label: "販売価格", placeholder: "各サービスページに表示される金額（税込）" },
+                { key: "paymentMethods", label: "支払い方法", placeholder: "クレジットカード（Visa、Mastercard、American Express、JCB）" },
+                { key: "paymentTiming", label: "支払い時期", placeholder: "クレジットカード決済の場合、ご利用月の翌月末日に引き落とし" },
+                { key: "deliveryTiming", label: "商品の引渡し時期", placeholder: "決済完了後、即時ご利用いただけます" },
+                { key: "returns", label: "返品・キャンセルについて", placeholder: "サービスの性質上、お支払い完了後の返金・キャンセルはお受けできません。ただし、サービスの不具合による場合はこの限りではありません。" },
+                { key: "other", label: "その他", placeholder: "（必要に応じて記載）" },
+              ] as const).map(({ key, label, placeholder }) => (
+                <div key={key} className="grid grid-cols-[180px_1fr] items-start gap-4">
+                  <Label className="text-sm font-medium pt-2">{label}</Label>
+                  <Textarea
+                    value={tokushoForm[key]}
+                    onChange={(e) => setTokushoForm(prev => ({ ...prev, [key]: e.target.value }))}
+                    placeholder={placeholder}
+                    rows={3}
+                    data-testid={`input-tokusho-${key}`}
+                  />
+                </div>
+              ))}
+              <div className="flex gap-3 pt-2">
+                <Button
+                  onClick={() => saveTokushoMutation.mutate(tokushoForm)}
+                  disabled={saveTokushoMutation.isPending}
+                  data-testid="button-save-tokusho"
+                >
+                  {saveTokushoMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
+                  保存
+                </Button>
+                <Button variant="outline" asChild data-testid="button-preview-tokusho">
+                  <a href="/tokusho" target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="w-4 h-4 mr-2" />
+                    ページを確認
+                  </a>
+                </Button>
               </div>
             </CardContent>
           </Card>

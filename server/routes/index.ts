@@ -3,6 +3,7 @@ import { Router } from "express";
 import osRouter from "./os-routes";
 import adminRouter from "./admin-routes";
 import { getSystemTimezone } from "../lib/timezone";
+import { storage } from "../storage";
 import { supportRouter, adminSupportRouter } from "./support-routes";
 import productRouter from "./product-routes";
 import platformRouter from "./platform-routes";
@@ -44,6 +45,21 @@ export function registerSplitRoutes(app: Express) {
     }
   });
   app.use("/api/system", systemRouter);
+
+  app.get("/api/tokusho", async (_req, res) => {
+    try {
+      const setting = await storage.getSystemSetting("tokusho_data");
+      if (!setting?.value) return res.json({});
+      try {
+        return res.json(JSON.parse(setting.value));
+      } catch {
+        return res.json({});
+      }
+    } catch (error) {
+      console.error("Failed to get tokusho data:", error);
+      res.status(500).json({ error: "データの取得に失敗しました" });
+    }
+  });
 
   app.use("/api/os/v1", osRouter);
   app.use("/api", productRouter);

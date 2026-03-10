@@ -20,6 +20,7 @@ import Landing from "@/pages/landing";
 import Company from "@/pages/company";
 import Privacy from "@/pages/privacy";
 import Terms from "@/pages/terms";
+import Tokusho from "@/pages/tokusho";
 import Dashboard from "@/pages/dashboard";
 import Orders from "@/pages/orders";
 import OrderDetail from "@/pages/order-detail";
@@ -267,6 +268,7 @@ function AppContent() {
       <Route path="/company" component={Company} />
       <Route path="/privacy" component={Privacy} />
       <Route path="/terms" component={Terms} />
+      <Route path="/tokusho" component={Tokusho} />
       <Route path="/apply" component={Apply} />
       <Route path="/apps/colorme" component={ColorMeApp} />
       <Route path="/apps/colorme/complete" component={ColorMeComplete} />
