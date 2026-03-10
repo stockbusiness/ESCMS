@@ -1,8 +1,7 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
 import express from "express";
-import rateLimit from "express-rate-limit";
 import { storage } from "../storage";
-import { requireAuth, requireOrgAdmin, requireSystemAdmin, getUserOrgId, getUserOrgRole, getUserOrgPlan } from "../middleware";
+import { requireAuth, requireOrgAdmin, requireSystemAdmin, getUserOrgId, getUserOrgRole, getUserOrgPlan, exportLimiter } from "../middleware";
 import { isAuthenticated } from "../auth";
 import { insertPluginSchema, insertInquirySchema, type PlanType, type PlanLimitsType, type PlanDisplayInfoType, staffPageKeys, staffPermissionLevels, type StaffPagePermission } from "@shared/schema";
 import { getPlanConfig, loadPlanConfigs, updatePlanConfig, resetPlanConfig, seedPlanConfigs } from "../services/plan-config-service";
@@ -10,14 +9,6 @@ import { z } from "zod";
 import { createApiV1Router, generateApiKey } from "../api-v1";
 import { importCustomersUseCase, importOrdersUseCase, exportOrdersCsv, exportCustomersCsv, exportShipmentsCsv } from "../usecases/import-export-usecases";
 import { handleUseCaseError } from "../usecases/helpers/error-handler";
-
-const exportLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000,
-  max: 10,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: "エクスポート回数が上限（1時間に10回）に達しました。しばらくお待ちください。" },
-});
 
 const router = Router();
 

@@ -1,7 +1,16 @@
 import { type Request, type Response, type NextFunction } from "express";
+import rateLimit from "express-rate-limit";
 import { storage } from "./storage";
 import { type PlanType, type PlanLimitsType, type StaffPagePermission, type StaffPageKey, type StaffPermissionLevel } from "@shared/schema";
 import { getPlanLimits } from "./services/plan-config-service";
+
+export const exportLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "エクスポート回数が上限（1時間に10回）に達しました。しばらくお待ちください。" },
+});
 
 export async function getUserOrgId(req: Request): Promise<string | undefined> {
   const user = req.user as { id: string } | undefined;

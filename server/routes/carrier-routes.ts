@@ -1,7 +1,6 @@
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
 import { storage } from "../storage";
-import { getUserOrgId, requireOrgAdmin } from "../middleware";
+import { getUserOrgId, requireOrgAdmin, exportLimiter } from "../middleware";
 import {
   exportCarrierCsv,
   parseCarrierResultCsv,
@@ -12,14 +11,6 @@ import { confirmShipmentToExternalPlatform } from "../services/shipment-service"
 import type { StoreWithConnection } from "@shared/schema";
 
 const router = Router();
-
-const exportLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000,
-  max: 10,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: "エクスポート回数が上限（1時間に10回）に達しました。しばらくお待ちください。" },
-});
 
 router.get("/carrier/formats", async (_req, res) => {
   res.json(getCarrierFormatOptions());
