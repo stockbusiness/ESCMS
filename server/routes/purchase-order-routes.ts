@@ -3,6 +3,7 @@ import { z } from "zod";
 import { storage } from "../storage";
 import { getUserOrgId } from "../middleware";
 import { insertSupplierSchema, insertSmtpSettingSchema } from "@shared/schema";
+import { encryptToken, isEncrypted } from "../encryption";
 
 const router = Router();
 
@@ -218,6 +219,8 @@ router.post("/smtp-settings", async (req, res) => {
       if (existing) {
         data.password = existing.password;
       }
+    } else if (data.password && !isEncrypted(data.password)) {
+      data.password = encryptToken(data.password);
     }
     const parsed = insertSmtpSettingSchema.parse(data);
     const setting = await storage.upsertSmtpSetting(parsed);

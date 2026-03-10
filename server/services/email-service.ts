@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import { storage } from "../storage";
+import { decryptToken } from "../encryption";
 
 async function getSmtpConfig(orgId: string) {
   const smtpSetting = await storage.getSmtpSetting(orgId);
@@ -9,14 +10,13 @@ async function getSmtpConfig(orgId: string) {
       port: smtpSetting.port,
       secure: smtpSetting.secure,
       username: smtpSetting.username,
-      password: smtpSetting.password,
+      password: decryptToken(smtpSetting.password) ?? smtpSetting.password,
       fromEmail: smtpSetting.fromEmail,
       fromName: smtpSetting.fromName,
       source: "tenant" as const,
     };
   }
 
-  const { decryptToken } = await import("../encryption");
   const host = await storage.getSystemSetting("smtp_host");
   const port = await storage.getSystemSetting("smtp_port");
   const secure = await storage.getSystemSetting("smtp_secure");
