@@ -31,7 +31,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Eye, Truck, Package, CheckCircle, ExternalLink, Download, Upload, Settings, FileText, AlertCircle } from "lucide-react";
+import { Eye, Truck, Package, CheckCircle, ExternalLink, Download, Upload, Settings, FileText, AlertCircle, Pencil } from "lucide-react";
 import { ManualHelpButton } from "@/components/manual-help-button";
 import { PlatformBadge } from "@/components/status-badge";
 import { formatJapaneseDate, getCarrierLabel, getTrackingUrl } from "@/lib/format";
@@ -67,6 +67,30 @@ export default function Shipments() {
   const [senderDialogOpen, setSenderDialogOpen] = useState(false);
   const [importCarrier, setImportCarrier] = useState("yamato_b2");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [editingShipment, setEditingShipment] = useState<ShipmentWithOrder | null>(null);
+  const [editCarrier, setEditCarrier] = useState("");
+  const [editTrackingNumber, setEditTrackingNumber] = useState("");
+
+  const updateShipmentMutation = useMutation({
+    mutationFn: async ({ id, carrier, trackingNumber }: { id: string; carrier: string; trackingNumber: string }) => {
+      const res = await apiRequest("PATCH", `/api/shipments/${id}`, { carrier, trackingNumber });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/shipments"] });
+      toast({ title: "出荷情報を更新しました" });
+      setEditingShipment(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "エラー", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const handleEditShipment = (s: ShipmentWithOrder) => {
+    setEditingShipment(s);
+    setEditCarrier(s.carrier);
+    setEditTrackingNumber(s.trackingNumber);
+  };
 
   const { data: shipments, isLoading } = useQuery<ShipmentWithOrder[]>({
     queryKey: ["/api/shipments"],
@@ -565,11 +589,21 @@ export default function Shipments() {
                             )}
                           </TableCell>
                           <TableCell className="text-right">
-                            <Link href={`/orders/${shipment.orderId}`}>
-                              <Button variant="ghost" size="icon" data-testid={`button-view-order-${shipment.orderId}`}>
-                                <Eye className="h-4 w-4" />
+                            <div className="flex items-center justify-end gap-1">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleEditShipment(shipment)}
+                                data-testid={`button-edit-shipment-${shipment.id}`}
+                              >
+                                <Pencil className="h-4 w-4" />
                               </Button>
-                            </Link>
+                              <Link href={`/orders/${shipment.orderId}`}>
+                                <Button variant="ghost" size="icon" data-testid={`button-view-order-${shipment.orderId}`}>
+                                  <Eye className="h-4 w-4" />
+                                </Button>
+                              </Link>
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))}
@@ -595,6 +629,53 @@ export default function Shipments() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      <Dialog open={!!editingShipment} onOpenChange={(open) => { if (!open) setEditingShipment(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>出荷情報を編集</DialogTitle>
+            <DialogDescription>
+              追跡番号・配送業者を手動で修正できます
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>配送業者</Label>
+              <Input
+                value={editCarrier}
+                onChange={e => setEditCarrier(e.target.value)}
+                placeholder="例: yamato"
+                data-testid="input-edit-carrier"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>追跡番号</Label>
+              <Input
+                value={editTrackingNumber}
+                onChange={e => setEditTrackingNumber(e.target.value)}
+                placeholder="追跡番号"
+                data-testid="input-edit-tracking-number"
+              />
+            </div>
+            <div className="flex gap-2 justify-end">
+              <Button variant="outline" onClick={() => setEditingShipment(null)}>
+                キャンセル
+              </Button>
+              <Button
+                disabled={updateShipmentMutation.isPending || !editCarrier || !editTrackingNumber}
+                onClick={() => {
+                  if (editingShipment) {
+                    updateShipmentMutation.mutate({ id: editingShipment.id, carrier: editCarrier, trackingNumber: editTrackingNumber });
+                  }
+                }}
+                data-testid="button-save-shipment-edit"
+              >
+                {updateShipmentMutation.isPending ? "保存中..." : "保存"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

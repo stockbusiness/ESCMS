@@ -60,6 +60,17 @@ const apiLimiter = rateLimit({
     return false;
   },
 });
+app.get("/api/health", async (_req, res) => {
+  try {
+    const { db } = await import("./db");
+    const { sql } = await import("drizzle-orm");
+    await db.execute(sql`SELECT 1`);
+    res.json({ status: "ok", uptime: process.uptime(), timestamp: new Date().toISOString(), db: "ok" });
+  } catch {
+    res.status(503).json({ status: "degraded", uptime: process.uptime(), timestamp: new Date().toISOString(), db: "error" });
+  }
+});
+
 app.use(apiLimiter);
 
 const strictAuthLimiter = rateLimit({

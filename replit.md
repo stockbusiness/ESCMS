@@ -59,6 +59,13 @@ Communication language: Japanese preferred.
 - **Audit Logging**: `audit_logs` table tracks admin operations (org create/delete, timezone change, backup events) with userId, action, entityType, entityId, ipAddress, userAgent.
 - **Database Backups**: `server/services/backup-service.ts` creates pg_dump + gzip backups to `backups/` directory with 30-day retention. API: `POST/GET/DELETE /api/admin/backups`, `/api/admin/backups/:id/download`. Admin UI at `/admin/security`.
 - **Login Attempt Persistence**: `login_attempts` table (email, count, lastAttempt, lockedUntil) persists lockouts across server restarts. Max 5 attempts, 15-min lockout.
+- **Password Reset Email**: `POST /api/auth/request-reset` generates a reset token and sends a reset link email via system SMTP (`EmailService.sendSystemEmail`). If no SMTP is configured, the failure is logged as a warning only.
+- **User Profile Editing**: `PATCH /api/auth/profile` allows authenticated users to update their firstName/lastName. Available in Settings > アカウントタブ.
+- **Org Settings (org_admin)**: `GET/PATCH /api/org/settings` allows org_admins to update their organization name and description. Available in Settings > 組織設定タブ.
+- **SMTP Settings UI**: Settings page > メール設定タブ exposes the `GET/POST /api/smtp-settings` API with connection test.
+- **Settings Page Tabs**: Settings page redesigned with 3 tabs: アカウント (profile + password), 組織設定 (org_admin only), メール設定 (org_admin only).
+- **Health Check Endpoint**: `GET /api/health` returns `{status, uptime, timestamp, db}` — 200 if DB is OK, 503 if degraded. No authentication required.
+- **Shipment Manual Edit**: `PATCH /api/shipments/:id` allows updating carrier and trackingNumber. Edit button added to shipment history table in the UI.
 - **PII Log Masking**: Express response logger masks sensitive data for `/auth/`, `/customers`, `/orders`, `/shipments`, `/export/` paths — only counts/totals are logged, never personal data.
 - **Export Security**: `/export/orders`, `/export/customers`, `/export/shipments`, `/carrier/export/:format` all require `requireOrgAdmin` + dedicated rate limiter (10 exports/hour). Customer/shipment exports now enforce monthly `csvExportMonthly` plan limits. All exports create audit log entries.
 - **API Pagination Cap**: `/api/customers` and `/api/orders` enforce max `limit=200` per page to prevent bulk data scraping.

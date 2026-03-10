@@ -1,6 +1,6 @@
 import { db } from "../../db";
 import { eq, and, lte, isNull } from "drizzle-orm";
-import { organizations, upsellOffers, type PlanType } from "@shared/schema";
+import { organizations, upsellOffers, organizationMembers, users, type PlanType } from "@shared/schema";
 import { osLogger } from "../logger";
 import {
   collectOrgMetrics,
@@ -135,7 +135,18 @@ async function sendFollowUpEmails(): Promise<void> {
         const bodyHtml = getFollowUpBody(offer.triggerType, offer.message, offer.ctaUrl);
 
         try {
-          await EmailService.sendEmail(offer.organizationId, "user@example.com", subject, bodyHtml);
+          const orgAdmins = await db
+            .select({ email: users.email })
+            .from(organizationMembers)
+            .innerJoin(users, eq(organizationMembers.userId, users.id))
+            .where(and(
+              eq(organizationMembers.organizationId, offer.organizationId),
+              eq(organizationMembers.role, "org_admin"),
+            ));
+          for (const admin of orgAdmins) {
+            if (!admin.email) continue;
+            await EmailService.sendEmail(offer.organizationId, admin.email, subject, bodyHtml).catch(() => {});
+          }
         } catch {
           log.warn(`Could not send follow-up email for offer ${offer.id} (SMTP may not be configured)`);
         }

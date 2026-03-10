@@ -3017,4 +3017,47 @@ router.get("/admin/settings/warehouse-api", requireAuth, requireSystemAdmin, asy
   }
 });
 
+router.get("/org/settings", requireAuth, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) {
+      return res.status(403).json({ error: "組織に所属していません" });
+    }
+    const org = await storage.getOrganization(orgId);
+    if (!org) {
+      return res.status(404).json({ error: "組織が見つかりません" });
+    }
+    res.json({ id: org.id, name: org.name, description: org.description });
+  } catch (error) {
+    console.error("Failed to get org settings:", error);
+    res.status(500).json({ error: "組織設定の取得に失敗しました" });
+  }
+});
+
+router.patch("/org/settings", requireAuth, requireOrgAdmin, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) {
+      return res.status(403).json({ error: "組織に所属していません" });
+    }
+    const orgSettingsSchema = z.object({
+      name: z.string().min(1, "組織名は必須です").max(100),
+      description: z.string().max(500).optional().nullable(),
+    });
+    const parsed = orgSettingsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      const fieldError = Object.values(parsed.error.flatten().fieldErrors).flat()[0];
+      return res.status(400).json({ error: fieldError || "入力内容を確認してください" });
+    }
+    const updated = await storage.updateOrganization(orgId, parsed.data);
+    if (!updated) {
+      return res.status(404).json({ error: "組織が見つかりません" });
+    }
+    res.json({ id: updated.id, name: updated.name, description: updated.description });
+  } catch (error) {
+    console.error("Failed to update org settings:", error);
+    res.status(500).json({ error: "組織設定の更新に失敗しました" });
+  }
+});
+
 export default router;

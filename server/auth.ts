@@ -3,7 +3,9 @@ import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import bcrypt from "bcrypt";
 import crypto from "crypto";
+import { z } from "zod";
 import { db } from "./db";
+import { storage } from "./storage";
 import { users, organizationMembers, loginAttempts as loginAttemptsTable } from "@shared/schema";
 import { eq, and, isNull, gt, lt } from "drizzle-orm";
 import { registerSchema, loginSchema, changePasswordSchema, resetPasswordSchema, passwordResetTokens, type User } from "@shared/models/auth";
@@ -224,6 +226,33 @@ export function registerAuthRoutes(app: Express) {
     res.json(userWithoutPassword);
   });
 
+  // Update profile (name)
+  app.patch("/api/auth/profile", async (req, res) => {
+    if (!req.user) {
+      return res.status(401).json({ error: "認証が必要です" });
+    }
+    try {
+      const profileSchema = z.object({
+        firstName: z.string().max(50).optional(),
+        lastName: z.string().max(50).optional(),
+      });
+      const parsed = profileSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "入力内容を確認してください" });
+      }
+      const currentUser = req.user as User;
+      const updated = await storage.updateUser(currentUser.id, parsed.data);
+      if (!updated) {
+        return res.status(404).json({ error: "ユーザーが見つかりません" });
+      }
+      const { password, ...userWithoutPassword } = updated;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Profile update error:", error);
+      res.status(500).json({ error: "プロフィールの更新に失敗しました" });
+    }
+  });
+
   // Change password
   app.post("/api/auth/change-password", async (req, res) => {
     if (!req.user) {
@@ -285,7 +314,7 @@ export function registerAuthRoutes(app: Express) {
         where: eq(users.email, email.toLowerCase()),
       });
 
-      res.json({ success: true, message: "リセット要求を受け付けました。管理者にお問い合わせください。" });
+      res.json({ success: true, message: "メールアドレスが登録済みの場合、パスワードリセット用のリンクをお送りします。" });
 
       if (user) {
         const token = crypto.randomBytes(32).toString("hex");
@@ -297,7 +326,22 @@ export function registerAuthRoutes(app: Express) {
           expiresAt,
         });
 
-        // Token generated - in production, send via email
+        const resetUrl = `${req.protocol}://${req.get("host")}/reset-password?token=${token}`;
+        const subject = "[ESCMS] パスワードリセットのご案内";
+        const bodyHtml = `
+          <h2>パスワードリセットのご案内</h2>
+          <p>${user.lastName || ""}${user.firstName || ""} 様</p>
+          <p>パスワードリセットのリクエストを受け付けました。</p>
+          <p>以下のリンクをクリックして、新しいパスワードを設定してください。</p>
+          <p><a href="${resetUrl}" style="background:#2563eb;color:white;padding:12px 24px;border-radius:6px;text-decoration:none;display:inline-block;margin:16px 0;">パスワードをリセットする</a></p>
+          <p style="color:#6b7280;font-size:14px;">このリンクは24時間有効です。</p>
+          <p style="color:#6b7280;font-size:14px;">このメールに心当たりがない場合は、無視してください。</p>
+        `;
+
+        const { EmailService } = await import("./services/email-service");
+        EmailService.sendSystemEmail(user.email, subject, bodyHtml).catch((err: any) => {
+          console.warn("Password reset email could not be sent:", err?.message || err);
+        });
       }
     } catch (error) {
       console.error("Password reset request error:", error);

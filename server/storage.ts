@@ -156,6 +156,7 @@ export interface IStorage {
   // Shipments
   getShipments(organizationId?: string): Promise<(Shipment & { order: Order })[]>;
   createShipment(shipment: InsertShipment): Promise<Shipment>;
+  updateShipment(id: string, data: { carrier?: string; trackingNumber?: string; shippedAt?: Date }): Promise<Shipment | undefined>;
   updateShipmentSyncStatus(id: string, synced: boolean, externalFulfillmentId?: string): Promise<Shipment | undefined>;
 
   // Sync Logs
@@ -859,6 +860,15 @@ export class DatabaseStorage implements IStorage {
   async createShipment(shipment: InsertShipment): Promise<Shipment> {
     const [newShipment] = await db.insert(shipments).values(shipment).returning();
     return newShipment;
+  }
+
+  async updateShipment(id: string, data: { carrier?: string; trackingNumber?: string; shippedAt?: Date }): Promise<Shipment | undefined> {
+    const [updated] = await db
+      .update(shipments)
+      .set(data)
+      .where(eq(shipments.id, id))
+      .returning();
+    return updated || undefined;
   }
 
   async updateShipmentSyncStatus(id: string, synced: boolean, externalFulfillmentId?: string): Promise<Shipment | undefined> {

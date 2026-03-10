@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { z } from "zod";
 import { storage } from "../storage";
 import { getUserOrgId } from "../middleware";
 import {
@@ -102,6 +103,39 @@ router.post("/orders/bulk-shipment", async (req, res) => {
     res.json(result);
   } catch (error) {
     handleUseCaseError(res, error, "一括出荷登録に失敗しました");
+  }
+});
+
+const updateShipmentSchema = z.object({
+  carrier: z.string().min(1).optional(),
+  trackingNumber: z.string().min(1).optional(),
+  shippedAt: z.string().datetime().optional(),
+});
+
+router.patch("/shipments/:id", async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const parsed = updateShipmentSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: "入力内容を確認してください", details: parsed.error.flatten() });
+    }
+    const { carrier, trackingNumber, shippedAt } = parsed.data;
+    const updateData: { carrier?: string; trackingNumber?: string; shippedAt?: Date } = {};
+    if (carrier !== undefined) updateData.carrier = carrier;
+    if (trackingNumber !== undefined) updateData.trackingNumber = trackingNumber;
+    if (shippedAt !== undefined) updateData.shippedAt = new Date(shippedAt);
+
+    const existing = await storage.getShipments(orgId);
+    const shipment = existing.find(s => s.id === req.params.id);
+    if (!shipment) {
+      return res.status(404).json({ error: "出荷情報が見つかりません" });
+    }
+
+    const updated = await storage.updateShipment(req.params.id, updateData);
+    res.json(updated);
+  } catch (error) {
+    console.error("Failed to update shipment:", error);
+    res.status(500).json({ error: "出荷情報の更新に失敗しました" });
   }
 });
 
