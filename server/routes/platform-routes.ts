@@ -1,5 +1,6 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
 import express from "express";
+import rateLimit from "express-rate-limit";
 import { storage } from "../storage";
 import { requireAuth, requireOrgAdmin, requireSystemAdmin, getUserOrgId, getUserOrgRole, getUserOrgPlan } from "../middleware";
 import { isAuthenticated } from "../auth";
@@ -9,6 +10,14 @@ import { z } from "zod";
 import { createApiV1Router, generateApiKey } from "../api-v1";
 import { importCustomersUseCase, importOrdersUseCase, exportOrdersCsv, exportCustomersCsv, exportShipmentsCsv } from "../usecases/import-export-usecases";
 import { handleUseCaseError } from "../usecases/helpers/error-handler";
+
+const exportLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "エクスポート回数が上限（1時間に10回）に達しました。しばらくお待ちください。" },
+});
 
 const router = Router();
 
@@ -83,9 +92,10 @@ router.post("/import/orders", requireAuth, async (req, res) => {
   }
 });
 
-router.get("/export/orders", async (req, res) => {
+router.get("/export/orders", exportLimiter, requireOrgAdmin, async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
+    const user = req.user as { id: string };
 
     if (orgId) {
       const orgPlan = await getUserOrgPlan(req);
@@ -131,6 +141,16 @@ router.get("/export/orders", async (req, res) => {
 
     const csvContent = await exportOrdersCsv(orgId, filters, csvRowLimit);
 
+    await storage.createAuditLog({
+      userId: user?.id ?? null,
+      action: "export_orders_csv",
+      entityType: "organization",
+      entityId: orgId ?? null,
+      details: { filters, csvRowLimit },
+      ipAddress: req.ip ?? null,
+      userAgent: req.headers["user-agent"] ?? null,
+    });
+
     const bom = "\uFEFF";
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename=orders_${new Date().toISOString().split("T")[0]}.csv`);
@@ -141,9 +161,33 @@ router.get("/export/orders", async (req, res) => {
   }
 });
 
-router.get("/export/customers", async (req, res) => {
+router.get("/export/customers", exportLimiter, requireOrgAdmin, async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
+    const user = req.user as { id: string };
+
+    if (orgId) {
+      const orgPlan = await getUserOrgPlan(req);
+      if (orgPlan) {
+        const csvLimit = orgPlan.limits.csvExportMonthly;
+        if (csvLimit !== -1) {
+          let usage = await storage.getUsageCounters(orgId);
+          if (!usage) {
+            usage = await storage.initializeUsageCounters(orgId);
+          }
+          if (usage.csvExportCount >= csvLimit) {
+            return res.status(403).json({
+              error: "CSVエクスポートの月間上限に達しました。プランをアップグレードしてください。",
+              limitReached: true,
+              current: usage.csvExportCount,
+              limit: csvLimit,
+              planType: orgPlan.planType,
+            });
+          }
+          await storage.incrementCsvExportCount(orgId);
+        }
+      }
+    }
 
     let csvRowLimit = -1;
     if (orgId) {
@@ -155,6 +199,16 @@ router.get("/export/customers", async (req, res) => {
 
     const csvContent = await exportCustomersCsv(orgId, csvRowLimit);
 
+    await storage.createAuditLog({
+      userId: user?.id ?? null,
+      action: "export_customers_csv",
+      entityType: "organization",
+      entityId: orgId ?? null,
+      details: { csvRowLimit },
+      ipAddress: req.ip ?? null,
+      userAgent: req.headers["user-agent"] ?? null,
+    });
+
     const bom = "\uFEFF";
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename=customers_${new Date().toISOString().split("T")[0]}.csv`);
@@ -165,10 +219,21 @@ router.get("/export/customers", async (req, res) => {
   }
 });
 
-router.get("/export/shipments", async (req, res) => {
+router.get("/export/shipments", exportLimiter, requireOrgAdmin, async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
+    const user = req.user as { id: string };
     const csvContent = await exportShipmentsCsv(orgId);
+
+    await storage.createAuditLog({
+      userId: user?.id ?? null,
+      action: "export_shipments_csv",
+      entityType: "organization",
+      entityId: orgId ?? null,
+      details: {},
+      ipAddress: req.ip ?? null,
+      userAgent: req.headers["user-agent"] ?? null,
+    });
 
     const bom = "\uFEFF";
     res.setHeader("Content-Type", "text/csv; charset=utf-8");

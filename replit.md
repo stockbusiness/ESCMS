@@ -59,6 +59,9 @@ Communication language: Japanese preferred.
 - **Audit Logging**: `audit_logs` table tracks admin operations (org create/delete, timezone change, backup events) with userId, action, entityType, entityId, ipAddress, userAgent.
 - **Database Backups**: `server/services/backup-service.ts` creates pg_dump + gzip backups to `backups/` directory with 30-day retention. API: `POST/GET/DELETE /api/admin/backups`, `/api/admin/backups/:id/download`. Admin UI at `/admin/security`.
 - **Login Attempt Persistence**: `login_attempts` table (email, count, lastAttempt, lockedUntil) persists lockouts across server restarts. Max 5 attempts, 15-min lockout.
+- **PII Log Masking**: Express response logger masks sensitive data for `/auth/`, `/customers`, `/orders`, `/shipments`, `/export/` paths — only counts/totals are logged, never personal data.
+- **Export Security**: `/export/orders`, `/export/customers`, `/export/shipments`, `/carrier/export/:format` all require `requireOrgAdmin` + dedicated rate limiter (10 exports/hour). Customer/shipment exports now enforce monthly `csvExportMonthly` plan limits. All exports create audit log entries.
+- **API Pagination Cap**: `/api/customers` and `/api/orders` enforce max `limit=200` per page to prevent bulk data scraping.
 
 ## External Dependencies
 

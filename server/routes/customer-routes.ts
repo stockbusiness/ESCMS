@@ -15,7 +15,7 @@ router.get("/customers", async (req, res) => {
         sortOrder: sortOrder as string,
         status: status as string,
         page: page ? Number(page) : undefined,
-        limit: limit ? Number(limit) : undefined,
+        limit: limit ? Math.min(Number(limit), 200) : undefined,
         organizationId: orgId,
       });
       res.json(result);

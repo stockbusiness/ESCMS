@@ -23,7 +23,7 @@ router.get("/orders", async (req, res) => {
       maxAmount: maxAmount ? Number(maxAmount) : undefined,
       status: status as string,
       page: page ? Number(page) : undefined,
-      limit: limit ? Number(limit) : undefined,
+      limit: limit ? Math.min(Number(limit), 200) : undefined,
       organizationId: orgId,
     });
     res.json(result);
