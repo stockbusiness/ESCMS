@@ -183,7 +183,11 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 function escapeCsvCell(cell: unknown): string {
-  return `"${String(cell).replace(/"/g, '""')}"`;
+  let str = String(cell == null ? "" : cell);
+  if (str.length > 0 && (str[0] === "=" || str[0] === "+" || str[0] === "-" || str[0] === "@")) {
+    str = "'" + str;
+  }
+  return `"${str.replace(/"/g, '""')}"`;
 }
 
 function buildCsv(headers: string[], rows: unknown[][]): string {

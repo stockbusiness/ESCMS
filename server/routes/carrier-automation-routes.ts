@@ -60,7 +60,8 @@ router.get("/carrier-auto/:carrierType/config", async (req, res) => {
       } : null,
     });
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    console.error("[carrier-auto] config error:", error);
+    res.status(500).json({ error: "設定の取得に失敗しました" });
   }
 });
 
@@ -77,7 +78,8 @@ router.post("/carrier-auto/:carrierType/setup", async (req, res) => {
     const result = await initializeCarrierDriveFolders(orgId, carrierType);
     res.json({ success: true, config: result });
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    console.error("[carrier-auto] setup error:", error);
+    res.status(500).json({ error: "フォルダのセットアップに失敗しました" });
   }
 });
 
@@ -94,7 +96,8 @@ router.post("/carrier-auto/:carrierType/test", async (req, res) => {
     const result = await testDriveConnection(orgId);
     res.json(result);
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    console.error("[carrier-auto] test error:", error);
+    res.status(500).json({ error: "Drive接続テストに失敗しました" });
   }
 });
 
@@ -111,7 +114,8 @@ router.get("/carrier-auto/:carrierType/folder-status", async (req, res) => {
     const status = await getCarrierFolderStatus(orgId, carrierType);
     res.json(status || { folders: [] });
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    console.error("[carrier-auto] folder-status error:", error);
+    res.status(500).json({ error: "フォルダ状態の取得に失敗しました" });
   }
 });
 
@@ -189,7 +193,8 @@ router.post("/carrier-auto/:carrierType/batches", async (req, res) => {
       await uploadCarrierCsvToInbox(orgId, carrierType, csvContent, fileName, batch.id);
     } catch (uploadErr: any) {
       await storage.updateYupuriBatchStatus(batch.id, "error", uploadErr.message);
-      return res.status(500).json({ error: `Driveアップロード失敗: ${uploadErr.message}` });
+      console.error("[carrier-auto] Drive upload error:", uploadErr);
+      return res.status(500).json({ error: "Driveへのアップロードに失敗しました" });
     }
 
     res.json({
@@ -198,7 +203,8 @@ router.post("/carrier-auto/:carrierType/batches", async (req, res) => {
       recordCount: exportData.length,
     });
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    console.error("[carrier-auto] batches error:", error);
+    res.status(500).json({ error: "バッチの作成に失敗しました" });
   }
 });
 
@@ -215,7 +221,8 @@ router.get("/carrier-auto/:carrierType/batches", async (req, res) => {
     const batches = await storage.getYupuriBatches(orgId, carrierType);
     res.json(batches);
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    console.error("[carrier-auto] batches list error:", error);
+    res.status(500).json({ error: "バッチ一覧の取得に失敗しました" });
   }
 });
 
@@ -242,7 +249,8 @@ router.post("/carrier-auto/:carrierType/results/pull", async (req, res) => {
 
     res.json(result);
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    console.error("[carrier-auto] results pull error:", error);
+    res.status(500).json({ error: "結果の取得に失敗しました" });
   }
 });
 
@@ -265,7 +273,8 @@ router.post("/carrier-auto/:carrierType/toggle", async (req, res) => {
 
     res.json({ success: true, isActive: !!isActive });
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    console.error("[carrier-auto] toggle error:", error);
+    res.status(500).json({ error: "自動化設定の変更に失敗しました" });
   }
 });
 
