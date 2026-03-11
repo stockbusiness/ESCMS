@@ -59,6 +59,7 @@ import {
   Gift,
   Target,
   Globe,
+  Menu,
 } from "lucide-react";
 import { SiAmazon, SiShopify, SiWix } from "react-icons/si";
 import heroImage from "../assets/images/hero-ecommerce.png";
