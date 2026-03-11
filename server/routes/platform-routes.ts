@@ -2224,6 +2224,28 @@ router.post("/inquiries", async (req, res) => {
   try {
     const data = insertInquirySchema.parse(req.body);
     const inquiry = await storage.createInquiry(data);
+
+    import("../services/hubsrev-service").then(({ forwardToHubsrev }) => {
+      const typeLabel = data.type === "document_request" ? "資料請求" : "お問い合わせ";
+      forwardToHubsrev({
+        senderName: data.contactName,
+        senderEmail: data.email,
+        senderCompany: data.companyName || undefined,
+        subject: `[${typeLabel}] ${data.companyName || data.contactName}`,
+        bodyText: [
+          `種別: ${typeLabel}`,
+          `会社名: ${data.companyName || "-"}`,
+          `担当者名: ${data.contactName}`,
+          `メール: ${data.email}`,
+          data.phone ? `電話番号: ${data.phone}` : null,
+          "",
+          data.message || "(メッセージなし)",
+        ].filter(Boolean).join("\n"),
+        sourceSystem: "ESCMS公式サイト",
+        sourceType: "form",
+      }).catch(() => {});
+    }).catch(() => {});
+
     res.status(201).json(inquiry);
   } catch (error) {
     if (error instanceof z.ZodError) {

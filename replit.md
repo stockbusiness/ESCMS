@@ -48,6 +48,7 @@ Communication language: Japanese preferred.
 - **Explainable AI (Pro)**: Template-based natural language explanations.
 - **Decision Simulator (Pro)**: Scenario projection engine.
 - **Multi-Platform Sync**: Bidirectional inventory sync, product listing, price updates, message integration, review management, return/refund management.
+- **Hubsrev連携**: お問い合わせフォーム（`/contact`）の送信内容をHubsrevの統合受信ボックスへWebhook自動転送。管理画面（`/admin/settings`）でエンドポイントURL・API Key・有効/無効を設定可能。API: `GET/PUT /api/admin/settings/hubsrev`, `POST /api/admin/settings/hubsrev/test`。設定は `system_settings` テーブル（`hubsrev_enabled`, `hubsrev_endpoint_url`, `hubsrev_api_key`（暗号化））に保存。SSRF対策: HTTPS必須・プライベートネットワーク拒否。
 - **Carrier Integration**: Semi-automated and fully automated shipping label generation and tracking number synchronization with major Japanese carriers.
 - **Purchase Order Management**: Supplier master, PO creation, receiving, inventory allocation.
 - **Email Automation**: Dual-level SMTP settings, template-based email sending.

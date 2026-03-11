@@ -608,6 +608,87 @@ router.delete("/backups/:id", requireAuth, requireSystemAdmin, async (req, res) 
   }
 });
 
+router.get("/settings/hubsrev", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const [enabledSetting, endpointSetting, apiKeySetting] = await Promise.all([
+      storage.getSystemSetting("hubsrev_enabled"),
+      storage.getSystemSetting("hubsrev_endpoint_url"),
+      storage.getSystemSetting("hubsrev_api_key"),
+    ]);
+    res.json({
+      enabled: enabledSetting?.value === "true",
+      endpointUrl: endpointSetting?.value || "",
+      hasApiKey: !!apiKeySetting?.value,
+      apiKeyPreview: apiKeySetting?.value ? "********" : null,
+    });
+  } catch (error) {
+    console.error("Failed to get hubsrev settings:", error);
+    res.status(500).json({ error: "Hubsrev設定の取得に失敗しました" });
+  }
+});
+
+router.put("/settings/hubsrev", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const schema = z.object({
+      enabled: z.boolean().optional(),
+      endpointUrl: z.string().optional(),
+      apiKey: z.string().optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: "入力データが不正です" });
+    }
+    const { enabled, endpointUrl, apiKey } = parsed.data;
+
+    if (enabled !== undefined) {
+      await storage.setSystemSetting("hubsrev_enabled", String(enabled), false);
+    }
+    if (endpointUrl !== undefined) {
+      if (endpointUrl) {
+        try {
+          const parsedUrl = new URL(endpointUrl);
+          if (parsedUrl.protocol !== "https:") {
+            return res.status(400).json({ error: "エンドポイントURLはhttpsである必要があります" });
+          }
+          const hostname = parsedUrl.hostname.toLowerCase();
+          if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "0.0.0.0" || hostname.startsWith("10.") || hostname.startsWith("192.168.") || hostname.startsWith("172.") || hostname === "[::1]") {
+            return res.status(400).json({ error: "プライベートネットワークのURLは使用できません" });
+          }
+        } catch {
+          return res.status(400).json({ error: "無効なURLです" });
+        }
+      }
+      await storage.setSystemSetting("hubsrev_endpoint_url", endpointUrl || null, false);
+    }
+    if (apiKey !== undefined && apiKey !== "********") {
+      const { encryptToken } = await import("../encryption");
+      const encrypted = apiKey ? encryptToken(apiKey) : null;
+      await storage.setSystemSetting("hubsrev_api_key", encrypted, true);
+    }
+
+    await auditLog(req, "hubsrev.update", "system_settings", "hubsrev_settings");
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to save hubsrev settings:", error);
+    res.status(500).json({ error: "Hubsrev設定の保存に失敗しました" });
+  }
+});
+
+router.post("/settings/hubsrev/test", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const { testHubsrevConnection } = await import("../services/hubsrev-service");
+    const result = await testHubsrevConnection();
+    if (result.success) {
+      res.json({ success: true, message: result.message });
+    } else {
+      res.status(400).json({ success: false, error: result.message });
+    }
+  } catch (error) {
+    console.error("Failed to test hubsrev connection:", error);
+    res.status(500).json({ error: "接続テストに失敗しました" });
+  }
+});
+
 router.get("/settings/tokusho", requireAuth, requireSystemAdmin, async (req, res) => {
   try {
     const setting = await storage.getSystemSetting("tokusho_data");

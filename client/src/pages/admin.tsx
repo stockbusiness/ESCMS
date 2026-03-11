@@ -227,6 +227,10 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
   const [smtpFromEmail, setSmtpFromEmail] = useState("");
   const [smtpFromName, setSmtpFromName] = useState("");
 
+  const [hubsrevEnabled, setHubsrevEnabled] = useState(false);
+  const [hubsrevEndpointUrl, setHubsrevEndpointUrl] = useState("");
+  const [hubsrevApiKey, setHubsrevApiKey] = useState("");
+
   const [arAppSubject, setArAppSubject] = useState("");
   const [arAppBody, setArAppBody] = useState("");
   const [arConsSubject, setArConsSubject] = useState("");
@@ -386,6 +390,18 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
     queryKey: ["/api/admin/settings/smtp"],
     enabled: isSystemAdmin,
   });
+
+  const { data: hubsrevSettings } = useQuery<{ enabled: boolean; endpointUrl: string; hasApiKey: boolean; apiKeyPreview: string | null }>({
+    queryKey: ["/api/admin/settings/hubsrev"],
+    enabled: isSystemAdmin && section === "settings",
+  });
+  useEffect(() => {
+    if (hubsrevSettings) {
+      setHubsrevEnabled(hubsrevSettings.enabled);
+      setHubsrevEndpointUrl(hubsrevSettings.endpointUrl || "");
+      setHubsrevApiKey("");
+    }
+  }, [hubsrevSettings]);
 
   const { data: yupuriDownloadInfo } = useQuery<{ available: boolean; originalFilename?: string; size?: number; version?: string; description?: string; uploadedAt?: string }>({
     queryKey: ["/api/admin/downloads/yupuri"],
@@ -877,6 +893,33 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
     },
     onError: (error: any) => {
       toast({ title: "SMTP接続テスト失敗", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const saveHubsrevMutation = useMutation({
+    mutationFn: async (data: { enabled?: boolean; endpointUrl?: string; apiKey?: string }) => {
+      const res = await apiRequest("PUT", "/api/admin/settings/hubsrev", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/settings/hubsrev"] });
+      toast({ title: "Hubsrev設定を保存しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "Hubsrev設定の保存に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const testHubsrevMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/admin/settings/hubsrev/test");
+      return res.json();
+    },
+    onSuccess: (data: any) => {
+      toast({ title: "接続成功", description: data.message });
+    },
+    onError: (error: any) => {
+      toast({ title: "接続テスト失敗", description: error.message, variant: "destructive" });
     },
   });
 
@@ -3458,6 +3501,85 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                   </a>
                 </Button>
               </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <MessageSquare className="w-5 h-5" />
+                Hubsrev連携
+              </CardTitle>
+              <CardDescription>
+                お問い合わせフォームの送信内容をHubsrevの統合受信ボックスへ自動転送します。
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label className="text-sm font-medium">連携を有効にする</Label>
+                  <p className="text-xs text-muted-foreground mt-1">有効にすると、新しい問い合わせが自動的にHubsrevへ転送されます</p>
+                </div>
+                <Switch
+                  checked={hubsrevEnabled}
+                  onCheckedChange={(checked) => {
+                    setHubsrevEnabled(checked);
+                    saveHubsrevMutation.mutate({ enabled: checked });
+                  }}
+                  data-testid="switch-hubsrev-enabled"
+                />
+              </div>
+              <div className="space-y-3">
+                <div className="grid grid-cols-[180px_1fr] items-center gap-4">
+                  <Label className="text-sm font-medium">エンドポイントURL</Label>
+                  <Input
+                    value={hubsrevEndpointUrl}
+                    onChange={(e) => setHubsrevEndpointUrl(e.target.value)}
+                    placeholder="https://your-domain.hubsrev.com"
+                    data-testid="input-hubsrev-endpoint"
+                  />
+                </div>
+                <div className="grid grid-cols-[180px_1fr] items-center gap-4">
+                  <Label className="text-sm font-medium">API Key</Label>
+                  <Input
+                    type="password"
+                    value={hubsrevApiKey}
+                    onChange={(e) => setHubsrevApiKey(e.target.value)}
+                    placeholder={hubsrevSettings?.hasApiKey ? "（設定済み・変更する場合は入力）" : "hubsrev_xxxxxxxxxxxxxxxxxxxxxxxx"}
+                    data-testid="input-hubsrev-apikey"
+                  />
+                </div>
+              </div>
+              <div className="flex gap-3 pt-2">
+                <Button
+                  onClick={() => {
+                    const payload: { endpointUrl?: string; apiKey?: string } = {};
+                    if (hubsrevEndpointUrl) payload.endpointUrl = hubsrevEndpointUrl;
+                    if (hubsrevApiKey) payload.apiKey = hubsrevApiKey;
+                    saveHubsrevMutation.mutate(payload);
+                  }}
+                  disabled={saveHubsrevMutation.isPending}
+                  data-testid="button-save-hubsrev"
+                >
+                  {saveHubsrevMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
+                  保存
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => testHubsrevMutation.mutate()}
+                  disabled={testHubsrevMutation.isPending || !hubsrevSettings?.hasApiKey}
+                  data-testid="button-test-hubsrev"
+                >
+                  <Send className="w-4 h-4 mr-2" />
+                  {testHubsrevMutation.isPending ? "テスト中..." : "接続テスト"}
+                </Button>
+              </div>
+              {hubsrevSettings?.hasApiKey && hubsrevSettings?.endpointUrl && (
+                <div className="flex items-center gap-2 text-sm">
+                  <CheckCircle2 className="w-4 h-4 text-green-500" />
+                  <span className="text-muted-foreground">API Key設定済み ・ エンドポイント: {hubsrevSettings.endpointUrl}</span>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
