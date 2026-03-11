@@ -79,7 +79,7 @@ export async function forwardTicketCreatedToHubsrev(ticket: {
   const senderEmail = user.email || "unknown@escms.local";
 
   const priorityLabel: Record<string, string> = { low: "低", normal: "通常", high: "高", urgent: "緊急" };
-  const categoryLabel: Record<string, string> = { general: "一般", technical: "技術的", billing: "請求", feature: "機能要望", bug: "不具合" };
+  const categoryLabel: Record<string, string> = { general: "一般", ec_integration: "EC連携", analytics: "分析", billing: "請求", bug_report: "不具合報告", feature_request: "機能要望" };
 
   const bodyLines = [
     ticket.description,
