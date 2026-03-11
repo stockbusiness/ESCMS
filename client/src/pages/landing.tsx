@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -66,6 +67,17 @@ import heroImage from "../assets/images/hero-ecommerce.png";
 import { Progress } from "@/components/ui/progress";
 
 export default function Landing() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const navLinks = [
+    { href: "#how-it-works", label: "仕組み", testId: "link-nav-how" },
+    { href: "#phase1", label: "すぐ使える機能", testId: "link-nav-phase1" },
+    { href: "#phase2", label: "アンロック機能", testId: "link-nav-phase2" },
+    { href: "#phase3", label: "みんなで解放", testId: "link-nav-phase3" },
+    { href: "#platforms", label: "対応プラットフォーム", testId: "link-nav-platforms" },
+    { href: "#comparison", label: "比較表", testId: "link-nav-comparison" },
+  ];
+
   const platforms = [
     { icon: SiAmazon, name: "Amazon JP", color: "text-orange-500" },
     { icon: SiAmazon, name: "Amazon US", color: "text-orange-500" },
@@ -249,21 +261,57 @@ export default function Landing() {
             <span className="text-xl font-bold" data-testid="text-logo">ESCMS</span>
           </div>
           <nav className="hidden md:flex items-center gap-6 text-sm">
-            <a href="#how-it-works" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-how">仕組み</a>
-            <a href="#phase1" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-phase1">すぐ使える機能</a>
-            <a href="#phase2" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-phase2">アンロック機能</a>
-            <a href="#phase3" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-phase3">みんなで解放</a>
-            <a href="#platforms" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-platforms">対応プラットフォーム</a>
-            <a href="#comparison" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-comparison">比較表</a>
+            {navLinks.map((link) => (
+              <a key={link.href} href={link.href} className="text-muted-foreground hover:text-foreground" data-testid={link.testId}>{link.label}</a>
+            ))}
             <Link href="/manual" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-manual">マニュアル</Link>
           </nav>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 md:gap-4">
             <ThemeToggle />
-            <Link href="/auth">
+            <Link href="/auth" className="hidden md:inline-flex">
               <Button data-testid="button-login">ログイン</Button>
             </Link>
+            <button
+              className="md:hidden p-2 rounded-md hover:bg-muted transition-colors"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label="メニューを開く"
+              data-testid="button-mobile-menu"
+            >
+              {mobileMenuOpen ? <XCircle className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+            </button>
           </div>
         </div>
+
+        {mobileMenuOpen && (
+          <div className="md:hidden border-t bg-background" data-testid="mobile-nav-menu">
+            <nav className="container mx-auto px-4 py-4 flex flex-col gap-1">
+              {navLinks.map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  className="text-sm py-3 px-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                  data-testid={`mobile-${link.testId}`}
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  {link.label}
+                </a>
+              ))}
+              <Link
+                href="/manual"
+                className="text-sm py-3 px-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                data-testid="mobile-link-nav-manual"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                マニュアル
+              </Link>
+              <div className="pt-3 border-t mt-2">
+                <Link href="/auth" onClick={() => setMobileMenuOpen(false)}>
+                  <Button className="w-full" data-testid="button-login-mobile">ログイン</Button>
+                </Link>
+              </div>
+            </nav>
+          </div>
+        )}
       </header>
 
       <main className="flex-1">
@@ -939,6 +987,7 @@ export default function Landing() {
               <Link href="/company" className="text-muted-foreground hover:text-foreground" data-testid="link-company">会社概要</Link>
               <Link href="/privacy" className="text-muted-foreground hover:text-foreground" data-testid="link-privacy">プライバシーポリシー</Link>
               <Link href="/terms" className="text-muted-foreground hover:text-foreground" data-testid="link-terms">利用規約</Link>
+              <Link href="/tokusho" className="text-muted-foreground hover:text-foreground" data-testid="link-tokusho">特定商取引法に基づく表記</Link>
             </div>
             <p className="text-sm text-muted-foreground">
               &copy; 2026 ESCMS. All rights reserved.
