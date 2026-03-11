@@ -40,8 +40,19 @@ supportRouter.get("/tickets", isAuthenticated, async (req, res) => {
 
 supportRouter.get("/tickets/:id", isAuthenticated, async (req, res) => {
   try {
+    const user = req.user as any;
     const ticket = await storage.getSupportTicket(req.params.id);
     if (!ticket) return res.status(404).json({ error: "チケットが見つかりません" });
+
+    const isAdmin = await storage.isSystemAdmin(user.id);
+    if (!isAdmin) {
+      const memberships = await storage.getMembershipsByUser(user.id);
+      const userOrgId = memberships[0]?.organizationId;
+      if (userOrgId !== ticket.organizationId) {
+        return res.status(403).json({ error: "このチケットへのアクセス権限がありません" });
+      }
+    }
+
     res.json(ticket);
   } catch (error) {
     res.status(500).json({ error: "チケット詳細の取得に失敗しました" });
@@ -66,6 +77,21 @@ supportRouter.post("/tickets", isAuthenticated, async (req, res) => {
       userId: user.id,
     });
     res.status(201).json(ticket);
+
+    void (async () => {
+      try {
+        const { forwardTicketCreatedToHubsrev } = await import("../services/hubsrev-service");
+        const [ticketUser, org] = await Promise.all([
+          storage.getUser(user.id),
+          storage.getOrganization(orgId),
+        ]);
+        if (ticketUser) {
+          forwardTicketCreatedToHubsrev(ticket, ticketUser, org?.name);
+        }
+      } catch (e: any) {
+        console.error("[hubsrev] Ticket forwarding prep failed:", e.message);
+      }
+    })();
   } catch (error) {
     console.error("Failed to create ticket:", error);
     res.status(500).json({ error: "チケットの作成に失敗しました" });
@@ -78,7 +104,13 @@ supportRouter.post("/tickets/:id/replies", isAuthenticated, async (req, res) => 
     const ticket = await storage.getSupportTicket(req.params.id);
     if (!ticket) return res.status(404).json({ error: "チケットが見つかりません" });
 
+    const memberships = await storage.getMembershipsByUser(user.id);
+    const userOrgId = memberships[0]?.organizationId;
     const isAdmin = await storage.isSystemAdmin(user.id);
+    if (!isAdmin && userOrgId !== ticket.organizationId) {
+      return res.status(403).json({ error: "このチケットへのアクセス権限がありません" });
+    }
+
     const reply = await storage.createTicketReply({
       ticketId: req.params.id,
       userId: user.id,
@@ -86,6 +118,22 @@ supportRouter.post("/tickets/:id/replies", isAuthenticated, async (req, res) => 
       isStaffReply: isAdmin,
     });
     res.status(201).json(reply);
+
+    void (async () => {
+      try {
+        const { forwardTicketReplyToHubsrev } = await import("../services/hubsrev-service");
+        const replyUser = await storage.getUser(user.id);
+        if (replyUser) {
+          forwardTicketReplyToHubsrev(
+            { message: req.body.message, isStaffReply: isAdmin },
+            { id: ticket.id, title: ticket.title },
+            replyUser,
+          );
+        }
+      } catch (e: any) {
+        console.error("[hubsrev] Reply forwarding prep failed:", e.message);
+      }
+    })();
   } catch (error) {
     res.status(500).json({ error: "返信の送信に失敗しました" });
   }
