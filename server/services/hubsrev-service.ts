@@ -11,7 +11,7 @@ interface HubsrevInquiryPayload {
   sourceType: string;
 }
 
-async function getHubsrevConfig(): Promise<{ endpointUrl: string; apiKey: string; enabled: boolean } | null> {
+async function getHubsrevConfig(options?: { ignoreEnabled?: boolean }): Promise<{ endpointUrl: string; apiKey: string; enabled: boolean } | null> {
   const [enabledSetting, endpointSetting, apiKeySetting] = await Promise.all([
     storage.getSystemSetting("hubsrev_enabled"),
     storage.getSystemSetting("hubsrev_endpoint_url"),
@@ -22,7 +22,10 @@ async function getHubsrevConfig(): Promise<{ endpointUrl: string; apiKey: string
   const endpointUrl = endpointSetting?.value;
   const encryptedKey = apiKeySetting?.value;
 
-  if (!enabled || !endpointUrl || !encryptedKey) {
+  if (!options?.ignoreEnabled && !enabled) {
+    return null;
+  }
+  if (!endpointUrl || !encryptedKey) {
     return null;
   }
 
@@ -66,9 +69,9 @@ export async function forwardToHubsrev(payload: HubsrevInquiryPayload): Promise<
 }
 
 export async function testHubsrevConnection(): Promise<{ success: boolean; message: string }> {
-  const config = await getHubsrevConfig();
+  const config = await getHubsrevConfig({ ignoreEnabled: true });
   if (!config) {
-    return { success: false, message: "Hubsrev連携が設定されていないか無効です" };
+    return { success: false, message: "エンドポイントURLまたはAPI Keyが設定されていません" };
   }
 
   const url = config.endpointUrl.replace(/\/+$/, "") + "/api/webhook/inbox";
