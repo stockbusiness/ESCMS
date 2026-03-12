@@ -3593,7 +3593,7 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                 <Button
                   variant="outline"
                   onClick={() => testHubsrevMutation.mutate()}
-                  disabled={testHubsrevMutation.isPending || !hubsrevSettings?.hasApiKey || !hubsrevEndpoint}
+                  disabled={testHubsrevMutation.isPending || !hubsrevSettings?.hasApiKey || !hubsrevEndpointUrl}
                   data-testid="button-test-hubsrev"
                 >
                   <Send className="w-4 h-4 mr-2" />

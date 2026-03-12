@@ -2211,8 +2211,8 @@ router.get("/stripe/config", async (req, res) => {
 
 router.get("/user/plugins", requireAuth, async (req, res) => {
   try {
-    const allPlugins = await storage.getAllPlugins();
-    const allPluginIds = allPlugins.map(p => p.id);
+    const allPlugins = await storage.getPlugins();
+    const allPluginIds = allPlugins.map((p) => p.id);
     res.json({ plugins: allPluginIds });
   } catch (error) {
     console.error("Failed to get user plugins:", error);

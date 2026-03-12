@@ -219,7 +219,6 @@ router.post("/admin/applications/:id/contract", requireAuth, requireSystemAdmin,
 
     const org = await storage.createOrganization({
       name: application.companyName,
-      slug: application.companyName.toLowerCase().replace(/[^a-z0-9]/g, "-").replace(/-+/g, "-").substring(0, 50) || `org-${Date.now()}`,
     });
 
     const tempPassword = crypto.randomBytes(12).toString("base64url");
@@ -237,7 +236,7 @@ router.post("/admin/applications/:id/contract", requireAuth, requireSystemAdmin,
       lastName: lastName,
     });
 
-    await storage.addOrganizationMember({
+    await storage.addMember({
       organizationId: org.id,
       userId: newUser.id,
       role: "org_admin",

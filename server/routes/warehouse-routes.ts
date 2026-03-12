@@ -27,7 +27,7 @@ function encryptCredentials(creds: Record<string, string>): Record<string, strin
   const encrypted: Record<string, string> = {};
   for (const [key, value] of Object.entries(creds)) {
     if (value) {
-      encrypted[key] = encryptToken(value);
+      encrypted[key] = encryptToken(value) ?? value;
     }
   }
   return encrypted;
@@ -87,12 +87,12 @@ router.put("/warehouses/:id", async (req, res) => {
       const existingCreds = (existing.credentials as Record<string, string>) || {};
       const newCreds: Record<string, string> = {};
       if (apiKey) {
-        newCreds.apiKey = encryptToken(apiKey);
+        newCreds.apiKey = encryptToken(apiKey) ?? apiKey;
       } else if (existingCreds.apiKey) {
         newCreds.apiKey = existingCreds.apiKey;
       }
       if (apiSecret) {
-        newCreds.apiSecret = encryptToken(apiSecret);
+        newCreds.apiSecret = encryptToken(apiSecret) ?? apiSecret;
       } else if (existingCreds.apiSecret) {
         newCreds.apiSecret = existingCreds.apiSecret;
       }

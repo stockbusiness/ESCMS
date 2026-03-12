@@ -39,7 +39,7 @@ router.post("/upsell/events", requireAuth, async (req, res) => {
     const userId = (req.user as { id: string }).id;
 
     const config = getTriggerConfig(triggerType as UpsellTriggerType);
-    const score = metadata?.score ?? config?.score ?? 5;
+    const score = (metadata?.score as number) ?? 5;
 
     await recordTriggerEvent(
       orgId,

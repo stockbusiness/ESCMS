@@ -91,14 +91,14 @@ class FbaMultiChannelProvider implements WarehouseProvider {
         displayableOrderComment: "FBA MCF出荷",
         shippingSpeedCategory: "Standard",
         destinationAddress: {
-          name: order.shippingName || order.customerName || "",
-          line1: order.shippingAddress1 || "",
+          name: order.customerName || "",
+          line1: order.shippingAddress || "",
           line2: order.shippingAddress2 || undefined,
           city: order.shippingCity || "",
-          stateOrProvinceCode: order.shippingPrefecture || "",
+          stateOrProvinceCode: order.shippingCity || "",
           postalCode: order.shippingPostalCode || "",
           countryCode: "JP",
-          phoneNumber: order.shippingPhone || "",
+          phoneNumber: order.customerPhone || "",
         },
         items: items.map(item => ({
           sellerSku: item.sku,
@@ -213,11 +213,11 @@ class OpenlogiProvider implements WarehouseProvider {
     try {
       const payload = {
         identifier: order.externalOrderId || order.id,
-        delivery_name: order.shippingName || order.customerName || "",
+        delivery_name: order.customerName || "",
         delivery_postal: (order.shippingPostalCode || "").replace("-", ""),
-        delivery_prefecture: order.shippingPrefecture || "",
-        delivery_address: [order.shippingAddress1, order.shippingAddress2].filter(Boolean).join(" "),
-        delivery_phone: order.shippingPhone || "",
+        delivery_prefecture: order.shippingCity || "",
+        delivery_address: [order.shippingAddress, order.shippingAddress2].filter(Boolean).join(" "),
+        delivery_phone: order.customerPhone || "",
         delivery_company: "",
         items: items.map(item => ({ code: item.sku, quantity: item.quantity })),
         delivery_service: "yamato_cool_normal",
@@ -318,12 +318,12 @@ class StockcrewProvider implements WarehouseProvider {
       const payload = {
         order_id: order.externalOrderId || order.id,
         shipping: {
-          name: order.shippingName || order.customerName || "",
+          name: order.customerName || "",
           postal_code: order.shippingPostalCode || "",
-          prefecture: order.shippingPrefecture || "",
-          address1: order.shippingAddress1 || "",
+          prefecture: order.shippingCity || "",
+          address1: order.shippingAddress || "",
           address2: order.shippingAddress2 || "",
-          phone: order.shippingPhone || "",
+          phone: order.customerPhone || "",
         },
         items: items.map(item => ({ sku: item.sku, quantity: item.quantity })),
       };

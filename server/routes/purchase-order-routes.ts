@@ -110,6 +110,7 @@ const createPurchaseOrderSchema = z.object({
 router.post("/purchase-orders", async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(400).json({ error: "組織が設定されていません" });
     const parsed = createPurchaseOrderSchema.parse(req.body);
     const { items, ...data } = parsed;
     const purchaseOrder = await storage.createPurchaseOrder(

@@ -1166,7 +1166,7 @@ function OAuthPlatformWizard({
                 </Button>
                 {manualFallback && (
                   <Button
-                    variant="link"
+                    variant="ghost"
                     className="w-full text-xs text-muted-foreground"
                     onClick={() => setStep("manual-form")}
                     data-testid={`button-${platformKey}-manual-switch`}

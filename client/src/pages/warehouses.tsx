@@ -221,14 +221,14 @@ export default function Warehouses() {
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const payload: Record<string, any> = {
+    const payload = {
       name: formName,
       type: formType,
       apiEndpoint: formEndpoint || undefined,
       isActive: formIsActive,
+      ...(formApiKey ? { apiKey: formApiKey } : {}),
+      ...(formApiSecret ? { apiSecret: formApiSecret } : {}),
     };
-    if (formApiKey) payload.apiKey = formApiKey;
-    if (formApiSecret) payload.apiSecret = formApiSecret;
     if (editingWarehouse) {
       updateMutation.mutate({ id: editingWarehouse.id, data: payload });
     } else {
