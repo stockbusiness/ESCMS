@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import { Router } from "express";
+import { createApiV1Router } from "../api-v1";
 import osRouter from "./os-routes";
 import adminRouter from "./admin-routes";
 import { getSystemTimezone } from "../lib/timezone";
@@ -61,6 +62,7 @@ export function registerSplitRoutes(app: Express) {
     }
   });
 
+  app.use("/api/v1", createApiV1Router());
   app.use("/api/os/v1", osRouter);
   app.use("/api", productRouter);
   app.use("/api", platformRouter);

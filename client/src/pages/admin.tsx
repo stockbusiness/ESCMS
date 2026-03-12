@@ -259,6 +259,10 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
     churn_prevention: { A: UpsellTemplateVariant; B: UpsellTemplateVariant };
   }
   const [editingTemplates, setEditingTemplates] = useState<UpsellTemplates | null>(null);
+  const [showPlanChangeDialog, setShowPlanChangeDialog] = useState(false);
+  const [planChangeTenantId, setPlanChangeTenantId] = useState<string | null>(null);
+  const [planChangeTenantName, setPlanChangeTenantName] = useState<string>("");
+  const [planChangeValue, setPlanChangeValue] = useState<string>("free");
 
   const { data: isAdminData, isLoading: adminCheckLoading } = useQuery<{ isSystemAdmin: boolean }>({
     queryKey: ["/api/user/is-admin"],
@@ -772,6 +776,28 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/feature-unlocks", selectedOrgId] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/feature-unlocks", selectedOrgId, "progress"] });
       toast({ title: "Phase 1機能を初期化しました" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "エラー", description: error.message, variant: "destructive" });
+    },
+  });
+
+  // Change org plan mutation
+  const changeOrgPlanMutation = useMutation({
+    mutationFn: async (data: { id: string; planType: string }) => {
+      const res = await apiRequest("PATCH", `/api/admin/organizations/${data.id}/plan`, { planType: data.planType });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || "プランの変更に失敗しました");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/organizations"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/tenant-health"] });
+      setShowPlanChangeDialog(false);
+      setPlanChangeTenantId(null);
+      toast({ title: "プランを変更しました" });
     },
     onError: (error: Error) => {
       toast({ title: "エラー", description: error.message, variant: "destructive" });
@@ -4599,10 +4625,24 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                   <div className="grid grid-cols-2 gap-3 text-sm">
                     <div>
                       <span className="text-muted-foreground">プラン</span>
-                      <div className="mt-0.5">
+                      <div className="mt-0.5 flex items-center gap-2">
                         <Badge variant={selectedTenant.planType === "pro" ? "default" : selectedTenant.planType === "standard" ? "secondary" : "outline"}>
                           {selectedTenant.planType === "free" ? "Free" : selectedTenant.planType === "standard" ? "Standard" : "Pro"}
                         </Badge>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-5 px-1.5 text-xs text-muted-foreground hover:text-foreground"
+                          data-testid="button-change-plan"
+                          onClick={() => {
+                            setPlanChangeTenantId(selectedTenant.id);
+                            setPlanChangeTenantName(selectedTenant.name);
+                            setPlanChangeValue(selectedTenant.planType);
+                            setShowPlanChangeDialog(true);
+                          }}
+                        >
+                          変更
+                        </Button>
                       </div>
                     </div>
                     <div>
@@ -5150,6 +5190,51 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
               data-testid="button-submit-edit-user"
             >
               {updateUserMutation.isPending ? "更新中..." : "更新"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showPlanChangeDialog} onOpenChange={setShowPlanChangeDialog}>
+        <DialogContent className="sm:max-w-[400px]">
+          <DialogHeader>
+            <DialogTitle>プラン変更</DialogTitle>
+            <DialogDescription>
+              <span className="font-medium">{planChangeTenantName}</span> のプランを変更します。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4 space-y-3">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">新しいプラン</label>
+              <Select value={planChangeValue} onValueChange={setPlanChangeValue}>
+                <SelectTrigger data-testid="select-new-plan">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="free">Free</SelectItem>
+                  <SelectItem value="standard">Standard</SelectItem>
+                  <SelectItem value="pro">Pro</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              変更は即時反映されます。プランの変更により利用可能な機能が変わります。
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowPlanChangeDialog(false)}>
+              キャンセル
+            </Button>
+            <Button
+              data-testid="button-confirm-plan-change"
+              disabled={changeOrgPlanMutation.isPending}
+              onClick={() => {
+                if (planChangeTenantId) {
+                  changeOrgPlanMutation.mutate({ id: planChangeTenantId, planType: planChangeValue });
+                }
+              }}
+            >
+              {changeOrgPlanMutation.isPending ? "変更中..." : "変更する"}
             </Button>
           </DialogFooter>
         </DialogContent>

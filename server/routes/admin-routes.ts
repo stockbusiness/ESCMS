@@ -90,6 +90,24 @@ router.delete("/organizations/:id", requireAuth, requireSystemAdmin, async (req,
   }
 });
 
+router.patch("/organizations/:id/plan", requireAuth, requireSystemAdmin, async (req, res) => {
+  try {
+    const { planType } = req.body;
+    if (!planType || !["free", "standard", "pro"].includes(planType)) {
+      return res.status(400).json({ error: "planType は free / standard / pro のいずれかを指定してください" });
+    }
+    const org = await storage.updateOrganizationPlan(req.params.id, planType as PlanType);
+    if (!org) {
+      return res.status(404).json({ error: "組織が見つかりません" });
+    }
+    await auditLog(req, "organization.plan_change", "organization", req.params.id, { planType });
+    res.json(org);
+  } catch (error) {
+    console.error("Failed to update organization plan:", error);
+    res.status(500).json({ error: "プランの変更に失敗しました" });
+  }
+});
+
 router.get("/organizations/:id/members", requireAuth, requireSystemAdmin, async (req, res) => {
   try {
     const members = await storage.getOrganizationMembers(req.params.id);
