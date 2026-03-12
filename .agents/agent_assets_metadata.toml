@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "V_CWdE2eIAbwBSb1xE-Kr"
+uri = "file://ESCMS_brochure.md"
+type = "text"
+title = "ESCMS 営業資料（Markdown）"
