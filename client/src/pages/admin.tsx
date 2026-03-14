@@ -230,6 +230,7 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
   const [hubsrevEnabled, setHubsrevEnabled] = useState(false);
   const [hubsrevEndpointUrl, setHubsrevEndpointUrl] = useState("");
   const [hubsrevApiKey, setHubsrevApiKey] = useState("");
+  const [hubsrevSigningSecret, setHubsrevSigningSecret] = useState("");
 
   const [arAppSubject, setArAppSubject] = useState("");
   const [arAppBody, setArAppBody] = useState("");
@@ -395,7 +396,7 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
     enabled: isSystemAdmin,
   });
 
-  const { data: hubsrevSettings } = useQuery<{ enabled: boolean; endpointUrl: string; hasApiKey: boolean; apiKeyPreview: string | null }>({
+  const { data: hubsrevSettings } = useQuery<{ enabled: boolean; endpointUrl: string; hasApiKey: boolean; apiKeyPreview: string | null; hasSigningSecret: boolean }>({
     queryKey: ["/api/admin/settings/hubsrev"],
     enabled: isSystemAdmin && section === "settings",
   });
@@ -404,6 +405,7 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
       setHubsrevEnabled(hubsrevSettings.enabled);
       setHubsrevEndpointUrl(hubsrevSettings.endpointUrl || "");
       setHubsrevApiKey("");
+      setHubsrevSigningSecret("");
     }
   }, [hubsrevSettings]);
 
@@ -3575,13 +3577,27 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                     data-testid="input-hubsrev-apikey"
                   />
                 </div>
+                <div className="grid grid-cols-[180px_1fr] items-center gap-4">
+                  <div>
+                    <Label className="text-sm font-medium">署名シークレット</Label>
+                    <p className="text-xs text-muted-foreground mt-0.5">Hubsrevの送信Webhook作成時に発行されるsigningSecret</p>
+                  </div>
+                  <Input
+                    type="password"
+                    value={hubsrevSigningSecret}
+                    onChange={(e) => setHubsrevSigningSecret(e.target.value)}
+                    placeholder={hubsrevSettings?.hasSigningSecret ? "（設定済み・変更する場合は入力）" : "署名シークレットを入力"}
+                    data-testid="input-hubsrev-signing-secret"
+                  />
+                </div>
               </div>
               <div className="flex gap-3 pt-2">
                 <Button
                   onClick={() => {
-                    const payload: { endpointUrl?: string; apiKey?: string } = {};
+                    const payload: { endpointUrl?: string; apiKey?: string; signingSecret?: string } = {};
                     if (hubsrevEndpointUrl) payload.endpointUrl = hubsrevEndpointUrl;
                     if (hubsrevApiKey) payload.apiKey = hubsrevApiKey;
+                    if (hubsrevSigningSecret) payload.signingSecret = hubsrevSigningSecret;
                     saveHubsrevMutation.mutate(payload);
                   }}
                   disabled={saveHubsrevMutation.isPending}
@@ -3600,42 +3616,77 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                   {testHubsrevMutation.isPending ? "テスト中..." : "接続テスト"}
                 </Button>
               </div>
-              {hubsrevSettings?.endpointUrl && (
-                <div className="rounded-lg border bg-muted/40 p-3 space-y-2">
-                  <p className="text-xs font-medium text-muted-foreground">送信先 Webhook URL</p>
+              <div className="rounded-lg border bg-muted/40 p-3 space-y-3">
+                {hubsrevSettings?.endpointUrl && (
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-medium text-muted-foreground">ESCMSからHubsrevへの送信先 Webhook URL</p>
+                    <div className="flex items-center gap-2">
+                      <code className="flex-1 text-xs bg-background border rounded px-2 py-1.5 break-all font-mono select-all" data-testid="text-hubsrev-outbound-url">
+                        {hubsrevSettings.endpointUrl.replace(/\/+$/, "")}/api/webhook/inbox
+                      </code>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="shrink-0 h-7 w-7"
+                        data-testid="button-copy-outbound-url"
+                        onClick={() => {
+                          const url = hubsrevSettings.endpointUrl.replace(/\/+$/, "") + "/api/webhook/inbox";
+                          navigator.clipboard.writeText(url);
+                          toast({ title: "URLをコピーしました" });
+                        }}
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                <div className="space-y-1.5">
+                  <p className="text-xs font-medium text-muted-foreground">HubsrevからESCMSへの受信 Webhook URL</p>
                   <div className="flex items-center gap-2">
-                    <code className="flex-1 text-xs bg-background border rounded px-2 py-1.5 break-all font-mono select-all" data-testid="text-hubsrev-webhook-url">
-                      {hubsrevSettings.endpointUrl.replace(/\/+$/, "")}/api/webhook/inbox
+                    <code className="flex-1 text-xs bg-background border rounded px-2 py-1.5 break-all font-mono select-all" data-testid="text-hubsrev-incoming-url">
+                      {window.location.origin}/api/webhooks/hubsrev
                     </code>
                     <Button
                       variant="ghost"
                       size="icon"
                       className="shrink-0 h-7 w-7"
-                      data-testid="button-copy-webhook-url"
+                      data-testid="button-copy-incoming-url"
                       onClick={() => {
-                        const url = hubsrevSettings.endpointUrl.replace(/\/+$/, "") + "/api/webhook/inbox";
-                        navigator.clipboard.writeText(url);
+                        navigator.clipboard.writeText(`${window.location.origin}/api/webhooks/hubsrev`);
                         toast({ title: "URLをコピーしました" });
                       }}
                     >
                       <Copy className="w-3.5 h-3.5" />
                     </Button>
                   </div>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    {hubsrevSettings.hasApiKey ? (
-                      <>
-                        <CheckCircle2 className="w-3.5 h-3.5 text-green-500 shrink-0" />
-                        <span>API Key設定済み・連携準備完了</span>
-                      </>
-                    ) : (
-                      <>
-                        <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                        <span>API Keyが未設定です</span>
-                      </>
-                    )}
-                  </div>
+                  <p className="text-xs text-muted-foreground">HubsrevのOutbound Webhook設定でこのURLを登録してください</p>
                 </div>
-              )}
+                <div className="flex items-center gap-2 text-xs text-muted-foreground pt-1 border-t">
+                  {hubsrevSettings?.hasApiKey ? (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5 text-green-500 shrink-0" />
+                      <span>API Key設定済み</span>
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                      <span>API Keyが未設定です</span>
+                    </>
+                  )}
+                  <span className="mx-1">·</span>
+                  {hubsrevSettings?.hasSigningSecret ? (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5 text-green-500 shrink-0" />
+                      <span>署名シークレット設定済み</span>
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                      <span>署名シークレット未設定（受信Webhook検証なし）</span>
+                    </>
+                  )}
+                </div>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>

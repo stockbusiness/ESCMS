@@ -628,16 +628,18 @@ router.delete("/backups/:id", requireAuth, requireSystemAdmin, async (req, res) 
 
 router.get("/settings/hubsrev", requireAuth, requireSystemAdmin, async (req, res) => {
   try {
-    const [enabledSetting, endpointSetting, apiKeySetting] = await Promise.all([
+    const [enabledSetting, endpointSetting, apiKeySetting, signingSecretSetting] = await Promise.all([
       storage.getSystemSetting("hubsrev_enabled"),
       storage.getSystemSetting("hubsrev_endpoint_url"),
       storage.getSystemSetting("hubsrev_api_key"),
+      storage.getSystemSetting("hubsrev_signing_secret"),
     ]);
     res.json({
       enabled: enabledSetting?.value === "true",
       endpointUrl: endpointSetting?.value || "",
       hasApiKey: !!apiKeySetting?.value,
       apiKeyPreview: apiKeySetting?.value ? "********" : null,
+      hasSigningSecret: !!signingSecretSetting?.value,
     });
   } catch (error) {
     console.error("Failed to get hubsrev settings:", error);
@@ -651,12 +653,13 @@ router.put("/settings/hubsrev", requireAuth, requireSystemAdmin, async (req, res
       enabled: z.boolean().optional(),
       endpointUrl: z.string().optional(),
       apiKey: z.string().optional(),
+      signingSecret: z.string().optional(),
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ error: "入力データが不正です" });
     }
-    const { enabled, endpointUrl, apiKey } = parsed.data;
+    const { enabled, endpointUrl, apiKey, signingSecret } = parsed.data;
 
     if (enabled !== undefined) {
       await storage.setSystemSetting("hubsrev_enabled", String(enabled), false);
@@ -682,6 +685,11 @@ router.put("/settings/hubsrev", requireAuth, requireSystemAdmin, async (req, res
       const { encryptToken } = await import("../encryption");
       const encrypted = apiKey ? encryptToken(apiKey) : null;
       await storage.setSystemSetting("hubsrev_api_key", encrypted, true);
+    }
+    if (signingSecret !== undefined && signingSecret !== "********") {
+      const { encryptToken } = await import("../encryption");
+      const encrypted = signingSecret ? encryptToken(signingSecret) : null;
+      await storage.setSystemSetting("hubsrev_signing_secret", encrypted, true);
     }
 
     await auditLog(req, "hubsrev.update", "system_settings", "hubsrev_settings");

@@ -31,6 +31,7 @@ export async function registerRoutes(
     "/colorme/install",
     "/colorme/install/callback",
     "/tokusho",
+    "/webhooks/hubsrev",
   ]);
 
   app.use("/api", (req: Request, res: Response, next: NextFunction) => {
