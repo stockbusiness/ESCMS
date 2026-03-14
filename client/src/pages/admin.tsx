@@ -3571,7 +3571,7 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                     type="password"
                     value={hubsrevApiKey}
                     onChange={(e) => setHubsrevApiKey(e.target.value)}
-                    placeholder={hubsrevSettings?.hasApiKey ? "（設定済み・変更する場合は入力）" : "hubsrev_xxxxxxxxxxxxxxxxxxxxxxxx"}
+                    placeholder={hubsrevSettings?.hasApiKey ? "（設定済み・変更する場合は入力）" : "hbr_xxxxxxxxxxxxxxxxxxxx"}
                     data-testid="input-hubsrev-apikey"
                   />
                 </div>
