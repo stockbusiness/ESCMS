@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check, MessageSquare, Brain, FileText, ClipboardList, Calendar, Ban, Handshake, Copy, TrendingUp, BarChart3, AlertTriangle, ArrowUpRight, Store, Package, ShoppingCart, DollarSign, Activity, X, ChevronRight, ChevronDown, Zap, MousePointerClick, XCircle, ShieldCheck, Upload, Download, Mail, Send, Stethoscope, RefreshCw, Globe, CheckCircle2, Target, Play, ExternalLink, BookOpen, Info } from "lucide-react";
+import { Building2, Users, Plus, Trash2, Edit, UserPlus, Shield, ShieldAlert, User, Eye, Puzzle, Settings, CreditCard, Loader2, Save, Check, MessageSquare, Brain, FileText, ClipboardList, Calendar, Ban, Handshake, Copy, TrendingUp, BarChart3, AlertTriangle, AlertCircle, ArrowUpRight, Store, Package, ShoppingCart, DollarSign, Activity, X, ChevronRight, ChevronDown, Zap, MousePointerClick, XCircle, ShieldCheck, Upload, Download, Mail, Send, Stethoscope, RefreshCw, Globe, CheckCircle2, Target, Play, ExternalLink, BookOpen, Info } from "lucide-react";
 import { useState, useEffect } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { format } from "date-fns";
@@ -3600,10 +3600,40 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                   {testHubsrevMutation.isPending ? "テスト中..." : "接続テスト"}
                 </Button>
               </div>
-              {hubsrevSettings?.hasApiKey && hubsrevSettings?.endpointUrl && (
-                <div className="flex items-center gap-2 text-sm">
-                  <CheckCircle2 className="w-4 h-4 text-green-500" />
-                  <span className="text-muted-foreground">API Key設定済み ・ エンドポイント: {hubsrevSettings.endpointUrl}</span>
+              {hubsrevSettings?.endpointUrl && (
+                <div className="rounded-lg border bg-muted/40 p-3 space-y-2">
+                  <p className="text-xs font-medium text-muted-foreground">送信先 Webhook URL</p>
+                  <div className="flex items-center gap-2">
+                    <code className="flex-1 text-xs bg-background border rounded px-2 py-1.5 break-all font-mono select-all" data-testid="text-hubsrev-webhook-url">
+                      {hubsrevSettings.endpointUrl.replace(/\/+$/, "")}/api/webhook/inbox
+                    </code>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="shrink-0 h-7 w-7"
+                      data-testid="button-copy-webhook-url"
+                      onClick={() => {
+                        const url = hubsrevSettings.endpointUrl.replace(/\/+$/, "") + "/api/webhook/inbox";
+                        navigator.clipboard.writeText(url);
+                        toast({ title: "URLをコピーしました" });
+                      }}
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    {hubsrevSettings.hasApiKey ? (
+                      <>
+                        <CheckCircle2 className="w-3.5 h-3.5 text-green-500 shrink-0" />
+                        <span>API Key設定済み・連携準備完了</span>
+                      </>
+                    ) : (
+                      <>
+                        <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                        <span>API Keyが未設定です</span>
+                      </>
+                    )}
+                  </div>
                 </div>
               )}
             </CardContent>
