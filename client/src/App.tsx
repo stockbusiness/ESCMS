@@ -148,6 +148,9 @@ function Router() {
       <Route path="/admin/users">{() => <SystemAdminGuard><Admin section="users" /></SystemAdminGuard>}</Route>
       <Route path="/admin/plugins">{() => <SystemAdminGuard><Admin section="plugins" /></SystemAdminGuard>}</Route>
       <Route path="/admin/settings">{() => <SystemAdminGuard><Admin section="settings" /></SystemAdminGuard>}</Route>
+      <Route path="/admin/api-settings">{() => <SystemAdminGuard><Admin section="api-settings" /></SystemAdminGuard>}</Route>
+      <Route path="/admin/mail-notification">{() => <SystemAdminGuard><Admin section="mail-notification" /></SystemAdminGuard>}</Route>
+      <Route path="/admin/integrations">{() => <SystemAdminGuard><Admin section="integrations" /></SystemAdminGuard>}</Route>
       <Route path="/admin/inquiries">{() => <SystemAdminGuard><Admin section="inquiries" /></SystemAdminGuard>}</Route>
       <Route path="/admin/applications">{() => <SystemAdminGuard><Admin section="applications" /></SystemAdminGuard>}</Route>
       <Route path="/admin/tenant-analysis">{() => <SystemAdminGuard><Admin section="tenant-analysis" /></SystemAdminGuard>}</Route>

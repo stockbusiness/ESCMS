@@ -141,7 +141,10 @@ const sectionTitles: Record<string, { title: string; description: string }> = {
   organizations: { title: "テナント管理", description: "組織とメンバーの管理" },
   users: { title: "ユーザー管理", description: "システム全体のユーザーを管理" },
   plugins: { title: "プラグイン管理", description: "プラグインの設定と管理" },
-  settings: { title: "システム設定", description: "API設定・外部連携・ダウンロード管理" },
+  settings: { title: "基本設定", description: "タイムゾーン・プラットフォーム診断" },
+  "api-settings": { title: "APIキー設定", description: "Stripe・OpenAI・EC連携APIキー管理" },
+  "mail-notification": { title: "メール・通知設定", description: "SMTPメール設定・自動返信テンプレート" },
+  integrations: { title: "外部連携", description: "Hubsrev Webhook・ダウンロード・特定商取引法" },
   inquiries: { title: "問い合わせ管理", description: "お問い合わせの確認と対応" },
   applications: { title: "申し込み管理", description: "申し込みの確認と成約処理" },
   "tenant-analysis": { title: "テナント分析", description: "テナントの利用状況とアップセル候補の分析" },
@@ -398,7 +401,7 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
 
   const { data: hubsrevSettings } = useQuery<{ enabled: boolean; endpointUrl: string; hasApiKey: boolean; apiKeyPreview: string | null; hasSigningSecret: boolean }>({
     queryKey: ["/api/admin/settings/hubsrev"],
-    enabled: isSystemAdmin && section === "settings",
+    enabled: isSystemAdmin && section === "integrations",
   });
   useEffect(() => {
     if (hubsrevSettings) {
@@ -422,7 +425,7 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
   }
   const { data: tokushoData } = useQuery<TokushoFormData>({
     queryKey: ["/api/admin/settings/tokusho"],
-    enabled: isSystemAdmin && section === "settings",
+    enabled: isSystemAdmin && section === "integrations",
   });
   const [tokushoForm, setTokushoForm] = useState<TokushoFormData>({
     sellerName: "", representative: "", address: "", phone: "",
@@ -1010,7 +1013,7 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
 
   const { data: autoreplyTemplates, refetch: refetchAutoreply } = useQuery<AutoreplyTemplates>({
     queryKey: ["/api/admin/settings/autoreply-templates"],
-    enabled: section === "settings",
+    enabled: section === "mail-notification",
   });
 
   const [arLoaded, setArLoaded] = useState(false);
@@ -2132,7 +2135,9 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
               )}
             </CardContent>
           </Card>
+        </TabsContent>
 
+        <TabsContent value="api-settings" className="space-y-4">
           <Card>
             <CardHeader>
               <CardTitle className="text-lg flex items-center gap-2">
@@ -3096,7 +3101,9 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
               </Button>
             </CardContent>
           </Card>
+        </TabsContent>
 
+        <TabsContent value="mail-notification" className="space-y-4">
           <Card>
             <CardHeader>
               <CardTitle className="text-lg flex items-center gap-2">
@@ -3348,7 +3355,9 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
               </div>
             </CardContent>
           </Card>
+        </TabsContent>
 
+        <TabsContent value="integrations" className="space-y-4">
           <Card>
             <CardHeader>
               <CardTitle className="text-lg flex items-center gap-2">

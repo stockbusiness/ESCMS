@@ -200,7 +200,10 @@ const adminCategories: MenuCategory[] = [
     icon: Settings,
     items: [
       { title: "プラン設定管理", url: "/plan-config", icon: Shield, pluginId: null, adminOnly: false, staffPageKey: null },
-      { title: "システム設定", url: "/admin/settings", icon: Settings2, pluginId: null, adminOnly: false, staffPageKey: null },
+      { title: "基本設定", url: "/admin/settings", icon: Settings2, pluginId: null, adminOnly: false, staffPageKey: null },
+      { title: "APIキー設定", url: "/admin/api-settings", icon: CreditCard, pluginId: null, adminOnly: false, staffPageKey: null },
+      { title: "メール・通知設定", url: "/admin/mail-notification", icon: Mail, pluginId: null, adminOnly: false, staffPageKey: null },
+      { title: "外部連携・Webhook", url: "/admin/integrations", icon: Webhook, pluginId: null, adminOnly: false, staffPageKey: null },
       { title: "メール設定", url: "/email-templates", icon: Mail, pluginId: null, adminOnly: false, staffPageKey: null },
       { title: "送り状自動化", url: "/yupuri-settings", icon: Printer, pluginId: null, adminOnly: false, staffPageKey: null },
       { title: "CommitRev連携", url: "/commitrev", icon: Zap, pluginId: null, adminOnly: false, staffPageKey: null },

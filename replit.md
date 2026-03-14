@@ -48,7 +48,8 @@ Communication language: Japanese preferred.
 - **Explainable AI (Pro)**: Template-based natural language explanations.
 - **Decision Simulator (Pro)**: Scenario projection engine.
 - **Multi-Platform Sync**: Bidirectional inventory sync, product listing, price updates, message integration, review management, return/refund management.
-- **Hubsrev連携**: お問い合わせフォーム（`/contact`）・サポートチケット新規作成・顧客からのチケット返信をHubsrevの統合受信ボックスへWebhook自動転送。管理画面（`/admin/settings`）でエンドポイントURL・API Key・有効/無効を設定可能。API: `GET/PUT /api/admin/settings/hubsrev`, `POST /api/admin/settings/hubsrev/test`。設定は `system_settings` テーブル（`hubsrev_enabled`, `hubsrev_endpoint_url`, `hubsrev_api_key`（暗号化））に保存。SSRF対策: HTTPS必須・プライベートネットワーク拒否。Hubsrev Webhook API仕様準拠: エンドポイント `POST /api/webhook/inbox`、認証 `Authorization: Bearer {apiKey}`、転送sourceType: `form`（問い合わせ・チケット新規）、`ticket_reply`（顧客返信のみ。スタッフ返信は転送しない）。レスポンス: `{ id: number, inboxNo: string }`。インターフェースフィールド: `senderName`, `senderEmail`, `senderCompany?`, `subject`, `bodyText`, `bodyHtml?`, `sourceSystem?`, `sourceType?`。
+- **Hubsrev連携**: お問い合わせフォーム（`/contact`）・サポートチケット新規作成・顧客からのチケット返信をHubsrevの統合受信ボックスへWebhook自動転送。管理画面（`/admin/integrations`）でエンドポイントURL・API Key・署名シークレット・有効/無効を設定可能。API: `GET/PUT /api/admin/settings/hubsrev`, `POST /api/admin/settings/hubsrev/test`。設定は `system_settings` テーブル（`hubsrev_enabled`, `hubsrev_endpoint_url`, `hubsrev_api_key`（暗号化）, `hubsrev_signing_secret`（暗号化））に保存。SSRF対策: HTTPS必須・プライベートネットワーク拒否。Hubsrev Webhook API仕様準拠: エンドポイント `POST /api/webhook/inbox`、認証 `Authorization: Bearer {apiKey}`、転送sourceType: `form`（問い合わせ・チケット新規）、`ticket_reply`（顧客返信のみ。スタッフ返信は転送しない）。受信Webhook: `POST /api/webhooks/hubsrev`（公開エンドポイント）で`X-Hubsrev-Signature`ヘッダーをHMAC-SHA256検証。APIキー形式: `hbr_xxxxxxxxxxxxxxxxxxxx`。
+- **管理画面ナビゲーション分割**: `/admin/settings`（基本設定: タイムゾーン+診断）、`/admin/api-settings`（APIキー: Stripe/OpenAI/EC連携API/倉庫）、`/admin/mail-notification`（メール: SMTP+自動返信）、`/admin/integrations`（外部連携: Hubsrev Webhook+ダウンロード+特定商取引法）に分割。
 - **Carrier Integration**: Semi-automated and fully automated shipping label generation and tracking number synchronization with major Japanese carriers.
 - **Purchase Order Management**: Supplier master, PO creation, receiving, inventory allocation.
 - **Email Automation**: Dual-level SMTP settings, template-based email sending.
@@ -70,7 +71,7 @@ Communication language: Japanese preferred.
 - **PII Log Masking**: Express response logger masks sensitive data for `/auth/`, `/customers`, `/orders`, `/shipments`, `/export/` paths — only counts/totals are logged, never personal data.
 - **Export Security**: `/export/orders`, `/export/customers`, `/export/shipments`, `/carrier/export/:format` all require `requireOrgAdmin` + dedicated rate limiter (10 exports/hour). Customer/shipment exports now enforce monthly `csvExportMonthly` plan limits. All exports create audit log entries.
 - **API Pagination Cap**: `/api/customers` and `/api/orders` enforce max `limit=200` per page to prevent bulk data scraping.
-- **特定商取引法ページ**: 公開ページ `/tokusho` (認証不要) に特定商取引法に基づく表記を表示。管理画面 `/admin/settings` の「特定商取引法に基づく表記」セクションから編集可能。データは `system_settings` テーブルの `tokusho_data` キー（JSON）に保存。公開API: `GET /api/tokusho`、管理API: `GET/PUT /api/admin/settings/tokusho`。
+- **特定商取引法ページ**: 公開ページ `/tokusho` (認証不要) に特定商取引法に基づく表記を表示。管理画面 `/admin/integrations` の「特定商取引法に基づく表記」セクションから編集可能。データは `system_settings` テーブルの `tokusho_data` キー（JSON）に保存。公開API: `GET /api/tokusho`、管理API: `GET/PUT /api/admin/settings/tokusho`。
 - **セキュリティ修正 (2026-03)**: CSVフォーミュラインジェクション対策（`=`/`+`/`-`/`@`プレフィックス変換）、carrier-automation-routesのエラーメッセージ漏洩修正、DBコネクションプール設定 (max:20、idleTimeout:30s、connectionTimeout:5s)、`ADMIN_EMAIL`/`ADMIN_PASSWORD` secretを本番値に設定。
 
 ## External Dependencies
