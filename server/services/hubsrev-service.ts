@@ -7,8 +7,9 @@ interface HubsrevInquiryPayload {
   senderCompany?: string;
   subject: string;
   bodyText: string;
-  sourceSystem: string;
-  sourceType: string;
+  bodyHtml?: string;
+  sourceSystem?: string;
+  sourceType?: "form" | "email" | "ticket_reply";
 }
 
 async function getHubsrevConfig(options?: { ignoreEnabled?: boolean }): Promise<{ endpointUrl: string; apiKey: string; enabled: boolean } | null> {
@@ -68,6 +69,24 @@ export async function forwardToHubsrev(payload: HubsrevInquiryPayload): Promise<
   }
 }
 
+export async function forwardInquiryToHubsrev(inquiry: {
+  name: string;
+  email: string;
+  company?: string;
+  subject: string;
+  message: string;
+}): Promise<void> {
+  forwardToHubsrev({
+    senderName: inquiry.name,
+    senderEmail: inquiry.email,
+    senderCompany: inquiry.company,
+    subject: inquiry.subject,
+    bodyText: inquiry.message,
+    sourceSystem: "ESCMS",
+    sourceType: "form",
+  });
+}
+
 export async function forwardTicketCreatedToHubsrev(ticket: {
   id: string;
   title: string;
@@ -97,7 +116,7 @@ export async function forwardTicketCreatedToHubsrev(ticket: {
     subject: `[サポートチケット] ${ticket.title}`,
     bodyText: bodyLines.join("\n"),
     sourceSystem: "ESCMS",
-    sourceType: "support_ticket",
+    sourceType: "form",
   });
 }
 
@@ -105,17 +124,20 @@ export async function forwardTicketReplyToHubsrev(reply: {
   message: string;
   isStaffReply: boolean;
 }, ticket: { id: string; title: string }, user: { firstName?: string | null; lastName?: string | null; email?: string | null }): Promise<void> {
+  if (reply.isStaffReply) {
+    return;
+  }
+
   const senderName = [user.lastName, user.firstName].filter(Boolean).join(" ") || "不明";
   const senderEmail = user.email || "unknown@escms.local";
-  const replyType = reply.isStaffReply ? "スタッフ返信" : "ユーザー返信";
 
   forwardToHubsrev({
     senderName,
     senderEmail,
     subject: `[返信] ${ticket.title}`,
-    bodyText: `${reply.message}\n\n---\n${replyType}\nチケットID: ${ticket.id}`,
+    bodyText: `${reply.message}\n\n---\nチケットID: ${ticket.id}`,
     sourceSystem: "ESCMS",
-    sourceType: "support_ticket_reply",
+    sourceType: "ticket_reply",
   });
 }
 
@@ -141,7 +163,7 @@ export async function testHubsrevConnection(): Promise<{ success: boolean; messa
         bodyText: "これはESCMSからのHubsrev接続テストメッセージです。このメッセージが受信ボックスに届いていれば、連携は正常に動作しています。",
         sourceSystem: "ESCMS",
         sourceType: "form",
-      }),
+      } satisfies HubsrevInquiryPayload),
       signal: AbortSignal.timeout(10000),
     });
 
