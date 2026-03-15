@@ -11,6 +11,7 @@ import { eq, and, isNull, gt, lt } from "drizzle-orm";
 import { registerSchema, loginSchema, changePasswordSchema, resetPasswordSchema, passwordResetTokens, type User } from "@shared/models/auth";
 import * as OTPAuth from "otpauth";
 import { encryptToken, decryptToken } from "./encryption";
+import { getSecretBase32, validateTOTPCode, hashBackupCode } from "./lib/totp-utils";
 
 const PgSession = connectPgSimple(session);
 
@@ -18,6 +19,69 @@ declare module "express-session" {
   interface SessionData {
     userId: string;
     totpPendingUserId: string;
+  }
+}
+
+// In-memory TOTP rate limiter: max 5 failed attempts per 15 min per pending session
+const totpFailures = new Map<string, { count: number; resetAt: number }>();
+
+function checkTotpRateLimit(pendingUserId: string): { allowed: boolean; remainingSeconds?: number } {
+  const now = Date.now();
+  const entry = totpFailures.get(pendingUserId);
+  if (!entry || now > entry.resetAt) {
+    return { allowed: true };
+  }
+  if (entry.count >= 5) {
+    return { allowed: false, remainingSeconds: Math.ceil((entry.resetAt - now) / 1000) };
+  }
+  return { allowed: true };
+}
+
+function recordTotpFailure(pendingUserId: string): void {
+  const now = Date.now();
+  const entry = totpFailures.get(pendingUserId);
+  if (!entry || now > entry.resetAt) {
+    totpFailures.set(pendingUserId, { count: 1, resetAt: now + 15 * 60 * 1000 });
+  } else {
+    entry.count++;
+  }
+}
+
+function clearTotpFailures(pendingUserId: string): void {
+  totpFailures.delete(pendingUserId);
+}
+
+const TRUSTED_DEVICE_COOKIE = "__td";
+const TRUSTED_DEVICE_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
+
+function createTrustedDeviceToken(userId: string): string {
+  const rand = crypto.randomBytes(32).toString("hex");
+  const payload = `${userId}:${rand}`;
+  try {
+    return encryptToken(payload);
+  } catch {
+    return Buffer.from(payload).toString("base64");
+  }
+}
+
+function parseTrustedDeviceToken(token: string): string | null {
+  try {
+    const payload = decryptToken(token) || Buffer.from(token, "base64").toString();
+    const [userId] = payload.split(":");
+    return userId || null;
+  } catch {
+    return null;
+  }
+}
+
+function isTrustedDevice(req: any, userId: string): boolean {
+  const cookie = req.cookies?.[TRUSTED_DEVICE_COOKIE];
+  if (!cookie) return false;
+  try {
+    const tokenUserId = parseTrustedDeviceToken(cookie);
+    return tokenUserId === userId;
+  } catch {
+    return false;
   }
 }
 
@@ -182,8 +246,8 @@ export function registerAuthRoutes(app: Express) {
 
       await clearAttempts(rateLimitKey);
 
-      // Check if TOTP is enabled
-      if (user.totpEnabled === "true" && user.totpSecret) {
+      // Check if TOTP is enabled — skip if device is trusted
+      if (user.totpEnabled === "true" && user.totpSecret && !isTrustedDevice(req, user.id)) {
         // Set pending TOTP state — session not fully established yet
         req.session.regenerate((err) => {
           if (err) return res.status(500).json({ error: "ログインに失敗しました" });
@@ -229,9 +293,21 @@ export function registerAuthRoutes(app: Express) {
         return res.status(400).json({ error: "ログインセッションが見つかりません。再度ログインしてください" });
       }
 
-      const { code } = req.body as { code: string };
-      if (!code || !/^\d{6}$/.test(code)) {
-        return res.status(400).json({ error: "6桁の認証コードを入力してください" });
+      // Rate limiting
+      const rateCheck = checkTotpRateLimit(pendingUserId);
+      if (!rateCheck.allowed) {
+        const mins = Math.ceil((rateCheck.remainingSeconds || 0) / 60);
+        return res.status(429).json({ error: `認証試行回数が上限に達しました。${mins}分後に再試行してください` });
+      }
+
+      const { code, rememberDevice, isBackupCode } = req.body as {
+        code: string;
+        rememberDevice?: boolean;
+        isBackupCode?: boolean;
+      };
+
+      if (!code) {
+        return res.status(400).json({ error: "認証コードを入力してください" });
       }
 
       const user = await db.query.users.findFirst({ where: eq(users.id, pendingUserId) });
@@ -239,26 +315,46 @@ export function registerAuthRoutes(app: Express) {
         return res.status(400).json({ error: "2FAが設定されていません" });
       }
 
-      let secretBase32: string;
-      try {
-        secretBase32 = decryptToken(user.totpSecret) || user.totpSecret;
-      } catch {
-        secretBase32 = user.totpSecret;
+      let codeValid = false;
+
+      if (isBackupCode) {
+        // Backup code validation
+        if (!user.totpBackupCodes) {
+          recordTotpFailure(pendingUserId);
+          return res.status(401).json({ error: "バックアップコードが設定されていません" });
+        }
+        const storedCodes: string[] = JSON.parse(user.totpBackupCodes);
+        const codeHash = hashBackupCode(code.replace(/\s/g, ""));
+        const idx = storedCodes.indexOf(codeHash);
+        if (idx !== -1) {
+          codeValid = true;
+          storedCodes.splice(idx, 1);
+          await db.update(users)
+            .set({ totpBackupCodes: JSON.stringify(storedCodes), updatedAt: new Date() })
+            .where(eq(users.id, user.id));
+        }
+      } else {
+        // TOTP code validation
+        if (!/^\d{6}$/.test(code)) {
+          recordTotpFailure(pendingUserId);
+          return res.status(400).json({ error: "6桁の認証コードを入力してください" });
+        }
+        const secretBase32 = getSecretBase32(user);
+        if (secretBase32) {
+          codeValid = validateTOTPCode(secretBase32, user.email, code);
+        }
       }
 
-      const totp = new OTPAuth.TOTP({
-        issuer: "ESCMS",
-        label: user.email,
-        algorithm: "SHA1",
-        digits: 6,
-        period: 30,
-        secret: OTPAuth.Secret.fromBase32(secretBase32),
-      });
-
-      const delta = totp.validate({ token: code, window: 1 });
-      if (delta === null) {
-        return res.status(401).json({ error: "認証コードが正しくありません" });
+      if (!codeValid) {
+        recordTotpFailure(pendingUserId);
+        const entry = totpFailures.get(pendingUserId);
+        const remaining = entry ? Math.max(0, 5 - entry.count) : 4;
+        return res.status(401).json({
+          error: `認証コードが正しくありません（残り${remaining}回）`,
+        });
       }
+
+      clearTotpFailures(pendingUserId);
 
       // TOTP verified — complete the session
       req.session.regenerate((err) => {
@@ -266,6 +362,20 @@ export function registerAuthRoutes(app: Express) {
         req.session.userId = user.id;
         req.session.save((saveErr) => {
           if (saveErr) return res.status(500).json({ error: "ログインに失敗しました" });
+
+          // Set trusted device cookie if requested
+          if (rememberDevice) {
+            const token = createTrustedDeviceToken(user.id);
+            const isProduction = process.env.NODE_ENV === "production" || process.env.REPLIT_DEPLOYMENT === "1";
+            res.cookie(TRUSTED_DEVICE_COOKIE, token, {
+              httpOnly: true,
+              secure: isProduction,
+              maxAge: TRUSTED_DEVICE_MAX_AGE,
+              sameSite: isProduction ? "strict" : "lax",
+              path: "/",
+            });
+          }
+
           const { password: _, ...userWithoutPassword } = user;
           res.json(userWithoutPassword);
         });

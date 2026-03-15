@@ -4,6 +4,9 @@ import { saasLogger } from "../os/logger";
 
 const alertLog = saasLogger("alert-notification");
 
+const EMAIL_SEND_DELAY_MS = 300;
+const DEDUP_WINDOW_HOURS = 22;
+
 interface LowStockProduct {
   name: string;
   sku: string;
@@ -12,10 +15,39 @@ interface LowStockProduct {
   platform?: string;
 }
 
-export async function runLowStockAlertCheck(): Promise<{ checked: number; alerted: number; errors: number }> {
+function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function getLastAlertTime(orgId: string, alertType: string): Promise<Date | null> {
+  try {
+    const key = `alert_last_sent_${orgId}_${alertType}`;
+    const setting = await storage.getSystemSetting(key);
+    if (!setting?.value) return null;
+    const d = new Date(setting.value);
+    return isNaN(d.getTime()) ? null : d;
+  } catch {
+    return null;
+  }
+}
+
+async function recordAlertSent(orgId: string, alertType: string): Promise<void> {
+  const key = `alert_last_sent_${orgId}_${alertType}`;
+  await storage.setSystemSetting(key, new Date().toISOString(), false);
+}
+
+async function shouldSendAlert(orgId: string, alertType: string): Promise<boolean> {
+  const lastSent = await getLastAlertTime(orgId, alertType);
+  if (!lastSent) return true;
+  const hoursSince = (Date.now() - lastSent.getTime()) / (1000 * 60 * 60);
+  return hoursSince >= DEDUP_WINDOW_HOURS;
+}
+
+export async function runLowStockAlertCheck(): Promise<{ checked: number; alerted: number; skipped: number; errors: number }> {
   alertLog.info("Starting low stock alert check...");
   let checked = 0;
   let alerted = 0;
+  let skipped = 0;
   let errors = 0;
 
   try {
@@ -25,39 +57,56 @@ export async function runLowStockAlertCheck(): Promise<{ checked: number; alerte
     for (const org of activeOrgs) {
       checked++;
       try {
+        const notifPref = await getNotificationPreference(org.id, "low_stock_email");
+        if (!notifPref) { skipped++; continue; }
+
+        const shouldSend = await shouldSendAlert(org.id, "low_stock");
+        if (!shouldSend) {
+          alertLog.info(`Skipping duplicate low stock alert for org ${org.name} (sent within ${DEDUP_WINDOW_HOURS}h)`);
+          skipped++;
+          continue;
+        }
+
         const lowStockProducts = await getLowStockProducts(org.id);
-        if (lowStockProducts.length === 0) continue;
+        if (lowStockProducts.length === 0) { skipped++; continue; }
 
         const orgAdmins = await getOrgAdminEmails(org.id);
-        if (orgAdmins.length === 0) continue;
-
-        const notifPref = await getNotificationPreference(org.id, "low_stock_email");
-        if (!notifPref) continue;
+        if (orgAdmins.length === 0) { skipped++; continue; }
 
         const subject = `[ESCMS] 在庫アラート: ${lowStockProducts.length}件の商品が低在庫です`;
         const bodyHtml = buildLowStockEmailHtml(org.name, lowStockProducts);
 
-        for (const email of orgAdmins) {
+        let sentAny = false;
+        for (let i = 0; i < orgAdmins.length; i++) {
+          const email = orgAdmins[i];
+          if (i > 0) await sleep(EMAIL_SEND_DELAY_MS);
           try {
-            const result = await EmailService.sendEmail(org.id, email, subject, bodyHtml);
+            await EmailService.sendEmail(org.id, email, subject, bodyHtml);
             alerted++;
+            sentAny = true;
             alertLog.info(`Low stock alert sent to ${email} for org ${org.name} (${lowStockProducts.length} products)`);
           } catch (emailErr: any) {
             alertLog.warn(`Failed to send alert to ${email}: ${emailErr.message}`);
           }
         }
+
+        if (sentAny) {
+          await recordAlertSent(org.id, "low_stock");
+        }
       } catch (orgErr: any) {
         alertLog.warn(`Error processing org ${org.name}: ${orgErr.message}`);
         errors++;
       }
+
+      await sleep(EMAIL_SEND_DELAY_MS);
     }
   } catch (err: any) {
     alertLog.error(`Low stock alert check failed: ${err.message}`);
     errors++;
   }
 
-  alertLog.info(`Low stock check done: ${checked} orgs, ${alerted} alerts sent, ${errors} errors`);
-  return { checked, alerted, errors };
+  alertLog.info(`Low stock check done: ${checked} orgs, ${alerted} alerts sent, ${skipped} skipped, ${errors} errors`);
+  return { checked, alerted, skipped, errors };
 }
 
 async function getLowStockProducts(orgId: string): Promise<LowStockProduct[]> {
@@ -154,6 +203,9 @@ export async function runOrderSpikeAlertCheck(): Promise<{ checked: number; aler
       const notifPref = await getNotificationPreference(org.id, "order_spike_email");
       if (!notifPref) continue;
 
+      const shouldSend = await shouldSendAlert(org.id, "order_spike");
+      if (!shouldSend) continue;
+
       const now = new Date();
       const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
       const yesterday = new Date(now.getTime() - 25 * 60 * 60 * 1000);
@@ -174,13 +226,19 @@ export async function runOrderSpikeAlertCheck(): Promise<{ checked: number; aler
         const orgAdmins = await getOrgAdminEmails(org.id);
         const subject = `[ESCMS] 注文急増アラート: 過去1時間で${recent}件の注文`;
         const bodyHtml = buildOrderSpikeEmailHtml(org.name, recent, prev);
-        for (const email of orgAdmins) {
+        let sentAny = false;
+        for (let i = 0; i < orgAdmins.length; i++) {
+          if (i > 0) await sleep(EMAIL_SEND_DELAY_MS);
           try {
-            await EmailService.sendEmail(org.id, email, subject, bodyHtml);
+            await EmailService.sendEmail(org.id, orgAdmins[i], subject, bodyHtml);
             alerted++;
+            sentAny = true;
           } catch {}
         }
+        if (sentAny) await recordAlertSent(org.id, "order_spike");
       }
+
+      await sleep(EMAIL_SEND_DELAY_MS);
     }
   } catch (err: any) {
     alertLog.error(`Order spike alert check failed: ${err.message}`);

@@ -10,7 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useLocation } from "wouter";
 import {
   Check, Loader2, Star, Crown, Infinity, CreditCard, AlertCircle,
-  Calendar, CheckCircle2, XCircle, RefreshCw,
+  Calendar, CheckCircle2, XCircle, RefreshCw, ExternalLink,
 } from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel,
@@ -112,6 +112,21 @@ export default function Plan() {
     },
   });
 
+  const billingPortalMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/plan/billing-portal", {
+        returnUrl: window.location.href,
+      });
+      return res.json() as Promise<{ url: string }>;
+    },
+    onSuccess: (data) => {
+      window.location.href = data.url;
+    },
+    onError: (error: any) => {
+      toast({ title: "エラー", description: error.message || "ビリングポータルのオープンに失敗しました", variant: "destructive" });
+    },
+  });
+
   if (isLoading || billingLoading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -205,7 +220,20 @@ export default function Plan() {
               </div>
             </div>
             {billing.stripeSubscriptionId && billing.stripeSubscriptionStatus === "active" && (
-              <div className="pt-2 border-t">
+              <div className="pt-2 border-t flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-xs"
+                  onClick={() => billingPortalMutation.mutate()}
+                  disabled={billingPortalMutation.isPending}
+                  data-testid="button-billing-portal"
+                >
+                  {billingPortalMutation.isPending
+                    ? <><Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />処理中...</>
+                    : <><CreditCard className="h-3.5 w-3.5 mr-1" />お支払い管理<ExternalLink className="h-3 w-3 ml-1" /></>
+                  }
+                </Button>
                 <Button
                   variant="ghost"
                   size="sm"

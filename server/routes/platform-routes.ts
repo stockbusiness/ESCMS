@@ -2774,6 +2774,27 @@ router.post("/plan/checkout", requireOrgAdmin, async (req, res) => {
   }
 });
 
+router.post("/plan/billing-portal", requireOrgAdmin, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(403).json({ error: "組織に所属していません" });
+    const org = await storage.getOrganization(orgId);
+    if (!org?.stripeCustomerId) {
+      return res.status(400).json({ error: "Stripeの請求情報がありません" });
+    }
+    const { createBillingPortalSession } = await import("../services/stripe-service");
+    const host = req.headers.origin || `${req.protocol}://${req.headers.host}`;
+    const result = await createBillingPortalSession(org.stripeCustomerId, `${host}/plan`);
+    if (!result) {
+      return res.status(503).json({ error: "Stripeが設定されていません" });
+    }
+    res.json({ url: result.url });
+  } catch (error: any) {
+    console.error("Failed to create billing portal:", error);
+    res.status(500).json({ error: "ビリングポータルの作成に失敗しました" });
+  }
+});
+
 router.post("/plan/cancel-subscription", requireOrgAdmin, async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);

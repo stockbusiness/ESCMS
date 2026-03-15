@@ -20,7 +20,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Lock, User, Mail, Loader2, Building2, Server, CheckCircle2, Bell, Shield, ShieldCheck, ShieldOff, Copy } from "lucide-react";
+import { Lock, User, Mail, Loader2, Building2, Server, CheckCircle2, Bell, Shield, ShieldCheck, ShieldOff, Copy, KeyRound } from "lucide-react";
 
 const profileSchema = z.object({
   lastName: z.string().max(50).optional(),
@@ -267,18 +267,21 @@ function AccountTab() {
 
 function TotpCard() {
   const { toast } = useToast();
-  const [step, setStep] = useState<"idle" | "setup" | "disable">("idle");
+  const [step, setStep] = useState<"idle" | "setup" | "disable" | "backup-codes" | "regen-backup">("idle");
   const [qrDataUrl, setQrDataUrl] = useState("");
   const [secretBase32, setSecretBase32] = useState("");
   const [verifyCode, setVerifyCode] = useState("");
   const [disableCode, setDisableCode] = useState("");
+  const [regenCode, setRegenCode] = useState("");
+  const [backupCodes, setBackupCodes] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
-  const { data: status, refetch: refetchStatus } = useQuery<{ totpEnabled: boolean }>({
+  const { data: status, refetch: refetchStatus } = useQuery<{ totpEnabled: boolean; backupCodesCount: number }>({
     queryKey: ["/api/auth/totp/status"],
   });
 
   const totpEnabled = status?.totpEnabled ?? false;
+  const backupCodesCount = status?.backupCodesCount ?? 0;
 
   const handleSetupStart = async () => {
     setIsLoading(true);
@@ -304,8 +307,9 @@ function TotpCard() {
       const res = await apiRequest("POST", "/api/auth/totp/verify-setup", { code: verifyCode });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
-      toast({ title: "2要素認証を有効にしました", description: "次回ログイン時から認証コードが必要になります" });
-      setStep("idle");
+      setBackupCodes(data.backupCodes || []);
+      toast({ title: "2要素認証を有効にしました", description: "バックアップコードを安全な場所に保存してください" });
+      setStep("backup-codes");
       refetchStatus();
     } catch (err: any) {
       toast({ title: "エラー", description: err.message, variant: "destructive" });
@@ -334,9 +338,34 @@ function TotpCard() {
     }
   };
 
+  const handleRegenBackup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    try {
+      const res = await apiRequest("POST", "/api/auth/totp/backup-codes/regenerate", { code: regenCode });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setBackupCodes(data.backupCodes || []);
+      toast({ title: "バックアップコードを再生成しました", description: "古いコードは無効になりました" });
+      setStep("backup-codes");
+      setRegenCode("");
+      refetchStatus();
+    } catch (err: any) {
+      toast({ title: "エラー", description: err.message, variant: "destructive" });
+      setRegenCode("");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const copySecret = () => {
     navigator.clipboard.writeText(secretBase32);
     toast({ title: "コピーしました" });
+  };
+
+  const copyBackupCodes = () => {
+    navigator.clipboard.writeText(backupCodes.join("\n"));
+    toast({ title: "バックアップコードをコピーしました" });
   };
 
   return (
@@ -359,7 +388,9 @@ function TotpCard() {
                   <ShieldCheck className="h-5 w-5 text-green-500 shrink-0" />
                   <div>
                     <p className="text-sm font-medium text-green-700 dark:text-green-400">有効</p>
-                    <p className="text-xs text-muted-foreground">2要素認証が有効になっています</p>
+                    <p className="text-xs text-muted-foreground">
+                      2要素認証が有効です・バックアップコード残り{backupCodesCount}枚
+                    </p>
                   </div>
                 </>
               ) : (
@@ -373,15 +404,26 @@ function TotpCard() {
               )}
             </div>
             {totpEnabled ? (
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={() => setStep("disable")}
-                data-testid="button-disable-totp"
-              >
-                <ShieldOff className="mr-2 h-4 w-4" />
-                2FAを無効にする
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => { setRegenCode(""); setStep("regen-backup"); }}
+                  data-testid="button-regen-backup-codes"
+                >
+                  <KeyRound className="mr-2 h-4 w-4" />
+                  バックアップコードを再生成
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => setStep("disable")}
+                  data-testid="button-disable-totp"
+                >
+                  <ShieldOff className="mr-2 h-4 w-4" />
+                  2FAを無効にする
+                </Button>
+              </div>
             ) : (
               <Button
                 size="sm"
@@ -448,6 +490,77 @@ function TotpCard() {
                   variant="outline"
                   onClick={() => { setStep("idle"); setVerifyCode(""); }}
                   data-testid="button-cancel-totp-setup"
+                >
+                  キャンセル
+                </Button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {step === "backup-codes" && (
+          <div className="space-y-4">
+            <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg">
+              <p className="text-sm font-medium text-amber-800 dark:text-amber-300 mb-1">バックアップコードを保存してください</p>
+              <p className="text-xs text-amber-700 dark:text-amber-400">
+                認証アプリにアクセスできない場合に使用します。各コードは1回のみ使用可能です。安全な場所に保存してください。
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2 p-3 bg-muted rounded-lg font-mono text-sm" data-testid="grid-backup-codes">
+              {backupCodes.map((code, i) => (
+                <div key={i} className="text-center tracking-widest" data-testid={`text-backup-code-${i}`}>{code}</div>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={copyBackupCodes} data-testid="button-copy-backup-codes">
+                <Copy className="mr-2 h-3.5 w-3.5" />
+                コピー
+              </Button>
+              <Button size="sm" onClick={() => setStep("idle")} data-testid="button-backup-codes-done">
+                保存しました
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {step === "regen-backup" && (
+          <div className="space-y-4">
+            <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg">
+              <p className="text-sm text-amber-700 dark:text-amber-400">
+                再生成すると既存のバックアップコードはすべて無効になります。現在の認証コードで確認してください。
+              </p>
+            </div>
+            <form onSubmit={handleRegenBackup} className="space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="regen-code">認証コード（確認）</Label>
+                <Input
+                  id="regen-code"
+                  data-testid="input-regen-backup-code"
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  value={regenCode}
+                  onChange={(e) => setRegenCode(e.target.value.replace(/\D/g, ""))}
+                  placeholder="000000"
+                  className="text-center text-xl tracking-[0.4em] font-mono"
+                  autoComplete="one-time-code"
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  type="submit"
+                  disabled={isLoading || regenCode.length !== 6}
+                  data-testid="button-confirm-regen-backup"
+                  className="flex-1"
+                >
+                  {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />再生成中...</> : "再生成する"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => { setStep("idle"); setRegenCode(""); }}
+                  data-testid="button-cancel-regen-backup"
                 >
                   キャンセル
                 </Button>

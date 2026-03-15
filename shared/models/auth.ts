@@ -23,6 +23,7 @@ export const users = pgTable("users", {
   lastName: varchar("last_name"),
   totpSecret: text("totp_secret"),
   totpEnabled: text("totp_enabled").default("false"),
+  totpBackupCodes: text("totp_backup_codes"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

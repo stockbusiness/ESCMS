@@ -205,6 +205,21 @@ export async function createPlanCheckoutSession(
   return { sessionId: session.id, url: session.url! };
 }
 
+export async function createBillingPortalSession(
+  stripeCustomerId: string,
+  returnUrl: string,
+): Promise<{ url: string } | null> {
+  const stripe = await getStripeClient();
+  if (!stripe) return null;
+
+  const session = await stripe.billingPortal.sessions.create({
+    customer: stripeCustomerId,
+    return_url: returnUrl,
+  });
+
+  return { url: session.url };
+}
+
 export async function cancelPlanSubscription(subscriptionId: string): Promise<void> {
   const stripe = await getStripeClient();
   if (!stripe) throw new Error("Stripe is not configured");

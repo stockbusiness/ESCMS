@@ -73,7 +73,7 @@ Communication language: Japanese preferred.
 - **API Pagination Cap**: `/api/customers` and `/api/orders` enforce max `limit=200` per page to prevent bulk data scraping.
 - **特定商取引法ページ**: 公開ページ `/tokusho` (認証不要) に特定商取引法に基づく表記を表示。管理画面 `/admin/integrations` の「特定商取引法に基づく表記」セクションから編集可能。データは `system_settings` テーブルの `tokusho_data` キー（JSON）に保存。公開API: `GET /api/tokusho`、管理API: `GET/PUT /api/admin/settings/tokusho`。
 - **セキュリティ修正 (2026-03)**: CSVフォーミュラインジェクション対策（`=`/`+`/`-`/`@`プレフィックス変換）、carrier-automation-routesのエラーメッセージ漏洩修正、DBコネクションプール設定 (max:20、idleTimeout:30s、connectionTimeout:5s)、`ADMIN_EMAIL`/`ADMIN_PASSWORD` secretを本番値に設定。
-- **2要素認証（TOTP）**: `shared/models/auth.ts` usersに`totpSecret`/`totpEnabled`フィールド追加。`server/routes/totp-routes.ts`に5エンドポイント（GET status、POST setup/verify-setup/disable + requireAuth、POST verify-login公開）。ログイン時TOTP有効なら`totpPendingUserId`セッション経由で2ステップ認証。`auth.tsx`にTOTP確認画面追加（Shieldアイコン・6桁入力・戻るボタン）。`settings.tsx` AccountTabに`TotpCard`コンポーネント追加（QRコード表示・base32シークレット・有効化/無効化フロー）。パッケージ: `otpauth`（TOTP生成/検証）、`qrcode`（QRコード生成）。
+- **2要素認証（TOTP）**: `shared/models/auth.ts` usersに`totpSecret`/`totpEnabled`/`totpBackupCodes`フィールド追加。`server/routes/totp-routes.ts`に6エンドポイント（GET status、POST setup/verify-setup/disable/backup-codes/regenerate + requireAuth、POST verify-login公開）。共通ユーティリティ: `server/lib/totp-utils.ts`（getSecretBase32/validateTOTPCode/hashBackupCode/generateBackupCodes/encodeBackupCodes）。ログイン時TOTP有効かつデバイス未信頼なら`totpPendingUserId`セッション経由で2ステップ認証。`auth.tsx`にTOTP確認画面・バックアップコードログイン・デバイス記憶（30日）追加。`settings.tsx` TotpCardにバックアップコード表示・コピー・再生成UIを追加。TOTPレートリミット（5失敗/15分）・デバイス記憶Cookie（`__td`・30日）を`server/auth.ts`に実装。
 
 ## External Dependencies
 
