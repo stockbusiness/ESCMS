@@ -1,9 +1,83 @@
+import { useState } from "react";
 import { Link } from "wouter";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { ShoppingBag, ArrowLeft, Building2, MapPin, User, Briefcase, Mail } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+import {
+  ShoppingBag,
+  ArrowLeft,
+  Building2,
+  MapPin,
+  User,
+  Briefcase,
+  Send,
+  CheckCircle,
+} from "lucide-react";
+
+const contactFormSchema = z.object({
+  type: z.enum(["inquiry", "document_request"]),
+  companyName: z.string().min(1, "会社名を入力してください"),
+  contactName: z.string().min(1, "担当者名を入力してください"),
+  email: z.string().email("有効なメールアドレスを入力してください"),
+  phone: z.string().optional(),
+  message: z.string().optional(),
+});
+
+type ContactFormValues = z.infer<typeof contactFormSchema>;
 
 export default function Company() {
+  const [submitted, setSubmitted] = useState(false);
+  const { toast } = useToast();
+
+  const form = useForm<ContactFormValues>({
+    resolver: zodResolver(contactFormSchema),
+    defaultValues: {
+      type: "inquiry",
+      companyName: "",
+      contactName: "",
+      email: "",
+      phone: "",
+      message: "",
+    },
+  });
+
+  const submitMutation = useMutation({
+    mutationFn: async (data: ContactFormValues) => {
+      const res = await apiRequest("POST", "/api/inquiries", data);
+      return res.json();
+    },
+    onSuccess: () => setSubmitted(true),
+    onError: () => {
+      toast({
+        title: "送信に失敗しました",
+        description: "しばらく経ってからもう一度お試しください。",
+        variant: "destructive",
+      });
+    },
+  });
+
   return (
     <div className="min-h-screen flex flex-col bg-background">
       {/* ヘッダー */}
@@ -42,7 +116,6 @@ export default function Company() {
             <h1 className="text-3xl md:text-4xl font-bold mb-6 leading-tight" data-testid="text-story-heading">
               開発ストーリー
             </h1>
-
             <div className="rounded-2xl border bg-muted/30 p-6 md:p-8 space-y-4 text-base md:text-lg leading-relaxed text-muted-foreground" data-testid="card-story">
               <p className="text-foreground font-medium text-lg">
                 私たちLEADMARKはEC支援コンサルとして、複数のモールを横断的に運営してきました。
@@ -60,12 +133,11 @@ export default function Company() {
           </section>
 
           {/* ② 会社概要 */}
-          <section data-testid="section-company">
+          <section className="mb-14" data-testid="section-company">
             <p className="text-xs font-semibold tracking-[0.2em] text-primary uppercase mb-3">Company Information</p>
             <h2 className="text-3xl md:text-4xl font-bold mb-6 leading-tight" data-testid="text-company-heading">
               会社概要
             </h2>
-
             <div className="grid md:grid-cols-2 gap-6">
               {/* 販売会社 */}
               <div className="rounded-2xl border bg-background p-6 space-y-5" data-testid="card-seller">
@@ -105,13 +177,6 @@ export default function Company() {
                       <p className="font-medium" data-testid="text-seller-business">SaaSプロダクトの販売・運営・営業支援</p>
                     </div>
                   </div>
-                  <div className="flex items-start gap-3">
-                    <Mail className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
-                    <div>
-                      <p className="text-xs text-muted-foreground mb-0.5">お問い合わせ</p>
-                      <p className="font-medium" data-testid="text-seller-contact">（記載予定）</p>
-                    </div>
-                  </div>
                 </div>
               </div>
 
@@ -139,12 +204,147 @@ export default function Company() {
                 </div>
               </div>
             </div>
+          </section>
 
-            {/* 公開前チェック補足 */}
-            <div className="mt-6 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 px-5 py-4 text-sm text-amber-700 dark:text-amber-400" data-testid="notice-pending-items">
-              <p className="font-semibold mb-1">📋 記載予定の項目について</p>
-              <p>設立年月日・お問い合わせメールアドレスは確定次第更新します。</p>
-            </div>
+          {/* ③ お問い合わせフォーム */}
+          <section data-testid="section-contact">
+            <p className="text-xs font-semibold tracking-[0.2em] text-primary uppercase mb-3">Contact</p>
+            <h2 className="text-3xl md:text-4xl font-bold mb-6 leading-tight" data-testid="text-contact-heading">
+              お問い合わせ
+            </h2>
+
+            {submitted ? (
+              <div className="rounded-2xl border bg-muted/30 p-10 flex flex-col items-center text-center gap-4" data-testid="card-submit-success">
+                <CheckCircle className="h-14 w-14 text-primary" />
+                <h3 className="text-xl font-bold" data-testid="text-success-title">送信完了しました</h3>
+                <p className="text-muted-foreground leading-relaxed">
+                  お問い合わせいただきありがとうございます。<br />
+                  内容を確認の上、担当者よりご連絡いたします。
+                </p>
+                <Button variant="outline" onClick={() => { setSubmitted(false); form.reset(); }} data-testid="button-reset-form">
+                  別のお問い合わせをする
+                </Button>
+              </div>
+            ) : (
+              <div className="rounded-2xl border bg-background p-6 md:p-8" data-testid="card-contact-form">
+                <Form {...form}>
+                  <form onSubmit={form.handleSubmit((d) => submitMutation.mutate(d))} className="space-y-5">
+                    <div className="grid md:grid-cols-2 gap-5">
+                      <FormField
+                        control={form.control}
+                        name="type"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>お問い合わせ種別</FormLabel>
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                              <FormControl>
+                                <SelectTrigger data-testid="select-type">
+                                  <SelectValue placeholder="種別を選択" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value="inquiry">お問い合わせ</SelectItem>
+                                <SelectItem value="document_request">資料請求</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="phone"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>電話番号（任意）</FormLabel>
+                            <FormControl>
+                              <Input {...field} placeholder="03-1234-5678" data-testid="input-phone" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    <div className="grid md:grid-cols-2 gap-5">
+                      <FormField
+                        control={form.control}
+                        name="companyName"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>会社名 <span className="text-destructive">*</span></FormLabel>
+                            <FormControl>
+                              <Input {...field} placeholder="株式会社〇〇" data-testid="input-company" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="contactName"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>担当者名 <span className="text-destructive">*</span></FormLabel>
+                            <FormControl>
+                              <Input {...field} placeholder="山田 太郎" data-testid="input-name" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    <FormField
+                      control={form.control}
+                      name="email"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>メールアドレス <span className="text-destructive">*</span></FormLabel>
+                          <FormControl>
+                            <Input {...field} type="email" placeholder="example@company.co.jp" data-testid="input-email" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="message"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>お問い合わせ内容</FormLabel>
+                          <FormControl>
+                            <Textarea
+                              {...field}
+                              placeholder="ご質問やご要望をご記入ください"
+                              rows={5}
+                              data-testid="input-message"
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <Button
+                      type="submit"
+                      className="w-full gap-2"
+                      disabled={submitMutation.isPending}
+                      data-testid="button-submit"
+                    >
+                      {submitMutation.isPending ? "送信中..." : (
+                        <>
+                          <Send className="h-4 w-4" />
+                          送信する
+                        </>
+                      )}
+                    </Button>
+                  </form>
+                </Form>
+              </div>
+            )}
           </section>
         </div>
       </main>
