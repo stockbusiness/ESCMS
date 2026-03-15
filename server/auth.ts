@@ -58,7 +58,7 @@ function createTrustedDeviceToken(userId: string): string {
   const rand = crypto.randomBytes(32).toString("hex");
   const payload = `${userId}:${rand}`;
   try {
-    return encryptToken(payload);
+    return encryptToken(payload) ?? Buffer.from(payload).toString("base64");
   } catch {
     return Buffer.from(payload).toString("base64");
   }
@@ -66,7 +66,8 @@ function createTrustedDeviceToken(userId: string): string {
 
 function parseTrustedDeviceToken(token: string): string | null {
   try {
-    const payload = decryptToken(token) || Buffer.from(token, "base64").toString();
+    const decrypted = decryptToken(token);
+    const payload = decrypted ?? Buffer.from(token, "base64").toString();
     const [userId] = payload.split(":");
     return userId || null;
   } catch {
@@ -74,8 +75,17 @@ function parseTrustedDeviceToken(token: string): string | null {
   }
 }
 
+function parseCookieHeader(req: any, name: string): string | undefined {
+  const header: string = req.headers?.cookie || "";
+  for (const part of header.split(";")) {
+    const [k, ...rest] = part.trim().split("=");
+    if (k?.trim() === name) return decodeURIComponent(rest.join("="));
+  }
+  return undefined;
+}
+
 function isTrustedDevice(req: any, userId: string): boolean {
-  const cookie = req.cookies?.[TRUSTED_DEVICE_COOKIE];
+  const cookie = req.cookies?.[TRUSTED_DEVICE_COOKIE] ?? parseCookieHeader(req, TRUSTED_DEVICE_COOKIE);
   if (!cookie) return false;
   try {
     const tokenUserId = parseTrustedDeviceToken(cookie);
