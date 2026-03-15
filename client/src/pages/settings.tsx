@@ -20,7 +20,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Lock, User, Mail, Loader2, Building2, Server, CheckCircle2 } from "lucide-react";
+import { Lock, User, Mail, Loader2, Building2, Server, CheckCircle2, Bell, Shield, ShieldCheck, ShieldOff, Copy } from "lucide-react";
 
 const profileSchema = z.object({
   lastName: z.string().max(50).optional(),
@@ -259,7 +259,251 @@ function AccountTab() {
           </Form>
         </CardContent>
       </Card>
+
+      <TotpCard />
     </div>
+  );
+}
+
+function TotpCard() {
+  const { toast } = useToast();
+  const [step, setStep] = useState<"idle" | "setup" | "disable">("idle");
+  const [qrDataUrl, setQrDataUrl] = useState("");
+  const [secretBase32, setSecretBase32] = useState("");
+  const [verifyCode, setVerifyCode] = useState("");
+  const [disableCode, setDisableCode] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+
+  const { data: status, refetch: refetchStatus } = useQuery<{ totpEnabled: boolean }>({
+    queryKey: ["/api/auth/totp/status"],
+  });
+
+  const totpEnabled = status?.totpEnabled ?? false;
+
+  const handleSetupStart = async () => {
+    setIsLoading(true);
+    try {
+      const res = await apiRequest("POST", "/api/auth/totp/setup");
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setQrDataUrl(data.qrDataUrl);
+      setSecretBase32(data.secretBase32);
+      setVerifyCode("");
+      setStep("setup");
+    } catch (err: any) {
+      toast({ title: "エラー", description: err.message, variant: "destructive" });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleVerifySetup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    try {
+      const res = await apiRequest("POST", "/api/auth/totp/verify-setup", { code: verifyCode });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      toast({ title: "2要素認証を有効にしました", description: "次回ログイン時から認証コードが必要になります" });
+      setStep("idle");
+      refetchStatus();
+    } catch (err: any) {
+      toast({ title: "エラー", description: err.message, variant: "destructive" });
+      setVerifyCode("");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDisable = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    try {
+      const res = await apiRequest("POST", "/api/auth/totp/disable", { code: disableCode });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      toast({ title: "2要素認証を無効にしました" });
+      setStep("idle");
+      setDisableCode("");
+      refetchStatus();
+    } catch (err: any) {
+      toast({ title: "エラー", description: err.message, variant: "destructive" });
+      setDisableCode("");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const copySecret = () => {
+    navigator.clipboard.writeText(secretBase32);
+    toast({ title: "コピーしました" });
+  };
+
+  return (
+    <Card data-testid="card-totp">
+      <CardHeader>
+        <CardTitle className="text-base flex items-center gap-2">
+          <Shield className="h-4 w-4" />
+          2要素認証（2FA）
+        </CardTitle>
+        <CardDescription>
+          認証アプリを使用してアカウントのセキュリティを強化します
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {step === "idle" && (
+          <>
+            <div className="flex items-center gap-3 p-3 rounded-lg border">
+              {totpEnabled ? (
+                <>
+                  <ShieldCheck className="h-5 w-5 text-green-500 shrink-0" />
+                  <div>
+                    <p className="text-sm font-medium text-green-700 dark:text-green-400">有効</p>
+                    <p className="text-xs text-muted-foreground">2要素認証が有効になっています</p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <ShieldOff className="h-5 w-5 text-muted-foreground shrink-0" />
+                  <div>
+                    <p className="text-sm font-medium">無効</p>
+                    <p className="text-xs text-muted-foreground">2要素認証が設定されていません</p>
+                  </div>
+                </>
+              )}
+            </div>
+            {totpEnabled ? (
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => setStep("disable")}
+                data-testid="button-disable-totp"
+              >
+                <ShieldOff className="mr-2 h-4 w-4" />
+                2FAを無効にする
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                onClick={handleSetupStart}
+                disabled={isLoading}
+                data-testid="button-setup-totp"
+              >
+                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Shield className="mr-2 h-4 w-4" />}
+                2FAをセットアップ
+              </Button>
+            )}
+          </>
+        )}
+
+        {step === "setup" && (
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Google Authenticator、Authy等の認証アプリでQRコードをスキャンしてください
+            </p>
+            {qrDataUrl && (
+              <div className="flex justify-center">
+                <img src={qrDataUrl} alt="2FA QRコード" className="border rounded-lg p-2 bg-white" style={{ width: 180, height: 180 }} data-testid="img-totp-qr" />
+              </div>
+            )}
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground">QRコードが読み取れない場合は手動入力:</p>
+              <div className="flex items-center gap-2">
+                <code className="text-xs bg-muted px-2 py-1 rounded font-mono break-all flex-1" data-testid="text-totp-secret">
+                  {secretBase32}
+                </code>
+                <Button size="icon" variant="ghost" onClick={copySecret} data-testid="button-copy-secret">
+                  <Copy className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+            <form onSubmit={handleVerifySetup} className="space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="verify-code">アプリに表示されたコードで確認</Label>
+                <Input
+                  id="verify-code"
+                  data-testid="input-totp-verify-code"
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  value={verifyCode}
+                  onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, ""))}
+                  placeholder="000000"
+                  className="text-center text-xl tracking-[0.4em] font-mono"
+                  autoComplete="one-time-code"
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  type="submit"
+                  disabled={isLoading || verifyCode.length !== 6}
+                  data-testid="button-confirm-totp-setup"
+                  className="flex-1"
+                >
+                  {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />確認中...</> : "確認して有効化"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => { setStep("idle"); setVerifyCode(""); }}
+                  data-testid="button-cancel-totp-setup"
+                >
+                  キャンセル
+                </Button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {step === "disable" && (
+          <div className="space-y-4">
+            <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-lg">
+              <p className="text-sm text-destructive">
+                2FAを無効にすると、ログイン時の追加認証が不要になります。セキュリティが低下します。
+              </p>
+            </div>
+            <form onSubmit={handleDisable} className="space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="disable-code">現在の認証コードを入力して確認</Label>
+                <Input
+                  id="disable-code"
+                  data-testid="input-totp-disable-code"
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  value={disableCode}
+                  onChange={(e) => setDisableCode(e.target.value.replace(/\D/g, ""))}
+                  placeholder="000000"
+                  className="text-center text-xl tracking-[0.4em] font-mono"
+                  autoComplete="one-time-code"
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  type="submit"
+                  variant="destructive"
+                  disabled={isLoading || disableCode.length !== 6}
+                  data-testid="button-confirm-disable-totp"
+                  className="flex-1"
+                >
+                  {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />無効化中...</> : "2FAを無効にする"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => { setStep("idle"); setDisableCode(""); }}
+                  data-testid="button-cancel-disable-totp"
+                >
+                  キャンセル
+                </Button>
+              </div>
+            </form>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -567,6 +811,70 @@ function SmtpSettingsTab() {
   );
 }
 
+function NotificationSettingsTab() {
+  const { toast } = useToast();
+  const { data: prefs, isLoading } = useQuery<Record<string, boolean>>({
+    queryKey: ["/api/org/notification-settings"],
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async (updates: Record<string, boolean>) => {
+      const res = await apiRequest("PATCH", "/api/org/notification-settings", updates);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/org/notification-settings"] });
+      toast({ title: "通知設定を更新しました" });
+    },
+    onError: () => toast({ title: "更新に失敗しました", variant: "destructive" }),
+  });
+
+  const toggle = (key: string, current: boolean) => updateMutation.mutate({ [key]: !current });
+
+  if (isLoading) return <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin" /></div>;
+
+  return (
+    <Card data-testid="card-notification-settings">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Bell className="h-4 w-4" />
+          メール通知設定
+        </CardTitle>
+        <CardDescription>アラートをメールで受け取る通知の種類を設定してください。org_adminのメールアドレスに送信されます。</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex items-center justify-between py-3 border-b" data-testid="row-low-stock-notification">
+          <div>
+            <p className="font-medium text-sm">低在庫アラート</p>
+            <p className="text-xs text-muted-foreground mt-0.5">在庫数が閾値以下になった商品を毎朝8時にメール通知します</p>
+          </div>
+          <Switch
+            checked={prefs?.low_stock_email ?? true}
+            onCheckedChange={() => toggle("low_stock_email", prefs?.low_stock_email ?? true)}
+            disabled={updateMutation.isPending}
+            data-testid="switch-low-stock-notification"
+          />
+        </div>
+        <div className="flex items-center justify-between py-3" data-testid="row-order-spike-notification">
+          <div>
+            <p className="font-medium text-sm">注文急増アラート</p>
+            <p className="text-xs text-muted-foreground mt-0.5">過去1時間の注文数が前1時間比3倍以上・5件以上になった場合に通知します</p>
+          </div>
+          <Switch
+            checked={prefs?.order_spike_email ?? true}
+            onCheckedChange={() => toggle("order_spike_email", prefs?.order_spike_email ?? true)}
+            disabled={updateMutation.isPending}
+            data-testid="switch-order-spike-notification"
+          />
+        </div>
+        <p className="text-xs text-muted-foreground pt-2">
+          ※ メール通知にはSMTP設定が必要です。未設定の場合は「メール設定」タブで設定してください。
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function Settings() {
   const { isOrgAdmin } = useUserRole();
 
@@ -574,7 +882,7 @@ export default function Settings() {
     <div className="p-6 space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">設定</h1>
-        <p className="text-muted-foreground">アカウント・組織・メール設定</p>
+        <p className="text-muted-foreground">アカウント・組織・メール・通知設定</p>
       </div>
 
       <Tabs defaultValue="account">
@@ -585,6 +893,9 @@ export default function Settings() {
           )}
           {isOrgAdmin && (
             <TabsTrigger value="smtp" data-testid="tab-smtp">メール設定</TabsTrigger>
+          )}
+          {isOrgAdmin && (
+            <TabsTrigger value="notifications" data-testid="tab-notifications">通知設定</TabsTrigger>
           )}
         </TabsList>
 
@@ -601,6 +912,12 @@ export default function Settings() {
         {isOrgAdmin && (
           <TabsContent value="smtp" className="mt-6">
             <SmtpSettingsTab />
+          </TabsContent>
+        )}
+
+        {isOrgAdmin && (
+          <TabsContent value="notifications" className="mt-6">
+            <NotificationSettingsTab />
           </TabsContent>
         )}
       </Tabs>

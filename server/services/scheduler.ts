@@ -5,16 +5,19 @@ import { scheduleDailyBatch, stopDailyBatch } from "../os/jobs/profit-aggregatio
 import { scheduleUpsellBatch, stopUpsellBatch } from "../os/jobs/upsell-scoring";
 import { seedGlobalTriggers, checkGlobalTriggers } from "./global-trigger-engine";
 import { runDailyUnlockCheck } from "./feature-unlock-engine";
+import { runLowStockAlertCheck } from "./alert-notification-service";
 
 const syncLog = saasLogger("scheduler-sync");
 
 let syncIntervalId: NodeJS.Timeout | null = null;
 let globalTriggerIntervalId: NodeJS.Timeout | null = null;
 let dailyUnlockIntervalId: NodeJS.Timeout | null = null;
+let stockAlertIntervalId: NodeJS.Timeout | null = null;
 
 const SYNC_INTERVAL_MS = 15 * 60 * 1000;
 const GLOBAL_TRIGGER_CHECK_MS = 60 * 60 * 1000;
 const DAILY_UNLOCK_CHECK_MS = 24 * 60 * 60 * 1000;
+const STOCK_ALERT_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 export function startScheduler(): void {
   if (syncIntervalId) {
@@ -68,6 +71,19 @@ export function startScheduler(): void {
       syncLog.error(`Daily unlock check failed: ${e}`);
     });
   }, DAILY_UNLOCK_CHECK_MS);
+
+  const msUntil8AmJST = getMsUntilHourJST(8);
+  setTimeout(() => {
+    runLowStockAlertCheck().then(r => {
+      syncLog.info(`Low stock alert: ${r.checked} orgs checked, ${r.alerted} alerts sent`);
+    }).catch(e => syncLog.error(`Low stock alert failed: ${e}`));
+    stockAlertIntervalId = setInterval(() => {
+      runLowStockAlertCheck().then(r => {
+        syncLog.info(`Low stock alert: ${r.checked} orgs checked, ${r.alerted} alerts sent`);
+      }).catch(e => syncLog.error(`Low stock alert failed: ${e}`));
+    }, STOCK_ALERT_INTERVAL_MS);
+  }, msUntil8AmJST);
+  syncLog.info(`Low stock alert scheduled at 08:00 JST (in ${Math.round(msUntil8AmJST / 60000)} min)`);
 }
 
 export function stopScheduler(): void {
@@ -83,9 +99,25 @@ export function stopScheduler(): void {
     clearInterval(dailyUnlockIntervalId);
     dailyUnlockIntervalId = null;
   }
+  if (stockAlertIntervalId) {
+    clearInterval(stockAlertIntervalId);
+    stockAlertIntervalId = null;
+  }
   stopDailyBatch();
   stopUpsellBatch();
   syncLog.info("Schedulers stopped");
+}
+
+function getMsUntilHourJST(targetHour: number): number {
+  const now = new Date();
+  const jstOffset = 9 * 60 * 60 * 1000;
+  const jstNow = new Date(now.getTime() + jstOffset);
+  const nextTarget = new Date(jstNow);
+  nextTarget.setUTCHours(targetHour, 0, 0, 0);
+  if (nextTarget <= jstNow) {
+    nextTarget.setUTCDate(nextTarget.getUTCDate() + 1);
+  }
+  return nextTarget.getTime() - jstNow.getTime();
 }
 
 async function runScheduledSync(): Promise<void> {

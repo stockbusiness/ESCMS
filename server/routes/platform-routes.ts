@@ -7,6 +7,7 @@ import { insertPluginSchema, insertInquirySchema, type PlanType, type PlanLimits
 import { getPlanConfig, loadPlanConfigs, updatePlanConfig, resetPlanConfig, seedPlanConfigs } from "../services/plan-config-service";
 import { z } from "zod";
 import { createApiV1Router, generateApiKey } from "../api-v1";
+import { createPlanCheckoutSession, cancelPlanSubscription } from "../services/stripe-service";
 import { importCustomersUseCase, importOrdersUseCase, exportOrdersCsv, exportCustomersCsv, exportShipmentsCsv } from "../usecases/import-export-usecases";
 import { handleUseCaseError } from "../usecases/helpers/error-handler";
 
@@ -2724,6 +2725,71 @@ router.patch("/plan/upgrade", requireOrgAdmin, async (req, res) => {
   }
 });
 
+router.get("/plan/billing", requireOrgAdmin, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(403).json({ error: "組織に所属していません" });
+    const org = await storage.getOrganization(orgId);
+    if (!org) return res.status(404).json({ error: "組織が見つかりません" });
+    res.json({
+      planType: org.planType,
+      stripeSubscriptionId: org.stripeSubscriptionId || null,
+      stripeSubscriptionStatus: org.stripeSubscriptionStatus || null,
+      stripePlanType: org.stripePlanType || null,
+      stripeCurrentPeriodEnd: org.stripeCurrentPeriodEnd || null,
+      hasStripeCustomer: !!org.stripeCustomerId,
+    });
+  } catch (error) {
+    console.error("Failed to get billing info:", error);
+    res.status(500).json({ error: "請求情報の取得に失敗しました" });
+  }
+});
+
+router.post("/plan/checkout", requireOrgAdmin, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(403).json({ error: "組織に所属していません" });
+    const { planType } = req.body as { planType: string };
+    if (!planType || !["standard", "pro"].includes(planType)) {
+      return res.status(400).json({ error: "planTypeは standard または pro を指定してください" });
+    }
+    const org = await storage.getOrganization(orgId);
+    if (!org) return res.status(404).json({ error: "組織が見つかりません" });
+    const host = req.headers.origin || `${req.protocol}://${req.headers.host}`;
+    const result = await createPlanCheckoutSession(
+      orgId,
+      org.name,
+      planType as "standard" | "pro",
+      org.stripeCustomerId,
+      `${host}/plan?upgraded=1`,
+      `${host}/plan?cancelled=1`,
+    );
+    if (!result) {
+      return res.status(503).json({ error: "Stripeが設定されていません。管理者にお問い合わせください" });
+    }
+    res.json({ url: result.url, sessionId: result.sessionId });
+  } catch (error) {
+    console.error("Failed to create plan checkout:", error);
+    res.status(500).json({ error: "チェックアウトセッションの作成に失敗しました" });
+  }
+});
+
+router.post("/plan/cancel-subscription", requireOrgAdmin, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(403).json({ error: "組織に所属していません" });
+    const org = await storage.getOrganization(orgId);
+    if (!org?.stripeSubscriptionId) {
+      return res.status(400).json({ error: "有効なサブスクリプションが見つかりません" });
+    }
+    await cancelPlanSubscription(org.stripeSubscriptionId);
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to cancel subscription:", error);
+    res.status(500).json({ error: "サブスクリプションのキャンセルに失敗しました" });
+  }
+});
+
 router.post("/plan/csv-export-check", async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
@@ -3079,6 +3145,42 @@ router.patch("/org/settings", requireAuth, requireOrgAdmin, async (req, res) => 
   } catch (error) {
     console.error("Failed to update org settings:", error);
     res.status(500).json({ error: "組織設定の更新に失敗しました" });
+  }
+});
+
+const NOTIFICATION_KEYS = ["low_stock_email", "order_spike_email"] as const;
+type NotificationKey = typeof NOTIFICATION_KEYS[number];
+
+router.get("/org/notification-settings", requireAuth, requireOrgAdmin, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(403).json({ error: "組織に所属していません" });
+    const prefs: Record<string, boolean> = {};
+    for (const key of NOTIFICATION_KEYS) {
+      const setting = await storage.getSystemSetting(`org_notify_${orgId}_${key}`);
+      prefs[key] = setting === null || setting === undefined || setting.value !== "false";
+    }
+    res.json(prefs);
+  } catch (error) {
+    console.error("Failed to get notification settings:", error);
+    res.status(500).json({ error: "通知設定の取得に失敗しました" });
+  }
+});
+
+router.patch("/org/notification-settings", requireAuth, requireOrgAdmin, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(403).json({ error: "組織に所属していません" });
+    const updates = req.body as Record<string, boolean>;
+    for (const key of NOTIFICATION_KEYS) {
+      if (key in updates) {
+        await storage.setSystemSetting(`org_notify_${orgId}_${key}`, String(updates[key]), false);
+      }
+    }
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to update notification settings:", error);
+    res.status(500).json({ error: "通知設定の更新に失敗しました" });
   }
 });
 

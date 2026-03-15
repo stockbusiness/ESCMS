@@ -143,6 +143,74 @@ export async function createSupportCheckoutSession(
   return { sessionId: session.id, url: session.url! };
 }
 
+const PLAN_PRICES_JPY: Record<string, number> = {
+  standard: 9800,
+  pro: 29800,
+};
+
+export async function createPlanCheckoutSession(
+  organizationId: string,
+  orgName: string,
+  planType: "standard" | "pro",
+  existingStripeCustomerId: string | null | undefined,
+  successUrl: string,
+  cancelUrl: string,
+): Promise<{ sessionId: string; url: string } | null> {
+  const stripe = await getStripeClient();
+  if (!stripe) return null;
+
+  let stripeCustomerId = existingStripeCustomerId || undefined;
+  if (!stripeCustomerId) {
+    const customer = await stripe.customers.create({
+      name: orgName,
+      metadata: { organizationId },
+    });
+    stripeCustomerId = customer.id;
+  }
+
+  const price = PLAN_PRICES_JPY[planType];
+  const planNames: Record<string, string> = { standard: "スタンダードプラン", pro: "プロプラン" };
+
+  const session = await stripe.checkout.sessions.create({
+    customer: stripeCustomerId,
+    payment_method_types: ["card"],
+    mode: "subscription",
+    line_items: [{
+      price_data: {
+        currency: "jpy",
+        product_data: {
+          name: `ESCMS ${planNames[planType]}`,
+          description: `ESCMS ${planNames[planType]} - 月額サブスクリプション`,
+        },
+        unit_amount: price,
+        recurring: { interval: "month" },
+      },
+      quantity: 1,
+    }],
+    success_url: successUrl,
+    cancel_url: cancelUrl,
+    metadata: {
+      type: "plan_upgrade",
+      organizationId,
+      planType,
+    },
+    subscription_data: {
+      metadata: {
+        organizationId,
+        planType,
+      },
+    },
+  });
+
+  return { sessionId: session.id, url: session.url! };
+}
+
+export async function cancelPlanSubscription(subscriptionId: string): Promise<void> {
+  const stripe = await getStripeClient();
+  if (!stripe) throw new Error("Stripe is not configured");
+  await stripe.subscriptions.cancel(subscriptionId);
+}
+
 export async function handleWebhookEvent(payload: string | Buffer, signature: string): Promise<void> {
   const stripe = await getStripeClient();
   if (!stripe) throw new Error("Stripe is not configured");
@@ -158,7 +226,28 @@ export async function handleWebhookEvent(payload: string | Buffer, signature: st
     case "checkout.session.completed": {
       const session = event.data.object as Stripe.Checkout.Session;
 
-      if (session.metadata?.type === "support_purchase") {
+      if (session.metadata?.type === "plan_upgrade") {
+        const orgId = session.metadata.organizationId;
+        const planType = session.metadata.planType as "standard" | "pro";
+        if (orgId && planType) {
+          const stripeSubscriptionId = session.subscription as string;
+          let periodEnd: Date | null = null;
+          if (stripeSubscriptionId) {
+            try {
+              const sub = await stripe!.subscriptions.retrieve(stripeSubscriptionId);
+              periodEnd = sub.current_period_end ? new Date(sub.current_period_end * 1000) : null;
+            } catch {}
+          }
+          await storage.updateOrganizationStripe(orgId, {
+            stripeCustomerId: session.customer as string,
+            stripeSubscriptionId,
+            stripeSubscriptionStatus: "active",
+            stripePlanType: planType,
+            stripeCurrentPeriodEnd: periodEnd,
+            planType,
+          });
+        }
+      } else if (session.metadata?.type === "support_purchase") {
         const purchase = await storage.getSupportPurchaseByCheckoutSession(session.id);
         if (purchase) {
           await storage.updateSupportPurchaseStatus(
@@ -185,10 +274,21 @@ export async function handleWebhookEvent(payload: string | Buffer, signature: st
     }
     case "customer.subscription.deleted": {
       const subscription = event.data.object as Stripe.Subscription;
-      const sub = await storage.getSubscriptionByStripeId(subscription.id);
-      if (sub) {
-        await storage.updateSubscription(sub.id, { status: "cancelled" });
-        await storage.disablePlugin(sub.organizationId, sub.pluginId);
+      const planOrgId = subscription.metadata?.organizationId;
+      if (planOrgId) {
+        await storage.updateOrganizationStripe(planOrgId, {
+          stripeSubscriptionId: null,
+          stripeSubscriptionStatus: "cancelled",
+          stripePlanType: null,
+          stripeCurrentPeriodEnd: null,
+          planType: "free",
+        });
+      } else {
+        const sub = await storage.getSubscriptionByStripeId(subscription.id);
+        if (sub) {
+          await storage.updateSubscription(sub.id, { status: "cancelled" });
+          await storage.disablePlugin(sub.organizationId, sub.pluginId);
+        }
       }
       break;
     }
@@ -204,7 +304,12 @@ export async function handleWebhookEvent(payload: string | Buffer, signature: st
     }
     case "invoice.payment_failed": {
       const invoice = event.data.object as any;
-      if (invoice.subscription) {
+      const planOrgId = invoice.subscription_details?.metadata?.organizationId;
+      if (planOrgId) {
+        await storage.updateOrganizationStripe(planOrgId, {
+          stripeSubscriptionStatus: "past_due",
+        });
+      } else if (invoice.subscription) {
         const sub = await storage.getSubscriptionByStripeId(String(invoice.subscription));
         if (sub) {
           await storage.updateSubscription(sub.id, { status: "past_due" });
@@ -214,15 +319,26 @@ export async function handleWebhookEvent(payload: string | Buffer, signature: st
     }
     case "customer.subscription.updated": {
       const subscription = event.data.object as any;
-      const sub = await storage.getSubscriptionByStripeId(subscription.id);
-      if (sub) {
+      const planOrgId = subscription.metadata?.organizationId;
+      if (planOrgId) {
         const periodEnd = subscription.current_period_end
           ? new Date(subscription.current_period_end * 1000)
           : null;
-        await storage.updateSubscription(sub.id, {
-          status: subscription.status === "active" ? "active" : subscription.status,
-          currentPeriodEnd: periodEnd,
+        await storage.updateOrganizationStripe(planOrgId, {
+          stripeSubscriptionStatus: subscription.status,
+          stripeCurrentPeriodEnd: periodEnd,
         });
+      } else {
+        const sub = await storage.getSubscriptionByStripeId(subscription.id);
+        if (sub) {
+          const periodEnd = subscription.current_period_end
+            ? new Date(subscription.current_period_end * 1000)
+            : null;
+          await storage.updateSubscription(sub.id, {
+            status: subscription.status === "active" ? "active" : subscription.status,
+            currentPeriodEnd: periodEnd,
+          });
+        }
       }
       break;
     }

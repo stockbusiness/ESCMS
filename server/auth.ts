@@ -9,12 +9,15 @@ import { storage } from "./storage";
 import { users, organizationMembers, loginAttempts as loginAttemptsTable } from "@shared/schema";
 import { eq, and, isNull, gt, lt } from "drizzle-orm";
 import { registerSchema, loginSchema, changePasswordSchema, resetPasswordSchema, passwordResetTokens, type User } from "@shared/models/auth";
+import * as OTPAuth from "otpauth";
+import { encryptToken, decryptToken } from "./encryption";
 
 const PgSession = connectPgSimple(session);
 
 declare module "express-session" {
   interface SessionData {
     userId: string;
+    totpPendingUserId: string;
   }
 }
 
@@ -179,6 +182,20 @@ export function registerAuthRoutes(app: Express) {
 
       await clearAttempts(rateLimitKey);
 
+      // Check if TOTP is enabled
+      if (user.totpEnabled === "true" && user.totpSecret) {
+        // Set pending TOTP state — session not fully established yet
+        req.session.regenerate((err) => {
+          if (err) return res.status(500).json({ error: "ログインに失敗しました" });
+          req.session.totpPendingUserId = user.id;
+          req.session.save((saveErr) => {
+            if (saveErr) return res.status(500).json({ error: "ログインに失敗しました" });
+            res.json({ totpRequired: true });
+          });
+        });
+        return;
+      }
+
       // Regenerate session to prevent session fixation
       req.session.regenerate((err) => {
         if (err) {
@@ -201,6 +218,61 @@ export function registerAuthRoutes(app: Express) {
     } catch (error) {
       console.error("Login error:", error);
       res.status(500).json({ error: "ログインに失敗しました" });
+    }
+  });
+
+  // TOTP verification during login (no requireAuth — uses pending session state)
+  app.post("/api/auth/totp/verify-login", async (req, res) => {
+    try {
+      const pendingUserId = req.session.totpPendingUserId;
+      if (!pendingUserId) {
+        return res.status(400).json({ error: "ログインセッションが見つかりません。再度ログインしてください" });
+      }
+
+      const { code } = req.body as { code: string };
+      if (!code || !/^\d{6}$/.test(code)) {
+        return res.status(400).json({ error: "6桁の認証コードを入力してください" });
+      }
+
+      const user = await db.query.users.findFirst({ where: eq(users.id, pendingUserId) });
+      if (!user?.totpSecret || user.totpEnabled !== "true") {
+        return res.status(400).json({ error: "2FAが設定されていません" });
+      }
+
+      let secretBase32: string;
+      try {
+        secretBase32 = decryptToken(user.totpSecret) || user.totpSecret;
+      } catch {
+        secretBase32 = user.totpSecret;
+      }
+
+      const totp = new OTPAuth.TOTP({
+        issuer: "ESCMS",
+        label: user.email,
+        algorithm: "SHA1",
+        digits: 6,
+        period: 30,
+        secret: OTPAuth.Secret.fromBase32(secretBase32),
+      });
+
+      const delta = totp.validate({ token: code, window: 1 });
+      if (delta === null) {
+        return res.status(401).json({ error: "認証コードが正しくありません" });
+      }
+
+      // TOTP verified — complete the session
+      req.session.regenerate((err) => {
+        if (err) return res.status(500).json({ error: "ログインに失敗しました" });
+        req.session.userId = user.id;
+        req.session.save((saveErr) => {
+          if (saveErr) return res.status(500).json({ error: "ログインに失敗しました" });
+          const { password: _, ...userWithoutPassword } = user;
+          res.json(userWithoutPassword);
+        });
+      });
+    } catch (error) {
+      console.error("TOTP verify-login error:", error);
+      res.status(500).json({ error: "認証に失敗しました" });
     }
   });
 

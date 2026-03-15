@@ -457,6 +457,15 @@ export interface IStorage {
   resetCsvExportCount(organizationId: string): Promise<UsageCounter | undefined>;
   recalculateUsageCounts(organizationId: string): Promise<UsageCounter>;
   updateOrganizationPlan(organizationId: string, planType: PlanType): Promise<Organization | undefined>;
+  updateOrganizationStripe(organizationId: string, data: {
+    stripeCustomerId?: string;
+    stripeSubscriptionId?: string | null;
+    stripeSubscriptionStatus?: string | null;
+    stripePlanType?: PlanType | null;
+    stripeCurrentPeriodEnd?: Date | null;
+    planType?: PlanType;
+  }): Promise<Organization | undefined>;
+  getOrganizationByStripeCustomer(stripeCustomerId: string): Promise<Organization | undefined>;
   createBillingEvent(event: InsertBillingEvent): Promise<BillingEvent>;
   getBillingEvents(organizationId: string): Promise<BillingEvent[]>;
 
@@ -3462,6 +3471,35 @@ export class DatabaseStorage implements IStorage {
       .where(eq(organizations.id, organizationId))
       .returning();
     return updated;
+  }
+
+  async updateOrganizationStripe(organizationId: string, data: {
+    stripeCustomerId?: string;
+    stripeSubscriptionId?: string | null;
+    stripeSubscriptionStatus?: string | null;
+    stripePlanType?: PlanType | null;
+    stripeCurrentPeriodEnd?: Date | null;
+    planType?: PlanType;
+  }): Promise<Organization | undefined> {
+    const setData: Record<string, any> = { updatedAt: new Date() };
+    if (data.stripeCustomerId !== undefined) setData.stripeCustomerId = data.stripeCustomerId;
+    if (data.stripeSubscriptionId !== undefined) setData.stripeSubscriptionId = data.stripeSubscriptionId;
+    if (data.stripeSubscriptionStatus !== undefined) setData.stripeSubscriptionStatus = data.stripeSubscriptionStatus;
+    if (data.stripePlanType !== undefined) setData.stripePlanType = data.stripePlanType;
+    if (data.stripeCurrentPeriodEnd !== undefined) setData.stripeCurrentPeriodEnd = data.stripeCurrentPeriodEnd;
+    if (data.planType !== undefined) { setData.planType = data.planType; setData.planStartedAt = new Date(); }
+    const [updated] = await db.update(organizations)
+      .set(setData)
+      .where(eq(organizations.id, organizationId))
+      .returning();
+    return updated;
+  }
+
+  async getOrganizationByStripeCustomer(stripeCustomerId: string): Promise<Organization | undefined> {
+    const result = await db.query.organizations.findFirst({
+      where: eq(organizations.stripeCustomerId, stripeCustomerId),
+    });
+    return result;
   }
 
   async createBillingEvent(event: InsertBillingEvent): Promise<BillingEvent> {
