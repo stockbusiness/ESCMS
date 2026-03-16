@@ -6,3 +6,9 @@ id = "V_CWdE2eIAbwBSb1xE-Kr"
 uri = "file://ESCMS_brochure.md"
 type = "text"
 title = "ESCMS 営業資料（Markdown）"
+
+[[outputs]]
+id = "dMsadufp_duzrvfJ5_MCp"
+uri = "file://docs/partner/partner-program-guide.md"
+type = "text"
+title = "ESCMSパートナープログラム 営業資料"
