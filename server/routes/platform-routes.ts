@@ -2221,13 +2221,43 @@ router.get("/user/plugins", requireAuth, async (req, res) => {
   }
 });
 
+const DEFAULT_AUTOREPLY_SUBJECT_APPLICATION = "【ESCMS】資料請求を受け付けました";
+const DEFAULT_AUTOREPLY_BODY_APPLICATION = `<p>{{担当者名}} 様</p>
+<p>この度はESCMSへの資料請求をいただき、誠にありがとうございます。<br>
+以下の内容でお受けしました。担当者より改めてご連絡いたします。</p>
+<table style="border-collapse:collapse;font-size:14px;margin:16px 0;">
+  <tr><td style="padding:6px 16px 6px 0;color:#666;">種別</td><td style="padding:6px 0;">{{種別}}</td></tr>
+  <tr><td style="padding:6px 16px 6px 0;color:#666;">会社名</td><td style="padding:6px 0;">{{会社名}}</td></tr>
+  <tr><td style="padding:6px 16px 6px 0;color:#666;">担当者名</td><td style="padding:6px 0;">{{担当者名}}</td></tr>
+  <tr><td style="padding:6px 16px 6px 0;color:#666;">メールアドレス</td><td style="padding:6px 0;">{{メールアドレス}}</td></tr>
+  <tr><td style="padding:6px 16px 6px 0;color:#666;">受付番号</td><td style="padding:6px 0;">{{受付番号}}</td></tr>
+</table>
+<p>ご不明な点がございましたら、お気軽にお問い合わせください。</p>
+<p style="color:#888;font-size:13px;">─────<br>ESCMS サポートチーム<br>https://escms.work/contact</p>`;
+
+const DEFAULT_AUTOREPLY_SUBJECT_CONSULTATION = "【ESCMS】お問い合わせを受け付けました";
+const DEFAULT_AUTOREPLY_BODY_CONSULTATION = `<p>{{担当者名}} 様</p>
+<p>この度はESCMSへお問い合わせいただき、誠にありがとうございます。<br>
+以下の内容でお受けしました。担当者より改めてご連絡いたします。</p>
+<table style="border-collapse:collapse;font-size:14px;margin:16px 0;">
+  <tr><td style="padding:6px 16px 6px 0;color:#666;">種別</td><td style="padding:6px 0;">{{種別}}</td></tr>
+  <tr><td style="padding:6px 16px 6px 0;color:#666;">会社名</td><td style="padding:6px 0;">{{会社名}}</td></tr>
+  <tr><td style="padding:6px 16px 6px 0;color:#666;">担当者名</td><td style="padding:6px 0;">{{担当者名}}</td></tr>
+  <tr><td style="padding:6px 16px 6px 0;color:#666;">メールアドレス</td><td style="padding:6px 0;">{{メールアドレス}}</td></tr>
+  <tr><td style="padding:6px 16px 6px 0;color:#666;">受付番号</td><td style="padding:6px 0;">{{受付番号}}</td></tr>
+</table>
+<p>ご不明な点がございましたら、お気軽にお問い合わせください。</p>
+<p style="color:#888;font-size:13px;">─────<br>ESCMS サポートチーム<br>https://escms.work/contact</p>`;
+
 router.post("/inquiries", async (req, res) => {
   try {
     const data = insertInquirySchema.parse(req.body);
     const inquiry = await storage.createInquiry(data);
 
+    const isDocumentRequest = data.type === "document_request";
+    const typeLabel = isDocumentRequest ? "資料請求" : "お問い合わせ";
+
     import("../services/hubsrev-service").then(({ forwardToHubsrev }) => {
-      const typeLabel = data.type === "document_request" ? "資料請求" : "お問い合わせ";
       forwardToHubsrev({
         senderName: data.contactName,
         senderEmail: data.email,
@@ -2245,6 +2275,44 @@ router.post("/inquiries", async (req, res) => {
         sourceSystem: "ESCMS公式サイト",
         sourceType: "form",
       }).catch(() => {});
+    }).catch(() => {});
+
+    import("../services/email-service").then(async ({ EmailService }) => {
+      try {
+        const subjectKey = isDocumentRequest ? "autoreply_application_subject" : "autoreply_consultation_subject";
+        const bodyKey = isDocumentRequest ? "autoreply_application_body" : "autoreply_consultation_body";
+        const [subjectSetting, bodySetting] = await Promise.all([
+          storage.getSystemSetting(subjectKey),
+          storage.getSystemSetting(bodyKey),
+        ]);
+
+        const defaultSubject = isDocumentRequest ? DEFAULT_AUTOREPLY_SUBJECT_APPLICATION : DEFAULT_AUTOREPLY_SUBJECT_CONSULTATION;
+        const defaultBody = isDocumentRequest ? DEFAULT_AUTOREPLY_BODY_APPLICATION : DEFAULT_AUTOREPLY_BODY_CONSULTATION;
+
+        let subject = subjectSetting?.value || defaultSubject;
+        let bodyHtml = bodySetting?.value || defaultBody;
+
+        const vars: Record<string, string> = {
+          "担当者名": data.contactName,
+          "会社名": data.companyName || "-",
+          "メールアドレス": data.email,
+          "電話番号": data.phone || "-",
+          "受付番号": String(inquiry.id),
+          "種別": typeLabel,
+        };
+        for (const [k, v] of Object.entries(vars)) {
+          const re = new RegExp(`\\{\\{${k}\\}\\}`, "g");
+          subject = subject.replace(re, v);
+          bodyHtml = bodyHtml.replace(re, v);
+        }
+
+        const result = await EmailService.sendSystemEmail(data.email, subject, bodyHtml);
+        if (!result.success && result.reason !== "no_smtp") {
+          console.error("[inquiry] Auto-reply email failed:", result.reason);
+        }
+      } catch (err: any) {
+        console.error("[inquiry] Auto-reply email error:", err.message);
+      }
     }).catch(() => {});
 
     res.status(201).json(inquiry);
