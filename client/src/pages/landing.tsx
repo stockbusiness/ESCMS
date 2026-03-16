@@ -984,6 +984,7 @@ export default function Landing() {
             </div>
             <div className="flex flex-wrap justify-center gap-4 text-sm">
               <Link href="/manual" className="text-muted-foreground hover:text-foreground" data-testid="link-manual">マニュアル</Link>
+              <Link href="/partner" className="text-muted-foreground hover:text-foreground" data-testid="link-partner">パートナー募集</Link>
               <Link href="/company" className="text-muted-foreground hover:text-foreground" data-testid="link-company">会社概要</Link>
               <Link href="/privacy" className="text-muted-foreground hover:text-foreground" data-testid="link-privacy">プライバシーポリシー</Link>
               <Link href="/terms" className="text-muted-foreground hover:text-foreground" data-testid="link-terms">利用規約</Link>
