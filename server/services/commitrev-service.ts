@@ -353,6 +353,42 @@ export async function testWebhookConnection(
   return { success: result.success, error: result.error };
 }
 
+export async function sendPlanConversionEvent(
+  organizationId: string,
+  data: {
+    planType: string;
+    previousPlanType?: string;
+    orderId?: string;
+  },
+): Promise<{ success: boolean; error?: string }> {
+  const config = await getDecryptedConfig(organizationId);
+  if (!config) return { success: false, error: "CommitRev連携が設定されていません" };
+  if (!config.isActive) return { success: false, error: "CommitRev連携が無効になっています" };
+
+  const enabledEvents = (config.enabledEvents || []) as string[];
+  if (!enabledEvents.includes("plan_conversion")) {
+    return { success: false, error: "plan_conversionイベントが無効です" };
+  }
+
+  const upsellProductCode = config.upsellProductCode;
+  if (!upsellProductCode) {
+    return { success: false, error: "アップセル用プロダクトコードが設定されていません" };
+  }
+
+  const payload: CommitRevEventPayload = {
+    event_type: "plan_conversion",
+    idempotency_key: data.orderId || `plan_${organizationId}_${Date.now()}`,
+    event_time: new Date().toISOString(),
+    product_code: upsellProductCode,
+    payload: {
+      plan_type: data.planType,
+      previous_plan_type: data.previousPlanType,
+    },
+  };
+
+  return sendEvent(organizationId, payload);
+}
+
 export async function retryWebhookFromLog(
   organizationId: string,
   logId: string,

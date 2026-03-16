@@ -1826,6 +1826,7 @@ export const commitrevConfigs = pgTable("commitrev_configs", {
   tenantId: text("tenant_id").notNull(),
   hmacSecret: text("hmac_secret").notNull(),
   enabledEvents: text("enabled_events").array().notNull().default(sql`ARRAY['order.completed','order.refunded']`),
+  upsellProductCode: text("upsell_product_code"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

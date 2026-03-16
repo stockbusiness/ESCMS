@@ -1,6 +1,7 @@
 import Stripe from "stripe";
 import { storage } from "../storage";
 import { decryptToken, encryptToken } from "../encryption";
+import { sendPlanConversionEvent } from "./commitrev-service";
 
 let stripeInstance: Stripe | null = null;
 
@@ -253,6 +254,8 @@ export async function handleWebhookEvent(payload: string | Buffer, signature: st
               periodEnd = sub.current_period_end ? new Date(sub.current_period_end * 1000) : null;
             } catch {}
           }
+          const previousOrg = await storage.getOrganization(orgId);
+          const previousPlanType = previousOrg?.planType || "free";
           await storage.updateOrganizationStripe(orgId, {
             stripeCustomerId: session.customer as string,
             stripeSubscriptionId,
@@ -261,6 +264,11 @@ export async function handleWebhookEvent(payload: string | Buffer, signature: st
             stripeCurrentPeriodEnd: periodEnd,
             planType,
           });
+          sendPlanConversionEvent(orgId, {
+            planType,
+            previousPlanType,
+            orderId: session.id,
+          }).catch((err) => console.warn("CommitRev plan_conversion送信エラー:", err));
         }
       } else if (session.metadata?.type === "support_purchase") {
         const purchase = await storage.getSupportPurchaseByCheckoutSession(session.id);

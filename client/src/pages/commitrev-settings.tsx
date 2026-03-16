@@ -58,6 +58,7 @@ const configSchema = z.object({
   hmacSecret: z.string(),
   isActive: z.boolean(),
   enabledEvents: z.array(z.string()),
+  upsellProductCode: z.string(),
 });
 
 type ConfigFormValues = z.infer<typeof configSchema>;
@@ -69,6 +70,7 @@ interface CommitrevConfig {
   isActive?: boolean;
   hasHmacSecret?: boolean;
   enabledEvents?: string[];
+  upsellProductCode?: string;
   updatedAt?: string;
 }
 
@@ -89,6 +91,7 @@ interface CommitrevEventLog {
 const availableEvents = [
   { value: "order.completed", label: "注文完了 (order.completed)" },
   { value: "order.refunded", label: "返金処理 (order.refunded)" },
+  { value: "plan_conversion", label: "プランアップグレード (plan_conversion)" },
 ];
 
 export default function CommitRevSettings() {
@@ -112,6 +115,7 @@ export default function CommitRevSettings() {
       hmacSecret: "",
       isActive: true,
       enabledEvents: ["order.completed", "order.refunded"],
+      upsellProductCode: "",
     },
     values: config?.configured
       ? {
@@ -119,9 +123,13 @@ export default function CommitRevSettings() {
           hmacSecret: config.hasHmacSecret ? "••••••••••••••••" : "",
           isActive: config.isActive ?? true,
           enabledEvents: config.enabledEvents || ["order.completed", "order.refunded"],
+          upsellProductCode: config.upsellProductCode || "",
         }
       : undefined,
   });
+
+  const watchedEvents = form.watch("enabledEvents");
+  const isPlanConversionEnabled = watchedEvents?.includes("plan_conversion");
 
   const saveMutation = useMutation({
     mutationFn: async (data: ConfigFormValues) => {
@@ -144,7 +152,7 @@ export default function CommitRevSettings() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/commitrev/config"] });
-      form.reset({ tenantId: "", hmacSecret: "", isActive: true, enabledEvents: ["order.completed", "order.refunded"] });
+      form.reset({ tenantId: "", hmacSecret: "", isActive: true, enabledEvents: ["order.completed", "order.refunded"], upsellProductCode: "" });
       toast({ title: "削除完了", description: "CommitRev連携設定を削除しました" });
     },
     onError: (error: any) => {
@@ -193,6 +201,7 @@ export default function CommitRevSettings() {
       tenantId: data.tenantId,
       isActive: data.isActive,
       enabledEvents: data.enabledEvents,
+      upsellProductCode: data.upsellProductCode || "",
     };
     if (data.hmacSecret && !data.hmacSecret.startsWith("••")) {
       payload.hmacSecret = data.hmacSecret;
@@ -359,6 +368,30 @@ export default function CommitRevSettings() {
                   )}
                 />
 
+                {isPlanConversionEnabled && (
+                  <FormField
+                    control={form.control}
+                    name="upsellProductCode"
+                    render={({ field }) => (
+                      <FormItem className="rounded-md border border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/20 p-3">
+                        <FormLabel className="text-amber-700 dark:text-amber-400">アップセル用プロダクトコード</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="例: escms_pro"
+                            data-testid="input-upsell-product-code"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormDescription>
+                          CommitRevで登録したプランアップグレード用のプロダクトコードを入力してください。
+                          プランアップグレード（Standard/Pro）が完了するとこのコードで <code className="text-xs bg-muted px-1 py-0.5 rounded">plan_conversion</code> イベントが自動送信されます。
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
+
                 <div className="flex items-center gap-2 flex-wrap pt-2">
                   <Button type="submit" disabled={saveMutation.isPending} data-testid="button-save-config">
                     {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -424,19 +457,25 @@ export default function CommitRevSettings() {
             <Separator />
             <div>
               <p className="font-medium text-foreground mb-1">4. 送信対象イベントを選択</p>
-              <p>order.completed（注文完了）とorder.refunded（返金処理）から送信するイベントを選択します</p>
+              <p>CommitRevに自動送信するイベントを選択します。plan_conversionを有効にするとアップセル連携が使えます</p>
             </div>
             <Separator />
             <div>
-              <p className="font-medium text-foreground mb-1">5. Webhookテスト送信</p>
+              <p className="font-medium text-foreground mb-1">5. アップセル連携（オプション）</p>
+              <p>plan_conversionを選択すると「アップセル用プロダクトコード」入力欄が表示されます。CommitRevのプロダクトコードを入力してください</p>
+            </div>
+            <Separator />
+            <div>
+              <p className="font-medium text-foreground mb-1">6. Webhookテスト送信</p>
               <p>設定保存後、「Webhookテスト送信」ボタンでダミーデータを使って通信を確認します</p>
             </div>
             <Separator />
             <div>
-              <p className="font-medium text-foreground mb-1">対応Webhookイベント</p>
+              <p className="font-medium text-foreground mb-1">対応イベント</p>
               <div className="flex flex-wrap gap-1 mt-1">
                 <Badge variant="outline">order.completed</Badge>
                 <Badge variant="outline">order.refunded</Badge>
+                <Badge variant="outline" className="border-amber-400 text-amber-700 dark:text-amber-400">plan_conversion</Badge>
               </div>
             </div>
           </CardContent>

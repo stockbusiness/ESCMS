@@ -2,7 +2,7 @@ import { Router } from "express";
 import { storage } from "../storage";
 import { getUserOrgId } from "../middleware";
 import { encryptToken, decryptToken } from "../encryption";
-import { sendEvent, sendTrack, testConnection, getDecryptedConfig, testWebhookConnection, retryWebhookFromLog, COMMITREV_FULL_ENDPOINT } from "../services/commitrev-service";
+import { sendEvent, sendTrack, testConnection, getDecryptedConfig, testWebhookConnection, retryWebhookFromLog, sendPlanConversionEvent, COMMITREV_FULL_ENDPOINT } from "../services/commitrev-service";
 
 const router = Router();
 
@@ -23,6 +23,7 @@ router.get("/commitrev/config", async (req, res) => {
       isActive: config.isActive,
       hasHmacSecret: !!config.hmacSecret,
       enabledEvents: config.enabledEvents || ["order.completed", "order.refunded"],
+      upsellProductCode: config.upsellProductCode || "",
       updatedAt: config.updatedAt,
     });
   } catch (error) {
@@ -36,7 +37,7 @@ router.put("/commitrev/config", async (req, res) => {
     const orgId = await getUserOrgId(req);
     if (!orgId) return res.status(403).json({ error: "組織に所属していません" });
 
-    const { tenantId, hmacSecret, isActive, enabledEvents } = req.body;
+    const { tenantId, hmacSecret, isActive, enabledEvents, upsellProductCode } = req.body;
 
     if (!tenantId) {
       return res.status(400).json({ error: "テナントIDは必須です" });
@@ -58,6 +59,7 @@ router.put("/commitrev/config", async (req, res) => {
       tenantId: tenantId.toString().trim(),
       hmacSecret: encryptedSecret,
       isActive: isActive !== false,
+      upsellProductCode: upsellProductCode?.trim() || null,
     };
     if (Array.isArray(enabledEvents)) {
       configData.enabledEvents = enabledEvents;
@@ -71,6 +73,7 @@ router.put("/commitrev/config", async (req, res) => {
       tenantId: config.tenantId,
       isActive: config.isActive,
       hasHmacSecret: true,
+      upsellProductCode: config.upsellProductCode || "",
       updatedAt: config.updatedAt,
     });
   } catch (error) {
