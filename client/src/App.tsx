@@ -18,6 +18,7 @@ import { FeatureGate } from "@/components/feature-gate";
 
 const Landing = lazy(() => import("@/pages/landing"));
 const Company = lazy(() => import("@/pages/company"));
+const Partner = lazy(() => import("@/pages/partner"));
 const Privacy = lazy(() => import("@/pages/privacy"));
 const Terms = lazy(() => import("@/pages/terms"));
 const Tokusho = lazy(() => import("@/pages/tokusho"));
@@ -254,6 +255,7 @@ function AppContent() {
         </Route>
         <Route path="/manual" component={Manual} />
         <Route path="/contact" component={Contact} />
+        <Route path="/partner" component={Partner} />
         <Route path="/brochure" component={Brochure} />
         <Route path="/company" component={Company} />
         <Route path="/privacy" component={Privacy} />
