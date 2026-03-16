@@ -250,9 +250,6 @@ function AppContent() {
   return (
     <Suspense fallback={<div className="flex h-screen items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>}>
       <Switch>
-        <Route path="/">
-          {isAuthenticated ? <AuthenticatedLayout /> : <Landing />}
-        </Route>
         <Route path="/manual" component={Manual} />
         <Route path="/contact" component={Contact} />
         <Route path="/partner" component={Partner} />
@@ -268,6 +265,9 @@ function AppContent() {
           {isAuthenticated ? <Redirect to="/" /> : <AuthPage />}
         </Route>
         <Route path="/reset-password" component={ResetPassword} />
+        <Route path="/">
+          {isAuthenticated ? <AuthenticatedLayout /> : <Landing />}
+        </Route>
         <Route>
           {isAuthenticated ? <AuthenticatedLayout /> : <Redirect to="/auth" />}
         </Route>
