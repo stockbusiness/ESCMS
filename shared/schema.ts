@@ -820,8 +820,49 @@ export const inquiries = pgTable("inquiries", {
   phone: text("phone"),
   message: text("message"),
   status: text("status").notNull().default("unread"),
+  repliedAt: timestamp("replied_at"),
+  replyCount: integer("reply_count").notNull().default(0),
+  source: text("source"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
+
+export const imapSettings = pgTable("imap_settings", {
+  id: serial("id").primaryKey(),
+  orgId: varchar("org_id").notNull().unique(),
+  enabled: boolean("enabled").notNull().default(false),
+  host: text("host").notNull().default(""),
+  port: integer("port").notNull().default(993),
+  secure: boolean("secure").notNull().default(true),
+  username: text("username").notNull().default(""),
+  password: text("password").notNull().default(""),
+  folder: text("folder").notNull().default("INBOX"),
+  pollIntervalMinutes: integer("poll_interval_minutes").notNull().default(5),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const inboundWebhookSources = pgTable("inbound_webhook_sources", {
+  id: serial("id").primaryKey(),
+  orgId: varchar("org_id").notNull(),
+  name: text("name").notNull(),
+  enabled: boolean("enabled").notNull().default(true),
+  sourceKey: varchar("source_key", { length: 48 }).notNull().unique(),
+  nameField: text("name_field").notNull().default("name"),
+  emailField: text("email_field").notNull().default("email"),
+  companyField: text("company_field"),
+  phoneField: text("phone_field"),
+  messageField: text("message_field"),
+  totalReceived: integer("total_received").notNull().default(0),
+  lastReceivedAt: timestamp("last_received_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertImapSettingSchema = createInsertSchema(imapSettings).omit({ id: true, createdAt: true, updatedAt: true, orgId: true });
+export const insertInboundWebhookSourceSchema = createInsertSchema(inboundWebhookSources).omit({ id: true, createdAt: true, updatedAt: true, orgId: true, sourceKey: true, totalReceived: true, lastReceivedAt: true });
+
+export type ImapSetting = typeof imapSettings.$inferSelect;
+export type InboundWebhookSource = typeof inboundWebhookSources.$inferSelect;
 
 // 無料申し込みテーブル
 export const applications = pgTable("applications", {

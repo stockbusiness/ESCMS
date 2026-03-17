@@ -289,10 +289,23 @@ export interface IStorage {
   getTopProducts(dateFrom?: string, dateTo?: string, limit?: number, organizationId?: string): Promise<any[]>;
 
   // Inquiries
-  getInquiries(filters?: { status?: string }): Promise<Inquiry[]>;
+  getInquiries(filters?: { status?: string; type?: string }): Promise<Inquiry[]>;
   getInquiry(id: string): Promise<Inquiry | undefined>;
   createInquiry(inquiry: InsertInquiry): Promise<Inquiry>;
   updateInquiryStatus(id: string, status: string): Promise<Inquiry | undefined>;
+  replyInquiry(id: string, payload: { repliedAt: Date }): Promise<Inquiry | undefined>;
+
+  // IMAP Settings
+  getImapSetting(orgId: string): Promise<import("../shared/schema").ImapSetting | undefined>;
+  upsertImapSetting(orgId: string, data: Partial<import("../shared/schema").ImapSetting>): Promise<import("../shared/schema").ImapSetting>;
+
+  // Inbound Webhook Sources
+  getInboundWebhookSources(orgId: string): Promise<import("../shared/schema").InboundWebhookSource[]>;
+  getInboundWebhookSourceByKey(sourceKey: string): Promise<import("../shared/schema").InboundWebhookSource | undefined>;
+  createInboundWebhookSource(orgId: string, data: any): Promise<import("../shared/schema").InboundWebhookSource>;
+  updateInboundWebhookSource(id: number, data: any): Promise<import("../shared/schema").InboundWebhookSource | undefined>;
+  deleteInboundWebhookSource(id: number): Promise<void>;
+  incrementWebhookReceived(id: number): Promise<void>;
 
   // Applications (申し込み管理)
   createApplication(data: InsertApplication): Promise<Application>;
@@ -2282,11 +2295,10 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
-  async getInquiries(filters?: { status?: string }): Promise<Inquiry[]> {
-    const conditions = [];
-    if (filters?.status) {
-      conditions.push(eq(inquiries.status, filters.status));
-    }
+  async getInquiries(filters?: { status?: string; type?: string }): Promise<Inquiry[]> {
+    const conditions: any[] = [];
+    if (filters?.status) conditions.push(eq(inquiries.status, filters.status));
+    if (filters?.type) conditions.push(eq(inquiries.type, filters.type));
     if (conditions.length > 0) {
       return db.select().from(inquiries).where(and(...conditions)).orderBy(desc(inquiries.createdAt));
     }
@@ -2306,6 +2318,76 @@ export class DatabaseStorage implements IStorage {
   async updateInquiryStatus(id: string, status: string): Promise<Inquiry | undefined> {
     const [inquiry] = await db.update(inquiries).set({ status }).where(eq(inquiries.id, id)).returning();
     return inquiry;
+  }
+
+  async replyInquiry(id: string, payload: { repliedAt: Date }): Promise<Inquiry | undefined> {
+    const current = await this.getInquiry(id);
+    if (!current) return undefined;
+    const [inquiry] = await db.update(inquiries).set({
+      repliedAt: payload.repliedAt,
+      replyCount: (current.replyCount ?? 0) + 1,
+      status: "contacted",
+    }).where(eq(inquiries.id, id)).returning();
+    return inquiry;
+  }
+
+  async getImapSetting(orgId: string) {
+    const { imapSettings } = await import("../shared/schema");
+    const [row] = await db.select().from(imapSettings).where(eq(imapSettings.orgId, orgId));
+    return row;
+  }
+
+  async upsertImapSetting(orgId: string, data: any) {
+    const { imapSettings } = await import("../shared/schema");
+    const existing = await this.getImapSetting(orgId);
+    if (existing) {
+      const [row] = await db.update(imapSettings).set({ ...data, updatedAt: new Date() }).where(eq(imapSettings.orgId, orgId)).returning();
+      return row;
+    } else {
+      const [row] = await db.insert(imapSettings).values({ orgId, ...data }).returning();
+      return row;
+    }
+  }
+
+  async getInboundWebhookSources(orgId: string) {
+    const { inboundWebhookSources } = await import("../shared/schema");
+    return db.select().from(inboundWebhookSources).where(eq(inboundWebhookSources.orgId, orgId)).orderBy(desc(inboundWebhookSources.createdAt));
+  }
+
+  async getInboundWebhookSourceByKey(sourceKey: string) {
+    const { inboundWebhookSources } = await import("../shared/schema");
+    const [row] = await db.select().from(inboundWebhookSources).where(eq(inboundWebhookSources.sourceKey, sourceKey));
+    return row;
+  }
+
+  async createInboundWebhookSource(orgId: string, data: any) {
+    const { inboundWebhookSources } = await import("../shared/schema");
+    const { randomBytes } = await import("crypto");
+    const sourceKey = randomBytes(24).toString("hex");
+    const [row] = await db.insert(inboundWebhookSources).values({ orgId, sourceKey, ...data }).returning();
+    return row;
+  }
+
+  async updateInboundWebhookSource(id: number, data: any) {
+    const { inboundWebhookSources } = await import("../shared/schema");
+    const [row] = await db.update(inboundWebhookSources).set({ ...data, updatedAt: new Date() }).where(eq(inboundWebhookSources.id, id)).returning();
+    return row;
+  }
+
+  async deleteInboundWebhookSource(id: number) {
+    const { inboundWebhookSources } = await import("../shared/schema");
+    await db.delete(inboundWebhookSources).where(eq(inboundWebhookSources.id, id));
+  }
+
+  async incrementWebhookReceived(id: number) {
+    const { inboundWebhookSources } = await import("../shared/schema");
+    const [row] = await db.select().from(inboundWebhookSources).where(eq(inboundWebhookSources.id, id));
+    if (!row) return;
+    await db.update(inboundWebhookSources).set({
+      totalReceived: (row.totalReceived ?? 0) + 1,
+      lastReceivedAt: new Date(),
+      updatedAt: new Date(),
+    }).where(eq(inboundWebhookSources.id, id));
   }
 
   // Applications (申し込み管理)
