@@ -9,6 +9,7 @@ import { z } from "zod";
 import { createApiV1Router, generateApiKey } from "../api-v1";
 import { createPlanCheckoutSession, cancelPlanSubscription } from "../services/stripe-service";
 import { sendCommitRevEvent } from "../lib/commitrev-helper";
+import { sendPlanConversionEvent } from "../services/commitrev-service";
 import { importCustomersUseCase, importOrdersUseCase, exportOrdersCsv, exportCustomersCsv, exportShipmentsCsv } from "../usecases/import-export-usecases";
 import { handleUseCaseError } from "../usecases/helpers/error-handler";
 
@@ -2787,6 +2788,8 @@ router.patch("/plan/upgrade", requireOrgAdmin, async (req, res) => {
     if (!planType || !["free", "standard", "pro"].includes(planType)) {
       return res.status(400).json({ error: "planTypeが不正です (free | standard | pro)" });
     }
+    const prevOrg = await storage.getOrganization(orgId);
+    const previousPlanType = prevOrg?.planType || "free";
     const updated = await storage.updateOrganizationPlan(orgId, planType as PlanType);
     if (!updated) {
       return res.status(404).json({ error: "組織が見つかりません" });
@@ -2797,6 +2800,13 @@ router.patch("/plan/upgrade", requireOrgAdmin, async (req, res) => {
       triggerDetail: planType,
       convertedFlag: true,
     });
+    if (planType !== previousPlanType) {
+      sendPlanConversionEvent(orgId, {
+        planType,
+        previousPlanType,
+        orderId: `manual_upgrade_${orgId}_${Date.now()}`,
+      }).catch((err) => console.warn("CommitRev plan_conversion送信エラー(manual upgrade):", err));
+    }
     res.json(updated);
   } catch (error) {
     console.error("Failed to upgrade plan:", error);

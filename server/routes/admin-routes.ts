@@ -7,6 +7,7 @@ import { orders, stores, usageCounters, billingEvents, syncLogs } from "@shared/
 import { eq, sql, gte, and, desc } from "drizzle-orm";
 import { defaultPlanLimits } from "@shared/schema";
 import type { PlanType } from "@shared/schema";
+import { sendPlanConversionEvent } from "../services/commitrev-service";
 import { isValidTimezone, clearTimezoneCache } from "../lib/timezone";
 import { stopDailyBatch, scheduleDailyBatch } from "../os/jobs/profit-aggregation";
 import { stopUpsellBatch, scheduleUpsellBatch } from "../os/jobs/upsell-scoring";
@@ -96,11 +97,20 @@ router.patch("/organizations/:id/plan", requireAuth, requireSystemAdmin, async (
     if (!planType || !["free", "standard", "pro"].includes(planType)) {
       return res.status(400).json({ error: "planType は free / standard / pro のいずれかを指定してください" });
     }
+    const prevOrg = await storage.getOrganization(req.params.id);
+    const previousPlanType = prevOrg?.planType || "free";
     const org = await storage.updateOrganizationPlan(req.params.id, planType as PlanType);
     if (!org) {
       return res.status(404).json({ error: "組織が見つかりません" });
     }
-    await auditLog(req, "organization.plan_change", "organization", req.params.id, { planType });
+    await auditLog(req, "organization.plan_change", "organization", req.params.id, { planType, previousPlanType });
+    if (planType !== previousPlanType) {
+      sendPlanConversionEvent(req.params.id, {
+        planType,
+        previousPlanType,
+        orderId: `admin_plan_change_${req.params.id}_${Date.now()}`,
+      }).catch((err) => console.warn("CommitRev plan_conversion送信エラー(admin plan change):", err));
+    }
     res.json(org);
   } catch (error) {
     console.error("Failed to update organization plan:", error);
