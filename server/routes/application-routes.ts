@@ -43,7 +43,7 @@ router.post("/applications", applicationRateLimit, async (req, res) => {
       application_id: application.id,
       company_name: application.companyName,
       email: application.email,
-    });
+    }, { checkEnabledEvents: true });
 
     try {
       const { EmailService } = await import("../services/email-service");
@@ -264,7 +264,7 @@ router.post("/admin/applications/:id/contract", requireAuth, requireSystemAdmin,
       email: application.email,
       organization_id: org.id,
       user_id: newUser.id,
-    });
+    }, { checkEnabledEvents: true });
 
     res.json({
       success: true,
