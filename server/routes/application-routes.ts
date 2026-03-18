@@ -3,10 +3,7 @@ import { z } from "zod";
 import rateLimit from "express-rate-limit";
 import { storage } from "../storage";
 import { requireAuth, requireSystemAdmin } from "../middleware";
-import { commitrevConfigs } from "@shared/schema";
-import * as commitrevService from "../services/commitrev-service";
-import { db } from "../db";
-import { eq } from "drizzle-orm";
+import { sendCommitRevEvent } from "../lib/commitrev-helper";
 import crypto from "crypto";
 
 const router = Router();
@@ -22,24 +19,6 @@ const applicationFormSchema = z.object({
   inquiryType: z.enum(["application", "consultation"]).optional().default("application"),
 });
 
-async function sendCommitRevEvent(eventType: string, idempotencyKey: string, payload: Record<string, any>) {
-  try {
-    const activeConfig = await db.query.commitrevConfigs.findFirst({
-      where: eq(commitrevConfigs.isActive, true),
-    });
-    if (activeConfig) {
-      await commitrevService.sendEvent(activeConfig.organizationId, {
-        event_type: eventType,
-        idempotency_key: idempotencyKey,
-        event_time: new Date().toISOString(),
-        product_code: "escms",
-        payload,
-      });
-    }
-  } catch (err) {
-    console.error(`CommitRev ${eventType} event failed:`, err);
-  }
-}
 
 const applicationRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,

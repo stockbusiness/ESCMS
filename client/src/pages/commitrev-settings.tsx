@@ -92,6 +92,8 @@ const availableEvents = [
   { value: "order.completed", label: "注文完了 (order.completed)" },
   { value: "order.refunded", label: "返金処理 (order.refunded)" },
   { value: "plan_conversion", label: "プランアップグレード (plan_conversion)" },
+  { value: "lead_created", label: "資料請求受付 (lead_created)" },
+  { value: "contract_signed", label: "成約 (contract_signed)" },
 ];
 
 export default function CommitRevSettings() {

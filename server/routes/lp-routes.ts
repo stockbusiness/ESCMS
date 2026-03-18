@@ -2,10 +2,11 @@ import { Router } from "express";
 import { z } from "zod";
 import { storage } from "../storage";
 import { requireAuth, requireOrgAdmin } from "../middleware";
+import { sendCommitRevEvent } from "../lib/commitrev-helper";
 
 const router = Router();
 
-const VALID_STATUSES = ["unread", "read", "replied", "contacted", "in_progress", "closed"] as const;
+const VALID_STATUSES = ["unread", "read", "replied", "contacted", "in_progress", "closed", "contracted"] as const;
 
 // ─────────────────────────────────────────────
 // LP問い合わせ管理（認証あり）
@@ -42,6 +43,17 @@ router.patch("/lp/inquiries/:id/status", requireAuth, requireOrgAdmin, async (re
     }
     const inquiry = await storage.updateInquiryStatus(req.params.id, status);
     if (!inquiry) return res.status(404).json({ error: "問い合わせが見つかりません" });
+
+    if (status === "contracted") {
+      sendCommitRevEvent("contract_signed", `inquiry_contract_${inquiry.id}`, {
+        inquiry_id: inquiry.id,
+        company_name: inquiry.companyName || null,
+        email: inquiry.email,
+        contact_name: inquiry.contactName,
+        contracted_at: new Date().toISOString(),
+      }, { checkEnabledEvents: true }).catch(() => {});
+    }
+
     res.json(inquiry);
   } catch (error) {
     console.error("Failed to update inquiry status:", error);

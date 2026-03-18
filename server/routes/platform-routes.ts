@@ -8,6 +8,7 @@ import { getPlanConfig, loadPlanConfigs, updatePlanConfig, resetPlanConfig, seed
 import { z } from "zod";
 import { createApiV1Router, generateApiKey } from "../api-v1";
 import { createPlanCheckoutSession, cancelPlanSubscription } from "../services/stripe-service";
+import { sendCommitRevEvent } from "../lib/commitrev-helper";
 import { importCustomersUseCase, importOrdersUseCase, exportOrdersCsv, exportCustomersCsv, exportShipmentsCsv } from "../usecases/import-export-usecases";
 import { handleUseCaseError } from "../usecases/helpers/error-handler";
 
@@ -2314,6 +2315,16 @@ router.post("/inquiries", async (req, res) => {
         console.error("[inquiry] Auto-reply email error:", err.message);
       }
     }).catch(() => {});
+
+    if (isDocumentRequest) {
+      sendCommitRevEvent("lead_created", `inquiry_${inquiry.id}`, {
+        inquiry_id: inquiry.id,
+        company_name: data.companyName || null,
+        email: data.email,
+        contact_name: data.contactName,
+        type: "document_request",
+      }, { checkEnabledEvents: true }).catch(() => {});
+    }
 
     res.status(201).json(inquiry);
   } catch (error) {
