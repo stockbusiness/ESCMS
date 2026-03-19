@@ -16,6 +16,7 @@ import {
   deleteStoreUseCase,
 } from "../usecases/store-usecases";
 import { handleUseCaseError } from "../usecases/helpers/error-handler";
+import { sendCommitRevEvent } from "../lib/commitrev-helper";
 
 const router = Router();
 
@@ -73,11 +74,26 @@ router.post("/stores", async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
     const planInfo = await getUserOrgPlan(req);
+
+    const existingStores = orgId ? await storage.getStores(orgId) : [];
+    const isFirstStore = existingStores.length === 0;
+
     const store = await createStoreUseCase(orgId, planInfo, req.body);
+
     if (orgId) {
       storage.trackActivity(orgId, "store_connected").catch(() => {});
       import("../services/feature-unlock-engine").then(m => m.checkAndUnlockByActivity(orgId, "store_connected")).catch(() => {});
+
+      if (isFirstStore) {
+        sendCommitRevEvent("activation", `activation_${orgId}`, {
+          organization_id: orgId,
+          store_id: store.id,
+          platform: store.platform,
+          activated_at: new Date().toISOString(),
+        }, { checkEnabledEvents: true }).catch(() => {});
+      }
     }
+
     res.status(201).json(store);
   } catch (error) {
     handleUseCaseError(res, error, "店舗の作成に失敗しました");

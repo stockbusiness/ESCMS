@@ -94,6 +94,7 @@ const availableEvents = [
   { value: "plan_conversion", label: "プランアップグレード (plan_conversion)" },
   { value: "lead_created", label: "資料請求受付 (lead_created)" },
   { value: "contract_signed", label: "成約 (contract_signed)" },
+  { value: "activation", label: "初回ストア接続・アクティベーション (activation)" },
 ];
 
 export default function CommitRevSettings() {
