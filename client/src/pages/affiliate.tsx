@@ -425,6 +425,35 @@ export default function Affiliate() {
         </div>
       </section>
 
+      {/* ─── アフィリエイター紹介特典 ─── */}
+      <section className="py-8 sm:py-10 border-t bg-muted/20">
+        <div className="max-w-4xl mx-auto px-4">
+          <div className="max-w-2xl mx-auto rounded-2xl border border-dashed border-muted-foreground/30 bg-card p-4 sm:p-6" data-testid="block-tier2-notice">
+            <div className="flex items-start gap-3">
+              <div className="flex-shrink-0 mt-0.5">
+                <Users className="h-5 w-5 text-muted-foreground" />
+              </div>
+              <div className="space-y-2">
+                <h3 className="text-sm font-bold text-foreground">アフィリエイター紹介特典について</h3>
+                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                  ESCMSでは、EC事業者のご紹介に加えて、新しい紹介パートナーをご紹介いただいた方向けの特典もご用意しています。ご紹介いただいた新規アフィリエイターが、登録後に初回の承認成果を達成した場合、紹介元の方へ<span className="font-semibold text-foreground">5,000円の特典報酬</span>をお支払いします。
+                </p>
+                <div className="space-y-1 pt-0.5">
+                  <p className="text-[11px] text-muted-foreground">※ 本制度は1階層のみ対象です。</p>
+                  <p className="text-[11px] text-muted-foreground">※ 登録のみでは報酬は発生しません。</p>
+                </div>
+                <Link href="/affiliate-tier2">
+                  <span className="inline-flex items-center gap-1 text-xs text-primary hover:underline cursor-pointer mt-1">
+                    制度の詳細はこちら
+                    <ChevronRight className="h-3 w-3" />
+                  </span>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* ─── FAQ ─── */}
       <section className="py-10 sm:py-16 bg-muted/30 border-t">
         <div className="max-w-3xl mx-auto px-4">
@@ -467,6 +496,11 @@ export default function Affiliate() {
               {
                 q: "既にESCMSを使っている企業を紹介できますか？",
                 a: "残念ながら、申込時点でESCMSをご利用中の企業、または弊社との接触履歴がある企業は対象外となります。",
+              },
+              {
+                q: "アフィリエイターを紹介した場合の特典はありますか？",
+                a: "はい。新しい紹介パートナーをご紹介いただき、その方が登録後に初回の承認成果を達成した場合、紹介元の方へ5,000円をお支払いします。なお、本制度は1階層のみを対象としており、登録のみでは報酬は発生しません。",
+                link: { href: "/affiliate-tier2", label: "2ティア報酬制度の詳細はこちら" },
               },
               {
                 q: "紹介パートナー規約を確認したい",
