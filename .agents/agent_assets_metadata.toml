@@ -12,3 +12,9 @@ id = "dMsadufp_duzrvfJ5_MCp"
 uri = "file://docs/partner/partner-program-guide.md"
 type = "text"
 title = "ESCMSパートナープログラム 営業資料"
+
+[[outputs]]
+id = "zyicuLV0HEO9uwkyWlsZJ"
+uri = "file://docs/commitrev-integration.md"
+type = "text"
+title = "CommitRev 連携 設計・設定ガイド"
