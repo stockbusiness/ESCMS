@@ -1,0 +1,610 @@
+import { useState } from "react";
+import { Link } from "wouter";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { useMutation } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Form, FormControl, FormField, FormItem, FormLabel, FormMessage,
+} from "@/components/ui/form";
+import {
+  Accordion, AccordionContent, AccordionItem, AccordionTrigger,
+} from "@/components/ui/accordion";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+import {
+  ShoppingBag, CheckCircle, ChevronRight, ArrowRight, Star, Trophy,
+  Users, Banknote, ClipboardCheck, Handshake, Gift, Mail, Loader2,
+  BarChart3, Zap, Shield, CircleCheckBig, Info, ChevronDown,
+} from "lucide-react";
+
+const formSchema = z.object({
+  companyName: z.string().min(1, "お名前・屋号を入力してください"),
+  contactName: z.string().min(1, "担当者名を入力してください"),
+  email: z.string().email("有効なメールアドレスを入力してください"),
+  phone: z.string().optional(),
+  message: z.string().optional(),
+});
+type FormValues = z.infer<typeof formSchema>;
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-center mb-3">
+      <span className="inline-block text-xs font-semibold tracking-widest text-primary uppercase border border-primary/30 rounded-full px-4 py-1 bg-primary/5">
+        {children}
+      </span>
+    </div>
+  );
+}
+
+export default function Affiliate() {
+  const [submitted, setSubmitted] = useState(false);
+  const { toast } = useToast();
+
+  const form = useForm<FormValues>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      companyName: "", contactName: "", email: "", phone: "", message: "",
+    },
+  });
+
+  const mutation = useMutation({
+    mutationFn: async (data: FormValues) => {
+      const res = await apiRequest("POST", "/api/inquiries", {
+        type: "inquiry",
+        source: "affiliate_lp",
+        ...data,
+      });
+      return res.json();
+    },
+    onSuccess: () => setSubmitted(true),
+    onError: () => {
+      toast({ title: "送信に失敗しました", description: "しばらくしてから再度お試しください。", variant: "destructive" });
+    },
+  });
+
+  const onSubmit = (data: FormValues) => mutation.mutate(data);
+
+  const scrollToForm = () => {
+    document.getElementById("apply-form")?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      {/* ─── ヘッダー ─── */}
+      <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+        <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
+          <Link href="/">
+            <div className="flex items-center gap-2 cursor-pointer">
+              <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary">
+                <ShoppingBag className="h-4 w-4 text-primary-foreground" />
+              </div>
+              <span className="font-bold text-sm">ESCMS</span>
+            </div>
+          </Link>
+          <Button size="sm" onClick={scrollToForm} data-testid="button-header-cta">
+            申し込む
+          </Button>
+        </div>
+      </header>
+
+      {/* ─── HERO ─── */}
+      <section className="relative overflow-hidden bg-gradient-to-br from-primary/8 via-background to-background pt-16 pb-20">
+        <div className="max-w-4xl mx-auto px-4 text-center">
+          <Badge className="mb-5 bg-primary/10 text-primary border-primary/20 hover:bg-primary/10 text-xs font-semibold tracking-wide px-3 py-1" data-testid="badge-campaign-label">
+            一般紹介キャンペーン 実施中
+          </Badge>
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold leading-tight mb-5" data-testid="text-hero-title">
+            24機能すべて無料で使える<br className="hidden sm:block" />
+            EC運営管理システムを、<br className="hidden sm:block" />
+            <span className="text-primary">ご紹介ください。</span>
+          </h1>
+          <p className="text-muted-foreground text-base sm:text-lg max-w-2xl mx-auto mb-3 leading-relaxed">
+            資料請求のご案内だけでOK。面談・提案・成約・ASP接続支援はすべて弊社が担当。
+          </p>
+          <p className="text-foreground font-semibold text-base sm:text-lg mb-8">
+            ASP接続完了で<span className="text-primary text-xl font-bold mx-1">1件あたり1万円</span>。
+            累計5件で+1万円、累計10件でさらに+5万円。
+          </p>
+
+          {/* 報酬サマリーカード */}
+          <div className="grid grid-cols-3 gap-3 max-w-xl mx-auto mb-8">
+            {[
+              { icon: Banknote, label: "通常報酬", value: "¥10,000/件" },
+              { icon: Gift, label: "累計ボーナス", value: "最大+¥60,000" },
+              { icon: ClipboardCheck, label: "最低支払額", value: "¥15,000〜" },
+            ].map(({ icon: Icon, label, value }) => (
+              <div key={label} className="bg-card border rounded-xl py-4 px-3 text-center shadow-sm" data-testid={`card-hero-stat-${label}`}>
+                <Icon className="h-5 w-5 text-primary mx-auto mb-1.5" />
+                <p className="text-[10px] text-muted-foreground mb-0.5">{label}</p>
+                <p className="text-sm font-bold">{value}</p>
+              </div>
+            ))}
+          </div>
+
+          <Button size="lg" onClick={scrollToForm} className="text-base px-8 py-5 shadow-md hover:shadow-lg transition-shadow" data-testid="button-hero-cta">
+            一般紹介キャンペーンに申し込む
+            <ArrowRight className="ml-2 h-4 w-4" />
+          </Button>
+          <p className="text-xs text-muted-foreground mt-3">無料・すぐに参加できます</p>
+        </div>
+      </section>
+
+      {/* ─── こんな方におすすめ ─── */}
+      <section className="py-16 border-t">
+        <div className="max-w-4xl mx-auto px-4">
+          <SectionLabel>こんな方におすすめ</SectionLabel>
+          <h2 className="text-2xl font-bold text-center mb-10">あなたのネットワークを活かして<br className="hidden sm:block" />副収入を得られます</h2>
+          <div className="grid sm:grid-cols-2 gap-3">
+            {[
+              "EC事業者とのつながりがある方",
+              "取引先や知人にEC運営企業がいる方",
+              "EC制作会社・運用代行会社・広告代理店の方",
+              "クライアントからEC運営の効率化について相談を受ける方",
+              "自分で商談せず、紹介に集中したい方",
+              "LP・ブログ・メルマガ・既存ネットワークを活かして送客したい方",
+            ].map((item) => (
+              <div key={item} className="flex items-start gap-3 p-4 rounded-xl border bg-card" data-testid="item-target-user">
+                <CircleCheckBig className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+                <span className="text-sm leading-relaxed">{item}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ─── キャンペーンの特徴 ─── */}
+      <section className="py-16 bg-muted/30 border-t">
+        <div className="max-w-4xl mx-auto px-4">
+          <SectionLabel>キャンペーンの特徴</SectionLabel>
+          <h2 className="text-2xl font-bold text-center mb-10">動きやすい4つのポイント</h2>
+          <div className="grid sm:grid-cols-2 gap-5">
+            {[
+              {
+                icon: ClipboardCheck, num: "01",
+                title: "ご紹介は「資料請求」まででOK",
+                desc: "詳しいサービス説明や個別提案・商談対応は必要ありません。資料請求後の対応はすべて弊社が責任を持って進めます。",
+              },
+              {
+                icon: Handshake, num: "02",
+                title: "面談以降はすべて弊社が担当",
+                desc: "サービス説明・課題ヒアリング・面談対応・ご提案・成約対応・ASP接続支援まで、ご紹介者様の負担はありません。",
+              },
+              {
+                icon: Shield, num: "03",
+                title: "成果条件が明確",
+                desc: "報酬はご紹介先がASP接続完了まで進んだ場合に発生。問い合わせ数ではなく実導入ベースで判断するシンプルな設計です。",
+              },
+              {
+                icon: Trophy, num: "04",
+                title: "継続するほど報酬が伸びる",
+                desc: "累計5件で+1万円、累計10件でさらに+5万円のボーナス。月リセットなし・累計承認件数ベースなので、ご自身のペースで継続できます。",
+              },
+            ].map(({ icon: Icon, num, title, desc }) => (
+              <Card key={num} className="overflow-hidden" data-testid={`card-feature-${num}`}>
+                <CardContent className="p-5">
+                  <div className="flex items-start gap-4">
+                    <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                      <Icon className="h-5 w-5 text-primary" />
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold text-primary tracking-widest mb-1">POINT {num}</p>
+                      <h3 className="font-bold text-sm mb-2">{title}</h3>
+                      <p className="text-muted-foreground text-xs leading-relaxed">{desc}</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ─── ESCMSとは ─── */}
+      <section className="py-16 border-t">
+        <div className="max-w-4xl mx-auto px-4">
+          <SectionLabel>ESCMSとは</SectionLabel>
+          <h2 className="text-2xl font-bold text-center mb-4">
+            16のECモールに対応した<br className="hidden sm:block" />EC運営管理システム。<span className="text-primary">24機能すべて無料。</span>
+          </h2>
+          <p className="text-center text-muted-foreground text-sm mb-10 max-w-2xl mx-auto">
+            受注管理・出荷管理・在庫管理・マルチチャネル接続・売上分析など24機能を無料で提供。<br />
+            「データを貯める・見るのは無料。データを活かす・判断するのが有料。」
+          </p>
+
+          <div className="grid sm:grid-cols-3 gap-4 mb-10">
+            {[
+              { icon: BarChart3, label: "対応プラットフォーム", value: "16モール", desc: "Amazon JP・楽天・Yahoo!・Shopify・BASE など" },
+              { icon: Zap, label: "無料機能数", value: "24機能", desc: "登録直後から使える9機能＋段階的アンロック15機能" },
+              { icon: Star, label: "競合との違い", value: "完全無料", desc: "競合他社の月額10,000円〜と同等以上の機能を無料提供" },
+            ].map(({ icon: Icon, label, value, desc }) => (
+              <div key={label} className="text-center p-5 rounded-xl border bg-card" data-testid={`card-escms-stat-${label}`}>
+                <Icon className="h-6 w-6 text-primary mx-auto mb-2" />
+                <p className="text-xs text-muted-foreground mb-1">{label}</p>
+                <p className="text-xl font-bold mb-1">{value}</p>
+                <p className="text-xs text-muted-foreground leading-relaxed">{desc}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="bg-muted/40 rounded-2xl p-5 border">
+            <p className="text-xs font-semibold text-muted-foreground mb-3">対応プラットフォーム（16）</p>
+            <div className="flex flex-wrap gap-2">
+              {["Amazon JP", "楽天市場", "Yahoo!ショッピング", "Shopify", "BASE", "STORES", "カラーミーショップ", "メルカリShops", "au PAYマーケット", "MakeShop", "futureshop", "Qoo10", "WIX", "eBay", "Etsy", "Amazon US"].map((p) => (
+                <Badge key={p} variant="secondary" className="text-xs font-normal">{p}</Badge>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ─── 無料で案内しやすい理由 ─── */}
+      <section className="py-16 bg-primary text-primary-foreground border-t">
+        <div className="max-w-4xl mx-auto px-4">
+          <div className="text-center mb-10">
+            <p className="text-xs font-semibold tracking-widest uppercase opacity-80 mb-3">なぜ無料のシステム紹介で1万円なのか</p>
+            <h2 className="text-2xl font-bold mb-3">無料で案内しやすい理由</h2>
+            <p className="opacity-80 text-sm max-w-xl mx-auto">
+              「無料ツールを紹介するだけで1万円」—— これがアフィリエイターにとって最も動きやすい案件設計です。
+            </p>
+          </div>
+          <div className="grid sm:grid-cols-3 gap-4">
+            {[
+              {
+                title: "導入ハードルが低い",
+                desc: "月額費用が不要なため、紹介先が検討に時間をかけず動きやすい。「とりあえず試してみよう」と動きやすい構造です。",
+              },
+              {
+                title: "紹介導線がつくりやすい",
+                desc: "「まずは資料を見てみませんか」と案内しやすく、記事・LP・メルマガ・既存顧客へのご案内などに展開しやすい。",
+              },
+              {
+                title: "営業負担がかからない",
+                desc: "ご紹介者様は送客まで。その後の面談・提案・成約対応はすべて弊社が担当します。",
+              },
+            ].map(({ title, desc }) => (
+              <div key={title} className="bg-white/10 rounded-xl p-5" data-testid={`card-reason-${title}`}>
+                <CheckCircle className="h-5 w-5 mb-3 opacity-80" />
+                <h3 className="font-bold text-sm mb-2">{title}</h3>
+                <p className="text-xs opacity-80 leading-relaxed">{desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ─── 紹介先のターゲット ─── */}
+      <section className="py-16 border-t">
+        <div className="max-w-4xl mx-auto px-4">
+          <SectionLabel>こんな紹介先に特に相性があります</SectionLabel>
+          <h2 className="text-2xl font-bold text-center mb-8">「無料で使えるツールがあります」<br className="hidden sm:block" />の一言で声をかけられます</h2>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {[
+              "ECサイトを運営している企業（複数モール運営が多いほど相性◎）",
+              "複数チャネル管理に悩んでいる企業",
+              "EC業務の効率化・属人化解消に課題がある企業",
+              "運営負荷が増えてきた成長中のEC事業者",
+              "業務整理や運営改善を検討している企業",
+            ].map((item) => (
+              <div key={item} className="flex items-start gap-2.5 p-4 rounded-xl border bg-card" data-testid="item-target-referral">
+                <ChevronRight className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                <span className="text-sm leading-relaxed">{item}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ─── 流れ ─── */}
+      <section className="py-16 bg-muted/30 border-t">
+        <div className="max-w-4xl mx-auto px-4">
+          <SectionLabel>ご紹介から報酬発生までの流れ</SectionLabel>
+          <h2 className="text-2xl font-bold text-center mb-10">ステップで確認</h2>
+          <div className="space-y-3 max-w-2xl mx-auto">
+            {[
+              { step: "STEP 1", title: "一般紹介キャンペーンに申し込む", note: "", you: true },
+              { step: "STEP 2", title: "EC事業者様へESCMSをご案内し、資料請求へつなぐ", note: "「24機能無料で使えるEC運営管理システム」としてご紹介", you: true },
+              { step: "STEP 3", title: "資料請求後、弊社が面談対応", note: "", you: false },
+              { step: "STEP 4", title: "弊社が提案・成約対応", note: "", you: false },
+              { step: "STEP 5", title: "成約後、ASP接続完了を確認", note: "", you: false },
+              { step: "STEP 6", title: "毎月末締め、翌々月10日に成果報酬・ボーナスをお支払い", note: "累計15,000円以上で支払い対象", you: true },
+            ].map(({ step, title, note, you }, i) => (
+              <div key={step} className="flex gap-4 items-start" data-testid={`item-step-${i + 1}`}>
+                <div className={`flex-shrink-0 w-20 text-center rounded-lg py-2 text-xs font-bold ${you ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground border"}`}>
+                  {step}
+                </div>
+                <div className="flex-1 bg-card border rounded-xl p-4">
+                  <p className="text-sm font-medium">{title}</p>
+                  {note && <p className="text-xs text-muted-foreground mt-1">{note}</p>}
+                  {!you && <p className="text-[10px] text-primary mt-1 font-medium">弊社が対応</p>}
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="text-center text-xs text-muted-foreground mt-6">
+            <Info className="h-3.5 w-3.5 inline mr-1 align-middle" />
+            紹介者様は送客まで。商談・提案・成約対応はすべて弊社が行います。
+          </p>
+        </div>
+      </section>
+
+      {/* ─── 報酬テーブル ─── */}
+      <section className="py-16 border-t">
+        <div className="max-w-4xl mx-auto px-4">
+          <SectionLabel>報酬について</SectionLabel>
+          <h2 className="text-2xl font-bold text-center mb-10">累計件数が増えるほど報酬が伸びます</h2>
+          <div className="overflow-x-auto rounded-xl border">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-muted/50 border-b">
+                  <th className="text-left py-3 px-4 font-semibold">累計承認件数</th>
+                  <th className="text-right py-3 px-4 font-semibold">通常報酬</th>
+                  <th className="text-right py-3 px-4 font-semibold">ボーナス</th>
+                  <th className="text-right py-3 px-4 font-semibold text-primary">合計</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  { label: "1件", reward: "¥10,000", bonus: "—", total: "¥10,000", note: "繰越", highlight: false },
+                  { label: "2件", reward: "¥20,000", bonus: "—", total: "¥20,000", note: "初回支払対象", highlight: false },
+                  { label: "5件 ★", reward: "¥50,000", bonus: "¥10,000", total: "¥60,000", note: "", highlight: true },
+                  { label: "10件 ★★", reward: "¥100,000", bonus: "¥60,000", total: "¥160,000", note: "", highlight: true },
+                ].map(({ label, reward, bonus, total, note, highlight }) => (
+                  <tr key={label} className={`border-b last:border-0 ${highlight ? "bg-primary/5" : ""}`} data-testid={`row-reward-${label}`}>
+                    <td className="py-3.5 px-4 font-medium">
+                      {label}
+                      {highlight && <Badge className="ml-2 text-[10px] bg-primary/10 text-primary border-primary/20 hover:bg-primary/10">ボーナス</Badge>}
+                    </td>
+                    <td className="py-3.5 px-4 text-right tabular-nums">{reward}</td>
+                    <td className={`py-3.5 px-4 text-right tabular-nums font-medium ${bonus !== "—" ? "text-primary" : "text-muted-foreground"}`}>{bonus}</td>
+                    <td className="py-3.5 px-4 text-right tabular-nums font-bold text-primary">{total}{note && <span className="text-[10px] text-muted-foreground font-normal ml-1">({note})</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs text-muted-foreground mt-4 text-center">
+            ボーナスは累計承認件数ベースで発生します（月間リセットなし）。各ボーナスは1回限りです。
+          </p>
+
+          {/* 報酬条件 */}
+          <div className="mt-8 grid sm:grid-cols-2 gap-4">
+            {[
+              { label: "成果報酬の発生条件", value: "ご紹介先が資料請求→面談→成約を経てASP接続完了が確認できた時点" },
+              { label: "紹介者様の対応範囲", value: "資料請求につながるご案内まで" },
+              { label: "支払いサイクル", value: "毎月末締め、翌々月10日払い（例：1月承認→3月10日払い）" },
+              { label: "最低支払額", value: "累計15,000円以上で支払い対象。未達分は翌月以降へ繰越" },
+              { label: "失効条件", value: "最終成果発生日から12か月間、新たな承認成果が発生しない場合、未払い報酬は失効" },
+              { label: "対象外", value: "既存利用企業・すでに弊社と接点のある企業・同一企業の重複紹介・不正行為と判断した場合" },
+            ].map(({ label, value }) => (
+              <div key={label} className="p-4 rounded-xl border bg-card" data-testid={`item-condition-${label}`}>
+                <p className="text-xs font-semibold text-muted-foreground mb-1">{label}</p>
+                <p className="text-sm leading-relaxed">{value}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ─── FAQ ─── */}
+      <section className="py-16 bg-muted/30 border-t">
+        <div className="max-w-3xl mx-auto px-4">
+          <SectionLabel>よくある質問</SectionLabel>
+          <h2 className="text-2xl font-bold text-center mb-10">FAQ</h2>
+          <Accordion type="single" collapsible className="space-y-2">
+            {[
+              {
+                q: "ESCMSは本当に無料ですか？",
+                a: "はい。受注管理・出荷管理・在庫管理・マルチチャネル接続・売上分析・送り状連携など24の機能すべてを無料でご利用いただけます。有料プランはSKU別利益分析・AI分析・経営判断支援など高度な機能が必要な方向けで、移行は任意です。",
+              },
+              {
+                q: "紹介先に費用負担をかけますか？",
+                a: "基本的にかかりません。ESCMSの基本機能はすべて無料です。「無料で試してみて」と気軽に声をかけていただけます。",
+              },
+              {
+                q: "自分で商談しないといけませんか？",
+                a: "いいえ。ご紹介者様には、資料請求につながるご案内までをお願いしています。面談以降は弊社が対応します。",
+              },
+              {
+                q: "資料請求だけで報酬は発生しますか？",
+                a: "発生しません。面談・成約を経て、ASP接続完了が確認できた時点で報酬が発生します。",
+              },
+              {
+                q: "1件成果が出たらすぐ支払われますか？",
+                a: "1件あたり10,000円の成果報酬は発生しますが、支払いは承認済み成果報酬の累計額が15,000円以上になった時点で行われます。15,000円未満の報酬は翌月以降に繰り越されます。",
+              },
+              {
+                q: "支払いはいつですか？",
+                a: "毎月末締め、翌々月10日払いです。例：1月中に承認された成果報酬は、3月10日にお支払いします。累計15,000円未満の場合は翌月以降へ繰り越しとなります。",
+              },
+              {
+                q: "ボーナスは毎月もらえますか？",
+                a: "ボーナスは累計承認件数に応じた節目ボーナスです。月間リセットはありません。累計5件到達時に1万円、累計10件到達時にさらに5万円を追加支給します（各1回限り）。",
+              },
+              {
+                q: "詳しいサービス説明ができなくても大丈夫ですか？",
+                a: "問題ありません。「16のモールをまとめて管理できる無料ツールがあります」と一言ご案内いただき、興味があれば資料請求へつないでいただければ十分です。",
+              },
+              {
+                q: "既存の知り合い企業を紹介してもよいですか？",
+                a: "はい。ただし、すでに弊社と接点のある企業や既存利用企業は対象外となる場合があります。ご不安な場合は事前確認をご利用ください。",
+              },
+              {
+                q: "未払い報酬が失効することはありますか？",
+                a: "はい。最終成果発生日から12か月間、新たな承認成果が発生しない場合、未払い報酬は失効します。失効前にはご案内します。",
+              },
+            ].map(({ q, a }, i) => (
+              <AccordionItem key={i} value={`q${i}`} className="bg-card border rounded-xl px-4" data-testid={`accordion-faq-${i}`}>
+                <AccordionTrigger className="text-sm font-medium text-left py-4 hover:no-underline">
+                  <span className="flex items-start gap-2">
+                    <span className="text-primary font-bold shrink-0">Q.</span>
+                    {q}
+                  </span>
+                </AccordionTrigger>
+                <AccordionContent className="text-sm text-muted-foreground leading-relaxed pb-4">
+                  <span className="flex items-start gap-2">
+                    <span className="font-bold shrink-0">A.</span>
+                    {a}
+                  </span>
+                </AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+        </div>
+      </section>
+
+      {/* ─── CTA バナー ─── */}
+      <section className="py-14 bg-gradient-to-r from-primary to-primary/80 text-primary-foreground">
+        <div className="max-w-3xl mx-auto px-4 text-center">
+          <h2 className="text-2xl font-bold mb-3">無料ツールのご紹介で、1件あたり1万円。</h2>
+          <p className="opacity-90 text-sm mb-6 leading-relaxed">
+            ESCMSは24機能すべて無料で使えるEC運営管理システムです。<br />
+            「無料で使えるツールがあります」——この一言で紹介できます。<br />
+            面談・提案・成約対応はすべて弊社が担当。累計5件で+1万円、累計10件でさらに+5万円。
+          </p>
+          <Button variant="secondary" size="lg" onClick={scrollToForm} className="text-base px-8 py-5 shadow-md" data-testid="button-cta-banner">
+            一般紹介キャンペーンに申し込む（無料）
+            <ArrowRight className="ml-2 h-4 w-4" />
+          </Button>
+        </div>
+      </section>
+
+      {/* ─── 申し込みフォーム ─── */}
+      <section id="apply-form" className="py-16 border-t">
+        <div className="max-w-xl mx-auto px-4">
+          <SectionLabel>お申し込み</SectionLabel>
+          <h2 className="text-2xl font-bold text-center mb-2">一般紹介キャンペーンに申し込む</h2>
+          <p className="text-center text-muted-foreground text-sm mb-8">送信後、担当者より3営業日以内にご連絡いたします。</p>
+
+          {submitted ? (
+            <div className="text-center py-12 px-6 bg-card border rounded-2xl" data-testid="state-form-submitted">
+              <CheckCircle className="h-14 w-14 text-primary mx-auto mb-4" />
+              <h3 className="text-lg font-bold mb-2">お申し込みを受け付けました</h3>
+              <p className="text-muted-foreground text-sm leading-relaxed">
+                担当者より3営業日以内にご連絡いたします。<br />
+                キャンペーンへのご参加ありがとうございます。
+              </p>
+            </div>
+          ) : (
+            <Card>
+              <CardContent className="pt-6">
+                <Form {...form}>
+                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+                    <FormField
+                      control={form.control}
+                      name="companyName"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>お名前・屋号 <span className="text-destructive">*</span></FormLabel>
+                          <FormControl>
+                            <Input placeholder="例：田中 太郎 / 株式会社〇〇" {...field} data-testid="input-company-name" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="contactName"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>担当者名 <span className="text-destructive">*</span></FormLabel>
+                          <FormControl>
+                            <Input placeholder="例：田中 太郎" {...field} data-testid="input-contact-name" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="email"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>メールアドレス <span className="text-destructive">*</span></FormLabel>
+                          <FormControl>
+                            <Input type="email" placeholder="example@email.com" {...field} data-testid="input-email" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="phone"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>電話番号（任意）</FormLabel>
+                          <FormControl>
+                            <Input placeholder="例：090-0000-0000" {...field} data-testid="input-phone" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="message"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>紹介先の業種・ネットワークの概要（任意）</FormLabel>
+                          <FormControl>
+                            <Textarea
+                              placeholder="例：EC運営会社との取引が多いフリーランスです。Amazon・楽天を運営するクライアントが数社います。"
+                              rows={4}
+                              {...field}
+                              data-testid="input-message"
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <Button
+                      type="submit"
+                      className="w-full py-5 text-base"
+                      disabled={mutation.isPending}
+                      data-testid="button-submit-form"
+                    >
+                      {mutation.isPending
+                        ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />送信中...</>
+                        : <><Mail className="h-4 w-4 mr-2" />申し込む（無料）</>
+                      }
+                    </Button>
+                    <p className="text-xs text-center text-muted-foreground">
+                      送信内容は担当者が確認後、3営業日以内にご連絡いたします。
+                    </p>
+                  </form>
+                </Form>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      </section>
+
+      {/* ─── フッター ─── */}
+      <footer className="border-t py-8 bg-muted/20">
+        <div className="max-w-5xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary">
+              <ShoppingBag className="h-3.5 w-3.5 text-primary-foreground" />
+            </div>
+            <span className="font-bold text-sm">ESCMS</span>
+          </div>
+          <div className="flex items-center gap-4 text-xs text-muted-foreground">
+            <Link href="/privacy"><span className="hover:text-foreground cursor-pointer transition-colors">プライバシーポリシー</span></Link>
+            <Link href="/terms"><span className="hover:text-foreground cursor-pointer transition-colors">利用規約</span></Link>
+            <Link href="/tokusho"><span className="hover:text-foreground cursor-pointer transition-colors">特定商取引法</span></Link>
+            <Link href="/contact"><span className="hover:text-foreground cursor-pointer transition-colors">お問い合わせ</span></Link>
+          </div>
+          <p className="text-xs text-muted-foreground">© 2025 ESCMS. All rights reserved.</p>
+        </div>
+      </footer>
+    </div>
+  );
+}

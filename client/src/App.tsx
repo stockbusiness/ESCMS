@@ -42,6 +42,7 @@ const EmailTemplates = lazy(() => import("@/pages/email-templates"));
 const Analytics = lazy(() => import("@/pages/analytics"));
 const Manual = lazy(() => import("@/pages/manual"));
 const Contact = lazy(() => import("@/pages/contact"));
+const Affiliate = lazy(() => import("@/pages/affiliate"));
 const Brochure = lazy(() => import("@/pages/brochure"));
 const Alerts = lazy(() => import("@/pages/alerts"));
 const DependencyAnalysis = lazy(() => import("@/pages/dependency-analysis"));
@@ -252,6 +253,7 @@ function AppContent() {
       <Switch>
         <Route path="/manual" component={Manual} />
         <Route path="/contact" component={Contact} />
+        <Route path="/affiliate" component={Affiliate} />
         <Route path="/partner" component={Partner} />
         <Route path="/brochure" component={Brochure} />
         <Route path="/company" component={Company} />
