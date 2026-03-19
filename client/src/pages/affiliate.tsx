@@ -596,7 +596,8 @@ export default function Affiliate() {
             </div>
             <span className="font-bold text-sm">ESCMS</span>
           </div>
-          <div className="flex items-center gap-4 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+            <Link href="/affiliate-terms"><span className="hover:text-foreground cursor-pointer transition-colors font-medium">紹介パートナー規約</span></Link>
             <Link href="/privacy"><span className="hover:text-foreground cursor-pointer transition-colors">プライバシーポリシー</span></Link>
             <Link href="/terms"><span className="hover:text-foreground cursor-pointer transition-colors">利用規約</span></Link>
             <Link href="/tokusho"><span className="hover:text-foreground cursor-pointer transition-colors">特定商取引法</span></Link>
