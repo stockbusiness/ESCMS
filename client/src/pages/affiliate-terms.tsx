@@ -61,7 +61,7 @@ export default function AffiliateTerms() {
         </div>
       </header>
 
-      <main className="flex-1 py-10">
+      <main className="flex-1 py-6 sm:py-10">
         <div className="container mx-auto px-4 max-w-3xl">
           <Link href="/affiliate">
             <Button variant="ghost" size="sm" className="mb-6 gap-2 text-muted-foreground hover:text-foreground" data-testid="button-back">
@@ -71,22 +71,22 @@ export default function AffiliateTerms() {
           </Link>
 
           {/* タイトルブロック */}
-          <div className="mb-8 space-y-1">
+          <div className="mb-6 sm:mb-8 space-y-1">
             <p className="text-xs text-muted-foreground font-semibold tracking-widest uppercase">ESCMS 一般紹介キャンペーン</p>
-            <h1 className="text-2xl md:text-3xl font-bold" data-testid="text-page-title">紹介パートナー規約</h1>
-            <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground pt-1">
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold" data-testid="text-page-title">紹介パートナー規約</h1>
+            <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs sm:text-sm text-muted-foreground pt-1">
               <span>制定日：2026年3月19日</span>
               <span>運営：Lumiq Brain合同会社</span>
             </div>
           </div>
 
           {/* 前文 */}
-          <div className="mb-8 p-4 rounded-xl border bg-muted/30 text-sm text-muted-foreground leading-relaxed">
+          <div className="mb-6 sm:mb-8 p-3.5 sm:p-4 rounded-xl border bg-muted/30 text-xs sm:text-sm text-muted-foreground leading-relaxed">
             本規約は、Lumiq Brain合同会社（以下「弊社」）が運営するESCMS一般紹介キャンペーン（以下「本キャンペーン」）に参加する紹介パートナーの皆様に適用される規約です。<br />
             お申し込みの前に必ずお読みいただき、内容にご同意のうえお申し込みください。
           </div>
 
-          <div className="space-y-10">
+          <div className="space-y-8 sm:space-y-10">
 
             {/* ─── 総則 ─── */}
             <Chapter title="総則">
