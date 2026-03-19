@@ -74,9 +74,10 @@ import {
   type AdCost, type InsertAdCost,
   monthlyReports,
   type MonthlyReport, type InsertMonthlyReport,
-  commitrevConfigs, commitrevEventLogs,
+  commitrevConfigs, commitrevEventLogs, commitrevCampaigns,
   type CommitrevConfig, type InsertCommitrevConfig,
   type CommitrevEventLog, type InsertCommitrevEventLog,
+  type CommitrevCampaign, type InsertCommitrevCampaign,
   senderSettings,
   type SenderSetting, type InsertSenderSetting,
   suppliers, purchaseOrders, purchaseOrderItems,
@@ -503,6 +504,12 @@ export interface IStorage {
   deleteCommitrevConfig(organizationId: string): Promise<boolean>;
   getCommitrevEventLogs(organizationId: string, limit?: number): Promise<CommitrevEventLog[]>;
   createCommitrevEventLog(data: InsertCommitrevEventLog): Promise<CommitrevEventLog>;
+  // CommitRev Campaigns
+  getCommitrevCampaigns(configId: string): Promise<CommitrevCampaign[]>;
+  getCommitrevCampaignsByOrg(organizationId: string): Promise<CommitrevCampaign[]>;
+  createCommitrevCampaign(data: InsertCommitrevCampaign): Promise<CommitrevCampaign>;
+  updateCommitrevCampaign(id: string, data: Partial<InsertCommitrevCampaign>): Promise<CommitrevCampaign | undefined>;
+  deleteCommitrevCampaign(id: string): Promise<boolean>;
 
   // Sender Settings
   getSenderSettings(organizationId?: string): Promise<SenderSetting[]>;
@@ -3814,6 +3821,39 @@ export class DatabaseStorage implements IStorage {
   async createCommitrevEventLog(data: InsertCommitrevEventLog): Promise<CommitrevEventLog> {
     const [created] = await db.insert(commitrevEventLogs).values(data).returning();
     return created;
+  }
+
+  async getCommitrevCampaigns(configId: string): Promise<CommitrevCampaign[]> {
+    return await db.query.commitrevCampaigns.findMany({
+      where: eq(commitrevCampaigns.configId, configId),
+      orderBy: [commitrevCampaigns.createdAt],
+    });
+  }
+
+  async getCommitrevCampaignsByOrg(organizationId: string): Promise<CommitrevCampaign[]> {
+    const config = await this.getCommitrevConfig(organizationId);
+    if (!config) return [];
+    return this.getCommitrevCampaigns(config.id);
+  }
+
+  async createCommitrevCampaign(data: InsertCommitrevCampaign): Promise<CommitrevCampaign> {
+    const [result] = await db.insert(commitrevCampaigns).values(data).returning();
+    return result;
+  }
+
+  async updateCommitrevCampaign(id: string, data: Partial<InsertCommitrevCampaign>): Promise<CommitrevCampaign | undefined> {
+    const [result] = await db.update(commitrevCampaigns)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(commitrevCampaigns.id, id))
+      .returning();
+    return result;
+  }
+
+  async deleteCommitrevCampaign(id: string): Promise<boolean> {
+    const result = await db.delete(commitrevCampaigns)
+      .where(eq(commitrevCampaigns.id, id))
+      .returning();
+    return result.length > 0;
   }
 
   // Sender Settings

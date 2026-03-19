@@ -198,4 +198,84 @@ router.post("/commitrev/track", async (req, res) => {
   }
 });
 
+// ─── キャンペーン管理 ───────────────────────────────────────────────
+
+router.get("/commitrev/campaigns", async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(403).json({ error: "組織に所属していません" });
+    const campaigns = await storage.getCommitrevCampaignsByOrg(orgId);
+    res.json(campaigns);
+  } catch (error) {
+    console.error("Failed to get campaigns:", error);
+    res.status(500).json({ error: "キャンペーンの取得に失敗しました" });
+  }
+});
+
+router.post("/commitrev/campaigns", async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(403).json({ error: "組織に所属していません" });
+
+    const config = await storage.getCommitrevConfig(orgId);
+    if (!config) return res.status(400).json({ error: "CommitRev設定が見つかりません。先に基本設定を行ってください" });
+
+    const { name, productCode, enabledEvents, isActive } = req.body;
+    if (!name?.trim()) return res.status(400).json({ error: "キャンペーン名は必須です" });
+    if (!productCode?.trim()) return res.status(400).json({ error: "プロダクトコードは必須です" });
+    if (!Array.isArray(enabledEvents)) return res.status(400).json({ error: "イベントリストが不正です" });
+
+    const campaign = await storage.upsertCommitrevCampaign({
+      configId: config.id,
+      name: name.trim(),
+      productCode: productCode.trim(),
+      enabledEvents,
+      isActive: isActive !== false,
+    });
+    res.status(201).json(campaign);
+  } catch (error) {
+    console.error("Failed to create campaign:", error);
+    res.status(500).json({ error: "キャンペーンの作成に失敗しました" });
+  }
+});
+
+router.put("/commitrev/campaigns/:id", async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(403).json({ error: "組織に所属していません" });
+
+    const config = await storage.getCommitrevConfig(orgId);
+    if (!config) return res.status(400).json({ error: "CommitRev設定が見つかりません" });
+
+    const { name, productCode, enabledEvents, isActive } = req.body;
+    if (!name?.trim()) return res.status(400).json({ error: "キャンペーン名は必須です" });
+    if (!productCode?.trim()) return res.status(400).json({ error: "プロダクトコードは必須です" });
+    if (!Array.isArray(enabledEvents)) return res.status(400).json({ error: "イベントリストが不正です" });
+
+    const campaign = await storage.upsertCommitrevCampaign({
+      configId: config.id,
+      name: name.trim(),
+      productCode: productCode.trim(),
+      enabledEvents,
+      isActive: isActive !== false,
+    });
+    res.json(campaign);
+  } catch (error) {
+    console.error("Failed to update campaign:", error);
+    res.status(500).json({ error: "キャンペーンの更新に失敗しました" });
+  }
+});
+
+router.delete("/commitrev/campaigns/:id", async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(403).json({ error: "組織に所属していません" });
+    await storage.deleteCommitrevCampaign(req.params.id);
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Failed to delete campaign:", error);
+    res.status(500).json({ error: "キャンペーンの削除に失敗しました" });
+  }
+});
+
 export default router;

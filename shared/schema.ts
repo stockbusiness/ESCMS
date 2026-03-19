@@ -1873,16 +1873,40 @@ export const commitrevConfigs = pgTable("commitrev_configs", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
-export const commitrevConfigsRelations = relations(commitrevConfigs, ({ one }) => ({
+export const commitrevConfigsRelations = relations(commitrevConfigs, ({ one, many }) => ({
   organization: one(organizations, {
     fields: [commitrevConfigs.organizationId],
     references: [organizations.id],
   }),
+  campaigns: many(commitrevCampaigns),
 }));
 
 export const insertCommitrevConfigSchema = createInsertSchema(commitrevConfigs).omit({ id: true, createdAt: true, updatedAt: true });
 export type CommitrevConfig = typeof commitrevConfigs.$inferSelect;
 export type InsertCommitrevConfig = z.infer<typeof insertCommitrevConfigSchema>;
+
+// CommitRevキャンペーンテーブル（複数キャンペーン対応）
+export const commitrevCampaigns = pgTable("commitrev_campaigns", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: varchar("config_id").notNull().references(() => commitrevConfigs.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  productCode: text("product_code").notNull(),
+  enabledEvents: text("enabled_events").array().notNull().default(sql`ARRAY[]::text[]`),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const commitrevCampaignsRelations = relations(commitrevCampaigns, ({ one }) => ({
+  config: one(commitrevConfigs, {
+    fields: [commitrevCampaigns.configId],
+    references: [commitrevConfigs.id],
+  }),
+}));
+
+export const insertCommitrevCampaignSchema = createInsertSchema(commitrevCampaigns).omit({ id: true, createdAt: true, updatedAt: true });
+export type CommitrevCampaign = typeof commitrevCampaigns.$inferSelect;
+export type InsertCommitrevCampaign = z.infer<typeof insertCommitrevCampaignSchema>;
 
 // CommitRevイベント送信ログテーブル
 export const commitrevEventLogs = pgTable("commitrev_event_logs", {
