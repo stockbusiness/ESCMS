@@ -46,6 +46,7 @@ const Affiliate = lazy(() => import("@/pages/affiliate"));
 const AffiliateTerms = lazy(() => import("@/pages/affiliate-terms"));
 const AffiliateTier2 = lazy(() => import("@/pages/affiliate-tier2"));
 const Brochure = lazy(() => import("@/pages/brochure"));
+const MangaEc01 = lazy(() => import("@/pages/manga-ec-01"));
 const Alerts = lazy(() => import("@/pages/alerts"));
 const DependencyAnalysis = lazy(() => import("@/pages/dependency-analysis"));
 const Webhooks = lazy(() => import("@/pages/webhooks"));
@@ -260,6 +261,7 @@ function AppContent() {
         <Route path="/affiliate-tier2" component={AffiliateTier2} />
         <Route path="/partner" component={Partner} />
         <Route path="/brochure" component={Brochure} />
+        <Route path="/manga/1" component={MangaEc01} />
         <Route path="/company" component={Company} />
         <Route path="/privacy" component={Privacy} />
         <Route path="/terms" component={Terms} />
