@@ -9,6 +9,7 @@ export type MangaPanel = {
   img: string;
   title: string;
   desc: string;
+  dialogue?: string;
 };
 
 export type MangaEpisode = {
@@ -148,7 +149,7 @@ export function MangaSeriesPage({ config, episodeId }: { config: SeriesConfig; e
             {current.panels.map((panel, i) => (
               <div key={i} role="listitem" className="flex flex-col" data-testid={`panel-episode${current.id}-${i + 1}`}>
                 <div className="relative bg-white border-2 border-gray-200 rounded-xl overflow-hidden shadow-sm">
-                  <div className={`absolute top-2 left-2 z-10 w-6 h-6 ${config.accentClass} text-white text-xs font-black rounded-full flex items-center justify-center shadow`} aria-hidden>
+                  <div className={`absolute top-2 left-2 z-20 w-6 h-6 ${config.accentClass} text-white text-xs font-black rounded-full flex items-center justify-center shadow`} aria-hidden>
                     {i + 1}
                   </div>
                   <img
@@ -159,6 +160,14 @@ export function MangaSeriesPage({ config, episodeId }: { config: SeriesConfig; e
                     width={300}
                     height={400}
                   />
+                  {panel.dialogue && (
+                    <div className="absolute top-2 right-2 z-10 max-w-[68%]">
+                      <div className="bg-white border border-gray-400 rounded-lg px-2 py-1.5 shadow relative">
+                        <p className="text-[9px] font-black text-gray-900 leading-snug whitespace-pre-line">{panel.dialogue}</p>
+                        <div className="absolute -bottom-[5px] right-4 w-2.5 h-2.5 bg-white border-r border-b border-gray-400 rotate-45" />
+                      </div>
+                    </div>
+                  )}
                 </div>
                 <div className="mt-2 px-0.5">
                   <p className="text-[11px] font-black text-gray-900 leading-snug mb-1">{panel.title}</p>
