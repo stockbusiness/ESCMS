@@ -97,15 +97,57 @@ const episodes = [
     id: 4,
     title: "売れているのにお金がない",
     subtitle: "利益が見えないと経営は怖い",
-    available: false,
-    panels: [],
+    available: true,
+    panels: [
+      {
+        img: "/manga/ec04-panel1.png",
+        title: "「売上は増えてるのに、なんで手元にお金がない？」",
+        desc: "売上グラフは右肩上がりなのに、通帳残高はじりじり減る一方。モール手数料・広告費・送料…どこで利益が消えているのかわからない。",
+      },
+      {
+        img: "/manga/ec04-panel2.png",
+        title: "「どの商品が本当に儲かっているんですか？」",
+        desc: "顧問税理士に聞いても「もっと細かいデータが必要」と言われるばかり。SKUごとの原価・手数料・送料をバラバラに集計するのは限界がある。",
+      },
+      {
+        img: "/manga/ec04-panel3.png",
+        title: "商品ごとの利益が一目でわかる！",
+        desc: "ESCMSは売上から手数料・広告費・送料・原価を自動で差し引き、SKU単位の実利益をリアルタイムで計算。赤字商品を即座に特定できます。",
+      },
+      {
+        img: "/manga/ec04-panel4.png",
+        title: "「利益が見えると、決断が変わる」",
+        desc: "赤字商品を値上げ・終売し、利益率の高い商品に仕入れを集中。数字で経営判断できるようになり、半年で利益率が大幅に改善しました。",
+      },
+    ],
   },
   {
     id: 5,
     title: "Amazon一本頼りの恐怖",
     subtitle: "突然のアカウント停止、その時どうする？",
-    available: false,
-    panels: [],
+    available: true,
+    panels: [
+      {
+        img: "/manga/ec05-panel1.png",
+        title: "「アカウントが停止されました」",
+        desc: "突然届いたAmazonからのメール。売上の90%をAmazonに依存していた田中さんは、その瞬間から収入がゼロになりました。理由すらわかりません。",
+      },
+      {
+        img: "/manga/ec05-panel2.png",
+        title: "「サポートに何度電話しても...」",
+        desc: "復旧まで数週間。その間も固定費は発生し続ける。Amazonだけに頼った運営の脆さを、最悪の形で思い知ることになりました。",
+      },
+      {
+        img: "/manga/ec05-panel3.png",
+        title: "売上を複数モールに分散しておく",
+        desc: "ESCMSで楽天・Yahoo!・Shopifyへの同時出店を効率化。1モールが止まっても他で売上をカバーできるリスク分散体制が整います。",
+      },
+      {
+        img: "/manga/ec05-panel4.png",
+        title: "「どこかが止まっても、事業は続く」",
+        desc: "複数モールに分散してからは、Amazonの規約変更にも慌てなくなりました。1つのプラットフォームに依存しない、強い事業体制ができました。",
+      },
+    ],
   },
 ];
 
@@ -268,6 +310,25 @@ export default function MangaHub() {
                   </div>
                   <ChevronRight size={14} className="text-gray-300 flex-shrink-0" />
                 </button>
+              </div>
+            )}
+
+            {/* 最終話後のCTA */}
+            {!nextEpisode && (
+              <div className="mt-6 text-center">
+                <p className="text-xs text-gray-500 font-bold mb-1">全話読み終わりました！</p>
+                <p className="text-[11px] text-gray-400 mb-4">
+                  EC運営の課題、ESCMSで解決してみませんか？
+                </p>
+                <Link href={CTA.href}>
+                  <Button
+                    variant="outline"
+                    className="border-blue-600 text-blue-600 hover:bg-blue-50 font-black text-xs"
+                    data-testid="button-cta-end"
+                  >
+                    無料で資料請求する →
+                  </Button>
+                </Link>
               </div>
             )}
           </div>
