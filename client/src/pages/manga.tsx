@@ -1,0 +1,249 @@
+import { useState } from "react";
+import { Link } from "wouter";
+import { BookOpen, ChevronRight, Lock } from "lucide-react";
+import { Button } from "@/components/ui/button";
+
+const episodes = [
+  {
+    id: 1,
+    title: "深夜の注文確認",
+    subtitle: "複数モールの管理から抜け出そう",
+    available: true,
+    panels: [
+      {
+        img: "/manga/ec01-panel1.png",
+        title: "「もっとラクに管理できないかなあ...」",
+        desc: "毎日、複数のモール管理画面を手動で確認。見落としや確認漏れが続き、EC担当者の田中さんは深夜まで作業が終わりません。",
+      },
+      {
+        img: "/manga/ec01-panel2.png",
+        title: "「モールが増えるたびに画面も増えていく...」",
+        desc: "Amazon・楽天・Yahoo!・Shopify…出店先が増えるたびにチェックする管理画面が増え続ける悪循環。同じ作業を何度も繰り返す毎日。",
+      },
+      {
+        img: "/manga/ec01-panel3.png",
+        title: "ESCMSに全モールの情報が集まった！",
+        desc: "接続するだけで、全モールの注文・在庫・顧客が1つの画面にリアルタイムで集約。確認漏れがゼロになり、15分ごとに自動同期されます。",
+      },
+      {
+        img: "/manga/ec01-panel4.png",
+        title: "「チームでスムーズに動けるようになった！」",
+        desc: "情報共有がラクになり、チーム全体の動きが加速。本来の業務・商品企画・顧客対応に集中できる環境が整いました。",
+      },
+    ],
+    cta: {
+      label: "無料ではじめる（24機能・カード不要）",
+      href: "/contact",
+    },
+  },
+  {
+    id: 2,
+    title: "在庫の二重販売事件",
+    subtitle: "AmazonとShopifyで在庫がかぶった！",
+    available: false,
+    panels: [],
+    cta: { label: "", href: "" },
+  },
+  {
+    id: 3,
+    title: "送り状地獄からの脱出",
+    subtitle: "100件のコピペ作業がなくなる日",
+    available: false,
+    panels: [],
+    cta: { label: "", href: "" },
+  },
+  {
+    id: 4,
+    title: "売れているのにお金がない",
+    subtitle: "利益が見えないと経営は怖い",
+    available: false,
+    panels: [],
+    cta: { label: "", href: "" },
+  },
+  {
+    id: 5,
+    title: "Amazon一本頼りの恐怖",
+    subtitle: "突然のアカウント停止、その時どうする？",
+    available: false,
+    panels: [],
+    cta: { label: "", href: "" },
+  },
+];
+
+export default function MangaHub() {
+  const [activeEpisode, setActiveEpisode] = useState(1);
+
+  const current = episodes.find((e) => e.id === activeEpisode)!;
+
+  return (
+    <div className="min-h-screen bg-[#faf9f5]">
+      {/* ヘッダー */}
+      <div className="bg-white border-b border-gray-200 sticky top-0 z-50 shadow-sm">
+        <div className="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
+          <Link href="/">
+            <span className="text-xs text-gray-400 hover:text-gray-700 cursor-pointer transition-colors">← トップへ</span>
+          </Link>
+          <div className="flex items-center gap-2">
+            <BookOpen size={16} className="text-blue-600" />
+            <span className="text-sm font-bold text-gray-900">まんがでわかる ESCMS</span>
+          </div>
+          <div className="w-12" />
+        </div>
+      </div>
+
+      <div className="max-w-lg mx-auto px-4 pt-5 pb-16">
+
+        {/* キャッチコピー */}
+        <p className="text-xs text-gray-500 text-center mb-5">
+          読むだけで EC 運営の悩みが整理できる！
+        </p>
+
+        {/* エピソードタブ */}
+        <div className="mb-6">
+          <div className="flex flex-wrap gap-2">
+            {episodes.map((ep) => (
+              <button
+                key={ep.id}
+                data-testid={`tab-episode-${ep.id}`}
+                onClick={() => ep.available && setActiveEpisode(ep.id)}
+                className={`
+                  relative flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold border transition-all
+                  ${ep.id === activeEpisode
+                    ? "bg-blue-600 text-white border-blue-600 shadow-sm"
+                    : ep.available
+                      ? "bg-white text-gray-700 border-gray-300 hover:border-blue-400 hover:text-blue-600"
+                      : "bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed"
+                  }
+                `}
+              >
+                {!ep.available && <Lock size={9} className="flex-shrink-0" />}
+                第{ep.id}話
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* エピソード本体 */}
+        {current.available ? (
+          <div>
+            {/* エピソードタイトル */}
+            <div className="mb-5">
+              <div className="inline-block bg-blue-600 text-white text-[10px] font-black px-2 py-0.5 rounded mb-2">
+                第{current.id}話
+              </div>
+              <h1
+                className="text-xl font-black text-gray-900 leading-tight mb-1"
+                data-testid="text-episode-title"
+              >
+                {current.title}
+              </h1>
+              <p className="text-sm text-gray-500">{current.subtitle}</p>
+            </div>
+
+            {/* 4パネルグリッド */}
+            <div className="grid grid-cols-2 gap-4 mb-8">
+              {current.panels.map((panel, i) => (
+                <div
+                  key={i}
+                  className="flex flex-col"
+                  data-testid={`panel-episode${current.id}-${i + 1}`}
+                >
+                  {/* 画像エリア */}
+                  <div className="relative bg-white border-2 border-gray-200 rounded-xl overflow-hidden shadow-sm">
+                    {/* 番号バッジ */}
+                    <div className="absolute top-2 left-2 z-10 w-6 h-6 bg-blue-600 text-white text-xs font-black rounded-full flex items-center justify-center shadow">
+                      {i + 1}
+                    </div>
+                    <img
+                      src={panel.img}
+                      alt={panel.title}
+                      className="w-full aspect-[3/4] object-cover"
+                      loading="lazy"
+                    />
+                  </div>
+                  {/* テキスト */}
+                  <div className="mt-2 px-0.5">
+                    <p className="text-[11px] font-black text-gray-900 leading-snug mb-1">
+                      {panel.title}
+                    </p>
+                    <p className="text-[10px] text-gray-500 leading-relaxed">
+                      {panel.desc}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* CTA */}
+            <div className="bg-blue-50 border border-blue-200 rounded-2xl p-5 text-center">
+              <p className="text-xs text-blue-700 font-bold mb-1">
+                ESCMSは無料ではじめられます
+              </p>
+              <p className="text-[11px] text-blue-600 mb-4">
+                クレジットカード不要・24機能がずっと無料
+              </p>
+              <Link href={current.cta.href}>
+                <Button
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black text-sm py-5 rounded-xl shadow"
+                  data-testid="button-cta-start"
+                >
+                  {current.cta.label}
+                </Button>
+              </Link>
+              <p className="text-[10px] text-gray-400 mt-2">
+                登録所要時間 約3分・解約はいつでも可能
+              </p>
+            </div>
+
+            {/* 次の話予告 */}
+            {episodes.find((e) => e.id === current.id + 1) && (
+              <div className="mt-6">
+                <p className="text-[10px] font-black tracking-widest text-gray-400 uppercase mb-2">
+                  — 次の話 —
+                </p>
+                <div className="bg-white border border-dashed border-gray-300 rounded-xl p-4 flex items-center gap-3">
+                  <div className="flex-shrink-0 w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center">
+                    <Lock size={14} className="text-gray-400" />
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-black text-gray-400">第{current.id + 1}話（準備中）</p>
+                    <p className="text-xs font-bold text-gray-700">
+                      {episodes.find((e) => e.id === current.id + 1)?.title}
+                    </p>
+                    <p className="text-[10px] text-gray-400">
+                      {episodes.find((e) => e.id === current.id + 1)?.subtitle}
+                    </p>
+                  </div>
+                  <ChevronRight size={14} className="text-gray-300 ml-auto flex-shrink-0" />
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          /* 準備中エピソード */
+          <div className="text-center py-16">
+            <Lock size={32} className="text-gray-300 mx-auto mb-3" />
+            <p className="text-sm font-bold text-gray-500 mb-1">第{current.id}話は準備中です</p>
+            <p className="text-xs text-gray-400">
+              {current.title}
+            </p>
+            <button
+              onClick={() => setActiveEpisode(1)}
+              className="mt-6 text-xs text-blue-600 hover:underline font-bold"
+            >
+              ← 第1話を読む
+            </button>
+          </div>
+        )}
+
+        {/* フッター */}
+        <div className="mt-10 pt-5 border-t border-gray-200 flex items-center justify-between text-[10px] text-gray-400">
+          <span>まんがでわかる ESCMS</span>
+          <Link href="/affiliate">
+            <span className="text-blue-500 hover:underline cursor-pointer">紹介パートナー募集中</span>
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
