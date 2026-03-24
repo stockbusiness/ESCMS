@@ -82,6 +82,13 @@
   <url><loc>https://escms.work/manga/law/4</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://escms.work/manga/law/5</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
 
+  <!-- 紹介動画 -->
+  <url>
+    <loc>https://escms.work/video</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+
   <!-- その他公開ページ -->
   <url>
     <loc>https://escms.work/affiliate</loc>
