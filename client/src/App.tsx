@@ -262,8 +262,8 @@ function AppContent() {
         <Route path="/affiliate-tier2" component={AffiliateTier2} />
         <Route path="/partner" component={Partner} />
         <Route path="/brochure" component={Brochure} />
-        <Route path="/manga" component={MangaHub} />
-        <Route path="/manga/1"><Redirect to="/manga" /></Route>
+        <Route path="/manga/:id" component={MangaHub} />
+        <Route path="/manga"><Redirect to="/manga/1" /></Route>
         <Route path="/company" component={Company} />
         <Route path="/privacy" component={Privacy} />
         <Route path="/terms" component={Terms} />
