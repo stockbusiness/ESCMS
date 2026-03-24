@@ -55,7 +55,6 @@ const MangaSeason = lazy(() => import("@/pages/manga-season"));
 const MangaNewbie = lazy(() => import("@/pages/manga-newbie"));
 const MangaTerms = lazy(() => import("@/pages/manga-terms"));
 const MangaLaw = lazy(() => import("@/pages/manga-law"));
-const VideoPage = lazy(() => import("@/pages/video"));
 const Alerts = lazy(() => import("@/pages/alerts"));
 const DependencyAnalysis = lazy(() => import("@/pages/dependency-analysis"));
 const Webhooks = lazy(() => import("@/pages/webhooks"));
@@ -270,7 +269,6 @@ function AppContent() {
         <Route path="/affiliate-tier2" component={AffiliateTier2} />
         <Route path="/partner" component={Partner} />
         <Route path="/brochure" component={Brochure} />
-        <Route path="/video" component={VideoPage} />
         <Route path="/manga/jitsuwa/:id" component={MangaJitsuwa} />
         <Route path="/manga/jitsuwa"><Redirect to="/manga/jitsuwa/1" /></Route>
         <Route path="/manga/platform/:id" component={MangaPlatform} />
