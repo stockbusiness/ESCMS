@@ -48,6 +48,13 @@ const AffiliateTier2 = lazy(() => import("@/pages/affiliate-tier2"));
 const Brochure = lazy(() => import("@/pages/brochure"));
 const MangaEc01 = lazy(() => import("@/pages/manga-ec-01"));
 const MangaHub = lazy(() => import("@/pages/manga"));
+const MangaHubPage = lazy(() => import("@/pages/manga-hub"));
+const MangaJitsuwa = lazy(() => import("@/pages/manga-jitsuwa"));
+const MangaPlatform = lazy(() => import("@/pages/manga-platform"));
+const MangaSeason = lazy(() => import("@/pages/manga-season"));
+const MangaNewbie = lazy(() => import("@/pages/manga-newbie"));
+const MangaTerms = lazy(() => import("@/pages/manga-terms"));
+const MangaLaw = lazy(() => import("@/pages/manga-law"));
 const Alerts = lazy(() => import("@/pages/alerts"));
 const DependencyAnalysis = lazy(() => import("@/pages/dependency-analysis"));
 const Webhooks = lazy(() => import("@/pages/webhooks"));
@@ -262,8 +269,20 @@ function AppContent() {
         <Route path="/affiliate-tier2" component={AffiliateTier2} />
         <Route path="/partner" component={Partner} />
         <Route path="/brochure" component={Brochure} />
+        <Route path="/manga/jitsuwa/:id" component={MangaJitsuwa} />
+        <Route path="/manga/jitsuwa"><Redirect to="/manga/jitsuwa/1" /></Route>
+        <Route path="/manga/platform/:id" component={MangaPlatform} />
+        <Route path="/manga/platform"><Redirect to="/manga/platform/1" /></Route>
+        <Route path="/manga/season/:id" component={MangaSeason} />
+        <Route path="/manga/season"><Redirect to="/manga/season/1" /></Route>
+        <Route path="/manga/newbie/:id" component={MangaNewbie} />
+        <Route path="/manga/newbie"><Redirect to="/manga/newbie/1" /></Route>
+        <Route path="/manga/terms/:id" component={MangaTerms} />
+        <Route path="/manga/terms"><Redirect to="/manga/terms/1" /></Route>
+        <Route path="/manga/law/:id" component={MangaLaw} />
+        <Route path="/manga/law"><Redirect to="/manga/law/1" /></Route>
         <Route path="/manga/:id" component={MangaHub} />
-        <Route path="/manga"><Redirect to="/manga/1" /></Route>
+        <Route path="/manga" component={MangaHubPage} />
         <Route path="/company" component={Company} />
         <Route path="/privacy" component={Privacy} />
         <Route path="/terms" component={Terms} />

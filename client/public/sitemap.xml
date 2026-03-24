@@ -10,106 +10,79 @@
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
+
+  <!-- マンガシリーズ一覧ハブ -->
   <url>
-    <loc>https://escms.work/manga/1</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
+    <loc>https://escms.work/manga</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
   </url>
-  <url>
-    <loc>https://escms.work/manga/2</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://escms.work/manga/3</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://escms.work/manga/4</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://escms.work/manga/5</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://escms.work/manga/6</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://escms.work/manga/7</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://escms.work/manga/8</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://escms.work/manga/9</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://escms.work/manga/10</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://escms.work/manga/11</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://escms.work/manga/12</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://escms.work/manga/13</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://escms.work/manga/14</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://escms.work/manga/15</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://escms.work/manga/16</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://escms.work/manga/17</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://escms.work/manga/18</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://escms.work/manga/19</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://escms.work/manga/20</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
+
+  <!-- マンガでわかるESCMS（基本シリーズ 全20話） -->
+  <url><loc>https://escms.work/manga/1</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/2</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/3</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/4</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/5</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/6</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/7</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/8</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/9</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/10</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/11</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/12</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/13</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/14</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/15</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/16</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/17</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/18</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/19</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/20</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+
+  <!-- EC担当者のほぼ実話（全5話） -->
+  <url><loc>https://escms.work/manga/jitsuwa/1</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/jitsuwa/2</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/jitsuwa/3</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/jitsuwa/4</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/jitsuwa/5</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+
+  <!-- プラットフォーム比較マンガ（全5話） -->
+  <url><loc>https://escms.work/manga/platform/1</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/platform/2</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/platform/3</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/platform/4</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/platform/5</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+
+  <!-- 季節商戦攻略マンガ（全5話） -->
+  <url><loc>https://escms.work/manga/season/1</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/season/2</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/season/3</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/season/4</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/season/5</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+
+  <!-- 新人ECスタッフ奮闘記（全5話） -->
+  <url><loc>https://escms.work/manga/newbie/1</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/newbie/2</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/newbie/3</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/newbie/4</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/newbie/5</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+
+  <!-- EC用語辞典マンガ版（全5話） -->
+  <url><loc>https://escms.work/manga/terms/1</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/terms/2</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/terms/3</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/terms/4</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/terms/5</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+
+  <!-- マンガでわかるEC法律入門（全5話） -->
+  <url><loc>https://escms.work/manga/law/1</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/law/2</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/law/3</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/law/4</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://escms.work/manga/law/5</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+
+  <!-- その他公開ページ -->
   <url>
     <loc>https://escms.work/affiliate</loc>
     <changefreq>monthly</changefreq>
