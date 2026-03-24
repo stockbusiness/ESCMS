@@ -280,14 +280,14 @@ function buildJsonLd(ep: typeof episodes[0]) {
     "@type": "BreadcrumbList",
     itemListElement: [
       { "@type": "ListItem", position: 1, name: "ホーム", item: BASE_URL },
-      { "@type": "ListItem", position: 2, name: "まんがでわかるESCMS", item: `${BASE_URL}/manga` },
+      { "@type": "ListItem", position: 2, name: "マンガでわかるESCMS", item: `${BASE_URL}/manga` },
       { "@type": "ListItem", position: 3, name: `第${ep.id}話 ${ep.title}`, item: url },
     ],
   };
   const article = {
     "@context": "https://schema.org",
     "@type": "Article",
-    headline: `第${ep.id}話「${ep.title}」| まんがでわかるESCMS`,
+    headline: `第${ep.id}話「${ep.title}」| マンガでわかるESCMS`,
     description: `${ep.subtitle}。EC運営の課題をESCMSが解決する4コマ漫画シリーズ。`,
     url,
     image: ep.panels[0] ? `${BASE_URL}${ep.panels[0].img}` : `${BASE_URL}/icon-512.png`,
@@ -299,7 +299,7 @@ function buildJsonLd(ep: typeof episodes[0]) {
     inLanguage: "ja",
     isPartOf: {
       "@type": "CreativeWorkSeries",
-      name: "まんがでわかるESCMS",
+      name: "マンガでわかるESCMS",
       url: `${BASE_URL}/manga`,
     },
   };
@@ -315,7 +315,7 @@ export default function MangaHub() {
   const nextEpisode = episodes.find((e) => e.id === episodeId + 1);
 
   useSeoMeta({
-    title: `第${current.id}話「${current.title}」| まんがでわかるESCMS`,
+    title: `第${current.id}話「${current.title}」| マンガでわかるESCMS`,
     description: `${current.subtitle}。EC運営あるあるをESCMSが解決する4コマ漫画。第${current.id}話では「${current.panels[0]?.title ?? current.title}」を解説。`,
     canonical: `${BASE_URL}/manga/${current.id}`,
     ogImage: current.panels[0] ? `${BASE_URL}${current.panels[0].img}` : `${BASE_URL}/icon-512.png`,
@@ -341,7 +341,7 @@ export default function MangaHub() {
           </Link>
           <div className="flex items-center gap-2">
             <BookOpen size={16} className="text-blue-600" aria-hidden />
-            <span className="text-sm font-bold text-gray-900">まんがでわかる ESCMS</span>
+            <span className="text-sm font-bold text-gray-900">マンガでわかる ESCMS</span>
           </div>
           <div className="w-12" />
         </div>
@@ -507,7 +507,7 @@ export default function MangaHub() {
 
         {/* フッター */}
         <footer className="mt-10 pt-5 border-t border-gray-200 flex items-center justify-between text-[10px] text-gray-400">
-          <span>まんがでわかる ESCMS</span>
+          <span>マンガでわかる ESCMS</span>
           <Link href="/affiliate">
             <span className="text-blue-500 hover:underline cursor-pointer">
               紹介パートナー募集中
