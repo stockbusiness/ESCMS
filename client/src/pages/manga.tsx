@@ -3,6 +3,11 @@ import { Link } from "wouter";
 import { BookOpen, ChevronRight, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
+const CTA = {
+  label: "無料で資料請求する（3分・カード不要）",
+  href: "/apply",
+};
+
 const episodes = [
   {
     id: 1,
@@ -31,26 +36,62 @@ const episodes = [
         desc: "情報共有がラクになり、チーム全体の動きが加速。本来の業務・商品企画・顧客対応に集中できる環境が整いました。",
       },
     ],
-    cta: {
-      label: "無料ではじめる（24機能・カード不要）",
-      href: "/contact",
-    },
   },
   {
     id: 2,
     title: "在庫の二重販売事件",
     subtitle: "AmazonとShopifyで在庫がかぶった！",
-    available: false,
-    panels: [],
-    cta: { label: "", href: "" },
+    available: true,
+    panels: [
+      {
+        img: "/manga/ec02-panel1.png",
+        title: "「え、同じ商品が2モールで売れた!?」",
+        desc: "在庫1個しかない商品がAmazonとShopifyで同時に注文が入ってしまった。どちらかのお客様に謝るしかない最悪の事態です。",
+      },
+      {
+        img: "/manga/ec02-panel2.png",
+        title: "「大変申し訳ございません...」",
+        desc: "お客様へのお詫び対応、返金処理、評価への影響…二重販売1件で発生するダメージは想像以上。心理的なコストも甚大です。",
+      },
+      {
+        img: "/manga/ec02-panel3.png",
+        title: "全モールの在庫がリアルタイムで同期！",
+        desc: "ESCMSが在庫数を一元管理。1モールで売れた瞬間、他の全モールの在庫数が自動で更新されるため、二重販売が構造的に発生しません。",
+      },
+      {
+        img: "/manga/ec02-panel4.png",
+        title: "「もう二重販売の心配をしなくていい！」",
+        desc: "在庫連動が自動化されてからは、担当者は新商品の企画や販促に注力できるように。チームの余裕が生まれました。",
+      },
+    ],
   },
   {
     id: 3,
     title: "送り状地獄からの脱出",
     subtitle: "100件のコピペ作業がなくなる日",
-    available: false,
-    panels: [],
-    cta: { label: "", href: "" },
+    available: true,
+    panels: [
+      {
+        img: "/manga/ec03-panel1.png",
+        title: "「また今日も送り状の手入力か...」",
+        desc: "注文が増えるほど増える送り状の手入力作業。1件1件コピペして、ミスが起きれば誤配送。繁忙期は残業が当たり前になっていました。",
+      },
+      {
+        img: "/manga/ec03-panel2.png",
+        title: "「コピーして、貼り付けて、また確認して...」",
+        desc: "全モールの注文データを手動でCSVに落とし、送り状ソフトに貼り付け、1件ずつ確認する。単純作業だからこそミスが怖い。",
+      },
+      {
+        img: "/manga/ec03-panel3.png",
+        title: "ボタン1つで送り状データが自動出力！",
+        desc: "ESCMSが全モールの注文を取り込み、送り状データを自動生成。ヤマト・佐川・ゆうパックなど主要キャリアの形式で即出力できます。",
+      },
+      {
+        img: "/manga/ec03-panel4.png",
+        title: "「定時で帰れる日が来るとは思わなかった」",
+        desc: "送り状作業が自動化されてから、残業ゼロの日が当たり前に。浮いた時間でリピーター施策を考えられるようになりました。",
+      },
+    ],
   },
   {
     id: 4,
@@ -58,7 +99,6 @@ const episodes = [
     subtitle: "利益が見えないと経営は怖い",
     available: false,
     panels: [],
-    cta: { label: "", href: "" },
   },
   {
     id: 5,
@@ -66,7 +106,6 @@ const episodes = [
     subtitle: "突然のアカウント停止、その時どうする？",
     available: false,
     panels: [],
-    cta: { label: "", href: "" },
   },
 ];
 
@@ -74,6 +113,7 @@ export default function MangaHub() {
   const [activeEpisode, setActiveEpisode] = useState(1);
 
   const current = episodes.find((e) => e.id === activeEpisode)!;
+  const nextEpisode = episodes.find((e) => e.id === activeEpisode + 1);
 
   return (
     <div className="min-h-screen bg-[#faf9f5]">
@@ -81,7 +121,9 @@ export default function MangaHub() {
       <div className="bg-white border-b border-gray-200 sticky top-0 z-50 shadow-sm">
         <div className="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
           <Link href="/">
-            <span className="text-xs text-gray-400 hover:text-gray-700 cursor-pointer transition-colors">← トップへ</span>
+            <span className="text-xs text-gray-400 hover:text-gray-700 cursor-pointer transition-colors">
+              ← トップへ
+            </span>
           </Link>
           <div className="flex items-center gap-2">
             <BookOpen size={16} className="text-blue-600" />
@@ -92,7 +134,6 @@ export default function MangaHub() {
       </div>
 
       <div className="max-w-lg mx-auto px-4 pt-5 pb-16">
-
         {/* キャッチコピー */}
         <p className="text-xs text-gray-500 text-center mb-5">
           読むだけで EC 運営の悩みが整理できる！
@@ -148,9 +189,7 @@ export default function MangaHub() {
                   className="flex flex-col"
                   data-testid={`panel-episode${current.id}-${i + 1}`}
                 >
-                  {/* 画像エリア */}
                   <div className="relative bg-white border-2 border-gray-200 rounded-xl overflow-hidden shadow-sm">
-                    {/* 番号バッジ */}
                     <div className="absolute top-2 left-2 z-10 w-6 h-6 bg-blue-600 text-white text-xs font-black rounded-full flex items-center justify-center shadow">
                       {i + 1}
                     </div>
@@ -161,7 +200,6 @@ export default function MangaHub() {
                       loading="lazy"
                     />
                   </div>
-                  {/* テキスト */}
                   <div className="mt-2 px-0.5">
                     <p className="text-[11px] font-black text-gray-900 leading-snug mb-1">
                       {panel.title}
@@ -182,12 +220,12 @@ export default function MangaHub() {
               <p className="text-[11px] text-blue-600 mb-4">
                 クレジットカード不要・24機能がずっと無料
               </p>
-              <Link href={current.cta.href}>
+              <Link href={CTA.href}>
                 <Button
                   className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black text-sm py-5 rounded-xl shadow"
-                  data-testid="button-cta-start"
+                  data-testid="button-cta-apply"
                 >
-                  {current.cta.label}
+                  {CTA.label}
                 </Button>
               </Link>
               <p className="text-[10px] text-gray-400 mt-2">
@@ -195,43 +233,58 @@ export default function MangaHub() {
               </p>
             </div>
 
-            {/* 次の話予告 */}
-            {episodes.find((e) => e.id === current.id + 1) && (
+            {/* 次の話 */}
+            {nextEpisode && (
               <div className="mt-6">
                 <p className="text-[10px] font-black tracking-widest text-gray-400 uppercase mb-2">
                   — 次の話 —
                 </p>
-                <div className="bg-white border border-dashed border-gray-300 rounded-xl p-4 flex items-center gap-3">
+                <button
+                  onClick={() => nextEpisode.available && setActiveEpisode(nextEpisode.id)}
+                  className={`w-full bg-white border rounded-xl p-4 flex items-center gap-3 text-left transition-all ${
+                    nextEpisode.available
+                      ? "border-gray-200 hover:border-blue-300 hover:shadow-sm cursor-pointer"
+                      : "border-dashed border-gray-300 cursor-default"
+                  }`}
+                  data-testid={`button-next-episode-${nextEpisode.id}`}
+                >
                   <div className="flex-shrink-0 w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center">
-                    <Lock size={14} className="text-gray-400" />
+                    {nextEpisode.available ? (
+                      <BookOpen size={14} className="text-blue-500" />
+                    ) : (
+                      <Lock size={14} className="text-gray-400" />
+                    )}
                   </div>
-                  <div>
-                    <p className="text-[10px] font-black text-gray-400">第{current.id + 1}話（準備中）</p>
-                    <p className="text-xs font-bold text-gray-700">
-                      {episodes.find((e) => e.id === current.id + 1)?.title}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[10px] font-black text-gray-400">
+                      第{nextEpisode.id}話{!nextEpisode.available && "（準備中）"}
                     </p>
-                    <p className="text-[10px] text-gray-400">
-                      {episodes.find((e) => e.id === current.id + 1)?.subtitle}
+                    <p className="text-xs font-bold text-gray-700 truncate">
+                      {nextEpisode.title}
+                    </p>
+                    <p className="text-[10px] text-gray-400 truncate">
+                      {nextEpisode.subtitle}
                     </p>
                   </div>
-                  <ChevronRight size={14} className="text-gray-300 ml-auto flex-shrink-0" />
-                </div>
+                  <ChevronRight size={14} className="text-gray-300 flex-shrink-0" />
+                </button>
               </div>
             )}
           </div>
         ) : (
-          /* 準備中エピソード */
+          /* 準備中 */
           <div className="text-center py-16">
             <Lock size={32} className="text-gray-300 mx-auto mb-3" />
-            <p className="text-sm font-bold text-gray-500 mb-1">第{current.id}話は準備中です</p>
-            <p className="text-xs text-gray-400">
-              {current.title}
+            <p className="text-sm font-bold text-gray-500 mb-1">
+              第{current.id}話は準備中です
             </p>
+            <p className="text-[11px] text-gray-400 mb-1">{current.title}</p>
+            <p className="text-[10px] text-gray-400">{current.subtitle}</p>
             <button
               onClick={() => setActiveEpisode(1)}
               className="mt-6 text-xs text-blue-600 hover:underline font-bold"
             >
-              ← 第1話を読む
+              ← 第1話から読む
             </button>
           </div>
         )}
@@ -240,7 +293,9 @@ export default function MangaHub() {
         <div className="mt-10 pt-5 border-t border-gray-200 flex items-center justify-between text-[10px] text-gray-400">
           <span>まんがでわかる ESCMS</span>
           <Link href="/affiliate">
-            <span className="text-blue-500 hover:underline cursor-pointer">紹介パートナー募集中</span>
+            <span className="text-blue-500 hover:underline cursor-pointer">
+              紹介パートナー募集中
+            </span>
           </Link>
         </div>
       </div>
