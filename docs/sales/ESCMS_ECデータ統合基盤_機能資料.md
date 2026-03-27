@@ -557,7 +557,7 @@ active（検出） → acknowledged（確認済み） → resolved（解決済�
 | バックエンド | Node.js / Express / TypeScript |
 | データベース | PostgreSQL |
 | ORM | Drizzle ORM |
-| 認証 | メール/パスワード認証（bcrypt / セッション管理） |
+| 認証 | メール/パスワード認証 + TOTP二要素認証（Google Authenticator対応）（bcrypt / セッション管理） |
 | 決済 | Stripe |
 | API | REST API v1（APIキー認証）※一時停止中 |
 | 通知 | Webhook（HMAC-SHA256署名） |

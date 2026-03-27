@@ -500,6 +500,13 @@ export function getUserOrgId(req: Request): string {
 | POST | `/api/auth/change-password` | パスワード変更 | Auth |
 | POST | `/api/auth/request-reset` | パスワードリセット要求 | 不要 |
 | POST | `/api/auth/reset-password` | パスワードリセット実行 | 不要 |
+| POST | `/api/auth/totp/verify-login` | TOTP認証コード検証（ログイン2段階目） | 不要 |
+| GET | `/api/auth/totp/status` | TOTP有効状態取得 | Auth |
+| POST | `/api/auth/totp/setup` | TOTP初期設定（QRコード生成） | Auth |
+| POST | `/api/auth/totp/verify-setup` | TOTPセットアップ確認 | Auth |
+| POST | `/api/auth/totp/disable` | TOTP無効化 | Auth |
+| GET | `/api/auth/totp/backup-codes` | バックアップコード取得 | Auth |
+| POST | `/api/auth/totp/backup-codes/regenerate` | バックアップコード再生成 | Auth |
 
 ### 8.2 注文・出荷
 

@@ -56,7 +56,7 @@
 | バックエンドフレームワーク | Express.js |
 | ORM | Drizzle ORM + drizzle-zod |
 | データベース | PostgreSQL（Neon） |
-| 認証 | Email/Password（bcryptハッシュ + セッション認証） |
+| 認証 | Email/Password + TOTP二要素認証（bcryptハッシュ + セッション認証） |
 | インフラ | Replit（NixOS環境） |
 
 ### Q3. テナント構造

@@ -1,7 +1,7 @@
 # ESCMS 技術ドキュメント
 
 **EC受注一元管理システム（EC Sales Channel Management System）**
-最終更新: 2026年2月14日
+最終更新: 2026年3月26日
 
 ---
 
@@ -39,7 +39,7 @@ ESCMSは、複数のECプラットフォーム（Amazon JP/US、Shopify、楽天
 | 言語 | TypeScript（ESM） |
 | データベース | PostgreSQL |
 | ORM | Drizzle ORM + drizzle-zod |
-| 認証 | Email/Password（bcrypt + セッション） |
+| 認証 | Email/Password + TOTP二要素認証（bcrypt + セッション） |
 | セキュリティ | Helmet、レート制限、CORS |
 
 ---
@@ -531,7 +531,8 @@ MAD（中央絶対偏差）とrobust_zスコアによる統計的異常検知:
 
 | 項目 | 実装 |
 |------|------|
-| パスワード | bcryptハッシュ |
+| パスワード | bcryptハッシュ（SALT_ROUNDS=12） |
+| 二要素認証 | TOTP（RFC 6238）。Google Authenticator等対応。バックアップコード10個（SHA-256ハッシュ保存）。30日デバイス記憶Cookie（`__td`）。失敗5回/15分レートリミット |
 | セッション | Express Session（PostgreSQL永続化） |
 | APIキー | SHA-256ハッシュ保存、プレフィクス表示のみ |
 | CSRF | セッションベース |
