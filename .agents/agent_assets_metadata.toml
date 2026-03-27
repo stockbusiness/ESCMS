@@ -18,3 +18,9 @@ id = "zyicuLV0HEO9uwkyWlsZJ"
 uri = "file://docs/commitrev-integration.md"
 type = "text"
 title = "CommitRev 連携 設計・設定ガイド"
+
+[[outputs]]
+id = "3xC1peaH2WgICgdXbDsxt"
+uri = "file://docs/sales/ESCMS_クライアント向け営業資料.md"
+type = "text"
+title = "ESCMS クライアント向け営業資料"
