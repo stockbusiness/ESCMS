@@ -30,7 +30,7 @@ Communication language: Japanese preferred.
 - **Runtime**: Node.js with Express.js.
 - **Language**: TypeScript (ESM).
 - **API Pattern**: RESTful JSON API (`/api/*`).
-- **Authentication**: Email/password with bcrypt hashing and session-based authentication.
+- **Authentication**: Email/password with bcrypt hashing, session-based authentication, and TOTP-based two-factor authentication (Google Authenticator compatible, with backup codes and 30-day trusted device cookie `__td`).
 - **Security**: Utilizes Helmet, global API authentication middleware, rate limiting, graceful shutdown, and multi-tenant data isolation.
 - **Timezone**: System-wide configurable timezone via `system_settings` table (`system_timezone` key). Default: `Asia/Tokyo`.
 - **Database**: PostgreSQL with Drizzle ORM.
@@ -73,7 +73,8 @@ Communication language: Japanese preferred.
 - **API Pagination Cap**: `/api/customers` and `/api/orders` enforce max `limit=200` per page to prevent bulk data scraping.
 - **特定商取引法ページ**: 公開ページ `/tokusho` (認証不要) に特定商取引法に基づく表記を表示。管理画面 `/admin/integrations` の「特定商取引法に基づく表記」セクションから編集可能。データは `system_settings` テーブルの `tokusho_data` キー（JSON）に保存。公開API: `GET /api/tokusho`、管理API: `GET/PUT /api/admin/settings/tokusho`。
 - **セキュリティ修正 (2026-03)**: CSVフォーミュラインジェクション対策（`=`/`+`/`-`/`@`プレフィックス変換）、carrier-automation-routesのエラーメッセージ漏洩修正、DBコネクションプール設定 (max:20、idleTimeout:30s、connectionTimeout:5s)、`ADMIN_EMAIL`/`ADMIN_PASSWORD` secretを本番値に設定。
-- **2要素認証（TOTP）**: `shared/models/auth.ts` usersに`totpSecret`/`totpEnabled`/`totpBackupCodes`フィールド追加。`server/routes/totp-routes.ts`に6エンドポイント（GET status、POST setup/verify-setup/disable/backup-codes/regenerate + requireAuth、POST verify-login公開）。共通ユーティリティ: `server/lib/totp-utils.ts`（getSecretBase32/validateTOTPCode/hashBackupCode/generateBackupCodes/encodeBackupCodes）。ログイン時TOTP有効かつデバイス未信頼なら`totpPendingUserId`セッション経由で2ステップ認証。`auth.tsx`にTOTP確認画面・バックアップコードログイン・デバイス記憶（30日）追加。`settings.tsx` TotpCardにバックアップコード表示・コピー・再生成UIを追加。TOTPレートリミット（5失敗/15分）・デバイス記憶Cookie（`__td`・30日）を`server/auth.ts`に実装。
+- **2要素認証（TOTP）**: `shared/models/auth.ts` usersに`totpSecret`/`totpEnabled`/`totpBackupCodes`フィールド追加。`server/routes/totp-routes.ts`に6エンドポイント（GET status、POST setup/verify-setup/disable/backup-codes/regenerate + requireAuth、POST verify-login公開）。共通ユーティリティ: `server/lib/totp-utils.ts`（getSecretBase32/validateTOTPCode/hashBackupCode/generateBackupCodes/encodeBackupCodes）。ログイン時TOTP有効かつデバイス未信頼なら`totpPendingUserId`セッション経由で2ステップ認証。`auth.tsx`にTOTP確認画面・バックアップコードログイン・デバイス記憶（30日）追加。`settings.tsx` TotpCardにバックアップコード表示・コピー・再生成UIを追加。TOTPレートリミット（5失敗/15分）・デバイス記憶Cookie（`__td`・30日）を`server/auth.ts`に実装。営業資料（`/brochure`）のシステム構成表・セキュリティセクションにTOTP対応を反映済み。
+- **漫画シリーズページナビゲーション**: `client/src/pages/manga.tsx`（元の20話 `/manga/:id`）のヘッダーに「← シリーズ一覧（`/manga`）」リンクを追加。新6シリーズ（`manga-series-page.tsx`）は既存済み。全漫画ページから `/manga` へ戻れる。
 
 ## External Dependencies
 
