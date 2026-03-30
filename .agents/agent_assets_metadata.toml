@@ -24,3 +24,9 @@ id = "3xC1peaH2WgICgdXbDsxt"
 uri = "file://docs/sales/ESCMS_クライアント向け営業資料.md"
 type = "text"
 title = "ESCMS クライアント向け営業資料"
+
+[[outputs]]
+id = "tLdOCsxJcDvFp1xErzRrR"
+uri = "file://docs/support/クライアントサポート手順_Amazon_Shopify_ゆうプリR.md"
+type = "text"
+title = "サポート手順書：Amazon / Shopify / ゆうプリR"
