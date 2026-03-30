@@ -30,3 +30,9 @@ id = "tLdOCsxJcDvFp1xErzRrR"
 uri = "file://docs/support/クライアントサポート手順_Amazon_Shopify_ゆうプリR.md"
 type = "text"
 title = "サポート手順書：Amazon / Shopify / ゆうプリR"
+
+[[outputs]]
+id = "XirQhXfyFBQjXardWK3ew"
+uri = "file://docs/ESCMS_収集データ一覧.md"
+type = "text"
+title = "ESCMSが収集・管理するデータ一覧"
