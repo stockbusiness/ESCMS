@@ -2,7 +2,7 @@ import { Router } from "express";
 import { storage } from "../storage";
 import { getUserOrgId } from "../middleware";
 import { encryptToken, decryptToken } from "../encryption";
-import { sendEvent, sendTrack, testConnection, getDecryptedConfig, testWebhookConnection, retryWebhookFromLog, sendPlanConversionEvent, COMMITREV_FULL_ENDPOINT } from "../services/commitrev-service";
+import { sendEvent, sendTrack, testConnection, getDecryptedConfig, testWebhookConnection, retryWebhookFromLog, sendPlanConversionEvent } from "../services/commitrev-service";
 
 const router = Router();
 
@@ -37,10 +37,13 @@ router.put("/commitrev/config", async (req, res) => {
     const orgId = await getUserOrgId(req);
     if (!orgId) return res.status(403).json({ error: "組織に所属していません" });
 
-    const { tenantId, hmacSecret, isActive, enabledEvents, upsellProductCode } = req.body;
+    const { endpointUrl, tenantId, hmacSecret, isActive, enabledEvents, upsellProductCode } = req.body;
 
     if (!tenantId) {
       return res.status(400).json({ error: "テナントIDは必須です" });
+    }
+    if (!endpointUrl) {
+      return res.status(400).json({ error: "エンドポイントURLは必須です" });
     }
 
     const existing = await storage.getCommitrevConfig(orgId);
@@ -55,7 +58,7 @@ router.put("/commitrev/config", async (req, res) => {
 
     const configData: any = {
       organizationId: orgId,
-      endpointUrl: COMMITREV_FULL_ENDPOINT,
+      endpointUrl: endpointUrl.trim(),
       tenantId: tenantId.toString().trim(),
       hmacSecret: encryptedSecret,
       isActive: isActive !== false,

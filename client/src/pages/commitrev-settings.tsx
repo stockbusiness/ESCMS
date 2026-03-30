@@ -54,6 +54,7 @@ import {
 const COMMITREV_ENDPOINT = "https://commitrev.com/v1/webhooks/escms";
 
 const configSchema = z.object({
+  endpointUrl: z.string().url("有効なURLを入力してください").min(1, "エンドポイントURLは必須です"),
   tenantId: z.string().min(1, "テナントIDは必須です"),
   hmacSecret: z.string(),
   isActive: z.boolean(),
@@ -114,6 +115,7 @@ export default function CommitRevSettings() {
   const form = useForm<ConfigFormValues>({
     resolver: zodResolver(configSchema),
     defaultValues: {
+      endpointUrl: COMMITREV_ENDPOINT,
       tenantId: "",
       hmacSecret: "",
       isActive: true,
@@ -122,6 +124,7 @@ export default function CommitRevSettings() {
     },
     values: config?.configured
       ? {
+          endpointUrl: config.endpointUrl || COMMITREV_ENDPOINT,
           tenantId: config.tenantId || "",
           hmacSecret: "",
           isActive: config.isActive ?? true,
@@ -201,6 +204,7 @@ export default function CommitRevSettings() {
 
   const onSubmit = (data: ConfigFormValues) => {
     const payload: any = {
+      endpointUrl: data.endpointUrl,
       tenantId: data.tenantId,
       isActive: data.isActive,
       enabledEvents: data.enabledEvents,
@@ -256,16 +260,24 @@ export default function CommitRevSettings() {
           <CardContent>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                <div className="space-y-2">
-                  <FormLabel>エンドポイントURL</FormLabel>
-                  <Input
-                    value={COMMITREV_ENDPOINT}
-                    disabled
-                    data-testid="input-endpoint-url"
-                    className="bg-muted"
-                  />
-                  <p className="text-xs text-muted-foreground">固定URL（変更不可）</p>
-                </div>
+                <FormField
+                  control={form.control}
+                  name="endpointUrl"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>エンドポイントURL</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="https://xxx.commitrev.com/v1/webhooks/escms"
+                          data-testid="input-endpoint-url"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>ConnectRev管理画面の「Webhook送信URL」をコピーして貼り付け</FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
                 <FormField
                   control={form.control}

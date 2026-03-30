@@ -65,9 +65,8 @@ async function sendToCommitRev(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${config.hmacSecretDecrypted}`,
-        "x-hub-signature-256": signature,
-        "x-tenant-id": config.tenantId,
+        "X-Signature": signature,
+        "X-Tenant-Id": config.tenantId,
       },
       body: bodyStr,
       signal: AbortSignal.timeout(10000),
@@ -170,7 +169,7 @@ async function sendWebhookToCommitRev(
     }
   }
 
-  const url = COMMITREV_FULL_ENDPOINT;
+  const url = config.endpointUrl || COMMITREV_FULL_ENDPOINT;
   const bodyStr = JSON.stringify(payload);
   const signature = generateHmacSignature(bodyStr, config.hmacSecretDecrypted);
 
@@ -191,10 +190,9 @@ async function sendWebhookToCommitRev(
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${config.hmacSecretDecrypted}`,
-          "x-hub-signature-256": signature,
-          "x-tenant-id": config.tenantId,
-          "x-event-type": eventType,
+          "X-Signature": signature,
+          "X-Tenant-Id": config.tenantId,
+          "X-Event-Type": eventType,
         },
         body: bodyStr,
         signal: AbortSignal.timeout(10000),
