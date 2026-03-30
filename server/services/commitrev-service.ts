@@ -65,6 +65,7 @@ async function sendToCommitRev(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        "Authorization": `Bearer ${config.hmacSecretDecrypted}`,
         "x-signature": signature,
         "x-tenant-id": config.tenantId,
       },
@@ -190,6 +191,7 @@ async function sendWebhookToCommitRev(
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "Authorization": `Bearer ${config.hmacSecretDecrypted}`,
           "X-Signature": signature,
           "X-Tenant-Id": config.tenantId,
           "X-Event-Type": eventType,
