@@ -123,7 +123,7 @@ export default function CommitRevSettings() {
     values: config?.configured
       ? {
           tenantId: config.tenantId || "",
-          hmacSecret: config.hasHmacSecret ? "••••••••••••••••" : "",
+          hmacSecret: "",
           isActive: config.isActive ?? true,
           enabledEvents: config.enabledEvents || ["order.completed", "order.refunded"],
           upsellProductCode: config.upsellProductCode || "",
@@ -206,7 +206,7 @@ export default function CommitRevSettings() {
       enabledEvents: data.enabledEvents,
       upsellProductCode: data.upsellProductCode || "",
     };
-    if (data.hmacSecret && !data.hmacSecret.startsWith("••")) {
+    if (data.hmacSecret) {
       payload.hmacSecret = data.hmacSecret;
     }
     saveMutation.mutate(payload);
@@ -291,12 +291,19 @@ export default function CommitRevSettings() {
                   name="hmacSecret"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>HMAC秘密鍵</FormLabel>
+                      <div className="flex items-center gap-2">
+                        <FormLabel>HMAC秘密鍵</FormLabel>
+                        {config?.hasHmacSecret && (
+                          <span className="inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700 dark:bg-green-900/30 dark:text-green-400">
+                            設定済み
+                          </span>
+                        )}
+                      </div>
                       <div className="flex gap-2">
                         <FormControl>
                           <Input
                             type={showSecret ? "text" : "password"}
-                            placeholder="HMAC秘密鍵を入力"
+                            placeholder={config?.hasHmacSecret ? "変更する場合は新しいキーを入力" : "HMAC秘密鍵を入力"}
                             data-testid="input-hmac-secret"
                             {...field}
                           />
@@ -307,6 +314,7 @@ export default function CommitRevSettings() {
                           size="icon"
                           onClick={() => setShowSecret(!showSecret)}
                           data-testid="button-toggle-secret"
+                          disabled={!field.value}
                         >
                           {showSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                         </Button>
