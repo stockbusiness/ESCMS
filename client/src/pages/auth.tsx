@@ -56,7 +56,7 @@ export default function AuthPage() {
         return;
       }
 
-      queryClient.setQueryData(["/api/auth/me"], data);
+      queryClient.setQueryData(["/api/auth/user"], data);
       toast({ title: "ログイン成功", description: "ダッシュボードにリダイレクトします" });
       redirect();
     } catch (error) {
@@ -103,7 +103,7 @@ export default function AuthPage() {
         throw new Error(data.error || "認証に失敗しました");
       }
 
-      queryClient.setQueryData(["/api/auth/me"], data);
+      queryClient.setQueryData(["/api/auth/user"], data);
       toast({ title: "ログイン成功", description: "ダッシュボードにリダイレクトします" });
       redirect();
     } catch (error) {
