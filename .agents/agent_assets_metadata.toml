@@ -36,3 +36,9 @@ id = "XirQhXfyFBQjXardWK3ew"
 uri = "file://docs/ESCMS_収集データ一覧.md"
 type = "text"
 title = "ESCMSが収集・管理するデータ一覧"
+
+[[outputs]]
+id = "DGHcqgbJwcqia2A2X8edV"
+uri = "file://docs/sns-integration-spec.md"
+type = "text"
+title = "ESCMS向け SNS連携 実装仕様書"
