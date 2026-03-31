@@ -76,6 +76,8 @@ const AiAnalysis = lazy(() => import("@/pages/ai-analysis"));
 const DecisionOs = lazy(() => import("@/pages/decision-os"));
 const OsManual = lazy(() => import("@/pages/os-manual"));
 const CommitRevSettings = lazy(() => import("@/pages/commitrev-settings"));
+const SnsSettings = lazy(() => import("@/pages/sns-settings"));
+const SnsDashboard = lazy(() => import("@/pages/sns-dashboard"));
 const InventorySync = lazy(() => import("@/pages/inventory-sync"));
 const ProductListing = lazy(() => import("@/pages/product-listing"));
 const PriceUpdate = lazy(() => import("@/pages/price-update"));
@@ -177,6 +179,8 @@ function Router() {
         <Route path="/members">{() => <AdminOnlyGuard><Members /></AdminOnlyGuard>}</Route>
         <Route path="/os-manual">{() => <AdminOnlyGuard><OsManual /></AdminOnlyGuard>}</Route>
         <Route path="/commitrev">{() => <StaffGuard pageKey="settings"><CommitRevSettings /></StaffGuard>}</Route>
+        <Route path="/sns/settings">{() => <StaffGuard pageKey="settings"><SnsSettings /></StaffGuard>}</Route>
+        <Route path="/sns/dashboard">{() => <StaffGuard pageKey="analytics"><SnsDashboard /></StaffGuard>}</Route>
         <Route path="/inventory-sync">{() => <StaffGuard pageKey="products"><InventorySync /></StaffGuard>}</Route>
         <Route path="/product-listing">{() => <StaffGuard pageKey="orders"><ProductListing /></StaffGuard>}</Route>
         <Route path="/price-update">{() => <StaffGuard pageKey="orders"><PriceUpdate /></StaffGuard>}</Route>

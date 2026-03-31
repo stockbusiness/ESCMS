@@ -37,6 +37,7 @@ import globalTriggerRouter from "./global-trigger-routes";
 import hubsrevWebhookRouter from "./hubsrev-webhook-routes";
 import totpRouter from "./totp-routes";
 import lpRouter from "./lp-routes";
+import snsRouter from "./sns-routes";
 
 export function registerSplitRoutes(app: Express) {
   const systemRouter = Router();
@@ -101,4 +102,5 @@ export function registerSplitRoutes(app: Express) {
   app.use("/api", hubsrevWebhookRouter);
   app.use("/api", totpRouter);
   app.use("/api", lpRouter);
+  app.use("/api", snsRouter);
 }

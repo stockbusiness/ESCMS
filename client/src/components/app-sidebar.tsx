@@ -44,6 +44,7 @@ import {
   FileText,
   TrendingUp,
   Target,
+  Share2,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -139,6 +140,7 @@ const escmsCategories: MenuCategory[] = [
     items: [
       { title: "売上分析", url: "/analytics", icon: BarChart3, pluginId: null, adminOnly: false, staffPageKey: "analytics", featureKey: "analytics" },
       { title: "広告費管理", url: "/ad-costs", icon: Megaphone, pluginId: null, adminOnly: false, staffPageKey: "analytics", featureKey: "analytics" },
+      { title: "SNSダッシュボード", url: "/sns/dashboard", icon: Share2, pluginId: null, adminOnly: false, staffPageKey: "analytics" },
       { title: "依存度分析", url: "/dependency-analysis", icon: GitBranch, pluginId: null, adminOnly: false, staffPageKey: "dependency_analysis" },
       { title: "月次レポート", url: "/reports", icon: FileBarChart, pluginId: null, adminOnly: false, staffPageKey: "analytics", featureKey: "reports" },
       { title: "アラート", url: "/alerts", icon: Bell, pluginId: null, adminOnly: false, staffPageKey: "alerts", featureKey: "alerts" },
@@ -180,6 +182,7 @@ const settingsMenuItems: MenuItem[] = [
   { title: "メンバー管理", url: "/members", icon: UserCog, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "プラグイン設定", url: "/plugin-settings", icon: Puzzle, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "CommitRev連携", url: "/commitrev", icon: Zap, pluginId: null, adminOnly: true, staffPageKey: null },
+  { title: "SNS連携設定", url: "/sns/settings", icon: Share2, pluginId: null, adminOnly: false, staffPageKey: "settings" },
   { title: "プラン管理", url: "/plan", icon: CreditCard, pluginId: null, adminOnly: false, staffPageKey: "settings" },
   { title: "送り状自動化", url: "/yupuri-settings", icon: Printer, pluginId: null, adminOnly: false, staffPageKey: "shipments", featureKey: "carrier" },
   { title: "アカウント設定", url: "/settings", icon: Settings, pluginId: null, adminOnly: false, staffPageKey: "settings" },

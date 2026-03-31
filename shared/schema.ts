@@ -2692,3 +2692,119 @@ export type AuditLog = typeof auditLogs.$inferSelect;
 export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
 export type SystemBackup = typeof systemBackups.$inferSelect;
 export type InsertSystemBackup = z.infer<typeof insertSystemBackupSchema>;
+
+// ─── SNS連携テーブル ──────────────────────────────────────────
+
+export const snsPlatforms = ["instagram", "facebook"] as const;
+export type SnsPlatform = typeof snsPlatforms[number];
+
+export const snsAccountStatuses = ["active", "error", "disconnected"] as const;
+export type SnsAccountStatus = typeof snsAccountStatuses[number];
+
+// SNSアカウント接続
+export const snsAccounts = pgTable("sns_accounts", {
+  id: serial("id").primaryKey(),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  platform: text("platform").notNull(), // instagram / facebook
+  accountId: varchar("account_id").notNull(),
+  accountName: varchar("account_name").notNull(),
+  accessToken: text("access_token"), // 暗号化保存
+  tokenExpiresAt: timestamp("token_expires_at"),
+  status: text("status").notNull().default("active"),
+  lastSyncedAt: timestamp("last_synced_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// SNS投稿
+export const snsPosts = pgTable("sns_posts", {
+  id: serial("id").primaryKey(),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  snsAccountId: integer("sns_account_id").notNull().references(() => snsAccounts.id, { onDelete: "cascade" }),
+  externalPostId: varchar("external_post_id").notNull(),
+  content: text("content"),
+  mediaType: text("media_type"), // IMAGE / VIDEO / CAROUSEL_ALBUM
+  mediaUrl: text("media_url"),
+  thumbnailUrl: text("thumbnail_url"),
+  permalink: text("permalink"),
+  publishedAt: timestamp("published_at"),
+  syncedAt: timestamp("synced_at").notNull().defaultNow(),
+});
+
+// SNS投稿メトリクス
+export const snsPostMetrics = pgTable("sns_post_metrics", {
+  id: serial("id").primaryKey(),
+  snsPostId: integer("sns_post_id").notNull().references(() => snsPosts.id, { onDelete: "cascade" }),
+  likeCount: integer("like_count").notNull().default(0),
+  commentCount: integer("comment_count").notNull().default(0),
+  shareCount: integer("share_count").notNull().default(0),
+  savedCount: integer("saved_count").notNull().default(0),
+  reachCount: integer("reach_count").notNull().default(0),
+  impressionCount: integer("impression_count").notNull().default(0),
+  clickCount: integer("click_count").notNull().default(0),
+  recordedAt: timestamp("recorded_at").notNull().defaultNow(),
+});
+
+// 投稿とEC導線の紐付け（アトリビューションリンク）
+export const attributionLinks = pgTable("attribution_links", {
+  id: serial("id").primaryKey(),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  snsPostId: integer("sns_post_id").references(() => snsPosts.id, { onDelete: "set null" }),
+  trackingCode: varchar("tracking_code").notNull().unique(),
+  landingUrl: text("landing_url").notNull(),
+  description: text("description"),
+  utmSource: varchar("utm_source"),
+  utmMedium: varchar("utm_medium"),
+  utmCampaign: varchar("utm_campaign"),
+  clickCount: integer("click_count").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// SNS起点のコンバージョンイベント
+export const conversionEvents = pgTable("conversion_events", {
+  id: serial("id").primaryKey(),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  attributionLinkId: integer("attribution_link_id").references(() => attributionLinks.id, { onDelete: "set null" }),
+  eventType: text("event_type").notNull(), // click / visit / cart / purchase / repeat_purchase / conversion
+  sourceService: text("source_service").notNull().default("escms"),
+  sessionId: varchar("session_id"),
+  customerId: varchar("customer_id").references(() => customers.id, { onDelete: "set null" }),
+  orderId: varchar("order_id").references(() => orders.id, { onDelete: "set null" }),
+  revenue: decimal("revenue", { precision: 12, scale: 2 }),
+  currency: varchar("currency", { length: 3 }).notNull().default("JPY"),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+  occurredAt: timestamp("occurred_at").notNull().defaultNow(),
+});
+
+// SNS同期ジョブ
+export const snsSyncJobs = pgTable("sns_sync_jobs", {
+  id: serial("id").primaryKey(),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  snsAccountId: integer("sns_account_id").references(() => snsAccounts.id, { onDelete: "cascade" }),
+  jobType: text("job_type").notNull(), // sync_posts / sync_metrics
+  status: text("status").notNull().default("pending"), // pending / running / completed / failed
+  startedAt: timestamp("started_at").notNull().defaultNow(),
+  completedAt: timestamp("completed_at"),
+  itemsProcessed: integer("items_processed").notNull().default(0),
+  errorMessage: text("error_message"),
+});
+
+export const insertSnsAccountSchema = createInsertSchema(snsAccounts).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertSnsPostSchema = createInsertSchema(snsPosts).omit({ id: true, syncedAt: true });
+export const insertSnsPostMetricSchema = createInsertSchema(snsPostMetrics).omit({ id: true, recordedAt: true });
+export const insertAttributionLinkSchema = createInsertSchema(attributionLinks).omit({ id: true, createdAt: true, clickCount: true });
+export const insertConversionEventSchema = createInsertSchema(conversionEvents).omit({ id: true, occurredAt: true });
+export const insertSnsSyncJobSchema = createInsertSchema(snsSyncJobs).omit({ id: true, startedAt: true });
+
+export type SnsAccount = typeof snsAccounts.$inferSelect;
+export type InsertSnsAccount = z.infer<typeof insertSnsAccountSchema>;
+export type SnsPost = typeof snsPosts.$inferSelect;
+export type InsertSnsPost = z.infer<typeof insertSnsPostSchema>;
+export type SnsPostMetric = typeof snsPostMetrics.$inferSelect;
+export type InsertSnsPostMetric = z.infer<typeof insertSnsPostMetricSchema>;
+export type AttributionLink = typeof attributionLinks.$inferSelect;
+export type InsertAttributionLink = z.infer<typeof insertAttributionLinkSchema>;
+export type ConversionEvent = typeof conversionEvents.$inferSelect;
+export type InsertConversionEvent = z.infer<typeof insertConversionEventSchema>;
+export type SnsSyncJob = typeof snsSyncJobs.$inferSelect;
+export type InsertSnsSyncJob = z.infer<typeof insertSnsSyncJobSchema>;
