@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { usePlan } from "@/hooks/use-plan";
 import { useAuth } from "@/hooks/use-auth";
+import { useUserRole } from "@/hooks/use-user-role";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLocation } from "wouter";
@@ -73,10 +74,10 @@ interface BillingInfo {
 export default function Plan() {
   const { planType, isLoading } = usePlan();
   const { user } = useAuth();
+  const { isOrgAdmin } = useUserRole();
   const { toast } = useToast();
   const [location] = useLocation();
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
-  const isOrgAdmin = user?.role === "org_admin" || user?.role === "system_admin";
 
   const { data: billing, isLoading: billingLoading } = useQuery<BillingInfo>({
     queryKey: ["/api/plan/billing"],

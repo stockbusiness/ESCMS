@@ -251,7 +251,8 @@ export async function handleWebhookEvent(payload: string | Buffer, signature: st
           if (stripeSubscriptionId) {
             try {
               const sub = await stripe!.subscriptions.retrieve(stripeSubscriptionId);
-              periodEnd = sub.current_period_end ? new Date(sub.current_period_end * 1000) : null;
+              const subAny = sub as any;
+              periodEnd = subAny.current_period_end ? new Date(subAny.current_period_end * 1000) : null;
             } catch {}
           }
           const previousOrg = await storage.getOrganization(orgId);

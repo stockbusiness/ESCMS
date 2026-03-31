@@ -228,7 +228,7 @@ router.post("/commitrev/campaigns", async (req, res) => {
     if (!productCode?.trim()) return res.status(400).json({ error: "プロダクトコードは必須です" });
     if (!Array.isArray(enabledEvents)) return res.status(400).json({ error: "イベントリストが不正です" });
 
-    const campaign = await storage.upsertCommitrevCampaign({
+    const campaign = await storage.createCommitrevCampaign({
       configId: config.id,
       name: name.trim(),
       productCode: productCode.trim(),
@@ -255,13 +255,14 @@ router.put("/commitrev/campaigns/:id", async (req, res) => {
     if (!productCode?.trim()) return res.status(400).json({ error: "プロダクトコードは必須です" });
     if (!Array.isArray(enabledEvents)) return res.status(400).json({ error: "イベントリストが不正です" });
 
-    const campaign = await storage.upsertCommitrevCampaign({
+    const campaign = await storage.updateCommitrevCampaign(req.params.id, {
       configId: config.id,
       name: name.trim(),
       productCode: productCode.trim(),
       enabledEvents,
       isActive: isActive !== false,
     });
+    if (!campaign) return res.status(404).json({ error: "キャンペーンが見つかりません" });
     res.json(campaign);
   } catch (error) {
     console.error("Failed to update campaign:", error);

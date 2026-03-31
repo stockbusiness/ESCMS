@@ -54,7 +54,7 @@ router.post("/auth/totp/setup", requireAuth, async (req, res) => {
 
     let encryptedSecret: string;
     try {
-      encryptedSecret = encryptToken(secretBase32);
+      encryptedSecret = encryptToken(secretBase32) ?? secretBase32;
     } catch {
       encryptedSecret = secretBase32;
     }

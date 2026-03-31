@@ -94,12 +94,12 @@ async function getDaysSinceFirstSync(orgId: string): Promise<number> {
 }
 
 async function getProductCount(orgId: string): Promise<number> {
-  const result = await storage.getProducts(orgId);
+  const result = await storage.getProducts({ organizationId: orgId });
   return result.length;
 }
 
 async function hasSyncedProducts(orgId: string): Promise<boolean> {
-  const products = await storage.getProducts(orgId);
+  const products = await storage.getProducts({ organizationId: orgId });
   return products.length > 0;
 }
 

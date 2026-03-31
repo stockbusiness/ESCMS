@@ -202,7 +202,7 @@ export async function collectOrgMetrics(orgId: string): Promise<MetricsData> {
       .where(and(
         sql`${syncLogs.storeId} = ANY(${storeIds})`,
         eq(syncLogs.status, "error"),
-        gte(syncLogs.syncedAt, sevenDaysAgo)
+        gte(syncLogs.createdAt, sevenDaysAgo)
       )),
     db.select({ cnt: count() }).from(orders)
       .where(and(
@@ -211,7 +211,7 @@ export async function collectOrgMetrics(orgId: string): Promise<MetricsData> {
         lte(orders.orderDate, new Date(now.getTime() - 72 * 60 * 60 * 1000))
       )),
     db.select().from(usageCounters).where(eq(usageCounters.organizationId, orgId)),
-    db.select({ lastSync: sql<Date | null>`MAX(${syncLogs.syncedAt})` }).from(syncLogs)
+    db.select({ lastSync: sql<Date | null>`MAX(${syncLogs.createdAt})` }).from(syncLogs)
       .where(sql`${syncLogs.storeId} = ANY(${storeIds})`),
   ]);
 
