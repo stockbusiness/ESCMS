@@ -265,6 +265,7 @@ export default function Landing() {
               <a key={link.href} href={link.href} className="text-muted-foreground hover:text-foreground" data-testid={link.testId}>{link.label}</a>
             ))}
             <Link href="/manual" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-manual">マニュアル</Link>
+            <Link href="/features" className="text-muted-foreground hover:text-foreground" data-testid="link-nav-features">機能ガイド</Link>
           </nav>
           <div className="flex items-center gap-2 md:gap-4">
             <ThemeToggle />
@@ -303,6 +304,14 @@ export default function Landing() {
                 onClick={() => setMobileMenuOpen(false)}
               >
                 マニュアル
+              </Link>
+              <Link
+                href="/features"
+                className="text-sm py-3 px-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                data-testid="mobile-link-nav-features"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                機能ガイド
               </Link>
               <div className="pt-3 border-t mt-2">
                 <Link href="/auth" onClick={() => setMobileMenuOpen(false)}>
