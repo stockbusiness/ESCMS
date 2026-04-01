@@ -163,6 +163,7 @@ const escmsCategories: MenuCategory[] = [
     items: [
       { title: "サポート", url: "/support", icon: HeadphonesIcon, pluginId: null, adminOnly: false, staffPageKey: "support" },
       { title: "マニュアル", url: "/manual", icon: BookOpen, pluginId: null, adminOnly: false, staffPageKey: "support" },
+      { title: "機能ガイド", url: "/features", icon: FileText, pluginId: null, adminOnly: false, staffPageKey: "support" },
     ],
   },
 ];

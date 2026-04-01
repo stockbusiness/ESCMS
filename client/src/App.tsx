@@ -46,6 +46,7 @@ const Affiliate = lazy(() => import("@/pages/affiliate"));
 const AffiliateTerms = lazy(() => import("@/pages/affiliate-terms"));
 const AffiliateTier2 = lazy(() => import("@/pages/affiliate-tier2"));
 const Brochure = lazy(() => import("@/pages/brochure"));
+const FeaturesGuide = lazy(() => import("@/pages/features-guide"));
 const MangaEc01 = lazy(() => import("@/pages/manga-ec-01"));
 const MangaHub = lazy(() => import("@/pages/manga"));
 const MangaHubPage = lazy(() => import("@/pages/manga-hub"));
@@ -273,6 +274,7 @@ function AppContent() {
         <Route path="/affiliate-tier2" component={AffiliateTier2} />
         <Route path="/partner" component={Partner} />
         <Route path="/brochure" component={Brochure} />
+        <Route path="/features" component={FeaturesGuide} />
         <Route path="/manga/jitsuwa/:id" component={MangaJitsuwa} />
         <Route path="/manga/jitsuwa"><Redirect to="/manga/jitsuwa/1" /></Route>
         <Route path="/manga/platform/:id" component={MangaPlatform} />
