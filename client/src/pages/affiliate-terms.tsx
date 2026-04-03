@@ -76,7 +76,7 @@ export default function AffiliateTerms() {
             <h1 className="text-xl sm:text-2xl md:text-3xl font-bold" data-testid="text-page-title">紹介パートナー規約</h1>
             <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs sm:text-sm text-muted-foreground pt-1">
               <span>制定日：2026年3月19日</span>
-              <span>最終改訂：2026年3月19日（v1.2）</span>
+              <span>最終改訂：2026年4月3日（v1.3）</span>
               <span>運営：Lumiq Brain合同会社</span>
             </div>
           </div>
