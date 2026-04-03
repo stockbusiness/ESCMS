@@ -186,8 +186,8 @@ export default function Affiliate() {
               },
               {
                 icon: Trophy, num: "04",
-                title: "継続するほど報酬が伸びる",
-                desc: "累計5件で+1万円、累計10件でさらに+5万円のボーナス。月リセットなし・累計承認件数ベースなので、ご自身のペースで継続できます。",
+                title: "2種類の報酬で長期収益につながる",
+                desc: "ASP接続完了で1件¥10,000の成果報酬＋紹介先が有料プランを継続している間プラン月額の20%を毎月受け取れる継続報酬。累計ボーナス最大+¥60,000もあり、紹介件数が増えるほど報酬が伸びます。",
               },
             ].map(({ icon: Icon, num, title, desc }) => (
               <Card key={num} className="overflow-hidden" data-testid={`card-feature-${num}`}>
@@ -344,31 +344,40 @@ export default function Affiliate() {
           <h2 className="text-xl sm:text-2xl font-bold text-center mb-2">2種類の報酬で収益が積み上がります</h2>
           <p className="text-center text-xs sm:text-sm text-muted-foreground mb-6 sm:mb-8">成果報酬（一回限り）＋継続報酬（毎月）の組み合わせで、長期収益につながります</p>
 
-          {/* 継続報酬カード */}
+          {/* 継続報酬テーブル */}
           <div className="mb-6 sm:mb-10 rounded-2xl border border-primary/20 bg-primary/5 p-4 sm:p-6" data-testid="block-recurring-reward">
             <div className="flex items-center gap-2 mb-3">
               <RefreshCw className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
               <h3 className="text-sm sm:text-base font-bold text-primary">継続報酬（新設）— プラン月額の20%を毎月</h3>
             </div>
             <p className="text-xs sm:text-sm text-muted-foreground mb-4 leading-relaxed">
-              紹介先が有料プランを契約し続けている間、毎月末締めで継続報酬が発生します。紹介先がプランを解約するまで受け取り続けられます。
+              紹介先が有料プランを契約し続けている間、毎月末締めで継続報酬が発生します。紹介先がプランを解約するまで毎月受け取り続けられます。
             </p>
-            <div className="grid sm:grid-cols-2 gap-3">
-              {[
-                { plan: "Standardプラン", monthly: "¥9,800/月", reward: "¥1,960/月", color: "text-blue-600 dark:text-blue-400" },
-                { plan: "Proプラン", monthly: "¥29,800/月", reward: "¥5,960/月", color: "text-amber-600 dark:text-amber-400" },
-              ].map(({ plan, monthly, reward, color }) => (
-                <div key={plan} className="bg-background rounded-xl border p-4 flex items-center justify-between" data-testid={`card-recurring-${plan}`}>
-                  <div>
-                    <p className="text-xs text-muted-foreground mb-0.5">{plan}（{monthly}）</p>
-                    <p className={`text-lg font-bold tabular-nums ${color}`}>{reward}</p>
-                  </div>
-                  <RefreshCw className={`h-6 w-6 opacity-30 ${color}`} />
-                </div>
-              ))}
+            <div className="rounded-xl border overflow-hidden bg-background" data-testid="table-recurring-reward">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-muted/50 border-b">
+                    <th className="text-left py-2.5 px-4 font-semibold">プラン</th>
+                    <th className="text-right py-2.5 px-4 font-semibold">月額</th>
+                    <th className="text-right py-2.5 px-4 font-semibold text-primary">継続報酬（月）</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    { plan: "Standardプラン", monthly: "¥9,800", reward: "¥1,960" },
+                    { plan: "Proプラン", monthly: "¥29,800", reward: "¥5,960" },
+                  ].map(({ plan, monthly, reward }) => (
+                    <tr key={plan} className="border-b last:border-0" data-testid={`row-recurring-${plan}`}>
+                      <td className="py-3 px-4 font-medium">{plan}</td>
+                      <td className="py-3 px-4 text-right tabular-nums text-muted-foreground">{monthly}/月</td>
+                      <td className="py-3 px-4 text-right tabular-nums font-bold text-primary">{reward}/月</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
             <p className="text-[11px] text-muted-foreground mt-3">
-              ※ 継続報酬は毎月末締め・翌々月10日払い。紹介先がFreeプランに戻った・解約した時点で終了します。
+              ※ 継続報酬は毎月末締め・翌々月10日払い。紹介先がFreeプランに戻った・解約した時点で終了します。継続報酬は成果報酬と合算して支払われます。
             </p>
           </div>
 
