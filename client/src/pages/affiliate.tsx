@@ -21,6 +21,7 @@ import {
   ShoppingBag, CheckCircle, ChevronRight, ArrowRight, Star, Trophy,
   Users, Banknote, ClipboardCheck, Handshake, Gift, Mail, Loader2,
   BarChart3, Zap, Shield, CircleCheckBig, Info, ChevronDown, RefreshCw,
+  Link2, FileText, LineChart, ImageIcon, Lock,
 } from "lucide-react";
 
 const formSchema = z.object({
@@ -205,6 +206,57 @@ export default function Affiliate() {
                 </CardContent>
               </Card>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ─── 紹介サポートツール ─── */}
+      <section className="py-10 sm:py-16 border-t bg-gradient-to-br from-primary/5 via-background to-primary/5">
+        <div className="max-w-4xl mx-auto px-4">
+          <SectionLabel>登録者専用</SectionLabel>
+          <h2 className="text-xl sm:text-2xl font-bold text-center mb-2">紹介活動をサポートする専用ツールをご用意</h2>
+          <p className="text-center text-xs sm:text-sm text-muted-foreground mb-6 sm:mb-10 max-w-2xl mx-auto leading-relaxed">
+            参加登録後から利用できる専用ツールで、紹介リンクの発行・SNSテンプレートの取得・紹介状況の確認など、紹介活動に必要な機能が一式揃っています。
+          </p>
+
+          <div className="grid sm:grid-cols-2 gap-3 sm:gap-4 mb-6 sm:mb-8">
+            {[
+              {
+                icon: Link2,
+                title: "専用紹介リンクの発行",
+                desc: "登録後すぐに自分専用の紹介URLを取得できます。リンクを共有するだけで紹介活動を開始できます。",
+              },
+              {
+                icon: FileText,
+                title: "SNS・メール用テンプレート",
+                desc: "X・Instagram・メール向けに使えるテキストテンプレートを収録。コピーしてそのまま使えます。",
+              },
+              {
+                icon: LineChart,
+                title: "紹介状況のリアルタイム確認",
+                desc: "資料請求数・承認件数・累計報酬額をダッシュボードで確認。進捗をいつでも把握できます。",
+              },
+              {
+                icon: ImageIcon,
+                title: "宣材・バナー素材の提供",
+                desc: "ブログやSNSに貼れるバナー画像・説明テキストをまとめて取得。加工なしですぐ使えます。",
+              },
+            ].map(({ icon: Icon, title, desc }) => (
+              <div key={title} className="flex items-start gap-3 p-4 rounded-xl border bg-card shadow-sm" data-testid={`card-tool-feature-${title}`}>
+                <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center mt-0.5">
+                  <Icon className="h-4 w-4 text-primary" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-sm mb-1">{title}</h3>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground bg-muted/40 rounded-xl px-4 py-3 max-w-md mx-auto" data-testid="block-tool-access-note">
+            <Lock className="h-3.5 w-3.5 flex-shrink-0" />
+            <p>ツールは参加登録（無料）後にアクセスできます。登録完了後にご案内します。</p>
           </div>
         </div>
       </section>
