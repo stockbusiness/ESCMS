@@ -114,6 +114,7 @@ export default function AffiliateTerms() {
                         ["ASP接続完了", "紹介先がECモール等のASPと本サービスを接続し、弊社が接続完了を確認した状態"],
                         ["承認", "弊社が成果として認定し、報酬支払いの対象と確定した状態"],
                         ["累計承認件数", "パートナーが本キャンペーン参加開始以降に承認された成果の累計件数（月間リセットなし）"],
+                        ["継続報酬", "紹介先が有料プランを契約している間、毎月末締めで発生するプラン月額の20%の報酬"],
                         ["親パートナー", "2ティア報酬制度において、新規パートナーを紹介した既存パートナー"],
                         ["子パートナー", "2ティア報酬制度において、親パートナーの紹介により登録した新規パートナー"],
                       ].map(([term, def]) => (
@@ -302,7 +303,40 @@ export default function AffiliateTerms() {
                 ]} />
               </Article>
 
-              <Article num="17" title="2ティア報酬">
+              <Article num="17" title="継続報酬">
+                <p>弊社は、パートナーの紹介先が有料プランを契約している間、以下のとおり継続報酬を支払います。</p>
+                <div className="mt-3 rounded-lg border overflow-hidden">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="bg-muted/50 border-b">
+                        <th className="text-left py-2.5 px-4 font-semibold w-36">項目</th>
+                        <th className="text-left py-2.5 px-4 font-semibold">内容</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[
+                        ["報酬金額", "紹介先が契約している有料プランの月額料金の20%（Standardプラン：1,960円/月、Proプラン：5,960円/月）"],
+                        ["発生条件", "紹介先が有料プラン（StandardまたはPro）を契約している毎月末日"],
+                        ["支払いサイクル", "第20条に定める支払いサイクルに準ずる（毎月末締め・翌々月10日払い）"],
+                        ["終了条件", "紹介先がFreeプランへ変更または解約・退会した月をもって終了。一度終了した継続報酬は、同一紹介先が再加入しても復活しない"],
+                        ["対象外", "パートナー自身またはパートナーの関係者が運営する企業への紹介、その他弊社が不正と判断した紹介は対象外"],
+                      ].map(([item, content]) => (
+                        <tr key={item} className="border-b last:border-0">
+                          <td className="py-2.5 px-4 font-medium align-top whitespace-nowrap">{item}</td>
+                          <td className="py-2.5 px-4 align-top">{content}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <Ol items={[
+                  "継続報酬は、第16条に定める成果報酬の承認が確定した紹介先に対してのみ発生します。",
+                  "プラン月額が改定された場合、改定後の月額を基準として継続報酬を計算します。",
+                  "継続報酬も最低支払額・繰越・失効に関するルールは通常報酬と同様に適用します（第19条・第21条参照）。",
+                ]} />
+              </Article>
+
+              <Article num="18" title="2ティア報酬">
                 <p>2ティア報酬は、既存パートナー（親パートナー）が新規パートナー（子パートナー）を紹介し、子パートナーが初回承認成果を達成した場合に限り発生する補助報酬です。</p>
                 <div className="mt-3 rounded-lg border overflow-hidden">
                   <table className="w-full text-sm">
@@ -319,7 +353,7 @@ export default function AffiliateTerms() {
                         ["階層制限", "1階層のみ。親パートナーの親（祖父母パートナー）への報酬は発生しない"],
                         ["対象外", "子パートナーの登録のみでは報酬は発生しない。自己紹介・同一人物の複数登録・名義違いの重複登録・実態のないアカウントの登録は対象外"],
                         ["子パートナー取消時", "子パートナーの登録取消事由が親パートナーの不正行為に起因する場合、支払済みの2ティア報酬の返還を求める。それ以外の事由による取消の場合は返還不要"],
-                        ["報酬の扱い", "第18条の最低支払額・繰越・支払いサイクルに関するルールは通常報酬と同様に適用する"],
+                        ["報酬の扱い", "第19条の最低支払額・繰越・支払いサイクルに関するルールは通常報酬と同様に適用する"],
                       ].map(([item, content]) => (
                         <tr key={item} className="border-b last:border-0">
                           <td className="py-2.5 px-4 font-medium align-top whitespace-nowrap">{item}</td>
@@ -332,15 +366,15 @@ export default function AffiliateTerms() {
                 <p className="text-xs text-muted-foreground mt-2">2ティア報酬は補助施策であり、弊社は本制度をいつでも変更・終了することができます。変更・終了の際は、登録パートナーへメールにて通知します。</p>
               </Article>
 
-              <Article num="18" title="最低支払額と繰越">
+              <Article num="19" title="最低支払額と繰越">
                 <Ol items={[
-                  "承認済み成果報酬（通常報酬・ボーナス・2ティア報酬の合算）の累計額が15,000円以上となった時点で支払い対象となります。",
+                  "承認済み成果報酬（通常報酬・ボーナス・継続報酬・2ティア報酬の合算）の累計額が15,000円以上となった時点で支払い対象となります。",
                   "累計額が15,000円未満の場合、当月の支払いは行われず、当該報酬は翌月以降へ繰り越されます。",
                   "繰越報酬は翌月以降の承認報酬と合算し、累計15,000円以上となった時点で支払い対象となります。",
                 ]} />
               </Article>
 
-              <Article num="19" title="支払いサイクルと方法">
+              <Article num="20" title="支払いサイクルと方法">
                 <Ol items={[
                   "報酬の支払いサイクルは、毎月末日締め・翌々月10日払いとします。（例）1月中に承認が確定した成果報酬 → 3月10日にお支払い",
                   "支払いは、パートナーが登録した銀行口座への振込により行います。振込手数料は弊社が負担します。",
@@ -349,7 +383,7 @@ export default function AffiliateTerms() {
                 ]} />
               </Article>
 
-              <Article num="20" title="報酬の失効">
+              <Article num="21" title="報酬の失効">
                 <p>以下の条件をすべて満たした場合、繰越残高を含む未払い報酬は失効します。</p>
                 <Ol items={[
                   "最終承認日から起算して12か月間、新たな承認成果が発生しないこと",
@@ -358,14 +392,14 @@ export default function AffiliateTerms() {
                 <p>失効した報酬について、弊社はいかなる補償も行いません。</p>
               </Article>
 
-              <Article num="21" title="税務処理">
+              <Article num="22" title="税務処理">
                 <p>報酬にかかる税務処理（所得税・消費税等の申告・納税）はパートナー自身の責任において行うものとします。弊社は、法令に基づき必要な源泉徴収を行う場合があります。</p>
               </Article>
             </Chapter>
 
             {/* ─── 第6章 個人情報・秘密保持 ─── */}
             <Chapter title="第6章　個人情報・秘密保持">
-              <Article num="22" title="個人情報の取り扱い">
+              <Article num="23" title="個人情報の取り扱い">
                 <Ol items={[
                   "弊社は、パートナーおよび紹介先から取得した個人情報を、以下の目的の範囲内で利用します。",
                 ]} />
@@ -380,7 +414,7 @@ export default function AffiliateTerms() {
                 ]} />
               </Article>
 
-              <Article num="23" title="秘密保持">
+              <Article num="24" title="秘密保持">
                 <p>パートナーは、本キャンペーンの参加を通じて知り得た以下の情報を、弊社の事前承諾なく第三者へ開示・漏洩してはなりません。</p>
                 <Ul items={[
                   "報酬条件・ボーナス設計の詳細",
@@ -394,11 +428,11 @@ export default function AffiliateTerms() {
 
             {/* ─── 第7章 登録取消・終了 ─── */}
             <Chapter title="第7章　登録取消・終了">
-              <Article num="24" title="パートナーによる退会">
+              <Article num="25" title="パートナーによる退会">
                 <p>パートナーは、弊社所定の方法により、いつでも本キャンペーンから退会することができます。退会時点で繰越残高が15,000円以上の場合は、翌々月10日の支払いサイクルにて精算します。15,000円未満の繰越残高は、退会と同時に失効します。</p>
               </Article>
 
-              <Article num="25" title="弊社による登録取消">
+              <Article num="26" title="弊社による登録取消">
                 <p>弊社は、パートナーが以下のいずれかに該当する場合、事前通知なく登録を取り消すことができます。</p>
                 <Ul items={[
                   "本規約の条項に違反した場合",
@@ -410,7 +444,7 @@ export default function AffiliateTerms() {
                 <p>登録取消の場合、承認済みの未払い報酬は弊社の判断により支払いを留保または没収することができます。</p>
               </Article>
 
-              <Article num="26" title="キャンペーンの終了・変更">
+              <Article num="27" title="キャンペーンの終了・変更">
                 <Ol items={[
                   "弊社は、本キャンペーンをいつでも終了・変更することができます。終了・変更の際は、パートナーへ少なくとも30日前までにメールにて通知します。",
                   "キャンペーン終了時点で承認済みの未払い報酬は、最終支払いサイクルにて精算します（最低支払額の条件は終了時に免除します）。",
@@ -420,7 +454,7 @@ export default function AffiliateTerms() {
 
             {/* ─── 第8章 免責・その他 ─── */}
             <Chapter title="第8章　免責・その他">
-              <Article num="27" title="免責事項">
+              <Article num="28" title="免責事項">
                 <Ol items={[
                   "弊社は、以下について一切の保証を行いません。",
                 ]} />
@@ -432,21 +466,21 @@ export default function AffiliateTerms() {
                 <p>2. 弊社の故意または重大な過失による場合を除き、弊社がパートナーに対して負う損害賠償の上限は、当該損害発生前3か月間に弊社がパートナーへ支払った報酬総額を上限とします。</p>
               </Article>
 
-              <Article num="28" title="規約の変更">
+              <Article num="29" title="規約の変更">
                 <Ol items={[
                   "弊社は、本規約を変更することができます。変更の際は、弊社ウェブサイトへの掲載またはメールにより、変更内容と変更日を通知します。",
                   "変更日以降に本キャンペーンを継続して利用したパートナーは、変更後の規約に同意したものとみなします。",
                 ]} />
               </Article>
 
-              <Article num="29" title="準拠法・管轄">
+              <Article num="30" title="準拠法・管轄">
                 <Ol items={[
                   "本規約は日本法に準拠し、日本法に従って解釈されます。",
                   "本規約に関する一切の紛争については、神戸地方裁判所を第一審の専属的合意管轄裁判所とします。",
                 ]} />
               </Article>
 
-              <Article num="30" title="協議">
+              <Article num="31" title="協議">
                 <p>本規約に定めのない事項または本規約の解釈に疑義が生じた場合は、弊社とパートナーが誠意をもって協議し、解決するものとします。</p>
               </Article>
             </Chapter>
@@ -455,7 +489,7 @@ export default function AffiliateTerms() {
 
           {/* フッター情報 */}
           <div className="mt-10 pt-6 border-t text-center space-y-2">
-            <p className="text-xs text-muted-foreground">制定日：2026年3月19日　最終改訂：2026年3月19日（v1.2）</p>
+            <p className="text-xs text-muted-foreground">制定日：2026年3月19日　最終改訂：2026年4月3日（v1.3）</p>
             <p className="text-sm font-medium">Lumiq Brain合同会社</p>
             <div className="pt-4">
               <Link href="/affiliate">

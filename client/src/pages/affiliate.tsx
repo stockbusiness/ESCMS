@@ -20,7 +20,7 @@ import { apiRequest } from "@/lib/queryClient";
 import {
   ShoppingBag, CheckCircle, ChevronRight, ArrowRight, Star, Trophy,
   Users, Banknote, ClipboardCheck, Handshake, Gift, Mail, Loader2,
-  BarChart3, Zap, Shield, CircleCheckBig, Info, ChevronDown,
+  BarChart3, Zap, Shield, CircleCheckBig, Info, ChevronDown, RefreshCw,
 } from "lucide-react";
 
 const formSchema = z.object({
@@ -107,15 +107,19 @@ export default function Affiliate() {
           <p className="text-muted-foreground text-sm sm:text-lg max-w-2xl mx-auto mb-2.5 leading-relaxed">
             資料請求のご案内だけでOK。面談・提案・成約・ASP接続支援はすべて弊社が担当。
           </p>
-          <p className="text-foreground font-semibold text-sm sm:text-lg mb-6">
+          <p className="text-foreground font-semibold text-sm sm:text-lg mb-2">
             ASP接続完了で<span className="text-primary text-lg sm:text-xl font-bold mx-1">1件あたり1万円</span>。
-            累計5件で+1万円、累計10件でさらに+5万円。
+            さらに紹介先が有料プランを継続する限り、<span className="text-primary font-bold">プラン月額の20%を毎月</span>受け取れます。
+          </p>
+          <p className="text-xs sm:text-sm text-muted-foreground mb-5">
+            累計5件で+1万円、累計10件でさらに+5万円のボーナスも。
           </p>
 
           {/* 報酬サマリーカード */}
-          <div className="grid grid-cols-3 gap-2 sm:gap-3 max-w-sm sm:max-w-xl mx-auto mb-6">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 max-w-sm sm:max-w-2xl mx-auto mb-6">
             {[
-              { icon: Banknote, label: "通常報酬", value: "¥10,000/件" },
+              { icon: Banknote, label: "成果報酬", value: "¥10,000/件" },
+              { icon: RefreshCw, label: "継続報酬", value: "20%/月" },
               { icon: Gift, label: "累計ボーナス", value: "最大+¥60,000" },
               { icon: ClipboardCheck, label: "最低支払額", value: "¥15,000〜" },
             ].map(({ icon: Icon, label, value }) => (
@@ -337,7 +341,38 @@ export default function Affiliate() {
       <section className="py-10 sm:py-16 border-t">
         <div className="max-w-4xl mx-auto px-4">
           <SectionLabel>報酬について</SectionLabel>
-          <h2 className="text-xl sm:text-2xl font-bold text-center mb-6 sm:mb-10">累計件数が増えるほど報酬が伸びます</h2>
+          <h2 className="text-xl sm:text-2xl font-bold text-center mb-2">2種類の報酬で収益が積み上がります</h2>
+          <p className="text-center text-xs sm:text-sm text-muted-foreground mb-6 sm:mb-8">成果報酬（一回限り）＋継続報酬（毎月）の組み合わせで、長期収益につながります</p>
+
+          {/* 継続報酬カード */}
+          <div className="mb-6 sm:mb-10 rounded-2xl border border-primary/20 bg-primary/5 p-4 sm:p-6" data-testid="block-recurring-reward">
+            <div className="flex items-center gap-2 mb-3">
+              <RefreshCw className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
+              <h3 className="text-sm sm:text-base font-bold text-primary">継続報酬（新設）— プラン月額の20%を毎月</h3>
+            </div>
+            <p className="text-xs sm:text-sm text-muted-foreground mb-4 leading-relaxed">
+              紹介先が有料プランを契約し続けている間、毎月末締めで継続報酬が発生します。紹介先がプランを解約するまで受け取り続けられます。
+            </p>
+            <div className="grid sm:grid-cols-2 gap-3">
+              {[
+                { plan: "Standardプラン", monthly: "¥9,800/月", reward: "¥1,960/月", color: "text-blue-600 dark:text-blue-400" },
+                { plan: "Proプラン", monthly: "¥29,800/月", reward: "¥5,960/月", color: "text-amber-600 dark:text-amber-400" },
+              ].map(({ plan, monthly, reward, color }) => (
+                <div key={plan} className="bg-background rounded-xl border p-4 flex items-center justify-between" data-testid={`card-recurring-${plan}`}>
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-0.5">{plan}（{monthly}）</p>
+                    <p className={`text-lg font-bold tabular-nums ${color}`}>{reward}</p>
+                  </div>
+                  <RefreshCw className={`h-6 w-6 opacity-30 ${color}`} />
+                </div>
+              ))}
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-3">
+              ※ 継続報酬は毎月末締め・翌々月10日払い。紹介先がFreeプランに戻った・解約した時点で終了します。
+            </p>
+          </div>
+
+          <h3 className="text-base sm:text-lg font-bold text-center mb-4 sm:mb-6">成果報酬＋ボーナス（累計件数）</h3>
 
           {/* モバイル: カード表示 / デスクトップ: テーブル表示 */}
           <div className="sm:hidden space-y-2 mb-4">
@@ -410,6 +445,8 @@ export default function Affiliate() {
           <div className="mt-5 sm:mt-8 grid sm:grid-cols-2 gap-2 sm:gap-4">
             {[
               { label: "成果報酬の発生条件", value: "ご紹介先が資料請求→面談→成約を経てASP接続完了が確認できた時点" },
+              { label: "継続報酬の発生条件", value: "紹介先が有料プラン（Standard/Pro）を契約している毎月末締め。プラン月額の20%を翌々月10日払い" },
+              { label: "継続報酬の終了", value: "紹介先がFreeプランへの変更または解約・退会した時点で終了。一度終了した継続報酬は復活しません" },
               { label: "紹介者様の対応範囲", value: "資料請求につながるご案内まで" },
               { label: "支払いサイクル", value: "毎月末締め、翌々月10日払い（例：1月承認→3月10日払い）" },
               { label: "最低支払額", value: "累計15,000円以上で支払い対象。未達分は翌月以降へ繰越" },
@@ -478,8 +515,16 @@ export default function Affiliate() {
                 a: "発生しません。面談・成約を経て、ASP接続完了が確認できた時点で報酬が発生します。",
               },
               {
+                q: "継続報酬とはどのような仕組みですか？",
+                a: "紹介先が有料プラン（Standard：¥9,800/月 または Pro：¥29,800/月）を契約している間、毎月末締めでプラン月額の20%が継続報酬として発生します。Standardなら¥1,960/月、Proなら¥5,960/月です。紹介先がFreeプランに戻るか解約するまで毎月受け取り続けられます。",
+              },
+              {
+                q: "継続報酬はいつ終了しますか？",
+                a: "紹介先がFreeプランへ変更または解約・退会した時点で終了します。一度終了した継続報酬は、同じ紹介先が再度有料プランに加入しても復活しません。",
+              },
+              {
                 q: "1件成果が出たらすぐ支払われますか？",
-                a: "支払いは毎月末締め・翌々月10日払いです。また、累計承認報酬が15,000円以上になった時点で支払い対象となります。",
+                a: "支払いは毎月末締め・翌々月10日払いです。また、累計承認報酬が15,000円以上になった時点で支払い対象となります。継続報酬も同じサイクルで合算して支払われます。",
               },
               {
                 q: "支払いはいつですか？",
