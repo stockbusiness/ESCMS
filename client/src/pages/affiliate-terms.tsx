@@ -63,10 +63,10 @@ export default function AffiliateTerms() {
 
       <main className="flex-1 py-6 sm:py-10">
         <div className="container mx-auto px-4 max-w-3xl">
-          <Link href="/affiliate">
+          <Link href="/partner">
             <Button variant="ghost" size="sm" className="mb-6 gap-2 text-muted-foreground hover:text-foreground" data-testid="button-back">
               <ArrowLeft className="h-4 w-4" />
-              紹介キャンペーンページに戻る
+              パートナープログラムページに戻る
             </Button>
           </Link>
 
@@ -492,10 +492,10 @@ export default function AffiliateTerms() {
             <p className="text-xs text-muted-foreground">制定日：2026年3月19日　最終改訂：2026年4月3日（v1.3）</p>
             <p className="text-sm font-medium">Lumiq Brain合同会社</p>
             <div className="pt-4">
-              <Link href="/affiliate">
+              <Link href="/partner">
                 <Button variant="outline" size="sm" className="gap-2">
                   <ArrowLeft className="h-4 w-4" />
-                  一般紹介キャンペーンページに戻る
+                  パートナープログラムページに戻る
                 </Button>
               </Link>
             </div>

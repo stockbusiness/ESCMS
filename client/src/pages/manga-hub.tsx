@@ -214,7 +214,7 @@ export default function MangaHubPage() {
 
         <footer className="mt-8 pt-5 border-t border-gray-200 flex items-center justify-between text-[10px] text-gray-400">
           <span>マンガでわかるEC運営 | ESCMS</span>
-          <Link href="/affiliate">
+          <Link href="/partner">
             <span className="text-blue-500 hover:underline cursor-pointer">紹介パートナー募集中</span>
           </Link>
         </footer>

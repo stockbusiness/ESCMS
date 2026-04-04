@@ -68,6 +68,7 @@ Communication language: Japanese preferred.
 - **API Pagination Cap**: Limits results per page for customer and order APIs to prevent bulk data scraping.
 - **特定商取引法ページ (Commercial Transactions Law Page)**: Public page with editable content via admin UI, accessed by a dedicated API.
 - **Two-Factor Authentication (TOTP)**: Implemented with setup, verification, backup codes, and device memory features.
+- **Partner Program (URL Unification)**: `/affiliate*` URLs redirect to `/partner*` URLs. Pages now use "パートナー制度/パートナープログラム" terminology throughout.
 - **SNS Integration**: Manages Instagram/Facebook accounts, posts, metrics, attribution links, and conversion events with a dedicated dashboard.
 
 ## External Dependencies

@@ -379,12 +379,12 @@ export default function AffiliateTier2() {
           </div>
           <h2 className="text-xl sm:text-2xl font-bold mb-3">新しいパートナーを仲間に増やしてください</h2>
           <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed mb-6 max-w-md mx-auto">
-            ESCMSは24機能すべて無料。「無料で使えるツールを紹介するだけで成果報酬が得られる」——この魅力を、ぜひ周囲の発信者・アフィリエイターにも伝えていただけると嬉しいです。
+            ESCMSは24機能すべて無料。「無料で使えるツールを紹介するだけで成果報酬が得られる」——この魅力を、ぜひ周囲の発信者・パートナー候補にも伝えていただけると嬉しいです。
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-            <Link href="/affiliate">
+            <Link href="/partner">
               <Button variant="outline" className="w-full sm:w-auto gap-2" data-testid="button-to-lp">
-                一般紹介LP（参考用）を見る
+                パートナープログラムページを見る
               </Button>
             </Link>
             <Link href="/contact">
@@ -411,8 +411,8 @@ export default function AffiliateTier2() {
             <span className="font-bold text-sm">ESCMS</span>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
-            <Link href="/affiliate"><span className="hover:text-foreground cursor-pointer transition-colors font-medium">一般紹介キャンペーン</span></Link>
-            <Link href="/affiliate-terms"><span className="hover:text-foreground cursor-pointer transition-colors">紹介パートナー規約</span></Link>
+            <Link href="/partner"><span className="hover:text-foreground cursor-pointer transition-colors font-medium">パートナープログラム</span></Link>
+            <Link href="/partner-terms"><span className="hover:text-foreground cursor-pointer transition-colors">紹介パートナー規約</span></Link>
             <Link href="/privacy"><span className="hover:text-foreground cursor-pointer transition-colors">プライバシーポリシー</span></Link>
             <Link href="/terms"><span className="hover:text-foreground cursor-pointer transition-colors">利用規約</span></Link>
             <Link href="/contact"><span className="hover:text-foreground cursor-pointer transition-colors">お問い合わせ</span></Link>

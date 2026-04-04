@@ -98,7 +98,7 @@ export default function Affiliate() {
       <section className="relative overflow-hidden bg-gradient-to-br from-primary/8 via-background to-background pt-10 pb-12 sm:pt-16 sm:pb-20">
         <div className="max-w-4xl mx-auto px-4 text-center">
           <Badge className="mb-4 bg-primary/10 text-primary border-primary/20 hover:bg-primary/10 text-xs font-semibold tracking-wide px-3 py-1" data-testid="badge-campaign-label">
-            一般紹介キャンペーン 実施中
+            パートナープログラム 実施中
           </Badge>
           <h1 className="text-2xl sm:text-4xl md:text-5xl font-bold leading-tight mb-4" data-testid="text-hero-title">
             24機能すべて無料で使える<br />
@@ -133,7 +133,7 @@ export default function Affiliate() {
           </div>
 
           <Button size="lg" onClick={scrollToForm} className="w-full sm:w-auto text-sm sm:text-base px-6 sm:px-8 py-4 sm:py-5 shadow-md hover:shadow-lg transition-shadow" data-testid="button-hero-cta">
-            一般紹介キャンペーンに申し込む
+            パートナープログラムに申し込む
             <ArrowRight className="ml-2 h-4 w-4" />
           </Button>
           <p className="text-xs text-muted-foreground mt-2">無料・すぐに参加できます</p>
@@ -163,10 +163,10 @@ export default function Affiliate() {
         </div>
       </section>
 
-      {/* ─── キャンペーンの特徴 ─── */}
+      {/* ─── パートナープログラムの特徴 ─── */}
       <section className="py-10 sm:py-16 bg-muted/30 border-t">
         <div className="max-w-4xl mx-auto px-4">
-          <SectionLabel>キャンペーンの特徴</SectionLabel>
+          <SectionLabel>パートナープログラムの特徴</SectionLabel>
           <h2 className="text-xl sm:text-2xl font-bold text-center mb-6 sm:mb-10">動きやすい4つのポイント</h2>
           <div className="grid sm:grid-cols-2 gap-3 sm:gap-5">
             {[
@@ -306,7 +306,7 @@ export default function Affiliate() {
             <p className="text-xs font-semibold tracking-widest uppercase opacity-80 mb-2">なぜ無料のシステム紹介で1万円なのか</p>
             <h2 className="text-xl sm:text-2xl font-bold mb-2">無料で案内しやすい理由</h2>
             <p className="opacity-80 text-xs sm:text-sm max-w-xl mx-auto leading-relaxed">
-              「無料ツールを紹介するだけで1万円」—— これがアフィリエイターにとって最も動きやすい案件設計です。
+              「無料ツールを紹介するだけで1万円」—— これがパートナーにとって最も動きやすい案件設計です。
             </p>
           </div>
           <div className="grid sm:grid-cols-3 gap-3 sm:gap-4">
@@ -523,7 +523,7 @@ export default function Affiliate() {
         </div>
       </section>
 
-      {/* ─── アフィリエイター紹介特典 ─── */}
+      {/* ─── パートナー紹介特典 ─── */}
       <section className="py-8 sm:py-10 border-t bg-muted/20">
         <div className="max-w-4xl mx-auto px-4">
           <div className="max-w-2xl mx-auto rounded-2xl border border-dashed border-muted-foreground/30 bg-card p-4 sm:p-6" data-testid="block-tier2-notice">
@@ -532,15 +532,15 @@ export default function Affiliate() {
                 <Users className="h-5 w-5 text-muted-foreground" />
               </div>
               <div className="space-y-2">
-                <h3 className="text-sm font-bold text-foreground">アフィリエイター紹介特典について</h3>
+                <h3 className="text-sm font-bold text-foreground">パートナー紹介特典について</h3>
                 <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                  ESCMSでは、EC事業者のご紹介に加えて、新しい紹介パートナーをご紹介いただいた方向けの特典もご用意しています。ご紹介いただいた新規アフィリエイターが、登録後に初回の承認成果を達成した場合、紹介元の方へ<span className="font-semibold text-foreground">5,000円の特典報酬</span>をお支払いします。
+                  ESCMSでは、EC事業者のご紹介に加えて、新しいパートナーをご紹介いただいた方向けの特典もご用意しています。ご紹介いただいた新規パートナーが、登録後に初回の承認成果を達成した場合、紹介元の方へ<span className="font-semibold text-foreground">5,000円の特典報酬</span>をお支払いします。
                 </p>
                 <div className="space-y-1 pt-0.5">
                   <p className="text-[11px] text-muted-foreground">※ 本制度は1階層のみ対象です。</p>
                   <p className="text-[11px] text-muted-foreground">※ 登録のみでは報酬は発生しません。</p>
                 </div>
-                <Link href="/affiliate-tier2">
+                <Link href="/partner-tier2">
                   <span className="inline-flex items-center gap-1 text-xs text-primary hover:underline cursor-pointer mt-1">
                     制度の詳細はこちら
                     <ChevronRight className="h-3 w-3" />
@@ -604,14 +604,14 @@ export default function Affiliate() {
                 a: "残念ながら、申込時点でESCMSをご利用中の企業、または弊社との接触履歴がある企業は対象外となります。",
               },
               {
-                q: "アフィリエイターを紹介した場合の特典はありますか？",
-                a: "はい。新しい紹介パートナーをご紹介いただき、その方が登録後に初回の承認成果を達成した場合、紹介元の方へ5,000円をお支払いします。なお、本制度は1階層のみを対象としており、登録のみでは報酬は発生しません。",
-                link: { href: "/affiliate-tier2", label: "2ティア報酬制度の詳細はこちら" },
+                q: "パートナーを紹介した場合の特典はありますか？",
+                a: "はい。新しいパートナーをご紹介いただき、その方が登録後に初回の承認成果を達成した場合、紹介元の方へ5,000円をお支払いします。なお、本制度は1階層のみを対象としており、登録のみでは報酬は発生しません。",
+                link: { href: "/partner-tier2", label: "2ティア報酬制度の詳細はこちら" },
               },
               {
                 q: "紹介パートナー規約を確認したい",
                 a: "",
-                link: { href: "/affiliate-terms", label: "紹介パートナー規約はこちらからご確認いただけます" },
+                link: { href: "/partner-terms", label: "紹介パートナー規約はこちらからご確認いただけます" },
               },
             ].map(({ q, a, link }, i) => (
               <AccordionItem key={i} value={`item-${i}`} className="bg-card border rounded-xl px-1 overflow-hidden" data-testid={`faq-item-${i}`}>
@@ -642,7 +642,7 @@ export default function Affiliate() {
       <section id="apply-form" className="py-10 sm:py-16 border-t">
         <div className="max-w-xl mx-auto px-4">
           <SectionLabel>無料参加申し込み</SectionLabel>
-          <h2 className="text-xl sm:text-2xl font-bold text-center mb-2">一般紹介キャンペーンに申し込む</h2>
+          <h2 className="text-xl sm:text-2xl font-bold text-center mb-2">パートナープログラムに申し込む</h2>
           <p className="text-center text-xs sm:text-sm text-muted-foreground mb-6 sm:mb-8">
             ご入力後、弊社よりご連絡いたします。参加は無料、いつでも退会できます。
           </p>
@@ -731,7 +731,7 @@ export default function Affiliate() {
 
                 <p className="text-xs text-muted-foreground text-center leading-relaxed">
                   申し込みをもって
-                  <Link href="/affiliate-terms">
+                  <Link href="/partner-terms">
                     <span className="text-primary underline underline-offset-2 cursor-pointer mx-1 hover:opacity-80 transition-opacity">紹介パートナー規約</span>
                   </Link>
                   および
@@ -770,7 +770,7 @@ export default function Affiliate() {
             <span className="font-bold text-sm">ESCMS</span>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
-            <Link href="/affiliate-terms"><span className="hover:text-foreground cursor-pointer transition-colors font-medium">紹介パートナー規約</span></Link>
+            <Link href="/partner-terms"><span className="hover:text-foreground cursor-pointer transition-colors font-medium">紹介パートナー規約</span></Link>
             <Link href="/privacy"><span className="hover:text-foreground cursor-pointer transition-colors">プライバシーポリシー</span></Link>
             <Link href="/terms"><span className="hover:text-foreground cursor-pointer transition-colors">利用規約</span></Link>
             <Link href="/tokusho"><span className="hover:text-foreground cursor-pointer transition-colors">特定商取引法</span></Link>

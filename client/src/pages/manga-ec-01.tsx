@@ -329,7 +329,7 @@ export default function MangaEc01() {
           </div>
           <div className="flex justify-between items-center text-[10px] text-gray-400 pt-3 border-t border-gray-100">
             <span>ECあるある劇場</span>
-            <Link href="/affiliate">
+            <Link href="/partner">
               <span className="text-blue-500 hover:underline cursor-pointer">紹介パートナーはこちら</span>
             </Link>
           </div>

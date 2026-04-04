@@ -236,7 +236,7 @@ export function MangaSeriesPage({ config, episodeId }: { config: SeriesConfig; e
           <Link href="/manga">
             <span className="hover:text-gray-600 cursor-pointer">{config.seriesTitle}</span>
           </Link>
-          <Link href="/affiliate">
+          <Link href="/partner">
             <span className="text-blue-500 hover:underline cursor-pointer">紹介パートナー募集中</span>
           </Link>
         </footer>

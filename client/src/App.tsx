@@ -18,7 +18,6 @@ import { FeatureGate } from "@/components/feature-gate";
 
 const Landing = lazy(() => import("@/pages/landing"));
 const Company = lazy(() => import("@/pages/company"));
-const Partner = lazy(() => import("@/pages/partner"));
 const Privacy = lazy(() => import("@/pages/privacy"));
 const Terms = lazy(() => import("@/pages/terms"));
 const Tokusho = lazy(() => import("@/pages/tokusho"));
@@ -269,10 +268,12 @@ function AppContent() {
       <Switch>
         <Route path="/manual" component={Manual} />
         <Route path="/contact" component={Contact} />
-        <Route path="/affiliate" component={Affiliate} />
-        <Route path="/affiliate-terms" component={AffiliateTerms} />
-        <Route path="/affiliate-tier2" component={AffiliateTier2} />
-        <Route path="/partner" component={Partner} />
+        <Route path="/partner" component={Affiliate} />
+        <Route path="/partner-terms" component={AffiliateTerms} />
+        <Route path="/partner-tier2" component={AffiliateTier2} />
+        <Route path="/affiliate">{() => <Redirect to="/partner" />}</Route>
+        <Route path="/affiliate-terms">{() => <Redirect to="/partner-terms" />}</Route>
+        <Route path="/affiliate-tier2">{() => <Redirect to="/partner-tier2" />}</Route>
         <Route path="/brochure" component={Brochure} />
         <Route path="/features" component={FeaturesGuide} />
         <Route path="/manga/jitsuwa/:id" component={MangaJitsuwa} />
