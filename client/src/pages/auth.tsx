@@ -181,7 +181,12 @@ export default function AuthPage() {
                     パスワードをお忘れですか？
                   </Button>
                 </div>
-                <div>アカウントをお持ちでない場合は管理者にお問い合わせください</div>
+                <div className="text-center text-sm text-muted-foreground">
+                  アカウントをお持ちでない方は{" "}
+                  <a href="/register" className="text-primary underline font-medium" data-testid="link-register-from-auth">
+                    無料登録はこちら
+                  </a>
+                </div>
               </div>
             </>
           ) : (

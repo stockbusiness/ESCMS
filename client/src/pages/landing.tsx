@@ -353,7 +353,7 @@ export default function Landing() {
                   注文同期 → 顧客管理が解放 / モール接続 → 分析が解放 / 出荷登録 → 送り状連携が解放
                 </p>
                 <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
-                  <Link href="/apply">
+                  <Link href="/register">
                     <Button size="lg" className="gap-2" data-testid="button-get-started">
                       無料で申し込む
                       <ArrowRight className="h-4 w-4" />
@@ -939,7 +939,7 @@ export default function Landing() {
               </div>
 
               <div className="flex flex-col sm:flex-row gap-4 justify-center mt-10">
-                <Link href="/apply">
+                <Link href="/register">
                   <Button size="lg" className="gap-2" data-testid="button-apply-flow">
                     無料で申し込む
                     <ArrowRight className="h-4 w-4" />
@@ -964,7 +964,7 @@ export default function Landing() {
             </p>
             <p className="text-sm text-muted-foreground mb-8">クレジットカード不要。追加料金なし。</p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link href="/apply">
+              <Link href="/register">
                 <Button size="lg" className="gap-2" data-testid="button-signup">
                   無料で申し込む
                   <ArrowRight className="h-4 w-4" />

@@ -5,6 +5,7 @@ import { storage } from "../storage";
 import { requireAuth, requireSystemAdmin } from "../middleware";
 import { sendCommitRevEvent } from "../lib/commitrev-helper";
 import crypto from "crypto";
+import type { Request, Response } from "express";
 
 const router = Router();
 
@@ -279,6 +280,146 @@ router.post("/admin/applications/:id/contract", requireAuth, requireSystemAdmin,
   } catch (error) {
     console.error("Failed to contract application:", error);
     res.status(500).json({ error: "成約処理に失敗しました" });
+  }
+});
+
+const registerRateLimit = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "登録の試行回数が上限に達しました。しばらくお待ちください。" },
+});
+
+const registerSchema = z.object({
+  businessType: z.enum(["corporation", "individual"], { required_error: "事業形態を選択してください" }),
+  companyName: z.string().min(1, "会社名・屋号を入力してください"),
+  lastName: z.string().min(1, "姓を入力してください"),
+  firstName: z.string().min(1, "名を入力してください"),
+  email: z.string().email("有効なメールアドレスを入力してください"),
+  password: z.string().min(8, "パスワードは8文字以上で入力してください"),
+  phone: z.string().min(1, "電話番号を入力してください"),
+  platforms: z.array(z.string()).min(1, "利用中のECプラットフォームを1つ以上選択してください"),
+  storeUrls: z.array(z.string().url("有効なURLを入力してください")).min(1, "店舗URLを1件以上入力してください"),
+  monthlyRevenue: z.string().min(1, "月商規模を選択してください"),
+  isEcOperator: z.literal(true, { errorMap: () => ({ message: "ECサイトを運営している事業者であることを確認してください" }) }),
+  agreeToTerms: z.literal(true, { errorMap: () => ({ message: "利用規約・プライバシーポリシーへの同意が必要です" }) }),
+  ref: z.string().optional(),
+});
+
+router.post("/public/register", registerRateLimit, async (req: Request, res: Response) => {
+  try {
+    const parsed = registerSchema.safeParse(req.body);
+    if (!parsed.success) {
+      const errors = parsed.error.flatten().fieldErrors;
+      const firstError = Object.values(errors).flat()[0] || "入力内容を確認してください";
+      return res.status(400).json({ error: firstError });
+    }
+    const data = parsed.data;
+
+    const existingUser = await storage.getUserByEmail(data.email.toLowerCase());
+    if (existingUser) {
+      return res.status(400).json({ error: "このメールアドレスは既に登録されています" });
+    }
+
+    const bcrypt = await import("bcrypt");
+    const hashedPassword = await bcrypt.hash(data.password, 10);
+
+    const org = await storage.createOrganization({ name: data.companyName });
+
+    const newUser = await storage.createUser({
+      email: data.email.toLowerCase(),
+      password: hashedPassword,
+      firstName: data.firstName,
+      lastName: data.lastName,
+    });
+
+    await storage.addMember({
+      organizationId: org.id,
+      userId: newUser.id,
+      role: "org_admin",
+    });
+
+    const storeUrlsText = data.storeUrls.join(", ");
+    const businessTypeLabel = data.businessType === "corporation" ? "法人" : "個人事業主";
+    const summaryMessage = `【直接登録】事業形態: ${businessTypeLabel} / 月商: ${data.monthlyRevenue} / 店舗URL: ${storeUrlsText}`;
+
+    const application = await storage.createApplication({
+      companyName: data.companyName,
+      contactName: `${data.lastName} ${data.firstName}`,
+      email: data.email.toLowerCase(),
+      phone: data.phone,
+      platforms: data.platforms,
+      monthlyOrderVolume: data.monthlyRevenue,
+      message: summaryMessage,
+      inquiryType: "direct_register" as any,
+    });
+
+    await storage.updateApplication(application.id, {
+      status: "contracted",
+      contractedAt: new Date(),
+      createdUserId: newUser.id,
+      createdOrgId: org.id,
+    } as any);
+
+    try {
+      const { EmailService } = await import("../services/email-service");
+      const loginUrl = `${req.protocol}://${req.get("host")}/auth`;
+      const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      await EmailService.sendSystemEmail(
+        data.email,
+        "【ESCMS】アカウント登録が完了しました",
+        `
+        <div style="font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', Meiryo, sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
+          <div style="background: #2563eb; padding: 24px; border-radius: 8px 8px 0 0;">
+            <h1 style="color: #fff; margin: 0; font-size: 20px;">ESCMS</h1>
+            <p style="color: #dbeafe; margin: 4px 0 0; font-size: 12px;">Ecommerce Strategic Control Management System</p>
+          </div>
+          <div style="padding: 32px 24px; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 8px 8px;">
+            <h2 style="margin: 0 0 16px; font-size: 18px;">登録完了</h2>
+            <p>${esc(data.lastName)} ${esc(data.firstName)} 様</p>
+            <p>ESCMSへのご登録ありがとうございます。アカウントが作成されました。</p>
+            <p>以下のリンクからダッシュボードへアクセスしてください。</p>
+            <p style="margin: 24px 0;">
+              <a href="${loginUrl}" style="display: inline-block; padding: 12px 24px; background: #2563eb; color: white; text-decoration: none; border-radius: 8px;">ダッシュボードへ</a>
+            </p>
+            <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;" />
+            <p style="font-size: 12px; color: #9ca3af; margin: 0;">
+              このメールはESCMSの登録フォームから自動送信されています。
+            </p>
+          </div>
+        </div>`,
+      );
+    } catch (emailErr) {
+      console.error("Registration welcome email failed (non-critical):", emailErr);
+    }
+
+    await sendCommitRevEvent("activation", `reg_${newUser.id}`, {
+      company_name: data.companyName,
+      email: data.email,
+      organization_id: org.id,
+      user_id: newUser.id,
+      ref: data.ref || null,
+    }, { checkEnabledEvents: true });
+
+    req.session.regenerate((err) => {
+      if (err) {
+        console.error("Session regeneration error:", err);
+        return res.status(500).json({ error: "登録に失敗しました" });
+      }
+      req.session.userId = newUser.id;
+      req.session.save((saveErr) => {
+        if (saveErr) {
+          console.error("Session save error:", saveErr);
+          return res.status(500).json({ error: "登録に失敗しました" });
+        }
+        const { password: _, ...userWithoutPassword } = newUser;
+        res.status(201).json(userWithoutPassword);
+      });
+    });
+  } catch (error) {
+    console.error("Failed to register:", error);
+    res.status(500).json({ error: "登録に失敗しました" });
   }
 });
 

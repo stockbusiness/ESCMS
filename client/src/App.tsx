@@ -93,6 +93,7 @@ const ColorMeApp = lazy(() => import("@/pages/colorme-app"));
 const ColorMeComplete = lazy(() => import("@/pages/colorme-complete"));
 const ApiKeys = lazy(() => import("@/pages/api-keys"));
 const ApiDocs = lazy(() => import("@/pages/api-docs"));
+const Register = lazy(() => import("@/pages/register"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 function PageLoader() {
@@ -303,6 +304,9 @@ function AppContent() {
         <Route path="/apps/colorme/complete" component={ColorMeComplete} />
         <Route path="/auth">
           {isAuthenticated ? <Redirect to="/" /> : <AuthPage />}
+        </Route>
+        <Route path="/register">
+          {isAuthenticated ? <Redirect to="/" /> : <Register />}
         </Route>
         <Route path="/reset-password" component={ResetPassword} />
         <Route path="/">
