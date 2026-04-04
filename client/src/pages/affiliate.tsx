@@ -492,10 +492,10 @@ export default function Affiliate() {
               </thead>
               <tbody>
                 {[
-                  { label: "1件", reward: "¥10,000", bonus: "—", total: "¥10,000", note: "繰越", highlight: false },
-                  { label: "2件", reward: "¥20,000", bonus: "—", total: "¥20,000", note: "初回支払対象", highlight: false },
-                  { label: "5件 ★", reward: "¥50,000", bonus: "¥10,000", total: "¥60,000", note: "", highlight: true },
-                  { label: "10件 ★★", reward: "¥100,000", bonus: "¥60,000", total: "¥160,000", note: "", highlight: true },
+                  { label: "3件 ★", reward: "¥30,000", bonus: "¥5,000", total: "¥35,000", note: "", highlight: true },
+                  { label: "5件 ★★", reward: "¥50,000", bonus: "¥10,000", total: "¥65,000", note: "", highlight: true },
+                  { label: "10件 ★★★", reward: "¥100,000", bonus: "¥30,000", total: "¥145,000", note: "", highlight: true },
+                  { label: "20件 ★★★★", reward: "¥200,000", bonus: "¥100,000", total: "¥345,000", note: "", highlight: true },
                 ].map(({ label, reward, bonus, total, note, highlight }) => (
                   <tr key={label} className={`border-b last:border-0 ${highlight ? "bg-primary/5" : ""}`} data-testid={`row-reward-${label}-desktop`}>
                     <td className="py-3.5 px-4 font-medium">
@@ -519,7 +519,7 @@ export default function Affiliate() {
           <div className="mt-5 sm:mt-8 grid sm:grid-cols-2 gap-2 sm:gap-4">
             {[
               { label: "成果報酬の発生条件", value: "ご紹介先が資料請求→面談→成約を経てASP接続完了が確認できた時点" },
-              { label: "継続報酬の発生条件", value: "紹介先が有料プラン（Standard/Pro）を契約している毎月末締め。プラン月額の20%を翌々月10日払い" },
+              { label: "継続報酬の発生条件", value: "紹介先が有料プランを契約している毎月末締め。Standard ¥1,960/月・Pro ¥5,960/月を翌々月10日払い" },
               { label: "継続報酬の終了", value: "紹介先がFreeプランへの変更または解約・退会した時点で終了。一度終了した継続報酬は復活しません" },
               { label: "紹介者様の対応範囲", value: "資料請求につながるご案内まで" },
               { label: "支払いサイクル", value: "毎月末締め、翌々月10日払い（例：1月承認→3月10日払い）" },
@@ -590,7 +590,7 @@ export default function Affiliate() {
               },
               {
                 q: "継続報酬とはどのような仕組みですか？",
-                a: "紹介先が有料プラン（Standard：¥9,800/月 または Pro：¥29,800/月）を契約している間、毎月末締めでプラン月額の20%が継続報酬として発生します。Standardなら¥1,960/月、Proなら¥5,960/月です。紹介先がFreeプランに戻るか解約するまで毎月受け取り続けられます。",
+                a: "紹介先が有料プランを契約している間、毎月末締めで継続報酬が発生します。Standard（¥9,800/月）なら¥1,960/月、Pro（¥29,800/月）なら¥5,960/月です。紹介先がFreeプランに戻るか解約するまで毎月受け取り続けられます。",
               },
               {
                 q: "継続報酬はいつ終了しますか？",

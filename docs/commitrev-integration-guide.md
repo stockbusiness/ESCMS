@@ -1,6 +1,6 @@
 # CommitRev 連携ガイド
 
-> 最終更新: 2026-04-04  
+> 最終更新: 2026-04-05  
 > 対象システム: ESCMS（Ecommerce Strategic Control Management System）
 
 ---
@@ -15,6 +15,10 @@
 6. [報酬フロー（無料登録→ストア接続→有料プラン移行）](#6-報酬フロー無料登録ストア接続有料プラン移行)
 7. [キャンペーン別プロダクトコードの運用](#7-キャンペーン別プロダクトコードの運用)
 8. [注意事項](#8-注意事項)
+9. [アーキテクチャ詳細・実装ファイル一覧](#9-アーキテクチャ詳細実装ファイル一覧)
+10. [CommitRev APIエンドポイントリファレンス](#10-commitrev-apiエンドポイントリファレンス)
+11. [CommitRevテナント設定手順](#11-commitrevテナント設定手順)
+12. [トラブルシューティング](#12-トラブルシューティング)
 
 ---
 
@@ -65,14 +69,32 @@ CommitRevはパートナー紹介（アフィリエイト）のトラッキン�
 - 支払いサイクル: **毎月末締め・翌々月10日払い**
 - 最低支払額: **¥15,000以上**（未達分は翌月繰越）
 
-#### ボーナス（累計承認件数ベース、各1回限り）
+#### 達成ボーナス（累計承認件数ベース、各1回限り）
 
-| 累計承認件数 | 通常報酬 | ボーナス | 合計 |
+各マイルストーン到達時に1回限り支払われます。月間リセットなし。
+
+| 累計承認件数 | 通常報酬（累計） | ボーナス | 累計合計 |
 |---|---|---|---|
-| 1件 | ¥10,000 | — | ¥10,000 |
-| 2件 | ¥20,000 | — | ¥20,000 |
-| 5件 ★ | ¥50,000 | **¥10,000** | ¥60,000 |
-| 10件 ★★ | ¥100,000 | **¥60,000** | ¥160,000 |
+| 3件 ★ | ¥30,000 | **¥5,000** | ¥35,000 |
+| 5件 ★★ | ¥50,000 | **¥10,000** | ¥65,000 |
+| 10件 ★★★ | ¥100,000 | **¥30,000** | ¥145,000 |
+| 20件 ★★★★ | ¥200,000 | **¥100,000** | ¥345,000 |
+
+> 累計合計はすべてのボーナスを含む累積値。例: 20件到達時 = 通常報酬¥200,000 + 全ボーナス合計¥145,000 = ¥345,000
+
+#### キャンペーン特典（初年度継続報酬 50%上乗せ）
+
+キャンペーン期間中に初回無料登録が完了した案件は、**初年度の継続報酬が50%増しで適用**されます。
+
+| 条件 | 適用 |
+|---|---|
+| 対象パートナー | 新規・既存どちらも対象 |
+| 帰属時点 | 初回無料登録時点で帰属固定 |
+| 初年度継続報酬（Standard） | ¥2,940/月（通常¥1,960の1.5倍） |
+| 初年度継続報酬（Pro） | ¥8,940/月（通常¥5,960の1.5倍） |
+| 2年目以降 | 通常継続報酬（¥1,960/月 または ¥5,960/月）に移行 |
+
+> CommitRev側でプロダクトコードごとに継続報酬率を設定する運用。キャンペーン期間・対象プロダクトコードはCommitRev管理画面で管理します。
 
 ---
 
@@ -433,3 +455,253 @@ CommitRevの設定は**できるだけ早い段階で完了させてください
 - `plan_conversion` イベントを有効にした場合、**アップセル用プロダクトコード**の入力が必須です
 - プロダクトコードが未設定の場合、イベントは送信されません（エラーログに記録）
 - Stripe Webhook・管理者による手動プラン変更・管理画面からの直接変更、いずれの経路でも `plan_conversion` が発火します
+
+---
+
+## 9. アーキテクチャ詳細・実装ファイル一覧
+
+### イベント送信フロー
+
+```
+ESCMSイベント発生
+  │
+  ▼
+sendCommitRevEvent(eventType, idempotencyKey, payload)
+  │
+  ├─ アクティブなconfigを取得（isActive=true の commitrev_configs）
+  │
+  ├─ キャンペーン照合
+  │     ├─ マッチあり → 各キャンペーンの productCode で送信（複数可）
+  │     │               idempotencyKey は {元のキー}_{campaignId} で一意化
+  │     └─ マッチなし → enabledEvents チェック → デフォルト productCode "escms" で送信
+  │
+  └─ CommitRev API POST /v1/events
+```
+
+### データモデル
+
+#### `commitrev_configs`（基本設定・組織ごと）
+
+| カラム | 型 | 説明 |
+|---|---|---|
+| `id` | varchar (UUID) | 主キー |
+| `organizationId` | varchar | 組織ID（FK） |
+| `endpointUrl` | text | CommitRev APIエンドポイント |
+| `tenantId` | text | CommitRevテナントID |
+| `hmacSecret` | text | HMAC署名シークレット（AES-256-GCM暗号化保存） |
+| `enabledEvents` | text[] | 有効イベント一覧（レガシー用フォールバック） |
+| `upsellProductCode` | text | plan_conversion 用プロダクトコード |
+| `isActive` | boolean | 連携の有効/無効 |
+
+#### `commitrev_campaigns`（キャンペーン・複数設定対応）
+
+| カラム | 型 | 説明 |
+|---|---|---|
+| `id` | varchar (UUID) | 主キー |
+| `configId` | varchar | 親configのID（FK・cascade） |
+| `name` | text | キャンペーン名（表示用） |
+| `productCode` | text | CommitRevプロダクトコード |
+| `enabledEvents` | text[] | このキャンペーンが対象とするイベント一覧 |
+| `isActive` | boolean | キャンペーンの有効/無効 |
+
+#### `commitrev_event_logs`（送信ログ）
+
+| カラム | 型 | 説明 |
+|---|---|---|
+| `id` | varchar (UUID) | 主キー |
+| `organizationId` | varchar | 組織ID |
+| `eventType` | text | 送信したイベント種別 |
+| `idempotencyKey` | text | 冪等キー |
+| `statusCode` | integer | HTTP応答コード |
+| `responseBody` | text | CommitRevからの応答 |
+| `createdAt` | timestamp | 送信日時 |
+
+### 実装ファイル一覧
+
+| ファイル | 役割 |
+|---|---|
+| `shared/schema.ts` | DBスキーマ定義（commitrev_configs / commitrev_campaigns / commitrev_event_logs） |
+| `server/lib/commitrev-helper.ts` | イベント送信共通ヘルパー（キャンペーン照合ロジック） |
+| `server/services/commitrev-service.ts` | CommitRev API呼び出し・Webhook送信・ログ記録 |
+| `server/routes/commitrev-routes.ts` | 設定・キャンペーン・ログ管理のAPIルート |
+| `server/storage.ts` | DB CRUD（getCommitrevCampaigns / createCommitrevCampaign 等） |
+| `client/src/pages/commitrev-settings.tsx` | 管理UI（設定・キャンペーン管理・送信ログ） |
+
+### 冪等性
+
+同一の `idempotencyKey` で重複送信されてもCommitRev側で1回として処理されます。キャンペーン複数マッチ時は `{key}_{campaignId}` でキャンペーンごとに独立した冪等キーを使います。
+
+---
+
+## 10. CommitRev APIエンドポイントリファレンス
+
+CommitRevが提供するAPIエンドポイント（ESCMS側から呼び出す先）の仕様です。
+
+### POST `/v1/track` — クリックトラッキング
+
+パートナー紹介のクリックを記録します。
+
+| フィールド | 必須/任意 | 説明 |
+|---|---|---|
+| `token` | 必須 | パートナー紹介トークン |
+| `tenant_id` | 任意 | テナントID |
+| `landing_url` | 任意 | ランディングURL |
+
+### POST `/v1/events` — イベント記録（経路B）
+
+`plan_conversion` / `lead_created` / `contract_signed` / `activation` で使用。
+
+| フィールド | 必須/任意 | 説明 |
+|---|---|---|
+| `event_type` | 必須 | イベント種別 |
+| `idempotency_key` | 必須 | 重複防止キー（文字列） |
+| `product_code` | 必須 | CommitRevプロダクトコード |
+| `event_time` | 任意 | ISO8601形式 |
+| `payload` | 任意 | イベント固有データ（JSON） |
+
+### POST `/v1/webhooks/{systemCode}` — Webhook受信（経路A）
+
+`order.completed` / `order.refunded` で使用。`systemCode` は通常 `escms`。
+
+### HMAC-SHA256 署名検証コード例
+
+#### Node.js
+
+```typescript
+import crypto from "crypto";
+const signature = crypto
+  .createHmac("sha256", HMAC_SECRET)
+  .update(JSON.stringify(body))
+  .digest("hex");
+// X-Signature ヘッダーと比較
+```
+
+#### Python
+
+```python
+import hmac, hashlib, json
+body_str = json.dumps(payload)
+signature = hmac.new(SECRET_KEY.encode(), body_str.encode(), hashlib.sha256).hexdigest()
+```
+
+#### curl（テスト用）
+
+```bash
+SIGNATURE=$(echo -n '{"event_type":"activation"}' | openssl dgst -sha256 -hmac "$HMAC_SECRET" | awk '{print $2}')
+curl -X POST https://commitrev.com/v1/events \
+  -H "Content-Type: application/json" \
+  -H "X-Signature: $SIGNATURE" \
+  -H "X-Tenant-Id: $TENANT_ID" \
+  -d '{"event_type":"activation","idempotency_key":"test_001","product_code":"escms"}'
+```
+
+### ESCMS管理画面 APIルート
+
+| メソッド | パス | 説明 |
+|---|---|---|
+| `GET` | `/api/commitrev/config` | 現在の設定を取得 |
+| `PUT` | `/api/commitrev/config` | 設定を保存・更新 |
+| `DELETE` | `/api/commitrev/config` | 設定を削除 |
+| `POST` | `/api/commitrev/test` | 接続テスト（ダミーイベント送信） |
+| `POST` | `/api/commitrev/test-webhook` | Webhookテスト |
+| `GET` | `/api/commitrev/logs` | 送信ログ一覧（最大200件） |
+| `POST` | `/api/commitrev/retry/:logId` | 失敗ログの手動再送 |
+| `GET` | `/api/commitrev/campaigns` | キャンペーン一覧 |
+| `POST` | `/api/commitrev/campaigns` | キャンペーン作成 |
+| `PUT` | `/api/commitrev/campaigns/:id` | キャンペーン更新 |
+| `DELETE` | `/api/commitrev/campaigns/:id` | キャンペーン削除 |
+
+---
+
+## 11. CommitRevテナント設定手順
+
+ESCMSをCommitRevに登録する際の手順です。
+
+### ステップ1: テナント企業登録
+
+CommitRev管理画面 `/tenant` にシステム管理者のメールアドレスとパスワードでログインします。ダッシュボードでプロダクト数・パートナー数・報酬合計額を確認できます。
+
+### ステップ2: APIキーの確認
+
+1. サイドバー「APIキー管理」を開く
+2. HMAC秘密鍵をコピーし、ESCMS管理画面の「HMAC秘密鍵」欄に貼り付ける
+3. 鍵が漏洩した場合は「再生成」（レート制限: 1時間に5回まで）
+
+### ステップ3: プロダクト登録
+
+「プロダクト管理」からESCMSを登録します。
+
+| 設定項目 | 推奨値 |
+|---|---|
+| プロダクト名 | ESCMS（またはESCMS Standard / ESCMS Pro） |
+| 初回報酬額 | ¥10,000 |
+| 継続報酬率 | 20%（Standard: ¥1,960/月、Pro: ¥5,960/月） |
+| キャンペーン中の継続報酬率 | 30%（初年度50%上乗せ適用時） |
+| プロダクトコード | `escms`（汎用）、`escms_standard`、`escms_pro` |
+
+### ステップ4: Webhook設定
+
+「Webhook設定」から新規作成します。
+
+| 設定項目 | 値 |
+|---|---|
+| システム名 | ESCMS |
+| システムコード | `escms` |
+| エンドポイントURL | 自動設定: `/v1/webhooks/escms` |
+
+### ステップ5: フィールドマッピング設定
+
+| ソースイベント | ターゲットイベント | productCode マッピング |
+|---|---|---|
+| `order.completed` | `order.completed` | `$.order.product_code` → `product_code` |
+| `order.refunded` | `order.refunded` | `$.refund.product_code` → `product_code` |
+
+### ステップ6: テスト送信
+
+ESCMS管理画面「CommitRev連携」→「Webhookテスト送信」でダミーの `order.completed` が送信されます。CommitRevのWebhookログで受信を確認します。
+
+---
+
+## 12. トラブルシューティング
+
+### Webhookが送信されない
+
+| 確認事項 | 確認方法 |
+|---|---|
+| CommitRev連携が有効か | ESCMS管理画面「CommitRev連携」→ 有効スイッチがONか |
+| 対象イベントが有効か | 送信対象イベントにチェックが入っているか |
+| `plan_conversion` のプロダクトコード | アップセル用プロダクトコードが空でないか |
+| ストア接続済みか（activation） | 組織が初回ストア接続を完了しているか（2回目以降は送信されない） |
+
+### テスト送信が失敗する
+
+| HTTPステータス | 原因 | 対処法 |
+|---|---|---|
+| 401 | HMAC秘密鍵またはテナントIDが不正 | CommitRev管理画面で正しい値を確認 |
+| 400 | ペイロードの形式が不正 | ESCMS最新バージョンかを確認 |
+| 500 | CommitRev側のサーバーエラー | 時間をおいて再試行 |
+| タイムアウト | ネットワーク接続の問題 | エンドポイントURLのドメインを確認 |
+
+### ログの見方
+
+ESCMS管理画面「CommitRev連携」下部の送信ログで確認できます。
+
+| 列 | 説明 |
+|---|---|
+| 日時 | 送信日時（JST） |
+| イベント種別 | order.completed / lead_created 等 |
+| ステータス | 成功（緑）/ 失敗（赤） |
+| HTTPステータス | CommitRevからの応答コード |
+| 再送 | 失敗ログの手動再送ボタン |
+
+> **注意**: 手動再送は設定済みエンドポイントURL（通常 `/v1/webhooks/escms`）経由で送信されます。経路Bのイベントをログから再送する場合も、実際の送信先は `/v1/webhooks/escms` になります。
+
+### 不正対策・帰属ルール
+
+| ルール | 内容 |
+|---|---|
+| 帰属固定 | 初回無料登録時点で帰属パートナーを固定。以降の変更不可 |
+| 重複登録 | 同一企業の2回目以降の登録は報酬対象外（`activation` の2回目は送信されない） |
+| 自己申込み | パートナー本人またはその関係者の申込みは承認取消対象 |
+| 既存顧客 | すでにESCMSと接点がある企業は報酬対象外 |
+| 不正発覚時 | 支払済み報酬も返還請求の対象となります |
