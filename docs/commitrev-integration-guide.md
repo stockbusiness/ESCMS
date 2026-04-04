@@ -146,16 +146,18 @@ signature = HMAC-SHA256(hmac_secret, JSON.stringify(request_body))
 
 ### イベント一覧
 
-| イベント名 | 送信経路 | 発火タイミング | デフォルト送信 |
-|---|---|---|---|
-| `order.completed` | `/v1/webhooks/escms` | Stripe決済完了時 | ✅ |
-| `order.refunded` | `/v1/webhooks/escms` | 返金処理時 | ✅ |
-| `plan_conversion` | `/v1/events` | Standard/Proへのアップグレード時 | — |
-| `lead_created` | `/v1/events` | 資料請求フォーム・お問い合わせ送信時 | — |
-| `contract_signed` | `/v1/events` | 申込み承認時（管理者がアカウント作成）または LP問い合わせのステータスを `contracted` に変更した時 | — |
-| `activation` | `/v1/events` | 初回ストア接続・アクティベーション時 | — |
+| イベント名 | 送信経路 | 発火タイミング | デフォルト送信 | 実装ファイル |
+|---|---|---|---|---|
+| `order.completed` | `/v1/webhooks/escms` | Stripe決済完了時 | ✅ | `stripe-service.ts` |
+| `order.refunded` | `/v1/webhooks/escms` | 返金処理時 | ✅ | `stripe-service.ts` |
+| `plan_conversion` | `/v1/events` | Standard/Proへのアップグレード時 | — | `stripe-service.ts`, `admin-routes.ts`, `platform-routes.ts` |
+| `lead_created` | `/v1/events` | ① 申込みフォーム送信時（全種別）<br>② 問い合わせフォームの type が `document_request`（資料請求）の場合のみ | — | `application-routes.ts`, `platform-routes.ts` |
+| `contract_signed` | `/v1/events` | ① 管理者が申込みを承認してアカウントを作成した時<br>② LP問い合わせのステータスを `contracted` に変更した時 | — | `application-routes.ts`, `lp-routes.ts` |
+| `activation` | `/v1/events` | 初回ストア接続・アクティベーション時 | — | `store-routes.ts` |
 
-> `contract_signed` はユーザーが問い合わせを送信した時点では**発火しません**。管理者が明示的に「成約」操作を行った時のみ送信されます。
+> **`lead_created` の注意**: 問い合わせフォームからの送信は type が `document_request`（資料請求）の場合のみ発火します。通常のお問い合わせ（`consultation` など）では発火しません。
+>
+> **`contract_signed` の注意**: 問い合わせ・申込みの送信時には発火しません。管理者が明示的に「成約」操作を行った時のみ送信されます。
 
 ---
 
@@ -285,7 +287,7 @@ signature = HMAC-SHA256(hmac_secret, JSON.stringify(request_body))
 
 ### リトライ仕様（経路Aのみ）
 
-経路A（`/v1/webhooks/escms`）のみ自動リトライが実装されています。
+自動リトライは経路A（`/v1/webhooks/escms`）の `order.completed` / `order.refunded` にのみ実装されています。経路B（`/v1/events`）のイベントには自動リトライはありません。
 
 | リトライ回数 | 待機時間 |
 |---|---|
@@ -293,8 +295,11 @@ signature = HMAC-SHA256(hmac_secret, JSON.stringify(request_body))
 | 2回目 | 4秒後 |
 | 3回目 | 16秒後 |
 
-4xx エラー（クライアントエラー）は即座に失敗とみなし、リトライしません。  
-手動再送は管理画面の「送信ログ」から行えます（全経路対応）。
+4xx エラー（クライアントエラー）は即座に失敗とみなし、リトライしません。
+
+### 手動再送
+
+管理画面の「送信ログ」から手動再送が可能です。ただし、**手動再送は経路A（`/v1/webhooks/escms`）経由で送信されます**。経路B（`/v1/events`）のイベント（`plan_conversion` / `lead_created` / `contract_signed` / `activation`）をログから再送する場合も、送信先エンドポイントは `/v1/webhooks/escms` になります。
 
 ---
 
@@ -306,8 +311,9 @@ signature = HMAC-SHA256(hmac_secret, JSON.stringify(request_body))
 |---|---|---|
 | 会員登録（無料） | **なし** | — |
 | 初回ストア接続 | `activation` | `store-routes.ts` |
-| 資料請求フォーム送信 | `lead_created` | `application-routes.ts` |
-| お問い合わせ送信 | `lead_created` | `platform-routes.ts` |
+| 申込みフォーム送信（全種別） | `lead_created` | `application-routes.ts` |
+| 問い合わせフォーム送信（`document_request` 型のみ） | `lead_created` | `platform-routes.ts` |
+| 問い合わせフォーム送信（通常お問い合わせ/`consultation`） | **なし** | — |
 | 管理者が申込みを承認・アカウント作成 | `contract_signed` | `application-routes.ts` |
 | 管理者がLP問い合わせを `contracted` に変更 | `contract_signed` | `lp-routes.ts` |
 | Standard/Proへのアップグレード（Stripe） | `plan_conversion` | `stripe-service.ts`（Webhook） |
