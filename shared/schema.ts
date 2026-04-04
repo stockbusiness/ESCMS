@@ -504,6 +504,7 @@ export const organizations = pgTable("organizations", {
   stripeSubscriptionStatus: text("stripe_subscription_status"),
   stripePlanType: text("stripe_plan_type").$type<PlanType>(),
   stripeCurrentPeriodEnd: timestamp("stripe_current_period_end"),
+  onboardingCompletedAt: timestamp("onboarding_completed_at"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

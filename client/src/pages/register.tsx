@@ -148,8 +148,7 @@ export default function RegisterPage() {
     },
     onSuccess: (userData) => {
       queryClient.setQueryData(["/api/auth/user"], userData);
-      toast({ title: "登録完了", description: "ESCMSへようこそ！ダッシュボードに移動します" });
-      setLocation("/");
+      setLocation("/verify-email-sent");
     },
     onError: (error: Error) => {
       toast({

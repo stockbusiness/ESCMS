@@ -8,6 +8,8 @@ import { ThemeProvider } from "@/lib/theme-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
+import { EmailVerificationBanner } from "@/components/email-verification-banner";
+import { OnboardingWizard } from "@/components/onboarding-wizard";
 import { useAuth } from "@/hooks/use-auth";
 import { useUserRole } from "@/hooks/use-user-role";
 import { BrandContext, createBrandConfig, useBrand } from "@/hooks/use-brand";
@@ -94,6 +96,8 @@ const ColorMeComplete = lazy(() => import("@/pages/colorme-complete"));
 const ApiKeys = lazy(() => import("@/pages/api-keys"));
 const ApiDocs = lazy(() => import("@/pages/api-docs"));
 const Register = lazy(() => import("@/pages/register"));
+const VerifyEmailSent = lazy(() => import("@/pages/verify-email-sent"));
+const VerifyEmail = lazy(() => import("@/pages/verify-email"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 function PageLoader() {
@@ -247,12 +251,14 @@ function AuthenticatedLayout() {
             </div>
             <ThemeToggle />
           </header>
+          <EmailVerificationBanner />
           <main className="flex-1 overflow-auto">
             <Router />
           </main>
         </div>
       </div>
       <UpsellNotification />
+      <OnboardingWizard />
     </SidebarProvider>
   );
 }
@@ -308,6 +314,8 @@ function AppContent() {
         <Route path="/register">
           {isAuthenticated ? <Redirect to="/" /> : <Register />}
         </Route>
+        <Route path="/verify-email-sent" component={VerifyEmailSent} />
+        <Route path="/verify-email" component={VerifyEmail} />
         <Route path="/reset-password" component={ResetPassword} />
         <Route path="/">
           {isAuthenticated ? <AuthenticatedLayout /> : <Landing />}

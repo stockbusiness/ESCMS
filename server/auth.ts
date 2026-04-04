@@ -409,13 +409,24 @@ export function registerAuthRoutes(app: Express) {
   });
 
   // Get current user
-  app.get("/api/auth/user", (req, res) => {
+  app.get("/api/auth/user", async (req, res) => {
     if (!req.user) {
       return res.status(401).json({ error: "認証が必要です" });
     }
     // Exclude password from response
     const { password, ...userWithoutPassword } = req.user as User;
-    res.json(userWithoutPassword);
+    try {
+      const memberships = await storage.getMembershipsByUser(userWithoutPassword.id);
+      const orgId = memberships[0]?.organizationId;
+      const org = orgId ? await storage.getOrganization(orgId) : null;
+      res.json({
+        ...userWithoutPassword,
+        organizationId: orgId || null,
+        onboardingCompletedAt: org?.onboardingCompletedAt || null,
+      });
+    } catch {
+      res.json({ ...userWithoutPassword, organizationId: null, onboardingCompletedAt: null });
+    }
   });
 
   // Update profile (name)
@@ -633,6 +644,116 @@ export function registerAuthRoutes(app: Express) {
       res.status(500).json({ error: "パスワードのリセットに失敗しました" });
     }
   });
+
+  // ── メール認証 ──────────────────────────────────────────
+
+  app.get("/api/auth/verify-email", async (req, res) => {
+    const token = typeof req.query.token === "string" ? req.query.token : "";
+    if (!token) return res.status(400).json({ error: "トークンが必要です" });
+
+    try {
+      const user = await storage.getUserByEmailVerificationToken(token);
+      if (!user) return res.status(400).json({ error: "無効なトークンです" });
+
+      if (user.emailVerifiedAt) {
+        return res.json({ success: true, alreadyVerified: true });
+      }
+
+      if (user.emailVerificationTokenExpiresAt && user.emailVerificationTokenExpiresAt < new Date()) {
+        return res.status(400).json({ error: "トークンの有効期限が切れています。再送信してください。", expired: true });
+      }
+
+      await storage.updateUserEmailVerification(user.id, {
+        emailVerifiedAt: new Date(),
+        emailVerificationToken: null,
+        emailVerificationTokenExpiresAt: null,
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Email verification error:", error);
+      res.status(500).json({ error: "メール認証に失敗しました" });
+    }
+  });
+
+  app.post("/api/auth/resend-verification", async (req, res) => {
+    if (!req.user) return res.status(401).json({ error: "認証が必要です" });
+
+    const user = req.user as User;
+    if (user.emailVerifiedAt) return res.status(400).json({ error: "すでに認証済みです" });
+
+    try {
+      const token = crypto.randomBytes(32).toString("hex");
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+      await storage.updateUserEmailVerification(user.id, {
+        emailVerificationToken: token,
+        emailVerificationTokenExpiresAt: expiresAt,
+      });
+
+      const verifyUrl = `${req.protocol}://${req.get("host")}/verify-email?token=${token}`;
+      const { EmailService } = await import("./services/email-service");
+      await EmailService.sendSystemEmail(
+        user.email,
+        "【ESCMS】メールアドレスの確認",
+        buildVerificationEmailHtml(user.firstName || "", user.lastName || "", verifyUrl),
+      );
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Resend verification error:", error);
+      res.status(500).json({ error: "メールの送信に失敗しました" });
+    }
+  });
+
+  // ── オンボーディング ────────────────────────────────────
+
+  app.post("/api/org/complete-onboarding", async (req, res) => {
+    if (!req.user) return res.status(401).json({ error: "認証が必要です" });
+
+    try {
+      const user = req.user as User;
+      const memberships = await storage.getMembershipsByUser(user.id);
+      const orgId = memberships[0]?.organizationId;
+      if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+      const updated = await storage.updateOrganization(orgId, {
+        onboardingCompletedAt: new Date(),
+      });
+
+      res.json({ success: true, organization: updated });
+    } catch (error) {
+      console.error("Complete onboarding error:", error);
+      res.status(500).json({ error: "オンボーディングの完了に失敗しました" });
+    }
+  });
+}
+
+function buildVerificationEmailHtml(firstName: string, lastName: string, verifyUrl: string): string {
+  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return `
+  <div style="font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', Meiryo, sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
+    <div style="background: #2563eb; padding: 24px; border-radius: 8px 8px 0 0;">
+      <h1 style="color: #fff; margin: 0; font-size: 20px;">ESCMS</h1>
+      <p style="color: #dbeafe; margin: 4px 0 0; font-size: 12px;">Ecommerce Strategic Control Management System</p>
+    </div>
+    <div style="padding: 32px 24px; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 8px 8px;">
+      <h2 style="margin: 0 0 16px; font-size: 18px;">メールアドレスの確認</h2>
+      <p>${esc(lastName)} ${esc(firstName)} 様</p>
+      <p>ESCMSにご登録いただきありがとうございます。<br>以下のボタンをクリックしてメールアドレスを確認してください。</p>
+      <p style="margin: 28px 0;">
+        <a href="${verifyUrl}" style="display: inline-block; padding: 14px 28px; background: #2563eb; color: white; text-decoration: none; border-radius: 8px; font-weight: bold;">
+          メールアドレスを確認する
+        </a>
+      </p>
+      <p style="font-size: 13px; color: #6b7280;">このリンクは24時間有効です。</p>
+      <p style="font-size: 13px; color: #6b7280;">ボタンが機能しない場合は以下のURLをブラウザに貼り付けてください：<br>
+        <a href="${verifyUrl}" style="color: #2563eb; word-break: break-all;">${verifyUrl}</a>
+      </p>
+      <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;" />
+      <p style="font-size: 12px; color: #9ca3af; margin: 0;">このメールはESCMSから自動送信されています。</p>
+    </div>
+  </div>`;
 }
 
 // Middleware to require authentication

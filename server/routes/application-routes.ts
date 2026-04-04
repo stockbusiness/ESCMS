@@ -340,6 +340,14 @@ router.post("/public/register", registerRateLimit, async (req: Request, res: Res
       role: "org_admin",
     });
 
+    // メール確認トークン生成・保存
+    const verificationToken = crypto.randomBytes(32).toString("hex");
+    const verificationTokenExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await storage.updateUserEmailVerification(newUser.id, {
+      emailVerificationToken: verificationToken,
+      emailVerificationTokenExpiresAt: verificationTokenExpiresAt,
+    });
+
     const storeUrlsText = data.storeUrls.join(", ");
     const businessTypeLabel = data.businessType === "corporation" ? "法人" : "個人事業主";
     const summaryMessage = `【直接登録】事業形態: ${businessTypeLabel} / 月商: ${data.monthlyRevenue} / 店舗URL: ${storeUrlsText}`;
@@ -364,34 +372,33 @@ router.post("/public/register", registerRateLimit, async (req: Request, res: Res
 
     try {
       const { EmailService } = await import("../services/email-service");
-      const loginUrl = `${req.protocol}://${req.get("host")}/auth`;
-      const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      const verifyUrl = `${req.protocol}://${req.get("host")}/verify-email?token=${verificationToken}`;
+      const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
       await EmailService.sendSystemEmail(
         data.email,
-        "【ESCMS】アカウント登録が完了しました",
-        `
-        <div style="font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', Meiryo, sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
+        "【ESCMS】メールアドレスの確認",
+        `<div style="font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', Meiryo, sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
           <div style="background: #2563eb; padding: 24px; border-radius: 8px 8px 0 0;">
             <h1 style="color: #fff; margin: 0; font-size: 20px;">ESCMS</h1>
             <p style="color: #dbeafe; margin: 4px 0 0; font-size: 12px;">Ecommerce Strategic Control Management System</p>
           </div>
           <div style="padding: 32px 24px; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 8px 8px;">
-            <h2 style="margin: 0 0 16px; font-size: 18px;">登録完了</h2>
+            <h2 style="margin: 0 0 16px; font-size: 18px;">メールアドレスの確認</h2>
             <p>${esc(data.lastName)} ${esc(data.firstName)} 様</p>
-            <p>ESCMSへのご登録ありがとうございます。アカウントが作成されました。</p>
-            <p>以下のリンクからダッシュボードへアクセスしてください。</p>
-            <p style="margin: 24px 0;">
-              <a href="${loginUrl}" style="display: inline-block; padding: 12px 24px; background: #2563eb; color: white; text-decoration: none; border-radius: 8px;">ダッシュボードへ</a>
+            <p>ESCMSにご登録いただきありがとうございます。<br>以下のボタンをクリックしてメールアドレスを確認してください。</p>
+            <p style="margin: 28px 0;">
+              <a href="${verifyUrl}" style="display: inline-block; padding: 14px 28px; background: #2563eb; color: white; text-decoration: none; border-radius: 8px; font-weight: bold;">
+                メールアドレスを確認する
+              </a>
             </p>
+            <p style="font-size: 13px; color: #6b7280;">このリンクは24時間有効です。</p>
             <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;" />
-            <p style="font-size: 12px; color: #9ca3af; margin: 0;">
-              このメールはESCMSの登録フォームから自動送信されています。
-            </p>
+            <p style="font-size: 12px; color: #9ca3af; margin: 0;">このメールはESCMSの登録フォームから自動送信されています。</p>
           </div>
         </div>`,
       );
     } catch (emailErr) {
-      console.error("Registration welcome email failed (non-critical):", emailErr);
+      console.error("Registration verification email failed (non-critical):", emailErr);
     }
 
     await sendCommitRevEvent("activation", `reg_${newUser.id}`, {

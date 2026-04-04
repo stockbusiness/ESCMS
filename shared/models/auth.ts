@@ -24,6 +24,9 @@ export const users = pgTable("users", {
   totpSecret: text("totp_secret"),
   totpEnabled: text("totp_enabled").default("false"),
   totpBackupCodes: text("totp_backup_codes"),
+  emailVerifiedAt: timestamp("email_verified_at"),
+  emailVerificationToken: varchar("email_verification_token"),
+  emailVerificationTokenExpiresAt: timestamp("email_verification_token_expires_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

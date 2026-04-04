@@ -218,8 +218,10 @@ export interface IStorage {
   getAllUsers(): Promise<User[]>;
   getUser(id: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
+  getUserByEmailVerificationToken(token: string): Promise<User | undefined>;
   createUser(data: { email: string; password: string; firstName: string; lastName: string }): Promise<User>;
   updateUser(id: string, data: { email?: string; firstName?: string; lastName?: string; password?: string }): Promise<User | undefined>;
+  updateUserEmailVerification(userId: string, data: { emailVerifiedAt?: Date | null; emailVerificationToken?: string | null; emailVerificationTokenExpiresAt?: Date | null }): Promise<User | undefined>;
   deleteUser(id: string): Promise<boolean>;
 
   // Plugins
@@ -1734,6 +1736,20 @@ export class DatabaseStorage implements IStorage {
       .update(users)
       .set(updateData)
       .where(eq(users.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async getUserByEmailVerificationToken(token: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.emailVerificationToken, token)).limit(1);
+    return user || undefined;
+  }
+
+  async updateUserEmailVerification(userId: string, data: { emailVerifiedAt?: Date | null; emailVerificationToken?: string | null; emailVerificationTokenExpiresAt?: Date | null }): Promise<User | undefined> {
+    const [updated] = await db
+      .update(users)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(users.id, userId))
       .returning();
     return updated || undefined;
   }
