@@ -352,7 +352,7 @@ router.post("/public/register", registerRateLimit, async (req: Request, res: Res
       platforms: data.platforms,
       monthlyOrderVolume: data.monthlyRevenue,
       message: summaryMessage,
-      inquiryType: "direct_register" as any,
+      inquiryType: "direct_register",
     });
 
     await storage.updateApplication(application.id, {
@@ -360,7 +360,7 @@ router.post("/public/register", registerRateLimit, async (req: Request, res: Res
       contractedAt: new Date(),
       createdUserId: newUser.id,
       createdOrgId: org.id,
-    } as any);
+    });
 
     try {
       const { EmailService } = await import("../services/email-service");

@@ -3840,8 +3840,12 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
                       {applicationsList.map((app) => (
                         <TableRow key={app.id} data-testid={`row-application-${app.id}`}>
                           <TableCell>
-                            <Badge variant={app.inquiryType === "consultation" ? "outline" : "secondary"} className={app.inquiryType === "consultation" ? "border-emerald-500 text-emerald-700 dark:text-emerald-400" : ""} data-testid={`badge-inquiry-${app.id}`}>
-                              {app.inquiryType === "consultation" ? "相談" : "申し込み"}
+                            <Badge
+                              variant={app.inquiryType === "consultation" ? "outline" : app.inquiryType === "direct_register" ? "default" : "secondary"}
+                              className={app.inquiryType === "consultation" ? "border-emerald-500 text-emerald-700 dark:text-emerald-400" : app.inquiryType === "direct_register" ? "bg-blue-600 text-white hover:bg-blue-700" : ""}
+                              data-testid={`badge-inquiry-${app.id}`}
+                            >
+                              {app.inquiryType === "consultation" ? "相談" : app.inquiryType === "direct_register" ? "直接登録" : "申し込み"}
                             </Badge>
                           </TableCell>
                           <TableCell>{getApplicationStatusBadge(app.status)}</TableCell>
@@ -4868,8 +4872,12 @@ function AdminPage({ section = "organizations" }: { section?: string }) {
             <DialogDescription className="flex items-center gap-2">
               {selectedApplication?.companyName} — 
               {selectedApplication && (
-                <Badge variant={selectedApplication.inquiryType === "consultation" ? "outline" : "secondary"} className={selectedApplication.inquiryType === "consultation" ? "border-emerald-500 text-emerald-700 dark:text-emerald-400" : ""} data-testid="badge-detail-inquiry">
-                  {selectedApplication.inquiryType === "consultation" ? "相談" : "申し込み"}
+                <Badge
+                  variant={selectedApplication.inquiryType === "consultation" ? "outline" : selectedApplication.inquiryType === "direct_register" ? "default" : "secondary"}
+                  className={selectedApplication.inquiryType === "consultation" ? "border-emerald-500 text-emerald-700 dark:text-emerald-400" : selectedApplication.inquiryType === "direct_register" ? "bg-blue-600 text-white hover:bg-blue-700" : ""}
+                  data-testid="badge-detail-inquiry"
+                >
+                  {selectedApplication.inquiryType === "consultation" ? "相談" : selectedApplication.inquiryType === "direct_register" ? "直接登録" : "申し込み"}
                 </Badge>
               )}
               {selectedApplication && getApplicationStatusBadge(selectedApplication.status)}
