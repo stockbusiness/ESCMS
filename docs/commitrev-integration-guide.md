@@ -105,7 +105,11 @@ CommitRevはパートナー紹介（アフィリエイト）のトラッキン�
 
 ## 4. ESCMSが送信するWebhookヘッダー仕様
 
-ESCMSがCommitRevに送信するHTTPリクエストのヘッダー：
+ESCMSにはイベントの種類によって**2つの送信経路**があり、付与されるHTTPヘッダーが異なります。
+
+### 経路A: `/v1/webhooks/escms`（注文系イベント）
+
+`order.completed` / `order.refunded` で使用されます。
 
 | ヘッダー名 | 内容 |
 |---|---|
@@ -114,13 +118,27 @@ ESCMSがCommitRevに送信するHTTPリクエストのヘッダー：
 | `X-Tenant-Id` | ESCMS管理画面で設定したテナントID |
 | `X-Event-Type` | イベント種別（例: `order.completed`） |
 
-> `Authorization: Bearer` ヘッダーは使用しません。認証はHMAC署名で行います。
+### 経路B: `/v1/events`（その他イベント）
+
+`plan_conversion` / `lead_created` / `contract_signed` / `activation` で使用されます。
+
+| ヘッダー名 | 内容 |
+|---|---|
+| `Content-Type` | `application/json` |
+| `X-Signature` | HMAC-SHA256署名（リクエストボディのハッシュ値） |
+| `X-Tenant-Id` | ESCMS管理画面で設定したテナントID |
+
+> **注意**: 経路Bには `X-Event-Type` ヘッダーは付与されません。イベント種別はボディの `event_type` フィールドで識別します。
+
+---
 
 ### HMAC署名の生成方法
 
 ```
-signature = HMAC-SHA256(secret_key, JSON.stringify(request_body))
+signature = HMAC-SHA256(hmac_secret, JSON.stringify(request_body))
 ```
+
+`Authorization: Bearer` ヘッダーは使用しません。認証はHMAC署名で行います。
 
 ---
 
@@ -128,18 +146,22 @@ signature = HMAC-SHA256(secret_key, JSON.stringify(request_body))
 
 ### イベント一覧
 
-| イベント名 | 発火タイミング | デフォルト送信 |
-|---|---|---|
-| `order.completed` | Stripe決済完了時 | ✅ |
-| `order.refunded` | 返金処理時 | ✅ |
-| `plan_conversion` | Standard/Proへのアップグレード時 | — |
-| `lead_created` | 資料請求フォーム・お問い合わせ送信時 | — |
-| `contract_signed` | 申込み承認時（管理者操作）/ LPお問い合わせ送信時 | — |
-| `activation` | 初回ストア接続・アクティベーション時 | — |
+| イベント名 | 送信経路 | 発火タイミング | デフォルト送信 |
+|---|---|---|---|
+| `order.completed` | `/v1/webhooks/escms` | Stripe決済完了時 | ✅ |
+| `order.refunded` | `/v1/webhooks/escms` | 返金処理時 | ✅ |
+| `plan_conversion` | `/v1/events` | Standard/Proへのアップグレード時 | — |
+| `lead_created` | `/v1/events` | 資料請求フォーム・お問い合わせ送信時 | — |
+| `contract_signed` | `/v1/events` | 申込み承認時（管理者がアカウント作成）または LP問い合わせのステータスを `contracted` に変更した時 | — |
+| `activation` | `/v1/events` | 初回ストア接続・アクティベーション時 | — |
+
+> `contract_signed` はユーザーが問い合わせを送信した時点では**発火しません**。管理者が明示的に「成約」操作を行った時のみ送信されます。
+
+---
 
 ### 各イベントのペイロード
 
-#### `order.completed`
+#### `order.completed`（経路A: `/v1/webhooks/escms`）
 
 ```json
 {
@@ -158,7 +180,7 @@ signature = HMAC-SHA256(secret_key, JSON.stringify(request_body))
 }
 ```
 
-#### `order.refunded`
+#### `order.refunded`（経路A: `/v1/webhooks/escms`）
 
 ```json
 {
@@ -176,7 +198,7 @@ signature = HMAC-SHA256(secret_key, JSON.stringify(request_body))
 }
 ```
 
-#### `plan_conversion`
+#### `plan_conversion`（経路B: `/v1/events`）
 
 ```json
 {
@@ -191,23 +213,79 @@ signature = HMAC-SHA256(secret_key, JSON.stringify(request_body))
 }
 ```
 
-#### `lead_created` / `contract_signed` / `activation`
+#### `lead_created`（経路B: `/v1/events`）
 
 ```json
 {
   "event_type": "lead_created",
-  "idempotency_key": "inquiry_12345",
+  "idempotency_key": "app_12345",
   "event_time": "2026-04-04T00:00:00.000Z",
   "product_code": "escms",
   "payload": {
-    // イベントに応じた追加データ
+    "application_id": "12345",
+    "company_name": "株式会社サンプル",
+    "email": "contact@example.com"
   }
 }
 ```
 
-### リトライ仕様
+#### `contract_signed`（経路B: `/v1/events`）
 
-失敗した場合、最大3回まで自動リトライします。
+**① 申込みフォームから管理者がアカウント作成（成約）した場合**
+
+```json
+{
+  "event_type": "contract_signed",
+  "idempotency_key": "contract_12345",
+  "event_time": "2026-04-04T00:00:00.000Z",
+  "product_code": "escms",
+  "payload": {
+    "application_id": "12345",
+    "company_name": "株式会社サンプル",
+    "email": "contact@example.com",
+    "organization_id": "org-xxxx",
+    "user_id": "user-xxxx"
+  }
+}
+```
+
+**② LP問い合わせのステータスを `contracted` に変更した場合**
+
+```json
+{
+  "event_type": "contract_signed",
+  "idempotency_key": "inquiry_contract_12345",
+  "event_time": "2026-04-04T00:00:00.000Z",
+  "product_code": "escms",
+  "payload": {
+    "inquiry_id": "12345",
+    "company_name": "株式会社サンプル",
+    "email": "contact@example.com",
+    "contact_name": "山田 太郎",
+    "contracted_at": "2026-04-04T00:00:00.000Z"
+  }
+}
+```
+
+#### `activation`（経路B: `/v1/events`）
+
+```json
+{
+  "event_type": "activation",
+  "idempotency_key": "activation_org-xxxx",
+  "event_time": "2026-04-04T00:00:00.000Z",
+  "product_code": "escms",
+  "payload": {
+    // ストア情報など
+  }
+}
+```
+
+---
+
+### リトライ仕様（経路Aのみ）
+
+経路A（`/v1/webhooks/escms`）のみ自動リトライが実装されています。
 
 | リトライ回数 | 待機時間 |
 |---|---|
@@ -215,8 +293,8 @@ signature = HMAC-SHA256(secret_key, JSON.stringify(request_body))
 | 2回目 | 4秒後 |
 | 3回目 | 16秒後 |
 
-4xx エラー（クライアントエラー）は即座に失敗とみなし、リトライしません。
-手動再送は管理画面の「送信ログ」から行えます。
+4xx エラー（クライアントエラー）は即座に失敗とみなし、リトライしません。  
+手動再送は管理画面の「送信ログ」から行えます（全経路対応）。
 
 ---
 
@@ -224,14 +302,16 @@ signature = HMAC-SHA256(secret_key, JSON.stringify(request_body))
 
 ### イベント発火タイミングの整理
 
-| ユーザーの行動 | CommitRevへ送信されるイベント | 実装箇所 |
+| ユーザー/管理者の行動 | CommitRevへ送信されるイベント | 実装箇所 |
 |---|---|---|
 | 会員登録（無料） | **なし** | — |
 | 初回ストア接続 | `activation` | `store-routes.ts` |
-| 資料請求フォーム送信 | `lead_created` | `application-routes.ts`, `platform-routes.ts` |
-| 申込み承認（管理者操作） | `contract_signed` | `application-routes.ts` |
-| LPお問い合わせ送信 | `contract_signed` | `lp-routes.ts` |
-| Standard/Proへのアップグレード | `plan_conversion` | `stripe-service.ts`（Webhook）, `admin-routes.ts`（手動）, `platform-routes.ts`（管理者手動変更） |
+| 資料請求フォーム送信 | `lead_created` | `application-routes.ts` |
+| お問い合わせ送信 | `lead_created` | `platform-routes.ts` |
+| 管理者が申込みを承認・アカウント作成 | `contract_signed` | `application-routes.ts` |
+| 管理者がLP問い合わせを `contracted` に変更 | `contract_signed` | `lp-routes.ts` |
+| Standard/Proへのアップグレード（Stripe） | `plan_conversion` | `stripe-service.ts`（Webhook） |
+| 管理者が手動でプラン変更 | `plan_conversion` | `admin-routes.ts`, `platform-routes.ts` |
 
 ### 報酬フローの全体像
 
@@ -243,15 +323,17 @@ signature = HMAC-SHA256(secret_key, JSON.stringify(request_body))
           ↓
 [ 初回ストア接続（activation）]
           → CommitRevへ activation イベント送信
-          → ※ CommitRevが activation に報酬を設定している場合のみ報酬発生
+          → ※ CommitRevがactivationに報酬を設定している場合のみ報酬発生
           ↓
-[ 資料請求・商談・成約 ]
-          → lead_created / contract_signed イベント送信
-          → ASP接続完了を管理者が確認・承認
-          → 成果報酬 ¥10,000 発生（CommitRev側で管理）
+[ 資料請求フォーム送信（lead_created）]
+          → CommitRevへ lead_created イベント送信
           ↓
-[ Standard/Proにアップグレード ]
-          → plan_conversion イベント送信
+[ 管理者が成約処理（contract_signed）]
+          → CommitRevへ contract_signed イベント送信
+          → ASP接続完了確認 → 成果報酬 ¥10,000 発生（CommitRev側で管理）
+          ↓
+[ Standard/Proにアップグレード（plan_conversion）]
+          → CommitRevへ plan_conversion イベント送信
           → CommitRevが継続報酬の計算を開始
           ↓
 [ 毎月末締め ]
@@ -273,12 +355,14 @@ ESCMS管理画面では**キャンペーン**を複数登録できます。キ�
 
 ```
 キャンペーン設定あり（マッチするキャンペーンが存在する場合）
-  → キャンペーンのプロダクトコードを使用して送信
+  → キャンペーンのプロダクトコードを使用して /v1/events に送信
   → 複数キャンペーンがマッチした場合は全件送信
 
 キャンペーン設定なし（マッチするキャンペーンがない場合）
-  → フォールバックとして product_code: "escms" を使用して送信
+  → フォールバックとして product_code: "escms" を使用して /v1/events に送信
 ```
+
+> キャンペーン経由の送信は常に経路B（`/v1/events`）を使用します。
 
 ### キャンペーン設定例
 
@@ -303,6 +387,15 @@ CommitRevの設定は**できるだけ早い段階で完了させてください
 
 ---
 
+### `contract_signed` の発火条件について
+
+`contract_signed` は問い合わせ・申込みの**送信時には発火しません**。以下の操作を管理者が行った時のみ送信されます：
+
+- 申込み管理画面 → 申込みを承認してアカウントを作成（組織・ユーザー作成）
+- LP問い合わせ管理 → 問い合わせのステータスを `contracted`（成約）に変更
+
+---
+
 ### HMAC秘密鍵の取り扱い
 
 - ESCMS内部でAES-256-GCMにより暗号化保存されます
@@ -314,7 +407,7 @@ CommitRevの設定は**できるだけ早い段階で完了させてください
 ### テスト送信
 
 設定保存後は必ず「Webhookテスト送信」ボタンで疎通確認を行ってください。  
-テスト送信は `order.completed` イベント（ダミーデータ）を使用します。
+テスト送信は `order.completed` イベント（ダミーデータ）を経路A（`/v1/webhooks/escms`）で送信します。
 
 ---
 
