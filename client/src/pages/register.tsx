@@ -1,6 +1,5 @@
-import { useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
-import { useForm } from "react-hook-form";
+import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useMutation } from "@tanstack/react-query";
@@ -80,6 +79,9 @@ const registerFormSchema = z.object({
   passwordConfirm: z.string().min(1, "パスワード（確認）を入力してください"),
   phone: z.string().min(1, "電話番号を入力してください"),
   platforms: z.array(z.string()).min(1, "ECプラットフォームを1つ以上選択してください"),
+  storeUrls: z
+    .array(z.object({ value: z.string().url("有効なURLを入力してください") }))
+    .min(1, "店舗URLを1件以上入力してください"),
   monthlyRevenue: z.string().min(1, "月商規模を選択してください"),
   isEcOperator: z.boolean().refine((v) => v === true, {
     message: "ECサイトを運営している事業者であることを確認してください",
@@ -101,8 +103,6 @@ export default function RegisterPage() {
   const params = new URLSearchParams(searchString);
   const ref = params.get("ref") || undefined;
 
-  const [storeUrls, setStoreUrls] = useState<string[]>([""]);
-
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerFormSchema),
     defaultValues: {
@@ -115,18 +115,20 @@ export default function RegisterPage() {
       passwordConfirm: "",
       phone: "",
       platforms: [],
+      storeUrls: [{ value: "" }],
       monthlyRevenue: "",
       isEcOperator: false,
       agreeToTerms: false,
     },
   });
 
+  const { fields: storeUrlFields, append: appendStoreUrl, remove: removeStoreUrl } = useFieldArray({
+    control: form.control,
+    name: "storeUrls",
+  });
+
   const registerMutation = useMutation({
     mutationFn: async (data: RegisterFormValues) => {
-      const validUrls = storeUrls.filter((u) => u.trim() !== "");
-      if (validUrls.length === 0) {
-        throw new Error("店舗URLを1件以上入力してください");
-      }
       const res = await apiRequest("POST", "/api/public/register", {
         businessType: data.businessType,
         companyName: data.companyName,
@@ -136,7 +138,7 @@ export default function RegisterPage() {
         password: data.password,
         phone: data.phone,
         platforms: data.platforms,
-        storeUrls: validUrls,
+        storeUrls: data.storeUrls.map((u) => u.value),
         monthlyRevenue: data.monthlyRevenue,
         isEcOperator: data.isEcOperator,
         agreeToTerms: data.agreeToTerms,
@@ -161,11 +163,6 @@ export default function RegisterPage() {
   const onSubmit = (data: RegisterFormValues) => {
     registerMutation.mutate(data);
   };
-
-  const addStoreUrl = () => setStoreUrls((prev) => [...prev, ""]);
-  const removeStoreUrl = (idx: number) => setStoreUrls((prev) => prev.filter((_, i) => i !== idx));
-  const updateStoreUrl = (idx: number, value: string) =>
-    setStoreUrls((prev) => prev.map((u, i) => (i === idx ? value : u)));
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -421,51 +418,66 @@ export default function RegisterPage() {
                       )}
                     />
 
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <label className="text-sm font-medium leading-none">
-                          <Globe className="h-4 w-4 inline mr-1.5" />
-                          店舗URL <span className="text-destructive">*</span>
-                          <span className="text-xs text-muted-foreground ml-2">（1件以上）</span>
-                        </label>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={addStoreUrl}
-                          data-testid="button-add-store-url"
-                        >
-                          <Plus className="h-3.5 w-3.5 mr-1" />
-                          追加
-                        </Button>
-                      </div>
-                      <div className="space-y-2">
-                        {storeUrls.map((url, idx) => (
-                          <div key={idx} className="flex gap-2">
-                            <Input
-                              value={url}
-                              onChange={(e) => updateStoreUrl(idx, e.target.value)}
-                              placeholder="https://example.myshopify.com"
-                              data-testid={`input-store-url-${idx}`}
-                            />
-                            {storeUrls.length > 1 && (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => removeStoreUrl(idx)}
-                                data-testid={`button-remove-store-url-${idx}`}
-                              >
-                                <Trash2 className="h-4 w-4 text-destructive" />
-                              </Button>
-                            )}
+                    <FormField
+                      control={form.control}
+                      name="storeUrls"
+                      render={() => (
+                        <FormItem>
+                          <div className="flex items-center justify-between">
+                            <FormLabel>
+                              <Globe className="h-4 w-4 inline mr-1.5" />
+                              店舗URL <span className="text-destructive">*</span>
+                              <span className="text-xs text-muted-foreground ml-2">（1件以上）</span>
+                            </FormLabel>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => appendStoreUrl({ value: "" })}
+                              data-testid="button-add-store-url"
+                            >
+                              <Plus className="h-3.5 w-3.5 mr-1" />
+                              追加
+                            </Button>
                           </div>
-                        ))}
-                      </div>
-                      {storeUrls.filter((u) => u.trim() !== "").length === 0 && (
-                        <p className="text-[0.8rem] font-medium text-destructive">店舗URLを1件以上入力してください</p>
+                          <div className="space-y-2 mt-2">
+                            {storeUrlFields.map((field, idx) => (
+                              <FormField
+                                key={field.id}
+                                control={form.control}
+                                name={`storeUrls.${idx}.value`}
+                                render={({ field: inputField }) => (
+                                  <FormItem>
+                                    <div className="flex gap-2">
+                                      <FormControl>
+                                        <Input
+                                          placeholder="https://example.myshopify.com"
+                                          data-testid={`input-store-url-${idx}`}
+                                          {...inputField}
+                                        />
+                                      </FormControl>
+                                      {storeUrlFields.length > 1 && (
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="icon"
+                                          onClick={() => removeStoreUrl(idx)}
+                                          data-testid={`button-remove-store-url-${idx}`}
+                                        >
+                                          <Trash2 className="h-4 w-4 text-destructive" />
+                                        </Button>
+                                      )}
+                                    </div>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+                            ))}
+                          </div>
+                          <FormMessage />
+                        </FormItem>
                       )}
-                    </div>
+                    />
 
                     <FormField
                       control={form.control}
