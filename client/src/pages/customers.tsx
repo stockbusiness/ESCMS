@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useState, useRef } from "react";
+import { useQuery, useMutation, keepPreviousData } from "@tanstack/react-query";
 import { Link } from "wouter";
 import {
   Table,
@@ -92,6 +92,8 @@ type CustomerWithStatus = Customer & { mergeStatus: string; mergedSourceCount: n
 
 export default function Customers() {
   const [search, setSearch] = useState("");
+  const [searchInputValue, setSearchInputValue] = useState("");
+  const isComposingRef = useRef(false);
   const [sortValue, setSortValue] = useState("totalOrders-desc");
   const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
@@ -117,13 +119,14 @@ export default function Customers() {
     return qs ? `/api/customers?${qs}` : "/api/customers";
   };
 
-  const { data: customersResult, isLoading } = useQuery<{ data: CustomerWithStatus[]; total: number; page: number; limit: number }>({
+  const { data: customersResult, isLoading, isFetching } = useQuery<{ data: CustomerWithStatus[]; total: number; page: number; limit: number }>({
     queryKey: ["/api/customers", search, sortBy, sortOrder, statusFilter, page],
     queryFn: async () => {
       const res = await fetch(buildUrl(), { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch customers");
       return res.json();
     },
+    placeholderData: keepPreviousData,
   });
 
   const customers = customersResult?.data;
@@ -410,14 +413,31 @@ export default function Customers() {
       <Card>
         <CardHeader className="flex flex-col gap-4 space-y-0 pb-4">
           <div className="flex items-center justify-between gap-4 flex-wrap">
-            <CardTitle className="text-base">顧客リスト</CardTitle>
+            <CardTitle className="text-base flex items-center gap-2">
+              顧客リスト
+              {isFetching && !isLoading && (
+                <span className="inline-block h-3 w-3 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+              )}
+            </CardTitle>
             <div className="flex items-center gap-2 flex-wrap">
               <div className="relative min-w-[200px]">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="名前・メール・電話等で検索..."
-                  value={search}
-                  onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                  value={searchInputValue}
+                  onChange={(e) => {
+                    setSearchInputValue(e.target.value);
+                    if (!isComposingRef.current) {
+                      setSearch(e.target.value);
+                      setPage(1);
+                    }
+                  }}
+                  onCompositionStart={() => { isComposingRef.current = true; }}
+                  onCompositionEnd={(e) => {
+                    isComposingRef.current = false;
+                    setSearch(e.currentTarget.value);
+                    setPage(1);
+                  }}
                   className="pl-9"
                   data-testid="input-search-customers"
                 />

@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, keepPreviousData } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -125,6 +125,8 @@ function getStockBadge(product: ProductWithInventory) {
 
 export default function Products() {
   const [search, setSearch] = useState("");
+  const [searchInputValue, setSearchInputValue] = useState("");
+  const isComposingRef = useRef(false);
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
@@ -138,7 +140,7 @@ export default function Products() {
   const { toast } = useToast();
   const { isOrgAdmin } = useUserRole();
 
-  const { data: products, isLoading } = useQuery<ProductWithInventory[]>({
+  const { data: products, isLoading, isFetching } = useQuery<ProductWithInventory[]>({
     queryKey: ["/api/products", search, categoryFilter],
     queryFn: async () => {
       const params = new URLSearchParams();
@@ -150,6 +152,7 @@ export default function Products() {
       if (!res.ok) throw new Error("Failed to fetch products");
       return res.json();
     },
+    placeholderData: keepPreviousData,
   });
 
   const { data: stats } = useQuery<InventoryStats>({
@@ -382,14 +385,29 @@ export default function Products() {
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 pb-4">
-          <CardTitle className="text-base">商品リスト</CardTitle>
+          <CardTitle className="text-base flex items-center gap-2">
+            商品リスト
+            {isFetching && !isLoading && (
+              <span className="inline-block h-3 w-3 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+            )}
+          </CardTitle>
           <div className="flex items-center gap-2 flex-wrap w-full max-w-xl">
             <div className="relative flex-1 min-w-[200px]">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="商品名・SKU・JANコードで検索..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                value={searchInputValue}
+                onChange={(e) => {
+                  setSearchInputValue(e.target.value);
+                  if (!isComposingRef.current) {
+                    setSearch(e.target.value);
+                  }
+                }}
+                onCompositionStart={() => { isComposingRef.current = true; }}
+                onCompositionEnd={(e) => {
+                  isComposingRef.current = false;
+                  setSearch(e.currentTarget.value);
+                }}
                 className="pl-9"
                 data-testid="input-search-products"
               />
