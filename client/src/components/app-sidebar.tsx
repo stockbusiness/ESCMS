@@ -45,6 +45,8 @@ import {
   TrendingUp,
   Target,
   Share2,
+  Key,
+  BookMarked,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -186,6 +188,8 @@ const settingsMenuItems: MenuItem[] = [
   { title: "SNS連携設定", url: "/sns/settings", icon: Share2, pluginId: null, adminOnly: false, staffPageKey: "settings" },
   { title: "プラン管理", url: "/plan", icon: CreditCard, pluginId: null, adminOnly: false, staffPageKey: "settings" },
   { title: "送り状自動化", url: "/yupuri-settings", icon: Printer, pluginId: null, adminOnly: false, staffPageKey: "shipments", featureKey: "carrier" },
+  { title: "公開APIキー管理", url: "/api-keys", icon: Key, pluginId: null, adminOnly: true, staffPageKey: null },
+  { title: "APIドキュメント", url: "/api-docs", icon: BookMarked, pluginId: null, adminOnly: false, staffPageKey: "settings" },
   { title: "アカウント設定", url: "/settings", icon: Settings, pluginId: null, adminOnly: false, staffPageKey: "settings" },
 ];
 

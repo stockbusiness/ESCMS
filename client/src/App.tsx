@@ -91,6 +91,8 @@ const ListingTemplates = lazy(() => import("@/pages/listing-templates"));
 const Apply = lazy(() => import("@/pages/apply"));
 const ColorMeApp = lazy(() => import("@/pages/colorme-app"));
 const ColorMeComplete = lazy(() => import("@/pages/colorme-complete"));
+const ApiKeys = lazy(() => import("@/pages/api-keys"));
+const ApiDocs = lazy(() => import("@/pages/api-docs"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 function PageLoader() {
@@ -196,6 +198,8 @@ function Router() {
         <Route path="/support/tickets/:id">{() => <StaffGuard pageKey="support"><SupportTicketDetail /></StaffGuard>}</Route>
         <Route path="/admin/tickets">{() => <SystemAdminGuard><AdminTickets /></SystemAdminGuard>}</Route>
         <Route path="/admin/support-menus">{() => <SystemAdminGuard><AdminSupportMenus /></SystemAdminGuard>}</Route>
+        <Route path="/api-keys">{() => <AdminOnlyGuard><ApiKeys /></AdminOnlyGuard>}</Route>
+        <Route path="/api-docs" component={ApiDocs} />
         <Route component={NotFound} />
       </Switch>
     </Suspense>
