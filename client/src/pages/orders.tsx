@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useState, useRef } from "react";
+import { useQuery, useMutation, keepPreviousData } from "@tanstack/react-query";
 import { Link } from "wouter";
 import {
   Table,
@@ -61,6 +61,8 @@ const defaultFilters: OrderFilters = {
 
 export default function Orders() {
   const [filters, setFilters] = useState<OrderFilters>(defaultFilters);
+  const [searchInputValue, setSearchInputValue] = useState("");
+  const isComposingRef = useRef(false);
   const [page, setPage] = useState(1);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [shipmentDialogOpen, setShipmentDialogOpen] = useState(false);
@@ -99,13 +101,14 @@ export default function Orders() {
     return queryString ? `/api/orders?${queryString}` : "/api/orders";
   };
 
-  const { data: ordersResult, isLoading, refetch } = useQuery<{ data: Order[]; total: number; page: number; limit: number }>({
+  const { data: ordersResult, isLoading, isFetching, refetch } = useQuery<{ data: Order[]; total: number; page: number; limit: number }>({
     queryKey: ["/api/orders", filters, page],
     queryFn: async () => {
       const res = await fetch(buildOrdersUrl(), { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch orders");
       return res.json();
     },
+    placeholderData: keepPreviousData,
   });
 
   const orders = ordersResult?.data;
@@ -264,6 +267,7 @@ export default function Orders() {
 
   const clearFilters = () => {
     setFilters(defaultFilters);
+    setSearchInputValue("");
     setPage(1);
   };
 
@@ -365,8 +369,18 @@ export default function Orders() {
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   placeholder="注文番号・顧客名で検索..."
-                  value={filters.search}
-                  onChange={(e) => updateFilter("search", e.target.value)}
+                  value={searchInputValue}
+                  onChange={(e) => {
+                    setSearchInputValue(e.target.value);
+                    if (!isComposingRef.current) {
+                      updateFilter("search", e.target.value);
+                    }
+                  }}
+                  onCompositionStart={() => { isComposingRef.current = true; }}
+                  onCompositionEnd={(e) => {
+                    isComposingRef.current = false;
+                    updateFilter("search", e.currentTarget.value);
+                  }}
                   className="pl-10 w-[250px]"
                   data-testid="input-search-orders"
                 />
@@ -384,7 +398,10 @@ export default function Orders() {
                 </CollapsibleTrigger>
               </Collapsible>
             </div>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground flex items-center gap-2">
+              {isFetching && !isLoading && (
+                <span className="inline-block h-3 w-3 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+              )}
               {total}件の注文
             </p>
           </div>
