@@ -110,18 +110,18 @@ export default function Affiliate() {
           </p>
           <p className="text-foreground font-semibold text-sm sm:text-lg mb-2">
             ASP接続完了で<span className="text-primary text-lg sm:text-xl font-bold mx-1">1件あたり1万円</span>。
-            さらに紹介先が有料プランを継続する限り、<span className="text-primary font-bold">プラン月額の20%を毎月</span>受け取れます。
+            さらに紹介先が有料プランを継続する限り、<span className="text-primary font-bold">Standard ¥1,960/月・Pro ¥5,960/月</span>の継続報酬を毎月受け取れます。
           </p>
           <p className="text-xs sm:text-sm text-muted-foreground mb-5">
-            累計5件で+1万円、累計10件でさらに+5万円のボーナスも。
+            累計3件から達成ボーナス発生。3件¥5,000・5件¥10,000・10件¥30,000・20件¥100,000。
           </p>
 
           {/* 報酬サマリーカード */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 max-w-sm sm:max-w-2xl mx-auto mb-6">
             {[
               { icon: Banknote, label: "成果報酬", value: "¥10,000/件" },
-              { icon: RefreshCw, label: "継続報酬", value: "20%/月" },
-              { icon: Gift, label: "累計ボーナス", value: "最大+¥60,000" },
+              { icon: RefreshCw, label: "継続報酬", value: "¥1,960〜/月" },
+              { icon: Gift, label: "累計ボーナス", value: "最大+¥145,000" },
               { icon: ClipboardCheck, label: "最低支払額", value: "¥15,000〜" },
             ].map(({ icon: Icon, label, value }) => (
               <div key={label} className="bg-card border rounded-xl py-3 px-2 sm:py-4 sm:px-3 text-center shadow-sm" data-testid={`card-hero-stat-${label}`}>
@@ -188,7 +188,7 @@ export default function Affiliate() {
               {
                 icon: Trophy, num: "04",
                 title: "2種類の報酬で長期収益につながる",
-                desc: "ASP接続完了で1件¥10,000の成果報酬＋紹介先が有料プランを継続している間プラン月額の20%を毎月受け取れる継続報酬。累計ボーナス最大+¥60,000もあり、紹介件数が増えるほど報酬が伸びます。",
+                desc: "ASP接続完了で1件¥10,000の成果報酬＋毎月の継続報酬（Standard ¥1,960/月・Pro ¥5,960/月）。3件・5件・10件・20件の累計達成ボーナス（最大+¥145,000）もあり、紹介件数が増えるほど報酬が伸びます。",
               },
             ].map(({ icon: Icon, num, title, desc }) => (
               <Card key={num} className="overflow-hidden" data-testid={`card-feature-${num}`}>
@@ -400,7 +400,7 @@ export default function Affiliate() {
           <div className="mb-6 sm:mb-10 rounded-2xl border border-primary/20 bg-primary/5 p-4 sm:p-6" data-testid="block-recurring-reward">
             <div className="flex items-center gap-2 mb-3">
               <RefreshCw className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
-              <h3 className="text-sm sm:text-base font-bold text-primary">継続報酬（新設）— プラン月額の20%を毎月</h3>
+              <h3 className="text-sm sm:text-base font-bold text-primary">継続報酬 — Standard ¥1,960/月 / Pro ¥5,960/月</h3>
             </div>
             <p className="text-xs sm:text-sm text-muted-foreground mb-4 leading-relaxed">
               紹介先が有料プランを契約し続けている間、毎月末締めで継続報酬が発生します。紹介先がプランを解約するまで毎月受け取り続けられます。
@@ -431,17 +431,30 @@ export default function Affiliate() {
             <p className="text-[11px] text-muted-foreground mt-3">
               ※ 継続報酬は毎月末締め・翌々月10日払い。紹介先がFreeプランに戻った・解約した時点で終了します。継続報酬は成果報酬と合算して支払われます。
             </p>
+
+            {/* キャンペーン特典 */}
+            <div className="mt-4 rounded-xl border border-amber-300/60 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/30 p-3 sm:p-4" data-testid="block-campaign-notice">
+              <div className="flex items-start gap-2.5">
+                <Gift className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-xs font-bold text-amber-700 dark:text-amber-400 mb-0.5">キャンペーン特典 — 初年度継続報酬 50%上乗せ</p>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    キャンペーン期間中に初回無料登録が完了した案件は、初年度の継続報酬が50%増しで適用されます。新規・既存パートナーのいずれも対象です。2年目以降は通常継続報酬（上記の固定額）に移行します。
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <h3 className="text-base sm:text-lg font-bold text-center mb-4 sm:mb-6">成果報酬＋ボーナス（累計件数）</h3>
+          <h3 className="text-base sm:text-lg font-bold text-center mb-4 sm:mb-6">成果報酬＋達成ボーナス（累計件数）</h3>
 
           {/* モバイル: カード表示 / デスクトップ: テーブル表示 */}
           <div className="sm:hidden space-y-2 mb-4">
             {[
-              { label: "1件", reward: "¥10,000", bonus: "—", total: "¥10,000", note: "繰越", highlight: false },
-              { label: "2件", reward: "¥20,000", bonus: "—", total: "¥20,000", note: "初回支払対象", highlight: false },
-              { label: "5件 ★", reward: "¥50,000", bonus: "¥10,000", total: "¥60,000", note: "", highlight: true },
-              { label: "10件 ★★", reward: "¥100,000", bonus: "¥60,000", total: "¥160,000", note: "", highlight: true },
+              { label: "3件 ★", reward: "¥30,000", bonus: "¥5,000", total: "¥35,000", note: "", highlight: true },
+              { label: "5件 ★★", reward: "¥50,000", bonus: "¥10,000", total: "¥65,000", note: "", highlight: true },
+              { label: "10件 ★★★", reward: "¥100,000", bonus: "¥30,000", total: "¥145,000", note: "", highlight: true },
+              { label: "20件 ★★★★", reward: "¥200,000", bonus: "¥100,000", total: "¥345,000", note: "", highlight: true },
             ].map(({ label, reward, bonus, total, note, highlight }) => (
               <div key={label} className={`rounded-xl border p-4 ${highlight ? "bg-primary/5 border-primary/30" : "bg-card"}`} data-testid={`row-reward-${label}`}>
                 <div className="flex items-center justify-between mb-2">
