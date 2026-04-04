@@ -299,7 +299,7 @@ signature = HMAC-SHA256(hmac_secret, JSON.stringify(request_body))
 
 ### 手動再送
 
-管理画面の「送信ログ」から手動再送が可能です。ただし、**手動再送は経路A（`/v1/webhooks/escms`）経由で送信されます**。経路B（`/v1/events`）のイベント（`plan_conversion` / `lead_created` / `contract_signed` / `activation`）をログから再送する場合も、送信先エンドポイントは `/v1/webhooks/escms` になります。
+管理画面の「送信ログ」から手動再送が可能です。ただし、**手動再送は管理画面で設定したエンドポイントURL（デフォルト: `/v1/webhooks/escms`）経由で送信されます**。経路Bのイベント（`plan_conversion` / `lead_created` / `contract_signed` / `activation`）をログから再送する場合も、実際の送信先は設定済みエンドポイントURL（通常 `/v1/webhooks/escms`）になります。エンドポイントURLをカスタマイズしている場合はその設定値が使われます。
 
 ---
 
@@ -357,7 +357,20 @@ signature = HMAC-SHA256(hmac_secret, JSON.stringify(request_body))
 
 ESCMS管理画面では**キャンペーン**を複数登録できます。キャンペーンごとに異なるプロダクトコードと対象イベントを設定することで、アフィリエイター別・施策別のトラッキングが可能です。
 
-### 優先順位
+### 対象イベント（重要）
+
+キャンペーンのプロダクトコード振り分けは、`sendCommitRevEvent` 関数を経由するイベントのみに適用されます。
+
+| イベント | キャンペーン対象 | 備考 |
+|---|---|---|
+| `activation` | ✅ 対象 | |
+| `lead_created` | ✅ 対象 | |
+| `contract_signed` | ✅ 対象 | |
+| `plan_conversion` | ❌ **対象外** | `sendPlanConversionEvent` 関数を使用。管理画面の「アップセル用プロダクトコード」が直接使われる |
+| `order.completed` | ❌ **対象外** | `sendOrderCompletedWebhook` 関数を使用。経路A固定 |
+| `order.refunded` | ❌ **対象外** | `sendOrderRefundedWebhook` 関数を使用。経路A固定 |
+
+### 優先順位（対象イベントのみ）
 
 ```
 キャンペーン設定あり（マッチするキャンペーンが存在する場合）
@@ -367,8 +380,6 @@ ESCMS管理画面では**キャンペーン**を複数登録できます。キ�
 キャンペーン設定なし（マッチするキャンペーンがない場合）
   → フォールバックとして product_code: "escms" を使用して /v1/events に送信
 ```
-
-> キャンペーン経由の送信は常に経路B（`/v1/events`）を使用します。
 
 ### キャンペーン設定例
 
