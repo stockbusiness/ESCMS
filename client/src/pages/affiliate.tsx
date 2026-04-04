@@ -106,7 +106,7 @@ export default function Affiliate() {
             <span className="text-primary">ご紹介ください。</span>
           </h1>
           <p className="text-muted-foreground text-sm sm:text-lg max-w-2xl mx-auto mb-2.5 leading-relaxed">
-            無料登録のご案内だけでOK。登録後の対応・ASP接続支援はすべて弊社が担当。
+            無料登録または資料請求のご案内だけでOK。専用リンク経由であればどちらのルートでも紹介実績として紐づきます。
           </p>
           <p className="text-foreground font-semibold text-sm sm:text-lg mb-2">
             ASP接続完了で<span className="text-primary text-lg sm:text-xl font-bold mx-1">1件あたり1万円</span>。
@@ -172,8 +172,8 @@ export default function Affiliate() {
             {[
               {
                 icon: ClipboardCheck, num: "01",
-                title: "ご紹介は「無料登録案内」まででOK",
-                desc: "詳しいサービス説明や個別提案・商談対応は必要ありません。登録後の対応はすべて弊社が責任を持って進めます。",
+                title: "ご紹介は「無料登録または資料請求案内」まででOK",
+                desc: "詳しいサービス説明や個別提案・商談対応は必要ありません。専用リンク経由の無料登録・資料請求どちらも紹介実績として紐づきます。",
               },
               {
                 icon: Handshake, num: "02",
@@ -364,7 +364,7 @@ export default function Affiliate() {
           <div className="space-y-2.5 sm:space-y-3 max-w-2xl mx-auto">
             {[
               { step: "STEP 1", title: "一般紹介キャンペーンに申し込む", note: "", you: true, actor: null },
-              { step: "STEP 2", title: "EC事業者様へESCMSをご案内し、無料登録へつなぐ", note: "面談不要・審査なし。専用紹介リンクを共有するだけでOK", you: true, actor: null },
+              { step: "STEP 2", title: "EC事業者様へESCMSをご案内し、無料登録または資料請求へつなぐ", note: "専用紹介リンク経由であれば、無料登録・資料請求どちらのルートでも紹介実績として紐づきます", you: true, actor: null },
               { step: "STEP 3", title: "紹介先のEC事業者様が直接無料登録・メール認証", note: "約2分で登録完了。面談・審査は一切不要", you: false, actor: "紹介先が対応" },
               { step: "STEP 4", title: "弊社がASP接続・初期設定をサポート", note: "", you: false, actor: "弊社が対応" },
               { step: "STEP 5", title: "ASP接続完了 → 成果報酬確定", note: "", you: false, actor: "弊社が確認" },
@@ -521,7 +521,7 @@ export default function Affiliate() {
               { label: "成果報酬の発生条件", value: "ご紹介先が無料登録→ASP接続完了が確認できた時点" },
               { label: "継続報酬の発生条件", value: "紹介先が有料プランを契約している毎月末締め。Standard ¥1,960/月・Pro ¥5,960/月を翌々月10日払い" },
               { label: "継続報酬の終了", value: "紹介先がFreeプランへの変更または解約・退会した時点で終了。一度終了した継続報酬は復活しません" },
-              { label: "紹介者様の対応範囲", value: "無料登録につながるご案内まで" },
+              { label: "紹介者様の対応範囲", value: "無料登録または資料請求につながるご案内まで（専用リンク経由でどちらも紐づきます）" },
               { label: "支払いサイクル", value: "毎月末締め、翌々月10日払い（例：1月承認→3月10日払い）" },
               { label: "最低支払額", value: "累計15,000円以上で支払い対象。未達分は翌月以降へ繰越" },
               { label: "失効条件", value: "最終成果発生日から12か月間、新たな承認成果が発生しない場合、未払い報酬は失効" },
@@ -582,7 +582,7 @@ export default function Affiliate() {
               },
               {
                 q: "自分で商談しないといけませんか？",
-                a: "いいえ。ご紹介者様には、無料登録につながるご案内までをお願いしています。登録以降は弊社がサポートします。",
+                a: "いいえ。ご紹介者様には、無料登録または資料請求につながるご案内までをお願いしています。専用紹介リンク経由であればどちらのルートでも紹介実績として紐づきます。登録以降の対応は弊社がサポートします。",
               },
               {
                 q: "登録だけで報酬は発生しますか？",
