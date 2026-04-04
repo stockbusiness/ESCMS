@@ -106,7 +106,7 @@ export default function Affiliate() {
             <span className="text-primary">ご紹介ください。</span>
           </h1>
           <p className="text-muted-foreground text-sm sm:text-lg max-w-2xl mx-auto mb-2.5 leading-relaxed">
-            資料請求のご案内だけでOK。面談・提案・成約・ASP接続支援はすべて弊社が担当。
+            無料登録のご案内だけでOK。登録後の対応・ASP接続支援はすべて弊社が担当。
           </p>
           <p className="text-foreground font-semibold text-sm sm:text-lg mb-2">
             ASP接続完了で<span className="text-primary text-lg sm:text-xl font-bold mx-1">1件あたり1万円</span>。
@@ -172,13 +172,13 @@ export default function Affiliate() {
             {[
               {
                 icon: ClipboardCheck, num: "01",
-                title: "ご紹介は「資料請求」まででOK",
-                desc: "詳しいサービス説明や個別提案・商談対応は必要ありません。資料請求後の対応はすべて弊社が責任を持って進めます。",
+                title: "ご紹介は「無料登録案内」まででOK",
+                desc: "詳しいサービス説明や個別提案・商談対応は必要ありません。登録後の対応はすべて弊社が責任を持って進めます。",
               },
               {
                 icon: Handshake, num: "02",
-                title: "面談以降はすべて弊社が担当",
-                desc: "サービス説明・課題ヒアリング・面談対応・ご提案・成約対応・ASP接続支援まで、ご紹介者様の負担はありません。",
+                title: "登録以降はすべて弊社が担当",
+                desc: "初期設定サポート・オンボーディング・ASP接続支援まで、ご紹介者様の負担はありません。",
               },
               {
                 icon: Shield, num: "03",
@@ -234,7 +234,7 @@ export default function Affiliate() {
               {
                 icon: LineChart,
                 title: "紹介状況のリアルタイム確認",
-                desc: "資料請求数・承認件数・累計報酬額をダッシュボードで確認。進捗をいつでも把握できます。",
+                desc: "紹介数・承認件数・累計報酬額をダッシュボードで確認。進捗をいつでも把握できます。",
               },
               {
                 icon: ImageIcon,
@@ -317,11 +317,11 @@ export default function Affiliate() {
               },
               {
                 title: "紹介導線がつくりやすい",
-                desc: "「まずは資料を見てみませんか」と案内しやすく、記事・LP・メルマガ・既存顧客へのご案内などに展開しやすい。",
+                desc: "「まずは無料で使ってみませんか」と案内しやすく、記事・LP・メルマガ・既存顧客へのご案内などに展開しやすい。",
               },
               {
                 title: "営業負担がかからない",
-                desc: "ご紹介者様は送客まで。その後の面談・提案・成約対応はすべて弊社が担当します。",
+                desc: "ご紹介者様は無料登録の案内まで。登録後のASP接続対応はすべて弊社が担当します。",
               },
             ].map(({ title, desc }) => (
               <div key={title} className="bg-white/10 rounded-xl p-4 sm:p-5" data-testid={`card-reason-${title}`}>
@@ -363,13 +363,13 @@ export default function Affiliate() {
           <h2 className="text-xl sm:text-2xl font-bold text-center mb-6 sm:mb-10">ステップで確認</h2>
           <div className="space-y-2.5 sm:space-y-3 max-w-2xl mx-auto">
             {[
-              { step: "STEP 1", title: "一般紹介キャンペーンに申し込む", note: "", you: true },
-              { step: "STEP 2", title: "EC事業者様へESCMSをご案内し、資料請求へつなぐ", note: "「24機能無料で使えるEC運営管理システム」としてご紹介", you: true },
-              { step: "STEP 3", title: "資料請求後、弊社が面談対応", note: "", you: false },
-              { step: "STEP 4", title: "弊社が提案・成約対応", note: "", you: false },
-              { step: "STEP 5", title: "成約後、ASP接続完了を確認", note: "", you: false },
-              { step: "STEP 6", title: "毎月末締め、翌々月10日に成果報酬・ボーナスをお支払い", note: "累計15,000円以上で支払い対象", you: true },
-            ].map(({ step, title, note, you }, i) => (
+              { step: "STEP 1", title: "一般紹介キャンペーンに申し込む", note: "", you: true, actor: null },
+              { step: "STEP 2", title: "EC事業者様へESCMSをご案内し、無料登録へつなぐ", note: "面談不要・審査なし。専用紹介リンクを共有するだけでOK", you: true, actor: null },
+              { step: "STEP 3", title: "紹介先のEC事業者様が直接無料登録・メール認証", note: "約2分で登録完了。面談・審査は一切不要", you: false, actor: "紹介先が対応" },
+              { step: "STEP 4", title: "弊社がASP接続・初期設定をサポート", note: "", you: false, actor: "弊社が対応" },
+              { step: "STEP 5", title: "ASP接続完了 → 成果報酬確定", note: "", you: false, actor: "弊社が確認" },
+              { step: "STEP 6", title: "毎月末締め、翌々月10日に成果報酬・ボーナスをお支払い", note: "累計15,000円以上で支払い対象", you: true, actor: null },
+            ].map(({ step, title, note, you, actor }, i) => (
               <div key={step} className="flex gap-2.5 sm:gap-4 items-start" data-testid={`item-step-${i + 1}`}>
                 <div className={`flex-shrink-0 w-16 sm:w-20 text-center rounded-lg py-2 text-[10px] sm:text-xs font-bold ${you ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground border"}`}>
                   {step}
@@ -377,14 +377,14 @@ export default function Affiliate() {
                 <div className="flex-1 bg-card border rounded-xl p-3 sm:p-4">
                   <p className="text-xs sm:text-sm font-medium leading-relaxed">{title}</p>
                   {note && <p className="text-[10px] sm:text-xs text-muted-foreground mt-1">{note}</p>}
-                  {!you && <p className="text-[10px] text-primary mt-1 font-medium">弊社が対応</p>}
+                  {!you && actor && <p className="text-[10px] text-primary mt-1 font-medium">{actor}</p>}
                 </div>
               </div>
             ))}
           </div>
           <p className="text-center text-xs text-muted-foreground mt-4 sm:mt-6">
             <Info className="h-3.5 w-3.5 inline mr-1 align-middle" />
-            紹介者様は送客まで。商談・提案・成約対応はすべて弊社が行います。
+            紹介者様は送客まで。登録・ASP接続対応はすべて弊社または紹介先が行います。
           </p>
         </div>
       </section>
@@ -518,10 +518,10 @@ export default function Affiliate() {
           {/* 報酬条件 */}
           <div className="mt-5 sm:mt-8 grid sm:grid-cols-2 gap-2 sm:gap-4">
             {[
-              { label: "成果報酬の発生条件", value: "ご紹介先が資料請求→面談→成約を経てASP接続完了が確認できた時点" },
+              { label: "成果報酬の発生条件", value: "ご紹介先が無料登録→ASP接続完了が確認できた時点" },
               { label: "継続報酬の発生条件", value: "紹介先が有料プランを契約している毎月末締め。Standard ¥1,960/月・Pro ¥5,960/月を翌々月10日払い" },
               { label: "継続報酬の終了", value: "紹介先がFreeプランへの変更または解約・退会した時点で終了。一度終了した継続報酬は復活しません" },
-              { label: "紹介者様の対応範囲", value: "資料請求につながるご案内まで" },
+              { label: "紹介者様の対応範囲", value: "無料登録につながるご案内まで" },
               { label: "支払いサイクル", value: "毎月末締め、翌々月10日払い（例：1月承認→3月10日払い）" },
               { label: "最低支払額", value: "累計15,000円以上で支払い対象。未達分は翌月以降へ繰越" },
               { label: "失効条件", value: "最終成果発生日から12か月間、新たな承認成果が発生しない場合、未払い報酬は失効" },
@@ -582,11 +582,11 @@ export default function Affiliate() {
               },
               {
                 q: "自分で商談しないといけませんか？",
-                a: "いいえ。ご紹介者様には、資料請求につながるご案内までをお願いしています。面談以降は弊社が対応します。",
+                a: "いいえ。ご紹介者様には、無料登録につながるご案内までをお願いしています。登録以降は弊社がサポートします。",
               },
               {
-                q: "資料請求だけで報酬は発生しますか？",
-                a: "発生しません。面談・成約を経て、ASP接続完了が確認できた時点で報酬が発生します。",
+                q: "登録だけで報酬は発生しますか？",
+                a: "発生しません。ASP接続完了が確認できた時点で報酬が発生します。",
               },
               {
                 q: "継続報酬とはどのような仕組みですか？",

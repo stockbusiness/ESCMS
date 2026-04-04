@@ -885,10 +885,10 @@ export default function Landing() {
                   ご利用の流れ
                 </Badge>
                 <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-flow">
-                  無料申し込みから利用開始まで
+                  登録から利用開始まで
                 </h2>
                 <p className="text-muted-foreground">
-                  簡単な申し込みと面談を経て、すぐにご利用を開始いただけます。
+                  面談・審査なし。2分で登録し、すぐにご利用を開始いただけます。
                 </p>
               </div>
 
@@ -897,24 +897,24 @@ export default function Landing() {
                   {
                     step: "01",
                     icon: FileText,
-                    title: "無料お申し込み",
-                    description: "フォームに会社情報・利用中のECプラットフォーム・ご要望を入力して送信。所要時間は約2分です。",
+                    title: "無料登録",
+                    description: "会社情報と利用中のECプラットフォームを入力するだけ。面談不要・審査なし・約2分でアカウントを作成できます。",
                     color: "text-blue-600 dark:text-blue-400",
                     bg: "bg-blue-50 dark:bg-blue-950/30",
                   },
                   {
                     step: "02",
-                    icon: Calendar,
-                    title: "面談",
-                    description: "担当者がEC運用の課題をヒアリング。ESCMSの最適な活用方法をご提案します。",
+                    icon: Mail,
+                    title: "メール認証",
+                    description: "登録後に届く確認メールのリンクをクリックして認証完了。認証後すぐにダッシュボードへアクセスできます。",
                     color: "text-amber-600 dark:text-amber-400",
                     bg: "bg-amber-50 dark:bg-amber-950/30",
                   },
                   {
                     step: "03",
-                    icon: Handshake,
-                    title: "アカウント発行",
-                    description: "ご利用が決定しましたらアカウントを即日発行。9つの基盤機能がすぐに利用可能に。",
+                    icon: Globe,
+                    title: "ECプラットフォームを接続",
+                    description: "Amazon・楽天・Shopifyなど16プラットフォームから使用中のものを接続。注文データが自動的に同期されます。",
                     color: "text-green-600 dark:text-green-400",
                     bg: "bg-green-50 dark:bg-green-950/30",
                   },
@@ -922,7 +922,7 @@ export default function Landing() {
                     step: "04",
                     icon: Rocket,
                     title: "利用開始 → アンロック",
-                    description: "ECを接続して同期開始。使い続けるだけで新しい機能が次々とアンロックされます。",
+                    description: "接続した瞬間から9機能が即時利用可能。使い続けるだけで新しい機能が次々とアンロックされます。",
                     color: "text-primary",
                     bg: "bg-primary/5",
                   },
