@@ -727,6 +727,82 @@ export function registerAuthRoutes(app: Express) {
       res.status(500).json({ error: "オンボーディングの完了に失敗しました" });
     }
   });
+
+  app.post("/api/org/reset-onboarding", async (req, res) => {
+    if (!req.user) return res.status(401).json({ error: "認証が必要です" });
+
+    try {
+      const user = req.user as User;
+      const memberships = await storage.getMembershipsByUser(user.id);
+      const orgId = memberships[0]?.organizationId;
+      if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+      await storage.updateOrganization(orgId, { onboardingCompletedAt: null });
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Reset onboarding error:", error);
+      res.status(500).json({ error: "オンボーディングのリセットに失敗しました" });
+    }
+  });
+
+  // ── メールアドレス変更 ──────────────────────────────────
+
+  app.patch("/api/auth/change-email", async (req, res) => {
+    if (!req.user) return res.status(401).json({ error: "認証が必要です" });
+
+    try {
+      const schema = z.object({
+        email: z.string().email("正しいメールアドレスを入力してください"),
+        password: z.string().min(1, "現在のパスワードを入力してください"),
+      });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) {
+        const msg = parsed.error.flatten().fieldErrors;
+        return res.status(400).json({ error: Object.values(msg).flat()[0] || "入力内容を確認してください" });
+      }
+
+      const currentUser = req.user as User;
+      const { email, password } = parsed.data;
+
+      const bcrypt = await import("bcrypt");
+      const valid = await bcrypt.compare(password, currentUser.password);
+      if (!valid) return res.status(400).json({ error: "パスワードが正しくありません" });
+
+      const existing = await storage.getUserByEmail(email.toLowerCase());
+      if (existing && existing.id !== currentUser.id) {
+        return res.status(400).json({ error: "このメールアドレスはすでに使用されています" });
+      }
+
+      const token = crypto.randomBytes(32).toString("hex");
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+      await storage.updateUser(currentUser.id, { email: email.toLowerCase() });
+      await storage.updateUserEmailVerification(currentUser.id, {
+        emailVerifiedAt: null,
+        emailVerificationToken: token,
+        emailVerificationTokenExpiresAt: expiresAt,
+      });
+
+      const verifyUrl = `${req.protocol}://${req.get("host")}/verify-email?token=${token}`;
+      let emailSendFailed = false;
+      try {
+        const { EmailService } = await import("./services/email-service");
+        await EmailService.sendSystemEmail(
+          email,
+          "【ESCMS】新しいメールアドレスの確認",
+          buildVerificationEmailHtml(currentUser.firstName || "", currentUser.lastName || "", verifyUrl),
+        );
+      } catch (emailErr) {
+        console.error("Change email verification send failed:", emailErr);
+        emailSendFailed = true;
+      }
+
+      res.json({ success: true, emailSendFailed });
+    } catch (error) {
+      console.error("Change email error:", error);
+      res.status(500).json({ error: "メールアドレスの変更に失敗しました" });
+    }
+  });
 }
 
 function buildVerificationEmailHtml(firstName: string, lastName: string, verifyUrl: string): string {

@@ -1,25 +1,44 @@
 import { useState } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
 import { apiRequest } from "@/lib/queryClient";
-import { Mail, ArrowRight, RefreshCw, CheckCircle } from "lucide-react";
+import { Mail, ArrowRight, RefreshCw, CheckCircle, AlertTriangle } from "lucide-react";
 
 export default function VerifyEmailSentPage() {
   const { toast } = useToast();
+  const { isAuthenticated } = useAuth();
+  const [location, setLocation] = useLocation();
   const [resent, setResent] = useState(false);
+
+  const smtpError = new URLSearchParams(window.location.search).get("smtp") === "error";
+
+  if (!isAuthenticated) {
+    setLocation("/auth");
+    return null;
+  }
 
   const resendMutation = useMutation({
     mutationFn: async () => {
       const res = await apiRequest("POST", "/api/auth/resend-verification", {});
       return res.json();
     },
-    onSuccess: () => {
-      setResent(true);
-      toast({ title: "メールを再送信しました", description: "受信トレイを確認してください" });
+    onSuccess: (data) => {
+      if (data.emailSendFailed) {
+        toast({
+          title: "送信に失敗しました",
+          description: "メール送信設定（SMTP）が未設定のため確認メールを送れません。管理者にお問い合わせください。",
+          variant: "destructive",
+        });
+      } else {
+        setResent(true);
+        toast({ title: "メールを再送信しました", description: "受信トレイを確認してください" });
+      }
     },
     onError: () => {
       toast({
@@ -57,6 +76,16 @@ export default function VerifyEmailSentPage() {
               メール内のリンクをクリックして認証を完了してください。
             </p>
           </div>
+
+          {smtpError && (
+            <Alert className="mb-4 border-amber-300 bg-amber-50 dark:bg-amber-950/20" data-testid="alert-smtp-error">
+              <AlertTriangle className="h-4 w-4 text-amber-600" />
+              <AlertDescription className="text-amber-800 dark:text-amber-300">
+                メール送信設定（SMTP）が未設定のため確認メールを送信できませんでした。
+                管理画面のメール設定を確認するか、サポートにお問い合わせください。
+              </AlertDescription>
+            </Alert>
+          )}
 
           <Card data-testid="card-verify-email-sent">
             <CardHeader>

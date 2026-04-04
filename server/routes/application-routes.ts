@@ -370,6 +370,7 @@ router.post("/public/register", registerRateLimit, async (req: Request, res: Res
       createdOrgId: org.id,
     });
 
+    let emailSendFailed = false;
     try {
       const { EmailService } = await import("../services/email-service");
       const verifyUrl = `${req.protocol}://${req.get("host")}/verify-email?token=${verificationToken}`;
@@ -399,6 +400,7 @@ router.post("/public/register", registerRateLimit, async (req: Request, res: Res
       );
     } catch (emailErr) {
       console.error("Registration verification email failed (non-critical):", emailErr);
+      emailSendFailed = true;
     }
 
     await sendCommitRevEvent("activation", `reg_${newUser.id}`, {
@@ -421,7 +423,7 @@ router.post("/public/register", registerRateLimit, async (req: Request, res: Res
           return res.status(500).json({ error: "登録に失敗しました" });
         }
         const { password: _, ...userWithoutPassword } = newUser;
-        res.status(201).json(userWithoutPassword);
+        res.status(201).json({ ...userWithoutPassword, emailSendFailed });
       });
     });
   } catch (error) {

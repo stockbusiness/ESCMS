@@ -148,7 +148,10 @@ export default function RegisterPage() {
     },
     onSuccess: (userData) => {
       queryClient.setQueryData(["/api/auth/user"], userData);
-      setLocation("/verify-email-sent");
+      const dest = userData.emailSendFailed
+        ? "/verify-email-sent?smtp=error"
+        : "/verify-email-sent";
+      setLocation(dest);
     },
     onError: (error: Error) => {
       toast({

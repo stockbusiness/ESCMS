@@ -4,6 +4,7 @@ import type { User } from "@shared/models/auth";
 export type AuthUser = User & {
   organizationId: string | null;
   onboardingCompletedAt: string | Date | null;
+  emailVerifiedAt: string | Date | null;
 };
 
 async function fetchUser(): Promise<AuthUser | null> {

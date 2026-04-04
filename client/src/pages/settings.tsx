@@ -21,7 +21,8 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Lock, User, Mail, Loader2, Building2, Server, CheckCircle2, Bell, Shield, ShieldCheck, ShieldOff, Copy, KeyRound } from "lucide-react";
+import { Lock, User, Mail, Loader2, Building2, Server, CheckCircle2, Bell, Shield, ShieldCheck, ShieldOff, Copy, KeyRound, RotateCcw, AlertTriangle } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 const profileSchema = z.object({
   lastName: z.string().max(50).optional(),
@@ -76,10 +77,17 @@ interface SmtpSettingsData {
   isActive: boolean;
 }
 
+const changeEmailSchema = z.object({
+  email: z.string().email("正しいメールアドレスを入力してください"),
+  password: z.string().min(1, "現在のパスワードを入力してください"),
+});
+type ChangeEmailValues = z.infer<typeof changeEmailSchema>;
+
 function AccountTab() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [editingProfile, setEditingProfile] = useState(false);
+  const [editingEmail, setEditingEmail] = useState(false);
 
   const profileForm = useForm<ProfileValues>({
     resolver: zodResolver(profileSchema),
@@ -119,6 +127,52 @@ function AccountTab() {
     },
     onError: (error: Error) => {
       toast({ title: "エラー", description: error.message || "パスワードの変更に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const emailForm = useForm<ChangeEmailValues>({
+    resolver: zodResolver(changeEmailSchema),
+    defaultValues: { email: "", password: "" },
+  });
+
+  const emailMutation = useMutation({
+    mutationFn: async (data: ChangeEmailValues) => {
+      const res = await apiRequest("PATCH", "/api/auth/change-email", data);
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      setEditingEmail(false);
+      emailForm.reset();
+      if (data.emailSendFailed) {
+        toast({
+          title: "メールアドレスを変更しました",
+          description: "メール設定が未設定のため確認メールを送信できませんでした。管理者にご確認ください。",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "メールアドレスを変更しました",
+          description: "新しいメールアドレスに確認メールを送信しました。認証をお忘れなく。",
+        });
+      }
+    },
+    onError: (error: Error) => {
+      toast({ title: "エラー", description: error.message || "メールアドレスの変更に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const resetOnboardingMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/org/reset-onboarding", {});
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      toast({ title: "初回ガイドをリセットしました", description: "次回ログイン時またはリロード後にガイドが表示されます" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "エラー", description: error.message, variant: "destructive" });
     },
   });
 
@@ -262,6 +316,104 @@ function AccountTab() {
       </Card>
 
       <TotpCard />
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <Mail className="h-4 w-4" />
+            メールアドレス変更
+          </CardTitle>
+          <CardDescription>変更後、新しいアドレスへ確認メールが送信されます</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {!editingEmail ? (
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <p className="text-sm text-muted-foreground">現在のメールアドレス</p>
+                <p className="font-medium text-sm" data-testid="text-current-email">{user?.email}</p>
+                {!user?.emailVerifiedAt && (
+                  <Alert className="border-amber-300 bg-amber-50 dark:bg-amber-950/20 py-2 px-3">
+                    <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+                    <AlertDescription className="text-xs text-amber-800 dark:text-amber-300 ml-1">
+                      未認証です。受信トレイの確認メールを開いて認証を完了してください。
+                    </AlertDescription>
+                  </Alert>
+                )}
+              </div>
+              <Button variant="outline" size="sm" onClick={() => setEditingEmail(true)} data-testid="button-change-email">
+                メールアドレスを変更
+              </Button>
+            </div>
+          ) : (
+            <Form {...emailForm}>
+              <form onSubmit={emailForm.handleSubmit(d => emailMutation.mutate(d))} className="space-y-4">
+                <FormField
+                  control={emailForm.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>新しいメールアドレス</FormLabel>
+                      <FormControl>
+                        <Input type="email" placeholder="new@example.com" data-testid="input-new-email" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={emailForm.control}
+                  name="password"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>現在のパスワード（確認用）</FormLabel>
+                      <FormControl>
+                        <Input type="password" placeholder="現在のパスワード" data-testid="input-email-change-password" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <div className="flex gap-2">
+                  <Button type="submit" size="sm" disabled={emailMutation.isPending} data-testid="button-save-email">
+                    {emailMutation.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />変更中...</> : "変更する"}
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" onClick={() => { setEditingEmail(false); emailForm.reset(); }}>
+                    キャンセル
+                  </Button>
+                </div>
+              </form>
+            </Form>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <RotateCcw className="h-4 w-4" />
+            初回ガイド
+          </CardTitle>
+          <CardDescription>セットアップガイドをもう一度表示します</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground mb-4">
+            登録時に表示された初回ガイドをリセットして、再度表示させることができます。
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => resetOnboardingMutation.mutate()}
+            disabled={resetOnboardingMutation.isPending}
+            data-testid="button-reset-onboarding"
+          >
+            {resetOnboardingMutation.isPending ? (
+              <><Loader2 className="mr-2 h-4 w-4 animate-spin" />リセット中...</>
+            ) : (
+              <><RotateCcw className="mr-2 h-4 w-4" />ガイドをリセット</>
+            )}
+          </Button>
+        </CardContent>
+      </Card>
     </div>
   );
 }
