@@ -104,6 +104,10 @@ export default function Shipments() {
     queryKey: ["/api/sender-settings"],
   });
 
+  const { data: yupuriDownloadInfo } = useQuery<{ available: boolean; fileMissing?: boolean; filename?: string; size?: number; version?: string; description?: string; uploadedAt?: string }>({
+    queryKey: ["/api/downloads/yupuri/info"],
+  });
+
   const senderSetting = senderSettings?.[0];
 
   const saveSenderMutation = useMutation({
@@ -474,6 +478,62 @@ export default function Shipments() {
                 <Button variant="ghost" size="sm" onClick={() => setImportResult(null)} data-testid="button-dismiss-result">
                   閉じる
                 </Button>
+              </CardContent>
+            </Card>
+          )}
+
+          {yupuriDownloadInfo && (
+            <Card data-testid="card-yupuri-download-shipments">
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Download className="h-4 w-4" />
+                  ゆうプリR 自動化ツール ダウンロード
+                </CardTitle>
+                <CardDescription>
+                  ゆうプリR連携に使用するデスクトップアプリ（ESCMS送り状自動化ツール）
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {yupuriDownloadInfo.available ? (
+                  <div className="flex items-center gap-4">
+                    <div className="flex-1 text-sm text-muted-foreground space-y-0.5">
+                      {yupuriDownloadInfo.filename && <p>ファイル名: {yupuriDownloadInfo.filename}</p>}
+                      {yupuriDownloadInfo.version && <p>バージョン: v{yupuriDownloadInfo.version}</p>}
+                      {yupuriDownloadInfo.size && <p>サイズ: {(yupuriDownloadInfo.size / 1024 / 1024).toFixed(1)} MB</p>}
+                    </div>
+                    <Button
+                      data-testid="button-download-yupuri-shipments"
+                      onClick={async () => {
+                        try {
+                          const res = await fetch("/api/downloads/yupuri", { credentials: "include" });
+                          if (!res.ok) {
+                            const err = await res.json().catch(() => ({ error: "ダウンロードに失敗しました" }));
+                            toast({ title: err.error || "ダウンロードに失敗しました", variant: "destructive" });
+                            return;
+                          }
+                          const blob = await res.blob();
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement("a");
+                          a.href = url;
+                          a.download = yupuriDownloadInfo.filename || "yupuri-tool.zip";
+                          document.body.appendChild(a);
+                          a.click();
+                          document.body.removeChild(a);
+                          URL.revokeObjectURL(url);
+                        } catch {
+                          toast({ title: "ダウンロードに失敗しました", variant: "destructive" });
+                        }
+                      }}
+                    >
+                      <Download className="w-4 h-4 mr-2" />
+                      ダウンロード
+                    </Button>
+                  </div>
+                ) : yupuriDownloadInfo.fileMissing ? (
+                  <p className="text-sm text-destructive">サーバー上のファイルが見つかりません。管理者に再アップロードを依頼してください。</p>
+                ) : (
+                  <p className="text-sm text-muted-foreground">現在ダウンロードファイルは準備中です。管理者にお問い合わせください。</p>
+                )}
               </CardContent>
             </Card>
           )}
