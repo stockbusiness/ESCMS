@@ -367,17 +367,23 @@ async function syncAmazonOrders(
   let allOrders: any[] = [];
   let nextToken: string | undefined;
   
-  do {
-    const result = await client.getOrders({
-      createdAfter: sevenDaysAgo,
-      orderStatuses: ["Unshipped", "PartiallyShipped", "Shipped"],
-      maxResultsPerPage: 50,
-      nextToken,
-    });
-    
-    allOrders = allOrders.concat(result.orders);
-    nextToken = result.nextToken;
-  } while (nextToken);
+  try {
+    do {
+      const result = await client.getOrders({
+        createdAfter: sevenDaysAgo,
+        orderStatuses: ["Unshipped", "PartiallyShipped", "Shipped"],
+        maxResultsPerPage: 50,
+        nextToken,
+      });
+      
+      allOrders = allOrders.concat(result.orders);
+      nextToken = result.nextToken;
+    } while (nextToken);
+  } catch (error) {
+    const errMsg = error instanceof Error ? error.message : String(error);
+    console.error(`[amazon-sync] getOrders failed for store "${store.name}":`, errMsg);
+    throw error;
+  }
 
   let newOrdersCount = 0;
   const errors: string[] = [];
@@ -389,6 +395,7 @@ async function syncAmazonOrders(
         continue;
       }
 
+      await new Promise(resolve => setTimeout(resolve, 500));
       const orderItems = await client.getOrderItems(amazonOrder.AmazonOrderId);
 
       const statusMap: Record<string, "pending" | "processing" | "shipped" | "cancelled"> = {
@@ -446,7 +453,9 @@ async function syncAmazonOrders(
 
       newOrdersCount++;
     } catch (error) {
-      errors.push(`Order ${amazonOrder.AmazonOrderId}: ${error instanceof Error ? error.message : String(error)}`);
+      const errMsg = error instanceof Error ? error.message : String(error);
+      console.error(`[amazon-sync] Order ${amazonOrder.AmazonOrderId} failed:`, errMsg);
+      errors.push(`Order ${amazonOrder.AmazonOrderId}: ${errMsg}`);
     }
   }
 

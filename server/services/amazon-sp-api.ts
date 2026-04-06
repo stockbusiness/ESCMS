@@ -119,8 +119,9 @@ const AMAZON_ENDPOINTS = {
 
 const LWA_ENDPOINT = "https://api.amazon.com/auth/o2/token";
 const SERVICE = "execute-api";
-const MAX_RETRIES = 3;
+const MAX_RETRIES = 5;
 const INITIAL_BACKOFF_MS = 1000;
+const RATE_LIMIT_BACKOFF_MS = 60000;
 
 export class AmazonSpApiClient {
   private credentials: AmazonCredentials;
@@ -300,7 +301,12 @@ export class AmazonSpApiClient {
         });
 
         if (response.status === 429) {
-          const backoffMs = INITIAL_BACKOFF_MS * Math.pow(2, attempt);
+          const retryAfterHeader = response.headers.get("Retry-After");
+          const backoffMs = retryAfterHeader
+            ? parseFloat(retryAfterHeader) * 1000
+            : RATE_LIMIT_BACKOFF_MS;
+          console.warn(`[amazon-sp-api] Rate limited (429), waiting ${Math.round(backoffMs / 1000)}s before retry ${attempt + 1}/${MAX_RETRIES}`);
+          lastError = new AmazonSpApiError("REQUEST_THROTTLED", "Request throttled by Amazon SP-API", 429);
           await this.sleep(backoffMs);
           continue;
         }
