@@ -21,7 +21,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Lock, User, Mail, Loader2, Building2, Server, CheckCircle2, Bell, Shield, ShieldCheck, ShieldOff, Copy, KeyRound, RotateCcw, AlertTriangle } from "lucide-react";
+import { Lock, User, Mail, Loader2, Building2, Server, CheckCircle2, Shield, ShieldCheck, ShieldOff, Copy, KeyRound, RotateCcw, AlertTriangle } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 const profileSchema = z.object({
@@ -1082,70 +1082,6 @@ function SmtpSettingsTab() {
   );
 }
 
-function NotificationSettingsTab() {
-  const { toast } = useToast();
-  const { data: prefs, isLoading } = useQuery<Record<string, boolean>>({
-    queryKey: ["/api/org/notification-settings"],
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: async (updates: Record<string, boolean>) => {
-      const res = await apiRequest("PATCH", "/api/org/notification-settings", updates);
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/org/notification-settings"] });
-      toast({ title: "通知設定を更新しました" });
-    },
-    onError: () => toast({ title: "更新に失敗しました", variant: "destructive" }),
-  });
-
-  const toggle = (key: string, current: boolean) => updateMutation.mutate({ [key]: !current });
-
-  if (isLoading) return <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin" /></div>;
-
-  return (
-    <Card data-testid="card-notification-settings">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Bell className="h-4 w-4" />
-          メール通知設定
-        </CardTitle>
-        <CardDescription>アラートをメールで受け取る通知の種類を設定してください。org_adminのメールアドレスに送信されます。</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="flex items-center justify-between py-3 border-b" data-testid="row-low-stock-notification">
-          <div>
-            <p className="font-medium text-sm">低在庫アラート</p>
-            <p className="text-xs text-muted-foreground mt-0.5">在庫数が閾値以下になった商品を毎朝8時にメール通知します</p>
-          </div>
-          <Switch
-            checked={prefs?.low_stock_email ?? true}
-            onCheckedChange={() => toggle("low_stock_email", prefs?.low_stock_email ?? true)}
-            disabled={updateMutation.isPending}
-            data-testid="switch-low-stock-notification"
-          />
-        </div>
-        <div className="flex items-center justify-between py-3" data-testid="row-order-spike-notification">
-          <div>
-            <p className="font-medium text-sm">注文急増アラート</p>
-            <p className="text-xs text-muted-foreground mt-0.5">過去1時間の注文数が前1時間比3倍以上・5件以上になった場合に通知します</p>
-          </div>
-          <Switch
-            checked={prefs?.order_spike_email ?? true}
-            onCheckedChange={() => toggle("order_spike_email", prefs?.order_spike_email ?? true)}
-            disabled={updateMutation.isPending}
-            data-testid="switch-order-spike-notification"
-          />
-        </div>
-        <p className="text-xs text-muted-foreground pt-2">
-          ※ メール通知にはSMTP設定が必要です。未設定の場合は「メール設定」タブで設定してください。
-        </p>
-      </CardContent>
-    </Card>
-  );
-}
-
 export default function Settings() {
   const { isOrgAdmin } = useUserRole();
 
@@ -1165,9 +1101,6 @@ export default function Settings() {
           {isOrgAdmin && (
             <TabsTrigger value="smtp" data-testid="tab-smtp">メール設定</TabsTrigger>
           )}
-          {isOrgAdmin && (
-            <TabsTrigger value="notifications" data-testid="tab-notifications">通知設定</TabsTrigger>
-          )}
         </TabsList>
 
         <TabsContent value="account" className="mt-6">
@@ -1186,11 +1119,6 @@ export default function Settings() {
           </TabsContent>
         )}
 
-        {isOrgAdmin && (
-          <TabsContent value="notifications" className="mt-6">
-            <NotificationSettingsTab />
-          </TabsContent>
-        )}
       </Tabs>
     </div>
   );
