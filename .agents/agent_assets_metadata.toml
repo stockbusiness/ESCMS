@@ -42,3 +42,9 @@ id = "DGHcqgbJwcqia2A2X8edV"
 uri = "file://docs/sns-integration-spec.md"
 type = "text"
 title = "ESCMS向け SNS連携 実装仕様書"
+
+[[outputs]]
+id = "TWm5Z3mBY2tIusJxFI9ME"
+uri = "file://docs/partner/program-design.md"
+type = "text"
+title = "ESCMSパートナープログラム 制度設計書"
