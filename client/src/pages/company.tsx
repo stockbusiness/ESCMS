@@ -163,13 +163,7 @@ export default function Company() {
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-start gap-3">
-                    <Building2 className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
-                    <div>
-                      <p className="text-xs text-muted-foreground mb-0.5">設立</p>
-                      <p className="font-medium" data-testid="text-seller-founded">（記載予定）</p>
-                    </div>
-                  </div>
+
                   <div className="flex items-start gap-3">
                     <Briefcase className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
                     <div>
