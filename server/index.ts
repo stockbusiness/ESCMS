@@ -3,7 +3,7 @@ import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
 import { startScheduler } from "./services/scheduler";
-import { seedInitialAdmin } from "./seed";
+import { seedInitialAdmin, runDataMigrations } from "./seed";
 import { storage } from "./storage";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
@@ -161,6 +161,9 @@ app.use((req, res, next) => {
 
   // Seed initial admin account if none exists
   await seedInitialAdmin();
+
+  // Run data migrations
+  await runDataMigrations();
 
   // Seed default plugins
   await storage.seedDefaultPlugins();

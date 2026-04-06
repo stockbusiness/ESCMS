@@ -410,7 +410,7 @@ async function syncAmazonOrders(
         externalOrderId: amazonOrder.AmazonOrderId,
         platform: store.platform as PlatformType,
         status: statusMap[amazonOrder.OrderStatus] || "pending",
-        customerName: amazonOrder.ShippingAddress?.Name || amazonOrder.BuyerInfo?.BuyerName || "Unknown",
+        customerName: amazonOrder.ShippingAddress?.Name || amazonOrder.BuyerInfo?.BuyerName || "Amazon購入者",
         customerEmail: amazonOrder.BuyerInfo?.BuyerEmail || null,
         customerPhone: amazonOrder.ShippingAddress?.Phone || null,
         shippingAddress: amazonOrder.ShippingAddress?.AddressLine1 || null,
@@ -439,7 +439,7 @@ async function syncAmazonOrders(
 
       await linkOrderToCustomer(
         order.id,
-        amazonOrder.ShippingAddress?.Name || amazonOrder.BuyerInfo?.BuyerName || "Unknown",
+        amazonOrder.ShippingAddress?.Name || amazonOrder.BuyerInfo?.BuyerName || "Amazon購入者",
         amazonOrder.BuyerInfo?.BuyerEmail || null,
         amazonOrder.ShippingAddress?.Phone || null,
         amazonOrder.ShippingAddress?.AddressLine1 || null,

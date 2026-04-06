@@ -1,7 +1,7 @@
 import bcrypt from "bcrypt";
 import { db } from "./db";
-import { users, organizations, organizationMembers } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { users, organizations, organizationMembers, orders } from "@shared/schema";
+import { eq, and, inArray } from "drizzle-orm";
 import { seedPlanConfigs } from "./services/plan-config-service";
 
 const SALT_ROUNDS = 10;
@@ -60,5 +60,24 @@ export async function seedInitialAdmin() {
     await seedPlanConfigs();
   } catch (error) {
     console.error("Failed to seed plan configs:", error);
+  }
+}
+
+export async function runDataMigrations() {
+  try {
+    const updated = await db.update(orders)
+      .set({ customerName: "Amazon購入者" })
+      .where(
+        and(
+          inArray(orders.platform, ["amazon_jp", "amazon_us"]),
+          eq(orders.customerName, "Unknown")
+        )
+      )
+      .returning({ id: orders.id });
+    if (updated.length > 0) {
+      console.log(`[migration] Updated ${updated.length} Amazon orders from "Unknown" to "Amazon購入者"`);
+    }
+  } catch (error) {
+    console.error("[migration] Failed to update Amazon customer names:", error);
   }
 }
