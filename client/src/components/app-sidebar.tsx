@@ -86,6 +86,7 @@ interface MenuItem {
   adminOnly: boolean;
   staffPageKey: StaffPageKey | null;
   featureKey?: string;
+  systemAdminOnly?: boolean;
 }
 
 interface MenuCategory {
@@ -156,7 +157,7 @@ const escmsCategories: MenuCategory[] = [
       { title: "自動処理ルール", url: "/automation-rules", icon: Zap, pluginId: null, adminOnly: false, staffPageKey: "orders" },
       { title: "価格自動ルール", url: "/price-rules", icon: DollarSign, pluginId: null, adminOnly: false, staffPageKey: "price_rules" },
       { title: "メール通知", url: "/email-templates", icon: Mail, pluginId: null, adminOnly: false, staffPageKey: "settings", featureKey: "email_automation" },
-      { title: "Webhook管理", url: "/webhooks", icon: Webhook, pluginId: null, adminOnly: false, staffPageKey: "settings" },
+      { title: "Webhook管理", url: "/webhooks", icon: Webhook, pluginId: null, adminOnly: false, staffPageKey: "settings", systemAdminOnly: true },
     ],
   },
   {
@@ -174,7 +175,7 @@ const osMenuItems: MenuItem[] = [
   { title: "経営判断ダッシュボード", url: "/decision-os", icon: ShieldAlert, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "AI分析・予測", url: "/ai-analysis", icon: Sparkles, pluginId: null, adminOnly: true, staffPageKey: null },
   { title: "在庫最適化", url: "/inventory-optimization", icon: PackageSearch, pluginId: null, adminOnly: true, staffPageKey: null },
-  { title: "エンジン設定", url: "/engine-config", icon: Settings2, pluginId: null, adminOnly: true, staffPageKey: null },
+  { title: "エンジン設定", url: "/engine-config", icon: Settings2, pluginId: null, adminOnly: true, staffPageKey: null, systemAdminOnly: true },
   { title: "コンサルマニュアル", url: "/os-manual", icon: BookOpen, pluginId: null, adminOnly: true, staffPageKey: null },
 ];
 
@@ -189,7 +190,7 @@ const settingsMenuItems: MenuItem[] = [
   { title: "プラン管理", url: "/plan", icon: CreditCard, pluginId: null, adminOnly: false, staffPageKey: "settings" },
   { title: "送り状自動化", url: "/yupuri-settings", icon: Printer, pluginId: null, adminOnly: false, staffPageKey: "shipments", featureKey: "carrier" },
   { title: "公開APIキー管理", url: "/api-keys", icon: Key, pluginId: null, adminOnly: true, staffPageKey: null },
-  { title: "APIドキュメント", url: "/api-docs", icon: BookMarked, pluginId: null, adminOnly: false, staffPageKey: "settings" },
+  { title: "APIドキュメント", url: "/api-docs", icon: BookMarked, pluginId: null, adminOnly: false, staffPageKey: "settings", systemAdminOnly: true },
   { title: "アカウント設定", url: "/settings", icon: Settings, pluginId: null, adminOnly: false, staffPageKey: "settings" },
 ];
 
@@ -251,9 +252,10 @@ function getRoleBadge(role: string) {
   }
 }
 
-function filterItems(items: MenuItem[], activePlugins: string[], isOrgAdmin: boolean, isStaff: boolean, hasPageAccess: (key: StaffPageKey) => boolean, isFeatureUnlocked?: (key: string) => boolean) {
+function filterItems(items: MenuItem[], activePlugins: string[], isOrgAdmin: boolean, isStaff: boolean, hasPageAccess: (key: StaffPageKey) => boolean, isFeatureUnlocked?: (key: string) => boolean, isSystemAdmin?: boolean) {
   return items.filter(item => {
     if (item.pluginId !== null && !activePlugins.includes(item.pluginId)) return false;
+    if (item.systemAdminOnly && !isSystemAdmin) return false;
     if (item.adminOnly && !isOrgAdmin) return false;
     if (isStaff && item.staffPageKey && !hasPageAccess(item.staffPageKey)) return false;
     if (item.featureKey && isFeatureUnlocked && !isFeatureUnlocked(item.featureKey)) return false;
@@ -347,14 +349,14 @@ export function AppSidebar() {
 
   const featureCheck = isSystemAdmin ? undefined : isUnlocked;
 
-  const visibleOsItems = showOs ? filterItems(osMenuItems, activePlugins, isOrgAdmin, isStaff, hasPageAccess, featureCheck) : [];
-  const visibleSettingsItems = filterItems(settingsMenuItems, activePlugins, isOrgAdmin, isStaff, hasPageAccess, featureCheck);
+  const visibleOsItems = showOs ? filterItems(osMenuItems, activePlugins, isOrgAdmin, isStaff, hasPageAccess, featureCheck, isSystemAdmin) : [];
+  const visibleSettingsItems = filterItems(settingsMenuItems, activePlugins, isOrgAdmin, isStaff, hasPageAccess, featureCheck, isSystemAdmin);
 
   const visibleCategories = showEscms
     ? escmsCategories
         .map(cat => ({
           ...cat,
-          items: filterItems(cat.items, activePlugins, isOrgAdmin, isStaff, hasPageAccess, featureCheck),
+          items: filterItems(cat.items, activePlugins, isOrgAdmin, isStaff, hasPageAccess, featureCheck, isSystemAdmin),
         }))
         .filter(cat => cat.items.length > 0)
     : [];
