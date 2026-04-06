@@ -88,8 +88,10 @@ export default function Affiliate() {
               <span className="font-bold text-sm">ESCMS</span>
             </div>
           </Link>
-          <Button size="sm" onClick={scrollToForm} data-testid="button-header-cta">
-            申し込む
+          <Button size="sm" asChild data-testid="button-header-cta">
+            <a href="https://commitrev.com/apply/leadmark" target="_blank" rel="noopener noreferrer">
+              申し込む
+            </a>
           </Button>
         </div>
       </header>
@@ -132,9 +134,11 @@ export default function Affiliate() {
             ))}
           </div>
 
-          <Button size="lg" onClick={scrollToForm} className="w-full sm:w-auto text-sm sm:text-base px-6 sm:px-8 py-4 sm:py-5 shadow-md hover:shadow-lg transition-shadow" data-testid="button-hero-cta">
-            パートナープログラムに申し込む
-            <ArrowRight className="ml-2 h-4 w-4" />
+          <Button size="lg" asChild className="w-full sm:w-auto text-sm sm:text-base px-6 sm:px-8 py-4 sm:py-5 shadow-md hover:shadow-lg transition-shadow" data-testid="button-hero-cta">
+            <a href="https://commitrev.com/apply/leadmark" target="_blank" rel="noopener noreferrer">
+              パートナープログラムに申し込む
+              <ArrowRight className="ml-2 h-4 w-4" />
+            </a>
           </Button>
           <p className="text-xs text-muted-foreground mt-2">無料・すぐに参加できます</p>
         </div>
