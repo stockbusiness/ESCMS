@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
+import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useToast } from "@/hooks/use-toast";
@@ -49,9 +49,16 @@ import {
   Zap,
   ExternalLink,
   RotateCcw,
+  Plus,
+  X,
 } from "lucide-react";
 
 const COMMITREV_ENDPOINT = "https://commitrev.com/v1/webhooks/escms";
+
+const upsellEntrySchema = z.object({
+  planType: z.string().min(1, "プランを選択してください"),
+  productCode: z.string().min(1, "プロダクトコードを入力してください"),
+});
 
 const configSchema = z.object({
   endpointUrl: z.string().url("有効なURLを入力してください").min(1, "エンドポイントURLは必須です"),
@@ -59,7 +66,7 @@ const configSchema = z.object({
   hmacSecret: z.string(),
   isActive: z.boolean(),
   enabledEvents: z.array(z.string()),
-  upsellProductCode: z.string(),
+  upsellProductCodes: z.array(upsellEntrySchema),
 });
 
 type ConfigFormValues = z.infer<typeof configSchema>;
@@ -112,6 +119,15 @@ export default function CommitRevSettings() {
     queryKey: ["/api/commitrev/logs"],
   });
 
+  const parseUpsellCodes = (raw?: string): { planType: string; productCode: string }[] => {
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    } catch {}
+    return raw ? [{ planType: "", productCode: raw }] : [];
+  };
+
   const form = useForm<ConfigFormValues>({
     resolver: zodResolver(configSchema),
     defaultValues: {
@@ -120,7 +136,7 @@ export default function CommitRevSettings() {
       hmacSecret: "",
       isActive: true,
       enabledEvents: ["order.completed", "order.refunded"],
-      upsellProductCode: "",
+      upsellProductCodes: [],
     },
     values: config?.configured
       ? {
@@ -129,9 +145,14 @@ export default function CommitRevSettings() {
           hmacSecret: "",
           isActive: config.isActive ?? true,
           enabledEvents: config.enabledEvents || ["order.completed", "order.refunded"],
-          upsellProductCode: config.upsellProductCode || "",
+          upsellProductCodes: parseUpsellCodes(config.upsellProductCode),
         }
       : undefined,
+  });
+
+  const { fields: upsellFields, append: appendUpsell, remove: removeUpsell } = useFieldArray({
+    control: form.control,
+    name: "upsellProductCodes",
   });
 
   const watchedEvents = form.watch("enabledEvents");
@@ -158,7 +179,7 @@ export default function CommitRevSettings() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/commitrev/config"] });
-      form.reset({ tenantId: "", hmacSecret: "", isActive: true, enabledEvents: ["order.completed", "order.refunded"], upsellProductCode: "" });
+      form.reset({ tenantId: "", hmacSecret: "", isActive: true, enabledEvents: ["order.completed", "order.refunded"], upsellProductCodes: [] });
       toast({ title: "削除完了", description: "CommitRev連携設定を削除しました" });
     },
     onError: (error: any) => {
@@ -203,12 +224,15 @@ export default function CommitRevSettings() {
   });
 
   const onSubmit = (data: ConfigFormValues) => {
+    const upsellProductCode = data.upsellProductCodes.length > 0
+      ? JSON.stringify(data.upsellProductCodes)
+      : "";
     const payload: any = {
       endpointUrl: data.endpointUrl,
       tenantId: data.tenantId,
       isActive: data.isActive,
       enabledEvents: data.enabledEvents,
-      upsellProductCode: data.upsellProductCode || "",
+      upsellProductCode,
     };
     if (data.hmacSecret) {
       payload.hmacSecret = data.hmacSecret;
@@ -392,27 +416,78 @@ export default function CommitRevSettings() {
                 />
 
                 {isPlanConversionEnabled && (
-                  <FormField
-                    control={form.control}
-                    name="upsellProductCode"
-                    render={({ field }) => (
-                      <FormItem className="rounded-md border border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/20 p-3">
-                        <FormLabel className="text-amber-700 dark:text-amber-400">アップセル用プロダクトコード</FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="例: escms_pro"
-                            data-testid="input-upsell-product-code"
-                            {...field}
+                  <div className="rounded-md border border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/20 p-3 space-y-3">
+                    <div>
+                      <p className="text-sm font-medium text-amber-700 dark:text-amber-400 mb-0.5">アップセル用プロダクトコード</p>
+                      <p className="text-xs text-muted-foreground">
+                        CommitRevのプランごとのプロダクトコードを設定します。プランアップグレード時に対応するコードで <code className="bg-muted px-1 py-0.5 rounded">plan_conversion</code> イベントが送信されます。
+                      </p>
+                    </div>
+                    <div className="space-y-2">
+                      {upsellFields.map((field, index) => (
+                        <div key={field.id} className="flex items-start gap-2">
+                          <FormField
+                            control={form.control}
+                            name={`upsellProductCodes.${index}.planType`}
+                            render={({ field: f }) => (
+                              <FormItem className="w-36 shrink-0">
+                                <Select value={f.value} onValueChange={f.onChange}>
+                                  <FormControl>
+                                    <SelectTrigger data-testid={`select-upsell-plan-${index}`} className="h-8 text-xs">
+                                      <SelectValue placeholder="プラン" />
+                                    </SelectTrigger>
+                                  </FormControl>
+                                  <SelectContent>
+                                    <SelectItem value="standard">Standard</SelectItem>
+                                    <SelectItem value="pro">Pro</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                                <FormMessage className="text-[10px]" />
+                              </FormItem>
+                            )}
                           />
-                        </FormControl>
-                        <FormDescription>
-                          CommitRevで登録したプランアップグレード用のプロダクトコードを入力してください。
-                          プランアップグレード（Standard/Pro）が完了するとこのコードで <code className="text-xs bg-muted px-1 py-0.5 rounded">plan_conversion</code> イベントが自動送信されます。
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                          <FormField
+                            control={form.control}
+                            name={`upsellProductCodes.${index}.productCode`}
+                            render={({ field: f }) => (
+                              <FormItem className="flex-1">
+                                <FormControl>
+                                  <Input
+                                    placeholder="例: standard"
+                                    className="h-8 text-xs"
+                                    data-testid={`input-upsell-product-code-${index}`}
+                                    {...f}
+                                  />
+                                </FormControl>
+                                <FormMessage className="text-[10px]" />
+                              </FormItem>
+                            )}
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                            onClick={() => removeUpsell(index)}
+                            data-testid={`button-remove-upsell-${index}`}
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 text-xs border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/30"
+                      onClick={() => appendUpsell({ planType: "", productCode: "" })}
+                      data-testid="button-add-upsell"
+                    >
+                      <Plus className="h-3 w-3 mr-1" />
+                      プランを追加
+                    </Button>
+                  </div>
                 )}
 
                 <div className="flex items-center gap-2 flex-wrap pt-2">

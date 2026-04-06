@@ -370,16 +370,32 @@ export async function sendPlanConversionEvent(
     return { success: false, error: "plan_conversionイベントが無効です" };
   }
 
-  const upsellProductCode = config.upsellProductCode;
-  if (!upsellProductCode) {
+  const upsellProductCodeRaw = config.upsellProductCode;
+  if (!upsellProductCodeRaw) {
     return { success: false, error: "アップセル用プロダクトコードが設定されていません" };
+  }
+
+  let resolvedProductCode: string;
+  try {
+    const parsed = JSON.parse(upsellProductCodeRaw);
+    if (Array.isArray(parsed)) {
+      const match = parsed.find((entry: { planType: string; productCode: string }) => entry.planType === data.planType);
+      if (!match) {
+        return { success: false, error: `プランタイプ「${data.planType}」のプロダクトコードが設定されていません` };
+      }
+      resolvedProductCode = match.productCode;
+    } else {
+      resolvedProductCode = upsellProductCodeRaw;
+    }
+  } catch {
+    resolvedProductCode = upsellProductCodeRaw;
   }
 
   const payload: CommitRevEventPayload = {
     event_type: "plan_conversion",
     idempotency_key: data.orderId || `plan_${organizationId}_${Date.now()}`,
     event_time: new Date().toISOString(),
-    product_code: upsellProductCode,
+    product_code: resolvedProductCode,
     payload: {
       plan_type: data.planType,
       previous_plan_type: data.previousPlanType,
