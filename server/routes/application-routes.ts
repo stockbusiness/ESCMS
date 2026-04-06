@@ -6,6 +6,10 @@ import { requireAuth, requireSystemAdmin } from "../middleware";
 import { sendCommitRevEvent } from "../lib/commitrev-helper";
 import crypto from "crypto";
 import type { Request, Response } from "express";
+import { db } from "../db";
+import { eq } from "drizzle-orm";
+import { commitrevConfigs } from "@shared/schema";
+import * as commitrevService from "../services/commitrev-service";
 
 const router = Router();
 
@@ -429,6 +433,40 @@ router.post("/public/register", registerRateLimit, async (req: Request, res: Res
   } catch (error) {
     console.error("Failed to register:", error);
     res.status(500).json({ error: "登録に失敗しました" });
+  }
+});
+
+const commitrevTrackRateLimit = rateLimit({
+  windowMs: 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "リクエストが多すぎます。しばらくお待ちください。" },
+});
+
+router.post("/public/commitrev-track", commitrevTrackRateLimit, async (req: Request, res: Response) => {
+  try {
+    const { token, landing_url } = req.body;
+    if (!token || typeof token !== "string") {
+      return res.status(400).json({ error: "tokenは必須です" });
+    }
+
+    const activeConfig = await db.query.commitrevConfigs.findFirst({
+      where: eq(commitrevConfigs.isActive, true),
+    });
+    if (!activeConfig) {
+      return res.json({ success: false, reason: "no_active_config" });
+    }
+
+    const result = await commitrevService.sendTrack(activeConfig.organizationId, {
+      token,
+      landing_url: typeof landing_url === "string" ? landing_url : undefined,
+    });
+
+    return res.json(result);
+  } catch (error) {
+    console.error("Failed to send CommitRev track:", error);
+    return res.status(500).json({ error: "トラッキング送信に失敗しました" });
   }
 });
 

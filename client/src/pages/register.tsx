@@ -2,6 +2,7 @@ import { Link, useLocation, useSearch } from "wouter";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -102,6 +103,15 @@ export default function RegisterPage() {
   const searchString = useSearch();
   const params = new URLSearchParams(searchString);
   const ref = params.get("ref") || undefined;
+
+  useEffect(() => {
+    if (!ref) return;
+    fetch("/api/public/commitrev-track", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: ref, landing_url: window.location.href }),
+    }).catch(() => {});
+  }, [ref]);
 
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerFormSchema),
