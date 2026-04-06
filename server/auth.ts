@@ -773,10 +773,22 @@ export function registerAuthRoutes(app: Express) {
         return res.status(400).json({ error: "このメールアドレスはすでに使用されています" });
       }
 
+      await storage.updateUser(currentUser.id, { email: email.toLowerCase() });
+
+      const isSysAdmin = await storage.isSystemAdmin(currentUser.id);
+
+      if (isSysAdmin) {
+        await storage.updateUserEmailVerification(currentUser.id, {
+          emailVerifiedAt: new Date(),
+          emailVerificationToken: null,
+          emailVerificationTokenExpiresAt: null,
+        });
+        return res.json({ success: true, emailSendFailed: false, autoVerified: true });
+      }
+
       const token = crypto.randomBytes(32).toString("hex");
       const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
-      await storage.updateUser(currentUser.id, { email: email.toLowerCase() });
       await storage.updateUserEmailVerification(currentUser.id, {
         emailVerifiedAt: null,
         emailVerificationToken: token,

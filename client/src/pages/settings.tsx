@@ -144,7 +144,12 @@ function AccountTab() {
       queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
       setEditingEmail(false);
       emailForm.reset();
-      if (data.emailSendFailed) {
+      if (data.autoVerified) {
+        toast({
+          title: "メールアドレスを変更しました",
+          description: "新しいメールアドレスへの変更が完了しました。",
+        });
+      } else if (data.emailSendFailed) {
         toast({
           title: "メールアドレスを変更しました",
           description: "メール設定が未設定のため確認メールを送信できませんでした。管理者にご確認ください。",
