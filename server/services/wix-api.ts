@@ -619,7 +619,7 @@ export function mapWixOrderToInternal(
   return {
     order: {
       storeId,
-      externalOrderId: wixOrder.id,
+      externalOrderId: String(wixOrder.number),
       platform: "wix",
       status,
       customerName: buyerName,

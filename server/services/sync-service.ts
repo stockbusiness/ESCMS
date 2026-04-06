@@ -597,12 +597,19 @@ async function syncWixOrders(
       }, null, 2));
 
       const mapped = mapWixOrderToInternal(wixOrder, store.id);
+      const wixOrderNumber = String(wixOrder.number);
 
-      const existingOrdersResult = await storage.getOrders({ search: wixOrder.id });
-      const existingOrder = existingOrdersResult.data.find(o => o.externalOrderId === wixOrder.id);
-      
+      const [byNumberResult, byUuidResult] = await Promise.all([
+        storage.getOrders({ search: wixOrderNumber }),
+        storage.getOrders({ search: wixOrder.id }),
+      ]);
+
+      const existingByNumber = byNumberResult.data.find(o => o.externalOrderId === wixOrderNumber);
+      const existingByUuid = byUuidResult.data.find(o => o.externalOrderId === wixOrder.id);
+      const existingOrder = existingByNumber || existingByUuid;
+
       if (existingOrder) {
-        await storage.updateOrder(existingOrder.id, {
+        const updateData: Partial<InsertOrder> = {
           customerName: mapped.order.customerName,
           customerEmail: mapped.order.customerEmail,
           customerPhone: mapped.order.customerPhone,
@@ -611,7 +618,12 @@ async function syncWixOrders(
           shippingCity: mapped.order.shippingCity,
           shippingCountry: mapped.order.shippingCountry,
           status: mapped.order.status,
-        });
+        };
+        if (existingByUuid && !existingByNumber) {
+          updateData.externalOrderId = wixOrderNumber;
+          console.log(`[wix-sync] Migrating order ${wixOrder.id} → #${wixOrderNumber}`);
+        }
+        await storage.updateOrder(existingOrder.id, updateData);
         if (!existingOrder.customerId) {
           await linkOrderToCustomer(
             existingOrder.id,
