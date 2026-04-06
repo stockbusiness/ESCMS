@@ -506,24 +506,27 @@ export function AppSidebar() {
       <SidebarFooter className="p-4">
         <div className="flex flex-col gap-3">
           {user && (
-            <div className="flex items-center gap-2 text-sm">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-muted">
-                <span className="text-xs font-medium">
-                  {user.lastName?.charAt(0) || user.email?.charAt(0)?.toUpperCase()}
-                </span>
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <p className="truncate font-medium text-sm">
-                    {user.lastName} {user.firstName}
-                  </p>
-                  {getRoleBadge(role)}
+            <Link href="/settings">
+              <div className="flex items-center gap-2 text-sm rounded-md px-1 py-1 hover:bg-muted transition-colors cursor-pointer" data-testid="link-user-settings">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-muted shrink-0">
+                  <span className="text-xs font-medium">
+                    {user.lastName?.charAt(0) || user.email?.charAt(0)?.toUpperCase()}
+                  </span>
                 </div>
-                <p className="truncate text-xs text-muted-foreground">
-                  {user.email}
-                </p>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="truncate font-medium text-sm">
+                      {user.lastName} {user.firstName}
+                    </p>
+                    {getRoleBadge(role)}
+                  </div>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {user.email}
+                  </p>
+                </div>
+                <Settings className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
               </div>
-            </div>
+            </Link>
           )}
           <button
             onClick={() => logout()}
