@@ -14,7 +14,7 @@ import { useUserRole } from "@/hooks/use-user-role";
 import { usePlan } from "@/hooks/use-plan";
 import { useToast } from "@/hooks/use-toast";
 import { featureKeyLabels, type FeatureKey } from "@shared/schema";
-import type { Order, Store, SyncLog } from "@shared/schema";
+import type { OrderWithItems, Store, SyncLog } from "@shared/schema";
 
 interface DashboardStats {
   totalOrders: number;
@@ -23,7 +23,7 @@ interface DashboardStats {
   shippedOrders: number;
   todayOrders: number;
   totalRevenue: string;
-  recentOrders: Order[];
+  recentOrders: OrderWithItems[];
   stores: Store[];
   recentLogs: SyncLog[];
 }
@@ -290,7 +290,13 @@ export default function Dashboard() {
                           <Package className="h-4 w-4 text-muted-foreground" />
                         </div>
                         <div>
-                          <p className="text-sm font-medium font-mono">{order.externalOrderId}</p>
+                          <p className="text-sm font-medium truncate max-w-[220px]">
+                            {order.items?.[0]?.productName
+                              ? (order.items.length > 1
+                                  ? `${order.items[0].productName} 他${order.items.length - 1}点`
+                                  : order.items[0].productName)
+                              : order.externalOrderId}
+                          </p>
                           <p className="text-xs text-muted-foreground">{order.customerName}</p>
                         </div>
                       </div>

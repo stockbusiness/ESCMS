@@ -172,7 +172,7 @@ export interface IStorage {
     shippedOrders: number;
     todayOrders: number;
     totalRevenue: string;
-    recentOrders: Order[];
+    recentOrders: OrderWithItems[];
     stores: Store[];
     recentLogs: SyncLog[];
   }>;
@@ -991,6 +991,7 @@ export class DatabaseStorage implements IStorage {
       where: orderFilter,
       orderBy: [desc(orders.orderDate)],
       limit: 5,
+      with: { items: true },
     });
 
     return {
