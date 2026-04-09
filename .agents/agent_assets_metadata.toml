@@ -54,3 +54,9 @@ id = "qNsDuz3BJ3BwQAfx1j6ZI"
 uri = "file://.local/roadmap_review_v2.md"
 type = "text"
 title = "ESCMSロードマップ v2.0 レビューメモ"
+
+[[outputs]]
+id = "NBtkOi9k5XrFg2lq-mafT"
+uri = "file://.local/strategy_notes.md"
+type = "text"
+title = "ESCMS 戦略メモ（統合版）"
