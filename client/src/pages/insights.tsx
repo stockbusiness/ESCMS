@@ -6,11 +6,12 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Brain, AlertTriangle, AlertCircle, Info, Play, Database, Check, Eye, BellOff, HeadphonesIcon } from "lucide-react";
+import { Brain, AlertTriangle, AlertCircle, Info, Play, Database, Check, Eye, BellOff, HeadphonesIcon, Lock } from "lucide-react";
 import { Link } from "wouter";
 import { ManualHelpButton } from "@/components/manual-help-button";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { usePlan } from "@/hooks/use-plan";
 
 interface Insight {
   id: string;
@@ -73,6 +74,7 @@ export default function Insights() {
   const [status, setStatus] = useState("all");
   const [ruleType, setRuleType] = useState("all");
   const { toast } = useToast();
+  const { isFree, isPaid } = usePlan();
 
   const queryParams = new URLSearchParams();
   if (severity !== "all") queryParams.set("severity", severity);
@@ -159,30 +161,55 @@ export default function Insights() {
           <p className="text-muted-foreground">判断エンジンv2.2からのインサイト一覧</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <Button
-            variant="outline"
-            onClick={() => collectData.mutate()}
-            disabled={collectData.isPending}
-            data-testid="button-collect-data"
-          >
-            <Database className="h-4 w-4 mr-2" />
-            {collectData.isPending ? "収集中..." : "データ収集"}
-          </Button>
-          <Button
-            onClick={() => runDetection.mutate()}
-            disabled={runDetection.isPending}
-            data-testid="button-run-detection"
-          >
-            <Play className="h-4 w-4 mr-2" />
-            {runDetection.isPending ? "検出中..." : "検出実行"}
-          </Button>
+          {isPaid && (
+            <>
+              <Button
+                variant="outline"
+                onClick={() => collectData.mutate()}
+                disabled={collectData.isPending}
+                data-testid="button-collect-data"
+              >
+                <Database className="h-4 w-4 mr-2" />
+                {collectData.isPending ? "収集中..." : "データ収集"}
+              </Button>
+              <Button
+                onClick={() => runDetection.mutate()}
+                disabled={runDetection.isPending}
+                data-testid="button-run-detection"
+              >
+                <Play className="h-4 w-4 mr-2" />
+                {runDetection.isPending ? "検出中..." : "検出実行"}
+              </Button>
+            </>
+          )}
           <ManualHelpButton sectionId="insights" />
         </div>
       </div>
 
+      {isFree && (
+        <Card className="border-amber-500/40 bg-amber-500/5" data-testid="banner-insight-upgrade">
+          <CardContent className="pt-4 pb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <Lock className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0" />
+              <div className="flex-1">
+                <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
+                  確信度・詳細分析・操作機能はStandardプランで利用できます
+                </p>
+                <p className="text-xs text-amber-700/80 dark:text-amber-400/80 mt-0.5">
+                  今表示されているのは「異常を検知した」という事実のみです。原因・対策・詳細分析はStandard以上にアップグレードすると確認できます。
+                </p>
+              </div>
+              <Button size="sm" variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 shrink-0" asChild>
+                <Link href="/plan" data-testid="link-upgrade-from-insight">プランを見る</Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <div className="grid gap-4 md:grid-cols-5">
         {isStatsLoading ? (
-          [...Array(5)].map((_, i) => (
+          [...Array(isFree ? 4 : 5)].map((_, i) => (
             <Card key={i}>
               <CardHeader className="pb-2"><Skeleton className="h-4 w-20" /></CardHeader>
               <CardContent><Skeleton className="h-8 w-16" /></CardContent>
@@ -226,17 +253,19 @@ export default function Insights() {
                 <div className="text-2xl font-bold" data-testid="text-stats-suppressed">{stats?.suppressed ?? 0}</div>
               </CardContent>
             </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">平均確信度</CardTitle>
-                <Info className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold" data-testid="text-stats-confidence">
-                  {stats?.avgConfidence != null ? `${Math.round(stats.avgConfidence)}%` : "---"}
-                </div>
-              </CardContent>
-            </Card>
+            {isPaid && (
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">平均確信度</CardTitle>
+                  <Info className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold" data-testid="text-stats-confidence">
+                    {stats?.avgConfidence != null ? `${Math.round(stats.avgConfidence)}%` : "---"}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </>
         )}
       </div>
@@ -302,8 +331,8 @@ export default function Insights() {
                     <TableHead>重要度</TableHead>
                     <TableHead>タイトル</TableHead>
                     <TableHead>ルールタイプ</TableHead>
-                    <TableHead>確信度</TableHead>
-                    <TableHead className="text-right">robust_z</TableHead>
+                    {isPaid && <TableHead>確信度</TableHead>}
+                    {isPaid && <TableHead className="text-right">robust_z</TableHead>}
                     <TableHead>ステータス</TableHead>
                     <TableHead>作成日</TableHead>
                     <TableHead>アクション</TableHead>
@@ -315,27 +344,31 @@ export default function Insights() {
                       <TableCell><SeverityBadge severity={insight.severity} /></TableCell>
                       <TableCell className="font-medium">{insight.title}</TableCell>
                       <TableCell className="text-muted-foreground">{ruleTypeLabels[insight.ruleType] || insight.ruleType}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2" data-testid={`text-confidence-${insight.id}`}>
-                          <div className="w-20 h-2 rounded-full bg-muted overflow-hidden">
-                            <div
-                              className="h-full bg-primary rounded-full"
-                              style={{ width: `${Math.round(insight.confidence)}%` }}
-                            />
+                      {isPaid && (
+                        <TableCell>
+                          <div className="flex items-center gap-2" data-testid={`text-confidence-${insight.id}`}>
+                            <div className="w-20 h-2 rounded-full bg-muted overflow-hidden">
+                              <div
+                                className="h-full bg-primary rounded-full"
+                                style={{ width: `${Math.round(insight.confidence)}%` }}
+                              />
+                            </div>
+                            <span className="text-sm text-muted-foreground">{Math.round(insight.confidence)}%</span>
                           </div>
-                          <span className="text-sm text-muted-foreground">{Math.round(insight.confidence)}%</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {insight.robustZ != null ? Number(insight.robustZ).toFixed(2) : "---"}
-                      </TableCell>
+                        </TableCell>
+                      )}
+                      {isPaid && (
+                        <TableCell className="text-right">
+                          {insight.robustZ != null ? Number(insight.robustZ).toFixed(2) : "---"}
+                        </TableCell>
+                      )}
                       <TableCell><StatusBadge status={insight.status} /></TableCell>
                       <TableCell className="text-muted-foreground">
                         {new Date(insight.createdAt).toLocaleDateString("ja-JP")}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1">
-                          {insight.status === "active" && (
+                          {isPaid && insight.status === "active" && (
                             <Button
                               size="sm"
                               variant="outline"
@@ -347,7 +380,7 @@ export default function Insights() {
                               確認
                             </Button>
                           )}
-                          {(insight.status === "active" || insight.status === "acknowledged") && (
+                          {isPaid && (insight.status === "active" || insight.status === "acknowledged") && (
                             <Button
                               size="sm"
                               variant="outline"
@@ -359,7 +392,7 @@ export default function Insights() {
                               解決
                             </Button>
                           )}
-                          {insight.status !== "suppressed" && insight.status !== "resolved" && (
+                          {isPaid && insight.status !== "suppressed" && insight.status !== "resolved" && (
                             <Button
                               size="sm"
                               variant="outline"
