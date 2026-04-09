@@ -33,7 +33,6 @@ import {
   Bell,
   Brain,
   Activity,
-  PieChart,
   Webhook,
   Key,
   LifeBuoy,
@@ -158,22 +157,6 @@ export default function Landing() {
       benefit: "ヤマト・佐川・日本郵便の送り状自動出力",
       progress: 70,
     },
-    {
-      icon: Mail,
-      title: "メール自動配信",
-      featureKey: "email_automation",
-      condition: "注文同期100件以上",
-      benefit: "注文確認・発送通知・フォローアップを自動送信",
-      progress: 25,
-    },
-    {
-      icon: Bell,
-      title: "アラートシステム",
-      featureKey: "alerts",
-      condition: "同期14日継続 & 商品数10SKU以上",
-      benefit: "利益率低下・売上急減・欠品リスクを自動検知",
-      progress: 45,
-    },
   ];
 
   const phase3Features = [
@@ -183,13 +166,6 @@ export default function Landing() {
       featureKey: "insights",
       trigger: "100社達成",
       description: "統計的異常検知で需要スパイク・欠品リスク・売上異常を自動検出",
-    },
-    {
-      icon: PieChart,
-      title: "依存度分析",
-      featureKey: "dependency_analysis",
-      trigger: "300社達成",
-      description: "モール・SKU・顧客のHHI集中度分析で依存リスクを定量評価",
     },
     {
       icon: TrendingUp,
@@ -633,8 +609,8 @@ export default function Landing() {
                   { day: "3日目", action: "2つ目のモールを接続、商品データも同期", unlocks: ["SKUマッピング"], icon: Tag },
                   { day: "7日目", action: "注文同期50件達成、ダッシュボードを頻繁に確認", unlocks: ["顧客管理・名寄せ", "高度なレポート"], icon: Users },
                   { day: "10日目", action: "出荷を10件以上登録、分析ページもチェック", unlocks: ["送り状連携", "CSVエクスポート"], icon: Printer },
-                  { day: "14日目", action: "同期2週間継続、商品10SKU以上", unlocks: ["アラートシステム"], icon: Bell },
-                  { day: "30日目", action: "注文同期100件達成、分析を活用した経営改善を開始", unlocks: ["売上・利益分析", "メール自動配信"], icon: BarChart3 },
+                  { day: "14日目", action: "同期2週間継続、商品10SKU以上", unlocks: [], icon: Bell },
+                  { day: "30日目", action: "注文同期100件達成、分析を活用した経営改善を開始", unlocks: ["売上・利益分析"], icon: BarChart3 },
                 ].map((step, i) => (
                   <div key={step.day} className="flex gap-4 md:gap-6" data-testid={`timeline-step-${i}`}>
                     <div className="flex flex-col items-center">
@@ -744,7 +720,7 @@ export default function Landing() {
                     <TableHead className="text-center min-w-[120px]">
                       <div className="flex flex-col items-center gap-1">
                         <span className="text-primary font-bold">ESCMS</span>
-                        <Badge variant="secondary" className="text-xs">Free含む</Badge>
+                        <Badge variant="secondary" className="text-xs">Free〜Pro</Badge>
                       </div>
                     </TableHead>
                     <TableHead className="text-center text-muted-foreground min-w-[100px]">A社</TableHead>
@@ -764,11 +740,11 @@ export default function Landing() {
                     { feature: "送り状連携（3社）", escms: true, a: true, b: "partial", c: true },
                     { feature: "配送自動化（Google Drive）", escms: true, a: false, b: false, c: false },
                     { feature: "顧客管理・名寄せ", escms: true, a: "partial", b: false, c: "partial" },
-                    { feature: "メール自動配信", escms: true, a: "partial", b: false, c: true },
+                    { feature: "メール自動配信", escms: "Standard+", a: "partial", b: false, c: true },
                     { feature: "倉庫連携（FBA・OpenLogi）", escms: true, a: "partial", b: false, c: "partial" },
                     { feature: "出荷自動化パイプライン", escms: true, a: false, b: false, c: false },
-                    { feature: "異常検知・アラート", escms: true, a: false, b: false, c: false },
-                    { feature: "Webhook / 公開API", escms: true, a: "partial", b: false, c: "partial" },
+                    { feature: "異常検知・アラート", escms: "Standard+", a: false, b: false, c: false },
+                    { feature: "Webhook / 公開API", escms: "Standard+", a: "partial", b: false, c: "partial" },
                     { feature: "AI分析・経営判断支援", escms: "Pro", a: false, b: false, c: false },
                     { feature: "月額費用（最小プラン）", escms: "無料", a: "¥10,000〜", b: "¥5,000〜", c: "¥15,000〜" },
                   ].map((row, i) => (
