@@ -45,7 +45,7 @@ EC運営の日常業務を支える基盤機能。特記のない機能は **Fre
 |---|--------|------|--------|
 | 14 | 送り状連携（3社対応） | ヤマトB2・佐川e飛伝・日本郵便ゆうプリRに対応。送り状CSVの出力・取込で追跡番号を一括登録。差出人設定管理 | `/shipments` |
 | 15 | 発注・仕入管理 | 仕入先マスタ管理、発注書作成、ステータスワークフロー（下書き→発注済→一部入荷→入荷完了→キャンセル）、品目単位の入荷処理、在庫配分ルール | `/purchase-orders` |
-| 16 | メール自動配信 | SMTP連携でメールを自動送信。注文確認・発送通知・フォローアップのテンプレート管理、接続テスト、送信ログの確認 | `/email-templates` |
+| 16 | メール自動配信【Standard+】 | SMTP連携でメールを自動送信。注文確認・発送通知・フォローアップのテンプレート管理、接続テスト、送信ログの確認 | `/email-templates` |
 | 17 | 倉庫連携（FBA・OpenLogi・StockCrew） | 外部倉庫サービスと連携し、出荷指示の送信・ステータス追跡・追跡番号の自動取得を実現。倉庫マスタCRUD、API認証情報はAES-256-GCM暗号化で安全に管理。テナント側ワンクリック接続、管理者側システムレベル設定の二層構造 | `/warehouses` |
 | 17a | 出荷自動化パイプライン | 自動化ルールの `warehouse_ship` アクションと `shipment_completed` トリガーにより、注文受付→倉庫出荷指示→追跡番号取得→ステータス更新→ECプラットフォーム同期まで完全自動化。失敗時のリトライ機能搭載 | `/warehouses` |
 | 17b | 出品テンプレート | HTMLベースのテンプレートで商品説明を効率作成。`{{変数}}`プレースホルダーで商品情報を自動展開し、プラットフォーム別にテンプレートを管理。プレビューレンダリング、コピー機能対応 | `/listing-templates` |
@@ -54,9 +54,9 @@ EC運営の日常業務を支える基盤機能。特記のない機能は **Fre
 
 | # | 機能名 | 説明 | ページ |
 |---|--------|------|--------|
-| 18 | アラートシステム | 利益率低下・売上急減・欠品リスクをルールベースで自動検知。重要度（critical/warning/info）でフィルター。ステータス管理、手動検知トリガー | `/alerts` |
+| 18 | アラートシステム【Standard+】 | 利益率低下・売上急減・欠品リスクをルールベースで自動検知。重要度（critical/warning/info）でフィルター。ステータス管理、手動検知トリガー | `/alerts` |
 | 19 | 異常検知（INSIGHT） | MAD/robust_zスコアによる統計的異常検知。需要スパイク・欠品リスク・売上異常を自動検出。曜日パターン考慮、信頼度スコア付き。抑制・ステータス管理 | `/insights` |
-| 20 | 依存度分析 | モール・SKU・顧客・利益のHHI集中度分析で、特定チャネルへの依存リスクを定量評価。履歴追跡 | `/dependency-analysis` |
+| 20 | 依存度分析【Standard+】 | モール・SKU・顧客・利益のHHI集中度分析で、特定チャネルへの依存リスクを定量評価。履歴追跡 | `/dependency-analysis` |
 | 21 | 在庫履歴・回転率 | 日次スナップショット蓄積、在庫回転率・消化率の自動算出、欠品検知と期間記録で在庫トレンドを可視化 | `/products` |
 | 22 | 広告費管理【Standard+】 | プラットフォーム別の広告費を登録・管理し、利益分析に反映。広告投資対効果（ROAS）を表示 | `/ad-costs` |
 
@@ -187,9 +187,9 @@ server/os/
 │   ├── simulation.ts             ... シミュレーションエンジン (Pro)
 │   ├── ai-analysis.ts            ... AI分析エンジン (Pro)
 │   ├── inventory-optimization.ts ... 在庫最適化エンジン (Standard+)
-│   ├── decision-engine.ts        ... アラート検知エンジン (Free)
+│   ├── decision-engine.ts        ... アラート検知エンジン (Standard+)
 │   ├── insight-engine.ts         ... 統計的異常検知エンジン (Free)
-│   ├── dependency-analysis.ts    ... 依存度分析エンジン (Free)
+│   ├── dependency-analysis.ts    ... 依存度分析エンジン (Standard+)
 │   ├── inventory-history.ts      ... 在庫履歴エンジン (Free)
 │   ├── engine-config.ts          ... エンジン設定管理
 │   └── constants.ts              ... 共通定数
@@ -226,11 +226,12 @@ server/os/
 |---------|------|----------|-----|
 | データ接続 | 16プラットフォーム・無制限 | 同左 | 同左 |
 | データ保存 | SKU数・履歴・CSV 無制限 | 同左 | 同左 |
-| 可視化・事実提示 | ダッシュボード・分析・異常検知 | 同左 | 同左 |
+| 可視化・事実提示 | ダッシュボード・分析・INSIGHT（簡易異常検知） | 同左 | 同左 |
 | 倉庫連携・出荷自動化 | FBA・OpenLogi・StockCrew連携、自動パイプライン | 同左 | 同左 |
 | 出品テンプレート | HTMLテンプレート・変数展開・プレビュー | 同左 | 同左 |
+| アラート・依存度分析 | - | アラートシステム・依存度分析（HHI） | 同左 |
+| 自動化・メール | - | 自動処理ルール・価格自動ルール・メール自動配信 | 同左 |
 | 最適化ロジック | - | SKU横断・在庫ABC・ROAS・CF分析 | 同左 |
-| 価格自動ルール | - | 4種類の自動価格調整・シミュレーション | 同左 |
 | 経営判断エンジン | - | - | 6エンジン + シミュレーション |
 | AI分析 | - | - | GPT-4o レポート |
 | 自動レポート | - | - | 月次自動 + PDF出力 |
@@ -285,7 +286,21 @@ server/os/
 
 ### 判断OS API（`/api/os/v1/*`）
 
-#### Free ティア（監視・分析エンジン）
+#### Free ティア（可視化・事実提示）
+
+| メソッド | エンドポイント | 説明 |
+|---------|---------------|------|
+| GET | `/api/os/v1/insights` | 異常検知結果一覧（INSIGHT） |
+| GET | `/api/os/v1/insights/stats` | 異常検知統計 |
+| PATCH | `/api/os/v1/insights/:id/status` | 異常検知ステータス更新 |
+| POST | `/api/os/v1/insights/:id/suppress` | 異常検知の抑制 |
+| POST | `/api/os/v1/insights/run-detection` | 異常検知の手動実行 |
+| POST | `/api/os/v1/insights/collect-data` | 異常検知用データ収集 |
+| GET | `/api/os/v1/jobs` | OSジョブ一覧 |
+| GET | `/api/os/v1/jobs/latest/:jobType` | 最新ジョブ取得 |
+| GET | `/api/os/v1/jobs/:jobId` | ジョブ詳細取得 |
+
+#### Standard+ ティア（監視・最適化エンジン）
 
 | メソッド | エンドポイント | 説明 |
 |---------|---------------|------|
@@ -293,24 +308,10 @@ server/os/
 | GET | `/api/os/v1/alerts/stats` | アラート統計 |
 | PATCH | `/api/os/v1/alerts/:id/status` | アラートステータス更新 |
 | POST | `/api/os/v1/alerts/run-detection` | アラート検知の手動実行 |
-| GET | `/api/os/v1/insights` | 異常検知結果一覧 |
-| GET | `/api/os/v1/insights/stats` | 異常検知統計 |
-| PATCH | `/api/os/v1/insights/:id/status` | 異常検知ステータス更新 |
-| POST | `/api/os/v1/insights/:id/suppress` | 異常検知の抑制 |
-| POST | `/api/os/v1/insights/run-detection` | 異常検知の手動実行 |
-| POST | `/api/os/v1/insights/collect-data` | 異常検知用データ収集 |
 | GET | `/api/os/v1/dependency-analysis` | 依存度分析の取得 |
 | GET | `/api/os/v1/dependency-analysis/history` | 依存度分析の履歴 |
 | POST | `/api/os/v1/dependency-analysis/calculate` | 依存度分析の計算実行 |
-| GET/PUT | `/api/os/v1/engine-config` | エンジン設定の取得・更新 |
-| GET | `/api/os/v1/jobs` | OSジョブ一覧 |
-| GET | `/api/os/v1/jobs/latest/:jobType` | 最新ジョブ取得 |
-| GET | `/api/os/v1/jobs/:jobId` | ジョブ詳細取得 |
-
-#### Standard+ ティア（最適化エンジン）
-
-| メソッド | エンドポイント | 説明 |
-|---------|---------------|------|
+| GET/PUT | `/api/os/v1/engine-config` | エンジン設定の取得・更新（SysAdmin専用） |
 | GET | `/api/os/v1/inventory-optimization` | 在庫最適化（ABC分析・発注点計算） |
 | GET | `/api/os/v1/cash-health` | キャッシュ健全度の取得 |
 
