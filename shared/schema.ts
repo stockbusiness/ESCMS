@@ -158,8 +158,8 @@ export const globalTriggerNotifications: Record<string, { title: string; message
     message: "ESCMSの登録が100社を突破しました。利益率低下・売上急減・欠品リスクを統計的に自動検知する「異常検知（INSIGHT）」が全ユーザーに解放されました。",
   },
   trigger_300: {
-    title: "新機能2つが解放されました",
-    message: "登録300社を達成しました。「依存度分析」「在庫履歴・回転率」が全ユーザーに解放されました。モール依存リスクと在庫トレンドを可視化できます。",
+    title: "新機能「在庫履歴・回転率」が解放されました",
+    message: "登録300社を達成しました。「在庫履歴・回転率」が全ユーザーに解放されました。在庫の日次スナップショットから回転率・売り切れリスクを分析できます。",
   },
   trigger_500: {
     title: '新機能「倉庫連携」が解放されました',
@@ -174,7 +174,7 @@ export const globalTriggerNotifications: Record<string, { title: string; message
 // Phase 3: トリガー定義
 export const globalTriggerDefinitions = [
   { triggerKey: "trigger_100", threshold: 100, featureKeys: ["insights"] },
-  { triggerKey: "trigger_300", threshold: 300, featureKeys: ["dependency_analysis", "inventory_history"] },
+  { triggerKey: "trigger_300", threshold: 300, featureKeys: ["inventory_history"] },
   { triggerKey: "trigger_500", threshold: 500, featureKeys: ["warehouses"] },
   { triggerKey: "trigger_1000", threshold: 1000, featureKeys: ["listing_templates", "purchase_orders", "customer_merge"] },
 ] as const;
@@ -186,7 +186,7 @@ export const phase3UnlockDescriptions: Record<typeof phase3FeatureKeys[number], 
     benefit: "利益率低下・売上急減・欠品リスクを統計的に自動検知します。",
   },
   dependency_analysis: {
-    condition: "全体トリガー: アクティブ組織数300社達成で解放",
+    condition: "Standardプラン以上でご利用いただけます",
     benefit: "HHI（ハーフィンダール指数）によるモール依存リスクを可視化します。",
   },
   inventory_history: {
