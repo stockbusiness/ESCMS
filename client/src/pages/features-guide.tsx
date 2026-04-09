@@ -543,7 +543,7 @@ const features: Feature[] = [
     icon: <Layers className="h-6 w-6" />,
     name: "インサイト・依存度分析",
     tagline: "特定モール・商品への依存リスクを可視化",
-    plan: "pro",
+    plan: "standard",
     category: "AI・分析",
     purpose: "「売上の80%がAmazon1社」「上位3商品で利益の70%」といった依存リスクをグラフで可視化。経営の脆弱性を把握して分散施策に活かせます。",
     howToUse: [
