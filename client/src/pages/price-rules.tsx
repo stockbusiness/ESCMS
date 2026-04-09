@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DollarSign, Plus, Edit, Trash2, Play, ToggleLeft, History } from "lucide-react";
+import { usePlan } from "@/hooks/use-plan";
 import type { PriceRule, PriceRuleLog, PlatformType } from "@shared/schema";
 
 const ruleTypeLabels: Record<string, string> = {
@@ -68,6 +69,7 @@ export default function PriceRules() {
   const [selectedRuleId, setSelectedRuleId] = useState<string | null>(null);
   const [formData, setFormData] = useState<RuleFormData>(emptyFormData);
   const { toast } = useToast();
+  const { isPaid, isLoading: planLoading } = usePlan();
 
   const { data: rules, isLoading } = useQuery<PriceRule[]>({
     queryKey: ["/api/price-rules"],
@@ -217,6 +219,22 @@ export default function PriceRules() {
         return rule.ruleValue;
     }
   };
+
+  if (!planLoading && !isPaid) {
+    return (
+      <div className="p-6 space-y-6" data-testid="price-rules-upsell">
+        <h1 className="text-2xl font-semibold flex items-center gap-2"><DollarSign className="h-6 w-6" />価格自動ルール</h1>
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-16 gap-4">
+            <DollarSign className="h-12 w-12 text-muted-foreground" />
+            <p className="text-lg font-medium">この機能はStandardプラン以上でご利用いただけます</p>
+            <p className="text-sm text-muted-foreground text-center">価格の自動調整ルール設定はStandard / Proプランの機能です。</p>
+            <p className="text-sm text-muted-foreground">プランのアップグレードについては担当者にお問い合わせください。</p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (

@@ -17,6 +17,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Plus, Pencil, Trash2, DollarSign, TrendingUp, Loader2, Upload, Download } from "lucide-react";
+import { usePlan } from "@/hooks/use-plan";
 
 const platformLabels: Record<string, string> = {
   amazon_jp: "Amazon JP",
@@ -93,6 +94,7 @@ function parseCsvText(text: string): { campaignName: string; platform: string; c
 
 export default function AdCosts() {
   const { toast } = useToast();
+  const { isPaid, isLoading: planLoading } = usePlan();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingCost, setEditingCost] = useState<AdCost | null>(null);
   const [filterPlatform, setFilterPlatform] = useState<string>("");
@@ -249,6 +251,22 @@ export default function AdCosts() {
     } else {
       createMutation.mutate(data);
     }
+  }
+
+  if (!planLoading && !isPaid) {
+    return (
+      <div className="p-6 space-y-6" data-testid="ad-costs-upsell">
+        <h1 className="text-2xl font-semibold flex items-center gap-2"><DollarSign className="h-6 w-6" />広告費管理</h1>
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-16 gap-4">
+            <TrendingUp className="h-12 w-12 text-muted-foreground" />
+            <p className="text-lg font-medium">この機能はStandardプラン以上でご利用いただけます</p>
+            <p className="text-sm text-muted-foreground text-center">広告費の記録・ROAS分析はStandard / Proプランの機能です。</p>
+            <p className="text-sm text-muted-foreground">プランのアップグレードについては担当者にお問い合わせください。</p>
+          </CardContent>
+        </Card>
+      </div>
+    );
   }
 
   return (

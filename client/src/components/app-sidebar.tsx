@@ -77,6 +77,7 @@ import {
 import type { StaffPageKey } from "@shared/schema";
 import { NotificationBell } from "@/components/notification-bell";
 import { useFeatureUnlocks } from "@/hooks/use-feature-unlocks";
+import { usePlan } from "@/hooks/use-plan";
 
 interface MenuItem {
   title: string;
@@ -87,6 +88,7 @@ interface MenuItem {
   staffPageKey: StaffPageKey | null;
   featureKey?: string;
   systemAdminOnly?: boolean;
+  planRequired?: "standard" | "pro";
 }
 
 interface MenuCategory {
@@ -142,11 +144,11 @@ const escmsCategories: MenuCategory[] = [
     icon: BarChart3,
     items: [
       { title: "売上分析", url: "/analytics", icon: BarChart3, pluginId: null, adminOnly: false, staffPageKey: "analytics", featureKey: "analytics" },
-      { title: "広告費管理", url: "/ad-costs", icon: Megaphone, pluginId: null, adminOnly: false, staffPageKey: "analytics", featureKey: "analytics" },
+      { title: "広告費管理", url: "/ad-costs", icon: Megaphone, pluginId: null, adminOnly: false, staffPageKey: "analytics", featureKey: "analytics", planRequired: "standard" },
       { title: "SNSダッシュボード", url: "/sns/dashboard", icon: Share2, pluginId: null, adminOnly: false, staffPageKey: "analytics" },
-      { title: "依存度分析", url: "/dependency-analysis", icon: GitBranch, pluginId: null, adminOnly: false, staffPageKey: "dependency_analysis" },
-      { title: "月次レポート", url: "/reports", icon: FileBarChart, pluginId: null, adminOnly: false, staffPageKey: "analytics", featureKey: "reports" },
-      { title: "アラート", url: "/alerts", icon: Bell, pluginId: null, adminOnly: false, staffPageKey: "alerts", featureKey: "alerts" },
+      { title: "依存度分析", url: "/dependency-analysis", icon: GitBranch, pluginId: null, adminOnly: false, staffPageKey: "dependency_analysis", planRequired: "standard" },
+      { title: "月次レポート", url: "/reports", icon: FileBarChart, pluginId: null, adminOnly: false, staffPageKey: "analytics", featureKey: "reports", planRequired: "pro" },
+      { title: "アラート", url: "/alerts", icon: Bell, pluginId: null, adminOnly: false, staffPageKey: "alerts", featureKey: "alerts", planRequired: "standard" },
       { title: "INSIGHT", url: "/insights", icon: Brain, pluginId: null, adminOnly: false, staffPageKey: "insights" },
     ],
   },
@@ -154,9 +156,9 @@ const escmsCategories: MenuCategory[] = [
     label: "自動化",
     icon: Zap,
     items: [
-      { title: "自動処理ルール", url: "/automation-rules", icon: Zap, pluginId: null, adminOnly: false, staffPageKey: "orders" },
-      { title: "価格自動ルール", url: "/price-rules", icon: DollarSign, pluginId: null, adminOnly: false, staffPageKey: "price_rules" },
-      { title: "メール通知", url: "/email-templates", icon: Mail, pluginId: null, adminOnly: false, staffPageKey: "settings", featureKey: "email_automation" },
+      { title: "自動処理ルール", url: "/automation-rules", icon: Zap, pluginId: null, adminOnly: false, staffPageKey: "orders", planRequired: "standard" },
+      { title: "価格自動ルール", url: "/price-rules", icon: DollarSign, pluginId: null, adminOnly: false, staffPageKey: "price_rules", planRequired: "standard" },
+      { title: "メール通知", url: "/email-templates", icon: Mail, pluginId: null, adminOnly: false, staffPageKey: "settings", featureKey: "email_automation", planRequired: "standard" },
       { title: "Webhook管理", url: "/webhooks", icon: Webhook, pluginId: null, adminOnly: false, staffPageKey: "settings", systemAdminOnly: true },
     ],
   },
@@ -252,13 +254,15 @@ function getRoleBadge(role: string) {
   }
 }
 
-function filterItems(items: MenuItem[], activePlugins: string[], isOrgAdmin: boolean, isStaff: boolean, hasPageAccess: (key: StaffPageKey) => boolean, isFeatureUnlocked?: (key: string) => boolean, isSystemAdmin?: boolean) {
+function filterItems(items: MenuItem[], activePlugins: string[], isOrgAdmin: boolean, isStaff: boolean, hasPageAccess: (key: StaffPageKey) => boolean, isFeatureUnlocked?: (key: string) => boolean, isSystemAdmin?: boolean, effectivePlan?: string) {
   return items.filter(item => {
     if (item.pluginId !== null && !activePlugins.includes(item.pluginId)) return false;
     if (item.systemAdminOnly && !isSystemAdmin) return false;
     if (item.adminOnly && !isOrgAdmin) return false;
     if (isStaff && item.staffPageKey && !hasPageAccess(item.staffPageKey)) return false;
     if (item.featureKey && isFeatureUnlocked && !isFeatureUnlocked(item.featureKey)) return false;
+    if (item.planRequired === "standard" && effectivePlan === "free") return false;
+    if (item.planRequired === "pro" && effectivePlan !== "pro") return false;
     return true;
   });
 }
@@ -335,6 +339,7 @@ export function AppSidebar() {
   const { role, isOrgAdmin, isSystemAdmin, isStaff, hasPageAccess } = useUserRole();
   const { mode } = useBrand();
   const { isUnlocked } = useFeatureUnlocks();
+  const { planType: orgPlanType } = usePlan();
 
   const { data: pluginsData } = useQuery<{ plugins: string[] }>({
     queryKey: ["/api/user/plugins"],
@@ -348,15 +353,16 @@ export function AppSidebar() {
   const showOs = mode === "os" || mode === "both";
 
   const featureCheck = isSystemAdmin ? undefined : isUnlocked;
+  const effectivePlan = isSystemAdmin ? "pro" : orgPlanType;
 
-  const visibleOsItems = showOs ? filterItems(osMenuItems, activePlugins, isOrgAdmin, isStaff, hasPageAccess, featureCheck, isSystemAdmin) : [];
-  const visibleSettingsItems = filterItems(settingsMenuItems, activePlugins, isOrgAdmin, isStaff, hasPageAccess, featureCheck, isSystemAdmin);
+  const visibleOsItems = showOs ? filterItems(osMenuItems, activePlugins, isOrgAdmin, isStaff, hasPageAccess, featureCheck, isSystemAdmin, effectivePlan) : [];
+  const visibleSettingsItems = filterItems(settingsMenuItems, activePlugins, isOrgAdmin, isStaff, hasPageAccess, featureCheck, isSystemAdmin, effectivePlan);
 
   const visibleCategories = showEscms
     ? escmsCategories
         .map(cat => ({
           ...cat,
-          items: filterItems(cat.items, activePlugins, isOrgAdmin, isStaff, hasPageAccess, featureCheck, isSystemAdmin),
+          items: filterItems(cat.items, activePlugins, isOrgAdmin, isStaff, hasPageAccess, featureCheck, isSystemAdmin, effectivePlan),
         }))
         .filter(cat => cat.items.length > 0)
     : [];

@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Zap, Plus, Edit, Trash2, Play, X } from "lucide-react";
 import { ManualHelpButton } from "@/components/manual-help-button";
+import { usePlan } from "@/hooks/use-plan";
 
 interface AutomationRule {
   id: string;
@@ -81,6 +82,7 @@ export default function AutomationRules() {
   const [editingRule, setEditingRule] = useState<AutomationRule | null>(null);
   const [formData, setFormData] = useState<RuleFormData>(emptyFormData);
   const { toast } = useToast();
+  const { isPaid, isLoading: planLoading } = usePlan();
 
   const { data: rules, isLoading } = useQuery<AutomationRule[]>({
     queryKey: ["/api/automation-rules"],
@@ -219,6 +221,22 @@ export default function AutomationRules() {
     const typeLabel = actionTypeLabels[a.type] || a.type;
     return `${typeLabel} → ${a.value}`;
   };
+
+  if (!planLoading && !isPaid) {
+    return (
+      <div className="p-6 space-y-6" data-testid="automation-rules-upsell">
+        <h1 className="text-2xl font-semibold flex items-center gap-2"><Zap className="h-6 w-6" />自動処理ルール</h1>
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-16 gap-4">
+            <Zap className="h-12 w-12 text-muted-foreground" />
+            <p className="text-lg font-medium">この機能はStandardプラン以上でご利用いただけます</p>
+            <p className="text-sm text-muted-foreground text-center">受注処理の自動化・ルール設定はStandard / Proプランの機能です。</p>
+            <p className="text-sm text-muted-foreground">プランのアップグレードについては担当者にお問い合わせください。</p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (
