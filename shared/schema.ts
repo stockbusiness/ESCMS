@@ -1,5 +1,5 @@
 import { sql, relations } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, decimal, boolean, jsonb, serial, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, timestamp, decimal, boolean, jsonb, serial, uniqueIndex, index, real } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -2809,3 +2809,265 @@ export type ConversionEvent = typeof conversionEvents.$inferSelect;
 export type InsertConversionEvent = z.infer<typeof insertConversionEventSchema>;
 export type SnsSyncJob = typeof snsSyncJobs.$inferSelect;
 export type InsertSnsSyncJob = z.infer<typeof insertSnsSyncJobSchema>;
+
+// ============================================================
+// AIO（AI最適化機能）テーブル
+// ============================================================
+
+// 商品診断結果ヘッダ
+export const aioProductAudits = pgTable("aio_product_audits", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  productId: varchar("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  status: text("status").notNull().default("pending"), // pending | running | completed | failed
+  overallScore: real("overall_score"),
+  summary: text("summary"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  completedAt: timestamp("completed_at"),
+}, (t) => [
+  index("idx_aio_audits_org_product").on(t.organizationId, t.productId),
+  index("idx_aio_audits_org_status").on(t.organizationId, t.status),
+]);
+
+// 商品診断詳細（項目ごと）
+export const aioProductAuditItems = pgTable("aio_product_audit_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  auditId: varchar("audit_id").notNull().references(() => aioProductAudits.id, { onDelete: "cascade" }),
+  checkKey: text("check_key").notNull(), // name | brand | model_number | category | spec | usage | size | material | color | price | stock | shipping | return_policy | description
+  checkLabel: text("check_label").notNull(),
+  passed: boolean("passed").notNull().default(false),
+  score: real("score").notNull().default(0),
+  message: text("message"),
+  recommendation: text("recommendation"),
+  severity: text("severity").notNull().default("info"), // info | warning | critical
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [
+  index("idx_aio_audit_items_org_audit").on(t.organizationId, t.auditId),
+]);
+
+// AIOヘルススコア履歴
+export const aioHealthScores = pgTable("aio_health_scores", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  scopeType: text("scope_type").notNull(), // product | category | overall
+  scopeId: varchar("scope_id"), // product_id or category name, null for overall
+  scopeLabel: text("scope_label"),
+  totalScore: real("total_score").notNull().default(0),
+  attributeScore: real("attribute_score").notNull().default(0),
+  faqScore: real("faq_score").notNull().default(0),
+  descriptionScore: real("description_score").notNull().default(0),
+  brandScore: real("brand_score").notNull().default(0),
+  comparisonScore: real("comparison_score").notNull().default(0),
+  priceStockScore: real("price_stock_score").notNull().default(0),
+  shippingScore: real("shipping_score").notNull().default(0),
+  reviewScore: real("review_score").notNull().default(0),
+  hasCriticalDefect: boolean("has_critical_defect").notNull().default(false),
+  criticalDefectNote: text("critical_defect_note"),
+  recordedAt: timestamp("recorded_at").notNull().defaultNow(),
+}, (t) => [
+  index("idx_aio_health_scores_org_scope").on(t.organizationId, t.scopeType, t.scopeId),
+  index("idx_aio_health_scores_org_recorded").on(t.organizationId, t.recordedAt),
+]);
+
+// FAQ候補（承認制）
+export const aioFaqCandidates = pgTable("aio_faq_candidates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  productId: varchar("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  question: text("question").notNull(),
+  answer: text("answer").notNull(),
+  approvalStatus: text("approval_status").notNull().default("pending"), // pending | approved | rejected
+  publishStatus: text("publish_status").notNull().default("unpublished"), // unpublished | published
+  approvedBy: varchar("approved_by"),
+  approvedAt: timestamp("approved_at"),
+  publishedAt: timestamp("published_at"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => [
+  index("idx_aio_faqs_org_product").on(t.organizationId, t.productId),
+  index("idx_aio_faqs_org_status").on(t.organizationId, t.approvalStatus),
+]);
+
+// 商品説明再構成候補（Pro・承認制）
+export const aioDescriptionRewrites = pgTable("aio_description_rewrites", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  productId: varchar("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  originalDescription: text("original_description"),
+  rewrittenDescription: text("rewritten_description").notNull(),
+  targetUser: text("target_user"),
+  usageScene: text("usage_scene"),
+  comparisonPoints: text("comparison_points"),
+  strengths: text("strengths"),
+  cautions: text("cautions"),
+  additionalInfo: text("additional_info"),
+  diffSummary: text("diff_summary"),
+  approvalStatus: text("approval_status").notNull().default("pending"), // pending | approved | rejected
+  publishStatus: text("publish_status").notNull().default("unpublished"), // unpublished | published
+  approvedBy: varchar("approved_by"),
+  approvedAt: timestamp("approved_at"),
+  publishedAt: timestamp("published_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => [
+  index("idx_aio_rewrites_org_product").on(t.organizationId, t.productId),
+  index("idx_aio_rewrites_org_status").on(t.organizationId, t.approvalStatus),
+]);
+
+// 改善提案
+export const aioImprovementSuggestions = pgTable("aio_improvement_suggestions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  productId: varchar("product_id").references(() => products.id, { onDelete: "set null" }),
+  productName: text("product_name"),
+  sourceAuditId: varchar("source_audit_id"),
+  issueType: text("issue_type").notNull(), // missing_field | text_inconsistency | low_score | faq_missing | etc
+  issueTitle: text("issue_title").notNull(),
+  recommendation: text("recommendation").notNull(),
+  priority: text("priority").notNull().default("medium"), // high | medium | low
+  status: text("status").notNull().default("open"), // open | in_progress | resolved | ignored
+  assigneeId: varchar("assignee_id"),
+  dueDate: timestamp("due_date"),
+  resolvedAt: timestamp("resolved_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => [
+  index("idx_aio_suggestions_org_status").on(t.organizationId, t.status),
+  index("idx_aio_suggestions_org_product").on(t.organizationId, t.productId),
+  index("idx_aio_suggestions_org_priority").on(t.organizationId, t.priority),
+]);
+
+// AI流入判定ルール（Pro・管理画面からCRUD）
+export const aioAiReferrerRules = pgTable("aio_ai_referrer_rules", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  sourceName: text("source_name").notNull(), // e.g. "ChatGPT", "Perplexity"
+  matchType: text("match_type").notNull(), // contains | prefix | suffix | exact | regex
+  matchValue: text("match_value").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => [
+  index("idx_aio_referrer_rules_org_sort").on(t.organizationId, t.sortOrder),
+]);
+
+// AI流入日次集計（Pro）
+export const aioAiTrafficDaily = pgTable("aio_ai_traffic_daily", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  date: text("date").notNull(), // YYYY-MM-DD
+  sourceName: text("source_name").notNull(), // matched source or "unknown_ai"
+  sessions: integer("sessions").notNull().default(0),
+  conversions: integer("conversions").notNull().default(0),
+  revenue: decimal("revenue", { precision: 12, scale: 2 }).notNull().default("0"),
+  productId: varchar("product_id"),
+  categoryName: text("category_name"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => [
+  index("idx_aio_traffic_org_date").on(t.organizationId, t.date),
+  index("idx_aio_traffic_org_source").on(t.organizationId, t.sourceName),
+]);
+
+// 競合商品情報（Pro・手動入力専用）
+export const aioCompetitorProducts = pgTable("aio_competitor_products", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  competitorName: text("competitor_name").notNull(),
+  productName: text("product_name").notNull(),
+  productUrl: text("product_url"),
+  specs: text("specs"),
+  description: text("description"),
+  faqSnapshot: text("faq_snapshot"),
+  priceInfo: text("price_info"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => [
+  index("idx_aio_competitor_products_org").on(t.organizationId),
+]);
+
+// 競合比較結果（Pro）
+export const aioCompetitorComparisons = pgTable("aio_competitor_comparisons", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  productId: varchar("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  competitorProductId: varchar("competitor_product_id").notNull().references(() => aioCompetitorProducts.id, { onDelete: "cascade" }),
+  diffItems: jsonb("diff_items").notNull().default([]), // [{field, ours, theirs, gap, priority}]
+  reinforceItems: jsonb("reinforce_items").notNull().default([]), // [{field, recommendation, priority}]
+  summary: text("summary"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [
+  index("idx_aio_comparisons_org_product").on(t.organizationId, t.productId),
+]);
+
+// 月次AIOレポート（Pro）
+export const aioMonthlyReports = pgTable("aio_monthly_reports", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  yearMonth: text("year_month").notNull(), // YYYY-MM
+  reportBody: text("report_body"),
+  aggregationJson: jsonb("aggregation_json").notNull().default({}),
+  generatedAt: timestamp("generated_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => [
+  index("idx_aio_monthly_reports_org_month").on(t.organizationId, t.yearMonth),
+]);
+
+// 操作ログ（Lumiq Brain連携考慮）
+export const aioActionLogs = pgTable("aio_action_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  eventType: text("event_type").notNull(), // run_audit | generate_faq | approve_faq | publish_faq | reject_faq | generate_rewrite | approve_rewrite | publish_rewrite | reject_rewrite | create_improvement_suggestion | update_improvement_suggestion | complete_improvement_suggestion | create_referrer_rule | update_referrer_rule | delete_referrer_rule | recalculate_health_score | recalculate_priority | generate_monthly_report
+  entityId: varchar("entity_id"),
+  entityType: text("entity_type"), // audit | faq | rewrite | suggestion | referrer_rule | health_score | report
+  operatorId: varchar("operator_id").notNull(),
+  operatedAt: timestamp("operated_at").notNull().defaultNow(),
+  metadata: jsonb("metadata").default({}),
+}, (t) => [
+  index("idx_aio_action_logs_org_operated").on(t.organizationId, t.operatedAt),
+  index("idx_aio_action_logs_org_event").on(t.organizationId, t.eventType),
+]);
+
+// Insert schemas
+export const insertAioProductAuditSchema = createInsertSchema(aioProductAudits).omit({ id: true, createdAt: true, completedAt: true });
+export const insertAioProductAuditItemSchema = createInsertSchema(aioProductAuditItems).omit({ id: true, createdAt: true });
+export const insertAioHealthScoreSchema = createInsertSchema(aioHealthScores).omit({ id: true, recordedAt: true });
+export const insertAioFaqCandidateSchema = createInsertSchema(aioFaqCandidates).omit({ id: true, createdAt: true, updatedAt: true, approvedAt: true, publishedAt: true });
+export const insertAioDescriptionRewriteSchema = createInsertSchema(aioDescriptionRewrites).omit({ id: true, createdAt: true, updatedAt: true, approvedAt: true, publishedAt: true });
+export const insertAioImprovementSuggestionSchema = createInsertSchema(aioImprovementSuggestions).omit({ id: true, createdAt: true, updatedAt: true, resolvedAt: true });
+export const insertAioAiReferrerRuleSchema = createInsertSchema(aioAiReferrerRules).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertAioAiTrafficDailySchema = createInsertSchema(aioAiTrafficDaily).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertAioCompetitorProductSchema = createInsertSchema(aioCompetitorProducts).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertAioCompetitorComparisonSchema = createInsertSchema(aioCompetitorComparisons).omit({ id: true, createdAt: true });
+export const insertAioMonthlyReportSchema = createInsertSchema(aioMonthlyReports).omit({ id: true, generatedAt: true, updatedAt: true });
+export const insertAioActionLogSchema = createInsertSchema(aioActionLogs).omit({ id: true, operatedAt: true });
+
+// Types
+export type AioProductAudit = typeof aioProductAudits.$inferSelect;
+export type InsertAioProductAudit = z.infer<typeof insertAioProductAuditSchema>;
+export type AioProductAuditItem = typeof aioProductAuditItems.$inferSelect;
+export type InsertAioProductAuditItem = z.infer<typeof insertAioProductAuditItemSchema>;
+export type AioHealthScore = typeof aioHealthScores.$inferSelect;
+export type InsertAioHealthScore = z.infer<typeof insertAioHealthScoreSchema>;
+export type AioFaqCandidate = typeof aioFaqCandidates.$inferSelect;
+export type InsertAioFaqCandidate = z.infer<typeof insertAioFaqCandidateSchema>;
+export type AioDescriptionRewrite = typeof aioDescriptionRewrites.$inferSelect;
+export type InsertAioDescriptionRewrite = z.infer<typeof insertAioDescriptionRewriteSchema>;
+export type AioImprovementSuggestion = typeof aioImprovementSuggestions.$inferSelect;
+export type InsertAioImprovementSuggestion = z.infer<typeof insertAioImprovementSuggestionSchema>;
+export type AioAiReferrerRule = typeof aioAiReferrerRules.$inferSelect;
+export type InsertAioAiReferrerRule = z.infer<typeof insertAioAiReferrerRuleSchema>;
+export type AioAiTrafficDaily = typeof aioAiTrafficDaily.$inferSelect;
+export type InsertAioAiTrafficDaily = z.infer<typeof insertAioAiTrafficDailySchema>;
+export type AioCompetitorProduct = typeof aioCompetitorProducts.$inferSelect;
+export type InsertAioCompetitorProduct = z.infer<typeof insertAioCompetitorProductSchema>;
+export type AioCompetitorComparison = typeof aioCompetitorComparisons.$inferSelect;
+export type InsertAioCompetitorComparison = z.infer<typeof insertAioCompetitorComparisonSchema>;
+export type AioMonthlyReport = typeof aioMonthlyReports.$inferSelect;
+export type InsertAioMonthlyReport = z.infer<typeof insertAioMonthlyReportSchema>;
+export type AioActionLog = typeof aioActionLogs.$inferSelect;
+export type InsertAioActionLog = z.infer<typeof insertAioActionLogSchema>;

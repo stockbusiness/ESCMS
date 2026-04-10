@@ -80,6 +80,14 @@ const OsManual = lazy(() => import("@/pages/os-manual"));
 const CommitRevSettings = lazy(() => import("@/pages/commitrev-settings"));
 const SnsSettings = lazy(() => import("@/pages/sns-settings"));
 const SnsDashboard = lazy(() => import("@/pages/sns-dashboard"));
+const AioDashboard = lazy(() => import("@/pages/aio-dashboard"));
+const AioAudits = lazy(() => import("@/pages/aio-audits"));
+const AioFaqs = lazy(() => import("@/pages/aio-faqs"));
+const AioHealth = lazy(() => import("@/pages/aio-health"));
+const AioSuggestions = lazy(() => import("@/pages/aio-suggestions"));
+const AioTraffic = lazy(() => import("@/pages/aio-traffic"));
+const AioRewrites = lazy(() => import("@/pages/aio-rewrites"));
+const AioCompetitors = lazy(() => import("@/pages/aio-competitors"));
 const InventorySync = lazy(() => import("@/pages/inventory-sync"));
 const ProductListing = lazy(() => import("@/pages/product-listing"));
 const PriceUpdate = lazy(() => import("@/pages/price-update"));
@@ -188,6 +196,14 @@ function Router() {
         <Route path="/commitrev">{() => <StaffGuard pageKey="settings"><CommitRevSettings /></StaffGuard>}</Route>
         <Route path="/sns/settings">{() => <StaffGuard pageKey="settings"><SnsSettings /></StaffGuard>}</Route>
         <Route path="/sns/dashboard">{() => <StaffGuard pageKey="analytics"><SnsDashboard /></StaffGuard>}</Route>
+        <Route path="/aio">{() => <StaffGuard pageKey="analytics"><AioDashboard /></StaffGuard>}</Route>
+        <Route path="/aio/audits">{() => <StaffGuard pageKey="analytics"><AioAudits /></StaffGuard>}</Route>
+        <Route path="/aio/faqs">{() => <StaffGuard pageKey="analytics"><AioFaqs /></StaffGuard>}</Route>
+        <Route path="/aio/health">{() => <StaffGuard pageKey="analytics"><AioHealth /></StaffGuard>}</Route>
+        <Route path="/aio/suggestions">{() => <StaffGuard pageKey="analytics"><AioSuggestions /></StaffGuard>}</Route>
+        <Route path="/aio/traffic">{() => <StaffGuard pageKey="analytics"><AioTraffic /></StaffGuard>}</Route>
+        <Route path="/aio/rewrites">{() => <StaffGuard pageKey="analytics"><AioRewrites /></StaffGuard>}</Route>
+        <Route path="/aio/competitors">{() => <StaffGuard pageKey="analytics"><AioCompetitors /></StaffGuard>}</Route>
         <Route path="/inventory-sync">{() => <StaffGuard pageKey="products"><InventorySync /></StaffGuard>}</Route>
         <Route path="/product-listing">{() => <StaffGuard pageKey="orders"><ProductListing /></StaffGuard>}</Route>
         <Route path="/price-update">{() => <StaffGuard pageKey="orders"><PriceUpdate /></StaffGuard>}</Route>

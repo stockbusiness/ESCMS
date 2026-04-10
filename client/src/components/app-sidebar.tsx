@@ -47,6 +47,11 @@ import {
   Share2,
   Key,
   BookMarked,
+  Bot,
+  ClipboardCheck,
+  HelpCircle,
+  Lightbulb,
+  BarChart,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -150,6 +155,20 @@ const escmsCategories: MenuCategory[] = [
       { title: "月次レポート", url: "/reports", icon: FileBarChart, pluginId: null, adminOnly: false, staffPageKey: "analytics", featureKey: "reports", planRequired: "pro" },
       { title: "アラート", url: "/alerts", icon: Bell, pluginId: null, adminOnly: false, staffPageKey: "alerts", featureKey: "alerts", planRequired: "standard" },
       { title: "INSIGHT", url: "/insights", icon: Brain, pluginId: null, adminOnly: false, staffPageKey: "insights" },
+    ],
+  },
+  {
+    label: "AIO（AI最適化）",
+    icon: Bot,
+    items: [
+      { title: "AIOダッシュボード", url: "/aio", icon: Bot, pluginId: null, adminOnly: false, staffPageKey: "analytics" },
+      { title: "商品データ整備チェック", url: "/aio/audits", icon: ClipboardCheck, pluginId: null, adminOnly: false, staffPageKey: "analytics", planRequired: "standard" },
+      { title: "FAQ自動補完", url: "/aio/faqs", icon: HelpCircle, pluginId: null, adminOnly: false, staffPageKey: "analytics", planRequired: "standard" },
+      { title: "AIOヘルススコア", url: "/aio/health", icon: Activity, pluginId: null, adminOnly: false, staffPageKey: "analytics", planRequired: "standard" },
+      { title: "改善提案", url: "/aio/suggestions", icon: Lightbulb, pluginId: null, adminOnly: false, staffPageKey: "analytics", planRequired: "standard" },
+      { title: "AI流入計測", url: "/aio/traffic", icon: TrendingUp, pluginId: null, adminOnly: false, staffPageKey: "analytics", planRequired: "pro" },
+      { title: "商品説明再構成", url: "/aio/rewrites", icon: FileText, pluginId: null, adminOnly: false, staffPageKey: "analytics", planRequired: "pro" },
+      { title: "競合比較分析", url: "/aio/competitors", icon: BarChart, pluginId: null, adminOnly: false, staffPageKey: "analytics", planRequired: "pro" },
     ],
   },
   {
