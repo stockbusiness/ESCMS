@@ -641,9 +641,17 @@ router.get("/description-rewrites", async (req, res) => {
       productName: products.name,
       originalDescription: aioDescriptionRewrites.originalDescription,
       rewrittenDescription: aioDescriptionRewrites.rewrittenDescription,
+      targetUser: aioDescriptionRewrites.targetUser,
+      usageScene: aioDescriptionRewrites.usageScene,
+      comparisonPoints: aioDescriptionRewrites.comparisonPoints,
+      strengths: aioDescriptionRewrites.strengths,
+      cautions: aioDescriptionRewrites.cautions,
+      additionalInfo: aioDescriptionRewrites.additionalInfo,
       diffSummary: aioDescriptionRewrites.diffSummary,
       approvalStatus: aioDescriptionRewrites.approvalStatus,
       publishStatus: aioDescriptionRewrites.publishStatus,
+      approvedAt: aioDescriptionRewrites.approvedAt,
+      publishedAt: aioDescriptionRewrites.publishedAt,
       createdAt: aioDescriptionRewrites.createdAt,
     }).from(aioDescriptionRewrites)
       .leftJoin(products, eq(aioDescriptionRewrites.productId, products.id))

@@ -119,13 +119,13 @@ export default function AioAudits() {
       </div>
 
       {/* 商品を選んで診断実行 */}
-      {products && products.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">診断を実行する</CardTitle>
-            <CardDescription>商品を選択して診断を実行してください</CardDescription>
-          </CardHeader>
-          <CardContent>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">診断を実行する</CardTitle>
+          <CardDescription>商品を選択して診断を実行してください</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {products && products.length > 0 ? (
             <div className="flex flex-wrap gap-2">
               {products.slice(0, 20).map((p) => (
                 <Button
@@ -148,9 +148,18 @@ export default function AioAudits() {
                 </Button>
               ))}
             </div>
-          </CardContent>
-        </Card>
-      )}
+          ) : (
+            <div className="flex items-center gap-3 py-2">
+              <p className="text-sm text-muted-foreground">診断できる商品がありません。</p>
+              <Link href="/products">
+                <Button variant="outline" size="sm" data-testid="button-go-to-products">
+                  商品管理へ移動
+                </Button>
+              </Link>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* 診断結果一覧 */}
       <Card>

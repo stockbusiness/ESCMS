@@ -63,7 +63,7 @@ export default function AioHealth() {
   const { isPaid } = usePlan();
 
   const { data: scores, isLoading } = useQuery<HealthScore[]>({
-    queryKey: ["/api/admin/aio/health-scores"],
+    queryKey: ["/api/admin/aio/health-scores", "product"],
     queryFn: () => fetch("/api/admin/aio/health-scores?scopeType=product").then((r) => r.json()),
     enabled: isPaid,
   });
