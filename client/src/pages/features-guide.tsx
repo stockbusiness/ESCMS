@@ -7,7 +7,7 @@ import {
   Zap, Mail, Bell, Brain, Warehouse, RefreshCw, Tag, MessageSquare,
   Star, RotateCcw, Globe, Shield, FileText, TrendingUp, ChevronDown,
   ChevronUp, ClipboardList, Link2, Activity, Instagram, Cpu,
-  ShieldCheck, DollarSign, ScrollText, BookOpen, Layers, Target,
+  ShieldCheck, DollarSign, ScrollText, BookOpen, Layers, Target, Bot,
 } from "lucide-react";
 
 interface Feature {
@@ -615,6 +615,31 @@ const features: Feature[] = [
       "APIキー認証・スコープ別権限設定",
       "レートリミット付きの安全なアクセス制御",
       "Webhookとの併用でリアルタイム連携",
+    ],
+  },
+  {
+    id: "aio",
+    icon: <Bot className="h-6 w-6" />,
+    name: "AIO（AI最適化）",
+    tagline: "ChatGPT・AIからの流入を想定した商品情報の最適化",
+    plan: "standard",
+    category: "AI・分析",
+    purpose: "AIチャットボット（ChatGPT・Geminiなど）が商品を正確に認識・推薦できるよう、商品情報を構造化・補完します。AI検索時代の新しい集客チャネルを開拓できます。",
+    howToUse: [
+      "「AIO」メニューからダッシュボードを開く",
+      "「商品データ整備チェック」で診断を実行して改善点を確認",
+      "「改善提案」に従って商品情報（FAQ・説明文・属性）を補完",
+      "「AI流入計測」でリファラールールを設定してAI経由の流入を追跡",
+      "「AIOヘルススコア」でスコアの推移を定期確認",
+    ],
+    whatYouCanDo: [
+      "商品データ品質の自動診断（属性・FAQ・説明文・価格・配送など）",
+      "FAQ自動生成（GPT-4oによるQ&A候補生成）",
+      "説明文の再構成・ターゲット顧客向け最適化",
+      "AIOヘルススコアの計算と可視化（100点満点・8指標）",
+      "AI流入リファラーの計測ルール設定と集計",
+      "競合商品の情報比較と差別化ポイント分析",
+      "改善提案の優先度付きリスト管理",
     ],
   },
 ];

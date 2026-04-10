@@ -70,6 +70,7 @@ Communication language: Japanese preferred.
 - **Two-Factor Authentication (TOTP)**: Implemented with setup, verification, backup codes, and device memory features.
 - **Partner Program (URL Unification)**: `/affiliate*` URLs redirect to `/partner*` URLs. Pages now use "パートナー制度/パートナープログラム" terminology throughout.
 - **SNS Integration**: Manages Instagram/Facebook accounts, posts, metrics, attribution links, and conversion events with a dedicated dashboard.
+- **AIO (AI Indexing Optimization) (Standard+)**: Optimizes product information for AI chatbot discovery (ChatGPT, Gemini, Claude). Features: product data audit (8 quality checks), FAQ auto-generation (GPT-4o or template), description restructuring, AIO health score (100-point, 8 weighted metrics), improvement suggestions, AI traffic referrer tracking, and competitor comparison analysis. Routes: `/aio`, `/aio/audits`, `/aio/faqs`, `/aio/health`, `/aio/suggestions`, `/aio/traffic`, `/aio/rewrites`, `/aio/competitors`. Backend: `server/routes/aio-routes.ts`. DB: 12 tables (`aio_product_audits`, `aio_faq_items`, `aio_description_rewrites`, `aio_health_scores`, `aio_improvement_suggestions`, `aio_referrer_rules`, `aio_traffic_events`, `aio_traffic_daily_summaries`, `aio_competitors`, `aio_competitor_comparisons`, `aio_settings`, `aio_batch_jobs`).
 
 ## External Dependencies
 
