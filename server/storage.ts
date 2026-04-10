@@ -177,7 +177,7 @@ export interface IStorage {
     recentLogs: SyncLog[];
   }>;
 
-  getDashboardChartData(organizationId?: string): Promise<{
+  getDashboardChartData(organizationId?: string, days?: number, startDate?: Date, endDate?: Date): Promise<{
     date: string;
     orders: number;
     revenue: number;
@@ -1007,19 +1007,39 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getDashboardChartData(organizationId?: string): Promise<{ date: string; orders: number; revenue: number }[]> {
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-    thirtyDaysAgo.setHours(0, 0, 0, 0);
+  async getDashboardChartData(organizationId?: string, days?: number, startDate?: Date, endDate?: Date): Promise<{ date: string; orders: number; revenue: number }[]> {
+    const numDays = days ?? 30;
 
-    const conditions: any[] = [gte(orders.orderDate, thirtyDaysAgo)];
+    let rangeStart: Date;
+    let rangeEnd: Date;
+
+    if (startDate && endDate) {
+      rangeStart = new Date(startDate);
+      rangeStart.setHours(0, 0, 0, 0);
+      rangeEnd = new Date(endDate);
+      rangeEnd.setHours(23, 59, 59, 999);
+    } else {
+      rangeEnd = new Date();
+      rangeEnd.setHours(23, 59, 59, 999);
+      rangeStart = new Date();
+      rangeStart.setDate(rangeStart.getDate() - (numDays - 1));
+      rangeStart.setHours(0, 0, 0, 0);
+    }
+
+    const totalDays = Math.round((rangeEnd.getTime() - rangeStart.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+
+    const conditions: any[] = [
+      gte(orders.orderDate, rangeStart),
+      lte(orders.orderDate, rangeEnd),
+    ];
+
     if (organizationId) {
       const storeIds = await this.getOrgStoreIds(organizationId);
       if (storeIds.length === 0) {
         const emptyData: Record<string, { orders: number; revenue: number }> = {};
-        for (let i = 0; i < 30; i++) {
-          const date = new Date();
-          date.setDate(date.getDate() - (29 - i));
+        for (let i = 0; i < totalDays; i++) {
+          const date = new Date(rangeStart);
+          date.setDate(date.getDate() + i);
           emptyData[date.toISOString().split("T")[0]] = { orders: 0, revenue: 0 };
         }
         return Object.entries(emptyData).map(([date, data]) => ({ date, orders: data.orders, revenue: data.revenue }));
@@ -1035,9 +1055,9 @@ export class DatabaseStorage implements IStorage {
 
     const dailyData: Record<string, { orders: number; revenue: number }> = {};
 
-    for (let i = 0; i < 30; i++) {
-      const date = new Date();
-      date.setDate(date.getDate() - (29 - i));
+    for (let i = 0; i < totalDays; i++) {
+      const date = new Date(rangeStart);
+      date.setDate(date.getDate() + i);
       const dateStr = date.toISOString().split("T")[0];
       dailyData[dateStr] = { orders: 0, revenue: 0 };
     }

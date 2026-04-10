@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ShoppingCart, Truck, AlertCircle, CheckCircle, Package, TrendingUp, BarChart3, Activity, Sparkles, PackageSearch, ShieldAlert, ArrowRight, Lightbulb, Target, Copy, Check, Users, PartyPopper } from "lucide-react";
+import { ShoppingCart, Truck, AlertCircle, CheckCircle, Package, TrendingUp, BarChart3, Activity, Sparkles, PackageSearch, ShieldAlert, ArrowRight, Lightbulb, Target, Copy, Check, Users, PartyPopper, CalendarRange } from "lucide-react";
 import { PlatformBadge, StatusBadge } from "@/components/status-badge";
 import { formatCurrency } from "@/lib/format";
 import { Link } from "wouter";
@@ -15,6 +15,19 @@ import { usePlan } from "@/hooks/use-plan";
 import { useToast } from "@/hooks/use-toast";
 import { featureKeyLabels, type FeatureKey } from "@shared/schema";
 import type { OrderWithItems, Store, SyncLog } from "@shared/schema";
+
+type PeriodPreset = 7 | 14 | 30 | 90;
+
+interface ChartPeriod {
+  type: "preset";
+  days: PeriodPreset;
+}
+
+interface ChartCustomPeriod {
+  type: "custom";
+  startDate: string;
+  endDate: string;
+}
 
 interface DashboardStats {
   totalOrders: number;
@@ -34,10 +47,40 @@ interface ChartDataPoint {
   revenue: number;
 }
 
+const PRESET_OPTIONS: { label: string; days: PeriodPreset }[] = [
+  { label: "7日", days: 7 },
+  { label: "14日", days: 14 },
+  { label: "30日", days: 30 },
+  { label: "90日", days: 90 },
+];
+
+function buildChartQueryString(period: ChartPeriod | ChartCustomPeriod): string {
+  if (period.type === "preset") {
+    return `/api/dashboard/chart?days=${period.days}`;
+  }
+  return `/api/dashboard/chart?startDate=${period.startDate}&endDate=${period.endDate}`;
+}
+
+function periodLabel(period: ChartPeriod | ChartCustomPeriod): string {
+  if (period.type === "preset") {
+    return `過去${period.days}日`;
+  }
+  return `${period.startDate} 〜 ${period.endDate}`;
+}
+
 export default function Dashboard() {
   const { data: stats, isLoading } = useQuery<DashboardStats>({
     queryKey: ["/api/dashboard/stats"],
   });
+
+  const [period, setPeriod] = useState<ChartPeriod | ChartCustomPeriod>({ type: "preset", days: 30 });
+  const [showCustom, setShowCustom] = useState(false);
+  const [customStart, setCustomStart] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 29);
+    return d.toISOString().split("T")[0];
+  });
+  const [customEnd, setCustomEnd] = useState(() => new Date().toISOString().split("T")[0]);
 
   useEffect(() => {
     fetch("/api/activity/track", {
@@ -47,8 +90,13 @@ export default function Dashboard() {
     }).catch(() => {});
   }, []);
 
+  const chartQueryKey = period.type === "preset"
+    ? ["/api/dashboard/chart", period.days]
+    : ["/api/dashboard/chart", period.startDate, period.endDate];
+
   const { data: chartData, isLoading: isChartLoading } = useQuery<ChartDataPoint[]>({
-    queryKey: ["/api/dashboard/chart"],
+    queryKey: chartQueryKey,
+    queryFn: () => fetch(buildChartQueryString(period)).then((r) => r.json()),
   });
 
   if (isLoading) {
@@ -67,6 +115,17 @@ export default function Dashboard() {
       return `¥${(value / 1000).toFixed(0)}K`;
     }
     return `¥${value}`;
+  };
+
+  const handlePreset = (days: PeriodPreset) => {
+    setShowCustom(false);
+    setPeriod({ type: "preset", days });
+  };
+
+  const handleApplyCustom = () => {
+    if (customStart && customEnd && customStart <= customEnd) {
+      setPeriod({ type: "custom", startDate: customStart, endDate: customEnd });
+    }
   };
 
   return (
@@ -151,12 +210,71 @@ export default function Dashboard() {
         </Card>
       </div>
 
+      {/* 期間セレクター */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3" data-testid="chart-period-selector">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <CalendarRange className="h-4 w-4 text-muted-foreground shrink-0" />
+          {PRESET_OPTIONS.map((opt) => (
+            <Button
+              key={opt.days}
+              variant={period.type === "preset" && period.days === opt.days ? "default" : "outline"}
+              size="sm"
+              className="h-7 px-3 text-xs"
+              onClick={() => handlePreset(opt.days)}
+              data-testid={`button-period-${opt.days}`}
+            >
+              {opt.label}
+            </Button>
+          ))}
+          <Button
+            variant={showCustom || period.type === "custom" ? "default" : "outline"}
+            size="sm"
+            className="h-7 px-3 text-xs"
+            onClick={() => setShowCustom((v) => !v)}
+            data-testid="button-period-custom"
+          >
+            カスタム
+          </Button>
+        </div>
+        {showCustom && (
+          <div className="flex items-center gap-2 flex-wrap">
+            <input
+              type="date"
+              value={customStart}
+              max={customEnd}
+              onChange={(e) => setCustomStart(e.target.value)}
+              className="h-7 rounded-md border border-input bg-background px-2 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
+              data-testid="input-period-start"
+            />
+            <span className="text-xs text-muted-foreground">〜</span>
+            <input
+              type="date"
+              value={customEnd}
+              min={customStart}
+              max={new Date().toISOString().split("T")[0]}
+              onChange={(e) => setCustomEnd(e.target.value)}
+              className="h-7 rounded-md border border-input bg-background px-2 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
+              data-testid="input-period-end"
+            />
+            <Button
+              size="sm"
+              className="h-7 px-3 text-xs"
+              onClick={handleApplyCustom}
+              disabled={!customStart || !customEnd || customStart > customEnd}
+              data-testid="button-period-apply"
+            >
+              適用
+            </Button>
+          </div>
+        )}
+      </div>
+
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <BarChart3 className="h-4 w-4" />
-              売上推移（過去30日）
+              売上推移（{periodLabel(period)}）
             </CardTitle>
             <CardDescription>日別の売上金額</CardDescription>
           </CardHeader>
@@ -209,7 +327,7 @@ export default function Dashboard() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <TrendingUp className="h-4 w-4" />
-              注文数推移（過去30日）
+              注文数推移（{periodLabel(period)}）
             </CardTitle>
             <CardDescription>日別の注文件数</CardDescription>
           </CardHeader>

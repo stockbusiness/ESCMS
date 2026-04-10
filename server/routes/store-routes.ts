@@ -34,7 +34,10 @@ router.get("/dashboard/stats", async (req, res) => {
 router.get("/dashboard/chart", async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
-    const chartData = await storage.getDashboardChartData(orgId);
+    const days = req.query.days ? parseInt(req.query.days as string, 10) : undefined;
+    const startDate = req.query.startDate ? new Date(req.query.startDate as string) : undefined;
+    const endDate = req.query.endDate ? new Date(req.query.endDate as string) : undefined;
+    const chartData = await storage.getDashboardChartData(orgId, days, startDate, endDate);
     res.json(chartData);
   } catch (error) {
     console.error("Failed to get dashboard chart data:", error);
