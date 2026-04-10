@@ -60,6 +60,26 @@ EC運営の日常業務を支える基盤機能。特記のない機能は **Fre
 | 21 | 在庫履歴・回転率 | 日次スナップショット蓄積、在庫回転率・消化率の自動算出、欠品検知と期間記録で在庫トレンドを可視化 | `/products` |
 | 22 | 広告費管理【Standard+】 | プラットフォーム別の広告費を登録・管理し、利益分析に反映。広告投資対効果（ROAS）を表示 | `/ad-costs` |
 
+### 5a. AI最適化（AIO）【Standard+/Pro】
+
+ChatGPT・Gemini・Claudeなどの生成AIが商品を正確に認識・推薦できるよう、商品情報を構造化・補完する機能群。AI検索時代の新しい集客チャネル開拓を支援。
+
+| # | 機能名 | プラン | 説明 | ページ |
+|---|--------|--------|------|--------|
+| AIO-1 | AIOダッシュボード | Standard以上 | 全商品のAIO健全度スコア平均・診断数・未処理FAQ数・改善提案数をサマリー表示。Free = 数値「—」表示＋アップグレード案内 | `/aio` |
+| AIO-2 | 商品データ整備チェック | Standard以上 | 商品ごとに8項目（商品名・SKU・カテゴリ・説明文・FAQ・属性・価格在庫・配送）をチェック。チェックスコアと改善指摘をJSON形式で記録 | `/aio/audits` |
+| AIO-3 | FAQ自動補完 | Standard以上 | 商品ページへの掲載FAQ候補を自動生成。Pro: GPT-4oによる質問・回答生成。Standard: テンプレートベース生成。承認・却下・編集ワークフロー付き | `/aio/faqs` |
+| AIO-4 | AIOヘルススコア | Standard以上 | 診断結果を8指標の加重平均で100点満点スコア化。重み：属性充実度25%・FAQ20%・説明文20%・ブランド10%・比較情報10%・価格在庫7%・配送5%・レビュー3%。商品別スコア一覧・平均・最低スコア表示 | `/aio/health` |
+| AIO-5 | 改善提案一覧 | Standard以上 | 診断と連動して自動生成される改善タスク。優先度（high/medium/low）・カテゴリ別に管理。ステータス管理（open/in_progress/resolved/dismissed）対応 | `/aio/suggestions` |
+| AIO-6 | AI流入計測 | **Pro専用** | リファラールールを設定してAI経由の訪問・売上を計測。判定方法：完全一致・含む・正規表現。期間別（7/14/30/90日）集計チャート表示 | `/aio/traffic` |
+| AIO-7 | 商品説明再構成 | **Pro専用** | ターゲットユーザー・利用シーン・比較ポイントを設定し、AIが最適な商品説明文を再構成。複数バリエーション管理。GPT-4o使用（OpenAI APIキー必要） | `/aio/rewrites` |
+| AIO-8 | 競合比較分析 | **Pro専用** | 競合商品を登録し、自社商品との差別化ポイント・強み・弱みをAIが分析。比較結果のJSON保存・閲覧 | `/aio/competitors` |
+
+**バックエンド**: `server/routes/aio-routes.ts`  
+**DBテーブル（12本）**: `aio_product_audits`, `aio_faq_items`, `aio_description_rewrites`, `aio_health_scores`, `aio_improvement_suggestions`, `aio_referrer_rules`, `aio_traffic_events`, `aio_traffic_daily_summaries`, `aio_competitors`, `aio_competitor_comparisons`, `aio_settings`, `aio_batch_jobs`
+
+---
+
 ### 6. システム管理・連携
 
 | # | 機能名 | 説明 | ページ |
@@ -236,6 +256,7 @@ server/os/
 | 経営判断エンジン | - | - | 6エンジン + シミュレーション |
 | AI分析 | - | - | GPT-4o レポート |
 | 自動レポート | - | - | 月次自動 + PDF出力 |
+| AI最適化（AIO）| AIOダッシュボード閲覧（数値非表示） | 診断・FAQ・ヘルススコア・改善提案 | + AI流入計測・説明文再構成・競合比較 |
 
 ---
 
@@ -335,3 +356,42 @@ server/os/
 | POST | `/api/os/v1/decision-os/log-event` | 判断ログ記録 |
 | GET | `/api/os/v1/decision-os/growth-alert` | Growth Alertティーザー（Free利用可） |
 | POST | `/api/os/v1/ai-analysis` | AI分析実行 |
+
+### AIO API（`/api/admin/aio/*`）
+
+#### Standard+ ティア
+
+| メソッド | エンドポイント | 説明 |
+|---------|---------------|------|
+| GET | `/api/admin/aio/dashboard` | AIOダッシュボード統計取得 |
+| GET | `/api/admin/aio/products` | AIO対象商品一覧取得 |
+| POST | `/api/admin/aio/products/:id/audit` | 商品診断実行 |
+| GET | `/api/admin/aio/audits` | 診断履歴一覧取得 |
+| GET | `/api/admin/aio/products/:id/faqs` | 商品FAQ一覧取得 |
+| POST | `/api/admin/aio/products/:id/faqs/generate` | FAQ自動生成 |
+| PUT | `/api/admin/aio/faqs/:id` | FAQ更新（編集・承認・却下） |
+| DELETE | `/api/admin/aio/faqs/:id` | FAQ削除 |
+| GET | `/api/admin/aio/health-scores` | AIOヘルススコア一覧取得 |
+| POST | `/api/admin/aio/health-scores/calculate` | ヘルススコア再計算 |
+| GET | `/api/admin/aio/improvement-suggestions` | 改善提案一覧取得 |
+| PATCH | `/api/admin/aio/improvement-suggestions/:id/status` | 改善提案ステータス更新 |
+
+#### Pro ティア
+
+| メソッド | エンドポイント | 説明 |
+|---------|---------------|------|
+| GET | `/api/admin/aio/referrer-rules` | AI流入リファラールール一覧取得 |
+| POST | `/api/admin/aio/referrer-rules` | リファラールール作成 |
+| PUT | `/api/admin/aio/referrer-rules/:id` | リファラールール更新 |
+| DELETE | `/api/admin/aio/referrer-rules/:id` | リファラールール削除 |
+| GET | `/api/admin/aio/traffic-summary` | AI流入計測集計取得 |
+| POST | `/api/admin/aio/traffic-events` | 流入イベント記録 |
+| GET | `/api/admin/aio/description-rewrites` | 説明文再構成一覧取得 |
+| POST | `/api/admin/aio/products/:id/description-rewrites/generate` | 説明文再構成生成（GPT-4o） |
+| DELETE | `/api/admin/aio/description-rewrites/:id` | 説明文再構成削除 |
+| GET | `/api/admin/aio/competitors` | 競合商品一覧取得 |
+| POST | `/api/admin/aio/competitors` | 競合商品追加 |
+| PUT | `/api/admin/aio/competitors/:id` | 競合商品更新 |
+| DELETE | `/api/admin/aio/competitors/:id` | 競合商品削除 |
+| POST | `/api/admin/aio/competitors/:id/compare` | 競合比較分析実行（GPT-4o） |
+| GET | `/api/admin/aio/competitors/:id/comparisons` | 競合比較結果一覧取得 |
