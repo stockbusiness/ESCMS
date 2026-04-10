@@ -60,6 +60,12 @@ import {
   Target,
   Globe,
   Menu,
+  Bot,
+  ClipboardCheck,
+  HelpCircle,
+  Lightbulb,
+  GitCompare,
+  Search,
 } from "lucide-react";
 import { SiAmazon, SiShopify, SiWix } from "react-icons/si";
 import heroImage from "../assets/images/hero-ecommerce.png";
@@ -74,6 +80,7 @@ export default function Landing() {
     { href: "#phase2", label: "アンロック機能", testId: "link-nav-phase2" },
     { href: "#phase3", label: "みんなで解放", testId: "link-nav-phase3" },
     { href: "#platforms", label: "対応プラットフォーム", testId: "link-nav-platforms" },
+    { href: "#aio", label: "AIO", testId: "link-nav-aio" },
     { href: "#comparison", label: "比較表", testId: "link-nav-comparison" },
   ];
 
@@ -218,6 +225,7 @@ export default function Landing() {
         "メール自動配信・テンプレート管理",
         "広告費管理・広告効果レポート（高度）",
         "キャッシュフロー分析（基礎）・改善優先度ランキング",
+        "AIO: 商品データ診断・FAQ自動生成・ヘルススコア・改善提案",
       ],
     },
     {
@@ -227,6 +235,7 @@ export default function Landing() {
         "AI分析（GPT-4o搭載）・改善施策自動提案・高度インサイト",
         "シミュレーション（売上・在庫・広告投資・利益予測）",
         "月次自動レポート生成・会議用PDF出力・KPI自動要約",
+        "AIO Pro: AI流入計測・商品説明再構成（GPT-4o）・競合比較分析",
       ],
     },
   ];
@@ -699,6 +708,180 @@ export default function Landing() {
           </div>
         </section>
 
+        {/* ===== AIO セクション ===== */}
+        <section id="aio" className="py-20 scroll-mt-20 bg-gradient-to-b from-background to-muted/30">
+          <div className="container mx-auto px-4">
+            <div className="text-center mb-12">
+              <Badge className="mb-4 bg-violet-600 hover:bg-violet-700 text-white" data-testid="badge-aio">
+                <Bot className="h-3.5 w-3.5 mr-1.5" />
+                AI Indexing Optimization
+              </Badge>
+              <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-heading-aio">
+                ChatGPT・Geminiに<span className="text-violet-600 dark:text-violet-400">選ばれる</span>商品へ
+              </h2>
+              <p className="text-muted-foreground max-w-2xl mx-auto leading-relaxed">
+                「AI検索」時代が到来。消費者はGoogleではなくChatGPTやGeminiに「おすすめの商品を教えて」と聞くようになりました。
+                AIO（AI Indexing Optimization）は、AIチャットボットが商品を正確に認識・推薦できるよう、
+                商品情報を構造化・補完する新しい集客最適化機能です。
+              </p>
+            </div>
+
+            {/* 概念説明：SEO vs AIO */}
+            <div className="max-w-4xl mx-auto mb-14">
+              <div className="grid md:grid-cols-2 gap-6">
+                <Card className="border-muted" data-testid="card-aio-seo">
+                  <CardContent className="p-6">
+                    <div className="flex items-center gap-2 mb-3">
+                      <Search className="h-5 w-5 text-muted-foreground" />
+                      <h3 className="font-semibold text-muted-foreground">従来のSEO（検索エンジン最適化）</h3>
+                    </div>
+                    <p className="text-sm text-muted-foreground leading-relaxed">
+                      GoogleやYahoo!の検索結果で上位表示されるよう、キーワードやメタ情報を最適化する手法。
+                      「検索ボックスに入力」して結果を自分で判断するフロー。
+                    </p>
+                  </CardContent>
+                </Card>
+                <Card className="border-violet-200 dark:border-violet-800 bg-violet-50/50 dark:bg-violet-950/20" data-testid="card-aio-aio">
+                  <CardContent className="p-6">
+                    <div className="flex items-center gap-2 mb-3">
+                      <Bot className="h-5 w-5 text-violet-600 dark:text-violet-400" />
+                      <h3 className="font-semibold text-violet-700 dark:text-violet-300">AIO（AI最適化）</h3>
+                      <Badge className="text-[10px] bg-violet-100 dark:bg-violet-900 text-violet-700 dark:text-violet-300 border-0">NEW</Badge>
+                    </div>
+                    <p className="text-sm text-muted-foreground leading-relaxed">
+                      ChatGPT・Gemini・Claudeなどの生成AIが「〇〇に最適な商品は？」という質問に答えるとき、
+                      AIが正しく商品を認識・推薦できるよう商品情報を構造化・補完する手法。
+                    </p>
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+
+            {/* 8機能の一覧 */}
+            <div className="max-w-5xl mx-auto">
+              <h3 className="text-xl font-bold text-center mb-8" data-testid="text-aio-features-heading">AIOの8機能</h3>
+              <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
+                {[
+                  {
+                    icon: ClipboardCheck,
+                    title: "商品データ診断",
+                    desc: "8項目（属性・FAQ・説明文・配送など）を自動チェック。欠損を即特定",
+                    plan: "Standard",
+                    planColor: "bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300",
+                  },
+                  {
+                    icon: HelpCircle,
+                    title: "FAQ自動補完",
+                    desc: "商品ページに不足しているQ&Aをテンプレート（Standard）またはGPT-4o（Pro）で自動生成",
+                    plan: "Standard",
+                    planColor: "bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300",
+                  },
+                  {
+                    icon: Activity,
+                    title: "AIOヘルススコア",
+                    desc: "100点満点・8指標の加重平均スコアで商品ごとのAIO品質を数値化",
+                    plan: "Standard",
+                    planColor: "bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300",
+                  },
+                  {
+                    icon: Lightbulb,
+                    title: "改善提案",
+                    desc: "診断と連動して「何をどう直すべきか」を優先度付きでリスト化",
+                    plan: "Standard",
+                    planColor: "bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300",
+                  },
+                  {
+                    icon: TrendingUp,
+                    title: "AI流入計測",
+                    desc: "ChatGPT・Geminiなどからの訪問をリファラールールで識別して集計・可視化",
+                    plan: "Pro",
+                    planColor: "bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300",
+                  },
+                  {
+                    icon: Brain,
+                    title: "説明文再構成",
+                    desc: "ターゲット顧客・利用シーン・比較ポイントを設定しGPT-4oが最適な説明文を生成",
+                    plan: "Pro",
+                    planColor: "bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300",
+                  },
+                  {
+                    icon: GitCompare,
+                    title: "競合比較分析",
+                    desc: "競合商品を登録し自社との差別化ポイント・強み・弱みをAIが分析",
+                    plan: "Pro",
+                    planColor: "bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300",
+                  },
+                  {
+                    icon: BarChart3,
+                    title: "AIOダッシュボード",
+                    desc: "全商品のスコア平均・診断数・未処理FAQ・改善提案数を一元サマリー表示",
+                    plan: "Standard",
+                    planColor: "bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300",
+                  },
+                ].map((f, i) => (
+                  <Card key={i} className="hover-elevate" data-testid={`card-aio-feature-${i}`}>
+                    <CardContent className="p-5">
+                      <div className="flex items-start justify-between gap-2 mb-3">
+                        <div className="p-2 bg-violet-50 dark:bg-violet-950/40 rounded-lg">
+                          <f.icon className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+                        </div>
+                        <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${f.planColor}`}>
+                          {f.plan}
+                        </span>
+                      </div>
+                      <h4 className="font-semibold text-sm mb-1">{f.title}</h4>
+                      <p className="text-xs text-muted-foreground leading-relaxed">{f.desc}</p>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+
+              {/* ヘルススコアイメージ */}
+              <Card className="border-violet-200 dark:border-violet-800 max-w-2xl mx-auto" data-testid="card-aio-score-demo">
+                <CardContent className="p-6">
+                  <div className="flex items-center gap-2 mb-4">
+                    <Activity className="h-5 w-5 text-violet-600 dark:text-violet-400" />
+                    <h4 className="font-semibold">AIOヘルススコア — 8指標の内訳</h4>
+                  </div>
+                  <div className="space-y-2">
+                    {[
+                      { label: "属性充実度", weight: 25, color: "bg-violet-500" },
+                      { label: "FAQ充実度", weight: 20, color: "bg-blue-500" },
+                      { label: "説明文充実度", weight: 20, color: "bg-indigo-500" },
+                      { label: "ブランド明示", weight: 10, color: "bg-cyan-500" },
+                      { label: "比較情報", weight: 10, color: "bg-teal-500" },
+                      { label: "価格・在庫", weight: 7, color: "bg-green-500" },
+                      { label: "配送情報", weight: 5, color: "bg-yellow-500" },
+                      { label: "レビュー情報", weight: 3, color: "bg-orange-500" },
+                    ].map((item) => (
+                      <div key={item.label} className="flex items-center gap-3 text-sm">
+                        <span className="w-28 text-muted-foreground text-xs shrink-0">{item.label}</span>
+                        <div className="flex-1 bg-muted rounded-full h-2 overflow-hidden">
+                          <div className={`h-2 rounded-full ${item.color}`} style={{ width: `${item.weight * 4}%` }} />
+                        </div>
+                        <span className="text-xs font-medium w-8 text-right">{item.weight}%</span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted-foreground text-center mt-4">
+                    診断実行後に自動計算。スコアが高いほどAIチャットボットに推薦されやすくなります。
+                  </p>
+                </CardContent>
+              </Card>
+
+              <div className="text-center mt-8">
+                <Link href="/register">
+                  <Button className="gap-2 bg-violet-600 hover:bg-violet-700 text-white" size="lg" data-testid="button-aio-cta">
+                    <Bot className="h-4 w-4" />
+                    AIOを今すぐ試す（Standard以上）
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section id="comparison" className="py-20 scroll-mt-20">
           <div className="container mx-auto px-4">
             <div className="text-center mb-12">
@@ -746,6 +929,7 @@ export default function Landing() {
                     { feature: "異常検知・アラート", escms: "Standard+", a: false, b: false, c: false },
                     { feature: "Webhook / 公開API", escms: "Standard+", a: "partial", b: false, c: "partial" },
                     { feature: "AI分析・経営判断支援", escms: "Pro", a: false, b: false, c: false },
+                    { feature: "AIO（AI検索最適化）", escms: "Standard+", a: false, b: false, c: false },
                     { feature: "月額費用（最小プラン）", escms: "無料", a: "¥10,000〜", b: "¥5,000〜", c: "¥15,000〜" },
                   ].map((row, i) => (
                     <TableRow key={i} data-testid={`row-comparison-${i}`}>
