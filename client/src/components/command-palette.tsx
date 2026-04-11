@@ -53,6 +53,11 @@ function useCommandSearch(query: string) {
   });
 }
 
+let _setCommandPaletteOpen: ((v: boolean) => void) | null = null;
+export function openCommandPalette() {
+  _setCommandPaletteOpen?.(true);
+}
+
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -60,6 +65,11 @@ export function CommandPalette() {
   const [, navigate] = useLocation();
 
   const { data } = useCommandSearch(debouncedQuery);
+
+  useEffect(() => {
+    _setCommandPaletteOpen = setOpen;
+    return () => { _setCommandPaletteOpen = null; };
+  }, [setOpen]);
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {

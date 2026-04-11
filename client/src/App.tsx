@@ -13,11 +13,12 @@ import { OnboardingWizard } from "@/components/onboarding-wizard";
 import { useAuth } from "@/hooks/use-auth";
 import { useUserRole } from "@/hooks/use-user-role";
 import { BrandContext, createBrandConfig, useBrand } from "@/hooks/use-brand";
-import { Loader2, Activity } from "lucide-react";
+import { Loader2, Activity, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { StaffPageKey } from "@shared/schema";
 import { UpsellNotification } from "@/components/upsell-notification";
 import { FeatureGate } from "@/components/feature-gate";
-import { CommandPalette } from "@/components/command-palette";
+import { CommandPalette, openCommandPalette } from "@/components/command-palette";
 
 const Landing = lazy(() => import("@/pages/landing"));
 const Company = lazy(() => import("@/pages/company"));
@@ -266,7 +267,20 @@ function AuthenticatedLayout() {
               <SidebarTrigger data-testid="button-sidebar-toggle" />
               <HeaderBrandIndicator />
             </div>
-            <ThemeToggle />
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="hidden sm:flex items-center gap-2 text-muted-foreground h-8 px-3"
+                onClick={openCommandPalette}
+                data-testid="button-open-search"
+              >
+                <Search className="h-3.5 w-3.5" />
+                <span className="text-xs">検索</span>
+                <kbd className="ml-1 hidden sm:inline-flex items-center gap-0.5 rounded border bg-muted px-1 text-[10px] font-mono text-muted-foreground">⌘K</kbd>
+              </Button>
+              <ThemeToggle />
+            </div>
           </header>
           <EmailVerificationBanner />
           <main className="flex-1 overflow-auto">
