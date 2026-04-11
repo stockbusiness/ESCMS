@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { useSeoMeta } from "@/hooks/use-seo-meta";
 import {
   Table,
   TableBody,
@@ -66,6 +67,7 @@ import {
   Lightbulb,
   GitCompare,
   Search,
+  ChevronDown,
 } from "lucide-react";
 import { SiAmazon, SiShopify, SiWix } from "react-icons/si";
 import heroImage from "../assets/images/hero-ecommerce.png";
@@ -73,6 +75,78 @@ import { Progress } from "@/components/ui/progress";
 
 export default function Landing() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileNavGroup, setMobileNavGroup] = useState<string | null>(null);
+  const [openFaq, setOpenFaq] = useState<number | null>(null);
+
+  useSeoMeta({
+    title: "ESCMS - 16ECプラットフォーム受注一元管理 + AIO（AI検索最適化）",
+    description:
+      "Amazon・楽天・Shopifyなど16ECプラットフォームの受注を無料で一元管理。AIO（AI Indexing Optimization）でChatGPT・GeminiにあなたのEC商品を選ばせる。無料から始められるマルチチャネルEC管理SaaS。",
+    canonical: "https://escms.work/",
+    keywords:
+      "EC一元管理,受注管理,Amazon,楽天,Shopify,AIO,AI検索最適化,AI Indexing Optimization,ChatGPT,EC SaaS,マルチチャネル",
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      name: "ESCMS",
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Web",
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "JPY",
+        description: "無料プランあり。Standard ¥9,800/月・Pro ¥29,800/月",
+      },
+      description:
+        "16ECプラットフォームの受注を一元管理するSaaS。AIO（AI Indexing Optimization）でChatGPT・GeminiにEC商品を推薦させる機能も搭載。",
+    },
+  });
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("revealed");
+          }
+        });
+      },
+      { threshold: 0.08, rootMargin: "0px 0px -50px 0px" }
+    );
+    document.querySelectorAll(".scroll-reveal").forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+
+  const faqItems = [
+    {
+      q: "無料プランで何ができますか？",
+      a: "受注管理・出荷登録・在庫管理・16プラットフォームとのAPI接続など9つのコア機能がずっと無料で使えます。さらに使い込むほど顧客管理・分析・SKUマッピングなど15の追加機能が条件達成で自動アンロックされます。クレジットカード不要です。",
+    },
+    {
+      q: "AIOとSEOの違いは何ですか？",
+      a: "SEOはGoogleやYahoo!などの検索エンジン向けの最適化です。AIO（AI Indexing Optimization）はChatGPT・Gemini・Claudeなど生成AIチャットボット向けの最適化で、「〇〇に最適な商品を教えて」という質問に対してAIがあなたの商品を推薦しやすくする新しい施策です。",
+    },
+    {
+      q: "Amazon（または楽天）だけでも使えますか？",
+      a: "はい、1プラットフォームからでも利用できます。複数プラットフォームを追加するほど一元管理の効果が高まりますが、まず1チャネルで試してみてください。",
+    },
+    {
+      q: "既存のOMS・基幹システムと併用できますか？",
+      a: "Standard以上のプランではWebhookと公開REST APIを提供しています。既存システムへのデータ連携・イベント通知が可能です。詳細はお問い合わせください。",
+    },
+    {
+      q: "データはどのくらい安全ですか？",
+      a: "EC APIキーはAES暗号化して保存。通信はTLS/HTTPS。セッション認証＋TOTP二要素認証に対応。マルチテナント分離でデータは組織ごとに完全隔離されます。",
+    },
+    {
+      q: "いつでも解約できますか？",
+      a: "はい、いつでも解約できます。有料プランは月単位の契約で、解約後も当月末まで利用可能。データはエクスポートしてから解約できます。",
+    },
+    {
+      q: "Standardプランに上げると何が変わりますか？",
+      a: "SKU別利益分析・LTV分析・自動化ルール・AIO（商品データ診断・FAQ生成・ヘルススコア・改善提案）・価格自動ルールなどが使えるようになります。月額¥9,800（SKU 3,000まで）、Proは¥29,800（SKU無制限）です。",
+    },
+  ];
 
   const navLinks = [
     { href: "#how-it-works", label: "仕組み", testId: "link-nav-how" },
@@ -273,34 +347,84 @@ export default function Landing() {
 
         {mobileMenuOpen && (
           <div className="md:hidden border-t bg-background" data-testid="mobile-nav-menu">
-            <nav className="container mx-auto px-4 py-4 flex flex-col gap-1">
-              {navLinks.map((link) => (
-                <a
-                  key={link.href}
-                  href={link.href}
+            <nav className="container mx-auto px-4 py-3 flex flex-col gap-0.5">
+              {/* グループ1: 機能紹介 */}
+              <button
+                className="flex items-center justify-between text-sm py-3 px-2 rounded-md text-foreground font-medium hover:bg-muted transition-colors"
+                onClick={() => setMobileNavGroup(mobileNavGroup === "features" ? null : "features")}
+                data-testid="mobile-nav-group-features"
+              >
+                <span>機能紹介</span>
+                <ChevronDown className={`h-4 w-4 transition-transform ${mobileNavGroup === "features" ? "rotate-180" : ""}`} />
+              </button>
+              {mobileNavGroup === "features" && (
+                <div className="pl-3 border-l ml-2 mb-1 flex flex-col gap-0.5">
+                  {[
+                    { href: "#phase1", label: "すぐ使える機能", testId: "link-nav-phase1" },
+                    { href: "#phase2", label: "アンロック機能", testId: "link-nav-phase2" },
+                    { href: "#phase3", label: "みんなで解放", testId: "link-nav-phase3" },
+                    { href: "#aio", label: "AIO（AI検索最適化）", testId: "link-nav-aio" },
+                  ].map((link) => (
+                    <a
+                      key={link.href}
+                      href={link.href}
+                      className="text-sm py-2.5 px-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                      data-testid={`mobile-${link.testId}`}
+                      onClick={() => { setMobileMenuOpen(false); setMobileNavGroup(null); }}
+                    >
+                      {link.label}
+                    </a>
+                  ))}
+                </div>
+              )}
+              {/* グループ2: 参照・比較 */}
+              <button
+                className="flex items-center justify-between text-sm py-3 px-2 rounded-md text-foreground font-medium hover:bg-muted transition-colors"
+                onClick={() => setMobileNavGroup(mobileNavGroup === "reference" ? null : "reference")}
+                data-testid="mobile-nav-group-reference"
+              >
+                <span>比較・参照</span>
+                <ChevronDown className={`h-4 w-4 transition-transform ${mobileNavGroup === "reference" ? "rotate-180" : ""}`} />
+              </button>
+              {mobileNavGroup === "reference" && (
+                <div className="pl-3 border-l ml-2 mb-1 flex flex-col gap-0.5">
+                  {[
+                    { href: "#how-it-works", label: "仕組み", testId: "link-nav-how" },
+                    { href: "#platforms", label: "対応プラットフォーム", testId: "link-nav-platforms" },
+                    { href: "#comparison", label: "比較表", testId: "link-nav-comparison" },
+                    { href: "#faq", label: "よくある質問", testId: "link-nav-faq" },
+                  ].map((link) => (
+                    <a
+                      key={link.href}
+                      href={link.href}
+                      className="text-sm py-2.5 px-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                      data-testid={`mobile-${link.testId}`}
+                      onClick={() => { setMobileMenuOpen(false); setMobileNavGroup(null); }}
+                    >
+                      {link.label}
+                    </a>
+                  ))}
+                </div>
+              )}
+              {/* ガイド */}
+              <div className="flex flex-col gap-0.5">
+                <Link
+                  href="/manual"
                   className="text-sm py-3 px-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                  data-testid={`mobile-${link.testId}`}
+                  data-testid="mobile-link-nav-manual"
                   onClick={() => setMobileMenuOpen(false)}
                 >
-                  {link.label}
-                </a>
-              ))}
-              <Link
-                href="/manual"
-                className="text-sm py-3 px-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                data-testid="mobile-link-nav-manual"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                マニュアル
-              </Link>
-              <Link
-                href="/features"
-                className="text-sm py-3 px-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                data-testid="mobile-link-nav-features"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                機能ガイド
-              </Link>
+                  マニュアル
+                </Link>
+                <Link
+                  href="/features"
+                  className="text-sm py-3 px-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                  data-testid="mobile-link-nav-features"
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  機能ガイド
+                </Link>
+              </div>
               <div className="pt-3 border-t mt-2">
                 <Link href="/auth" onClick={() => setMobileMenuOpen(false)}>
                   <Button className="w-full" data-testid="button-login-mobile">ログイン</Button>
@@ -367,7 +491,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="how-it-works" className="py-20 bg-muted/30 scroll-mt-20">
+        <section id="how-it-works" className="py-20 bg-muted/30 scroll-mt-20 scroll-reveal">
           <div className="container mx-auto px-4">
             <div className="text-center mb-16">
               <Badge variant="secondary" className="mb-4" data-testid="badge-how">
@@ -435,7 +559,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="phase1" className="py-20 scroll-mt-20">
+        <section id="phase1" className="py-20 scroll-mt-20 scroll-reveal">
           <div className="container mx-auto px-4">
             <div className="text-center mb-16">
               <Badge className="mb-4 bg-green-600 hover:bg-green-700 text-white" data-testid="badge-phase1">
@@ -472,7 +596,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="phase2" className="py-20 bg-gradient-to-b from-muted/30 to-background scroll-mt-20">
+        <section id="phase2" className="py-20 bg-gradient-to-b from-muted/30 to-background scroll-mt-20 scroll-reveal">
           <div className="container mx-auto px-4">
             <div className="text-center mb-16">
               <Badge variant="secondary" className="mb-4" data-testid="badge-phase2">
@@ -543,7 +667,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="phase3" className="py-20 scroll-mt-20">
+        <section id="phase3" className="py-20 scroll-mt-20 scroll-reveal">
           <div className="container mx-auto px-4">
             <div className="text-center mb-16">
               <Badge variant="secondary" className="mb-4" data-testid="badge-phase3">
@@ -653,7 +777,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="platforms" className="py-16 border-y bg-muted/30 scroll-mt-20">
+        <section id="platforms" className="py-16 border-y bg-muted/30 scroll-mt-20 scroll-reveal">
           <div className="container mx-auto px-4">
             <p className="text-center text-sm text-muted-foreground mb-2">対応プラットフォーム</p>
             <p className="text-center text-xs text-muted-foreground mb-8">接続数の制限はありません — 16プラットフォーム対応</p>
@@ -668,7 +792,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section className="py-20 bg-muted/30">
+        <section className="py-20 bg-muted/30 scroll-reveal">
           <div className="container mx-auto px-4">
             <div className="text-center mb-16">
               <Badge variant="secondary" className="mb-4" data-testid="badge-paid-plans">
@@ -709,7 +833,7 @@ export default function Landing() {
         </section>
 
         {/* ===== AIO セクション ===== */}
-        <section id="aio" className="py-20 scroll-mt-20 bg-gradient-to-b from-background to-muted/30">
+        <section id="aio" className="py-20 scroll-mt-20 bg-gradient-to-b from-background to-muted/30 scroll-reveal">
           <div className="container mx-auto px-4">
             <div className="text-center mb-12">
               <Badge className="mb-4 bg-violet-600 hover:bg-violet-700 text-white" data-testid="badge-aio">
@@ -882,7 +1006,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="comparison" className="py-20 scroll-mt-20">
+        <section id="comparison" className="py-20 scroll-mt-20 scroll-reveal">
           <div className="container mx-auto px-4">
             <div className="text-center mb-12">
               <Badge variant="secondary" className="mb-4" data-testid="badge-comparison">
@@ -963,7 +1087,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="why-free" className="py-20 bg-green-50 dark:bg-green-950/30 scroll-mt-20">
+        <section id="why-free" className="py-20 bg-green-50 dark:bg-green-950/30 scroll-mt-20 scroll-reveal">
           <div className="container mx-auto px-4">
             <div className="max-w-3xl mx-auto">
               <div className="text-center mb-12">
@@ -1039,7 +1163,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="flow" className="py-20 bg-muted/30 scroll-mt-20">
+        <section id="flow" className="py-20 bg-muted/30 scroll-mt-20 scroll-reveal">
           <div className="container mx-auto px-4">
             <div className="max-w-4xl mx-auto">
               <div className="text-center mb-12">
@@ -1119,7 +1243,48 @@ export default function Landing() {
           </div>
         </section>
 
-        <section className="py-20">
+        {/* ===== FAQ セクション ===== */}
+        <section id="faq" className="py-20 scroll-mt-20 bg-muted/30 scroll-reveal">
+          <div className="container mx-auto px-4">
+            <div className="text-center mb-10">
+              <Badge variant="secondary" className="mb-4" data-testid="badge-faq">
+                <HelpCircle className="h-3.5 w-3.5 mr-1.5" />
+                よくある質問
+              </Badge>
+              <h2 className="text-3xl md:text-4xl font-bold" data-testid="text-heading-faq">
+                FAQ
+              </h2>
+            </div>
+            <div className="max-w-2xl mx-auto space-y-2">
+              {faqItems.map((item, i) => (
+                <div
+                  key={i}
+                  className="border rounded-lg bg-background overflow-hidden"
+                  data-testid={`card-faq-${i}`}
+                >
+                  <button
+                    className="w-full flex items-center justify-between px-5 py-4 text-left text-sm font-medium hover:bg-muted/50 transition-colors"
+                    onClick={() => setOpenFaq(openFaq === i ? null : i)}
+                    data-testid={`button-faq-${i}`}
+                    aria-expanded={openFaq === i}
+                  >
+                    <span>{item.q}</span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 ml-4 text-muted-foreground transition-transform duration-200 ${openFaq === i ? "rotate-180" : ""}`}
+                    />
+                  </button>
+                  {openFaq === i && (
+                    <div className="px-5 pb-4 text-sm text-muted-foreground leading-relaxed border-t pt-4" data-testid={`answer-faq-${i}`}>
+                      {item.a}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="py-20 scroll-reveal">
           <div className="container mx-auto px-4 text-center">
             <h2 className="text-3xl md:text-4xl font-bold mb-4">今すぐ始めましょう</h2>
             <p className="text-muted-foreground mb-4 max-w-xl mx-auto">
