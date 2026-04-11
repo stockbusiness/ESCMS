@@ -78,6 +78,85 @@ router.patch("/automation-rules/:id/toggle", requireAuth, async (req, res) => {
   }
 });
 
+router.post("/automation-rules/:id/dry-run", requireAuth, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const rule = await storage.getAutomationRule(req.params.id);
+    if (!rule) return res.status(404).json({ error: "ルールが見つかりません" });
+    if (orgId && rule.organizationId !== orgId) {
+      return res.status(404).json({ error: "ルールが見つかりません" });
+    }
+
+    const orders = await storage.getOrders({ organizationId: orgId, limit: 100 });
+    const conditions = (rule.conditions as any[]) ?? [];
+    const actions = (rule.actions as any[]) ?? [];
+
+    const matchedOrders: { id: string; externalOrderId: string; platform: string; totalAmount: string; status: string }[] = [];
+
+    for (const order of orders.orders) {
+      let matched = conditions.length === 0;
+      if (!matched) {
+        matched = conditions.every((cond: any) => {
+          const field = cond.field;
+          let fieldValue: string | number | null = null;
+          switch (field) {
+            case "platform": fieldValue = order.platform; break;
+            case "status": fieldValue = order.status; break;
+            case "totalAmount": case "amount": fieldValue = Number(order.totalAmount); break;
+            case "currency": fieldValue = order.currency; break;
+            case "customerName": fieldValue = order.customerName; break;
+            case "customerEmail": fieldValue = order.customerEmail; break;
+            default: fieldValue = null;
+          }
+          if (fieldValue === null || fieldValue === undefined) return false;
+          switch (cond.operator) {
+            case "equals": return String(fieldValue).toLowerCase() === String(cond.value).toLowerCase();
+            case "not_equals": return String(fieldValue).toLowerCase() !== String(cond.value).toLowerCase();
+            case "contains": return String(fieldValue).toLowerCase().includes(String(cond.value).toLowerCase());
+            case "greater_than": return Number(fieldValue) > Number(cond.value);
+            case "less_than": return Number(fieldValue) < Number(cond.value);
+            case "greater_equal": return Number(fieldValue) >= Number(cond.value);
+            case "less_equal": return Number(fieldValue) <= Number(cond.value);
+            default: return false;
+          }
+        });
+      }
+      if (matched) {
+        matchedOrders.push({
+          id: order.id,
+          externalOrderId: order.externalOrderId,
+          platform: order.platform,
+          totalAmount: order.totalAmount,
+          status: order.status,
+        });
+      }
+    }
+
+    const plannedActions = actions.map((action: any) => {
+      switch (action.type) {
+        case "change_status": return `ステータスを「${action.value}」に変更`;
+        case "add_note": return `メモを追加: "${action.value}"`;
+        case "add_tag": return `タグを追加: "${action.value}"`;
+        case "send_email": return `メールを送信 (テンプレート: ${action.value})`;
+        case "warehouse_ship": return `倉庫に出荷指示を送信`;
+        case "notify_webhook": return `Webhookを発火`;
+        default: return `アクション: ${action.type}`;
+      }
+    });
+
+    res.json({
+      matched: matchedOrders.length,
+      total: orders.total,
+      matchedOrders: matchedOrders.slice(0, 10),
+      plannedActions,
+      ruleName: rule.name,
+    });
+  } catch (error) {
+    console.error("Dry-run failed:", error);
+    res.status(500).json({ error: "ドライラン実行に失敗しました" });
+  }
+});
+
 // Email Templates
 router.get("/email-templates", requireAuth, async (req, res) => {
   try {

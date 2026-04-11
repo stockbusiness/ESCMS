@@ -44,7 +44,9 @@ import {
   Loader2,
   CheckCircle,
   Download,
+  TrendingUp,
 } from "lucide-react";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { formatCurrency } from "@/lib/format";
 import { ManualHelpButton } from "@/components/manual-help-button";
 import { useUserRole } from "@/hooks/use-user-role";
@@ -137,6 +139,8 @@ export default function Products() {
   const [inventoryQuantity, setInventoryQuantity] = useState("");
   const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [bulkInventoryOpen, setBulkInventoryOpen] = useState(false);
+  const [trendDialogOpen, setTrendDialogOpen] = useState(false);
+  const [trendProduct, setTrendProduct] = useState<ProductWithInventory | null>(null);
   const { toast } = useToast();
   const { isOrgAdmin } = useUserRole();
 
@@ -480,6 +484,15 @@ export default function Products() {
                           <Button
                             size="icon"
                             variant="ghost"
+                            onClick={() => { setTrendProduct(product); setTrendDialogOpen(true); }}
+                            title="利益トレンド"
+                            data-testid={`button-trend-${product.id}`}
+                          >
+                            <TrendingUp className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
                             onClick={() => handleInventoryClick(product)}
                             data-testid={`button-inventory-${product.id}`}
                           >
@@ -615,7 +628,76 @@ export default function Products() {
         open={bulkInventoryOpen}
         onOpenChange={setBulkInventoryOpen}
       />
+
+      <ProductTrendDialog
+        open={trendDialogOpen}
+        onOpenChange={setTrendDialogOpen}
+        product={trendProduct}
+      />
     </div>
+  );
+}
+
+function ProductTrendDialog({
+  open,
+  onOpenChange,
+  product,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  product: ProductWithInventory | null;
+}) {
+  const { data: trendData, isLoading } = useQuery<{ month: string; revenue: number; orders: number }[]>({
+    queryKey: ["/api/analytics/sku-profit-trend", product?.id],
+    queryFn: async () => {
+      if (!product?.id) return [];
+      const res = await fetch(`/api/analytics/sku-profit-trend?productId=${product.id}&months=6`, { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: open && !!product?.id,
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl" data-testid="dialog-product-trend">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <TrendingUp className="h-5 w-5" />
+            利益トレンド - {product?.name}
+          </DialogTitle>
+        </DialogHeader>
+        {isLoading ? (
+          <Skeleton className="h-64 w-full" />
+        ) : trendData && trendData.length > 0 ? (
+          <div className="space-y-4">
+            <ResponsiveContainer width="100%" height={240}>
+              <LineChart data={trendData} margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="month" tick={{ fontSize: 12 }} />
+                <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => `¥${(v / 1000).toFixed(0)}k`} />
+                <Tooltip formatter={(value: number) => [`¥${value.toLocaleString()}`, "売上"]} />
+                <Line type="monotone" dataKey="revenue" stroke="#3b82f6" strokeWidth={2} dot={{ r: 4 }} />
+              </LineChart>
+            </ResponsiveContainer>
+            <div className="grid grid-cols-3 gap-3">
+              {trendData.map((d) => (
+                <div key={d.month} className="bg-muted/30 rounded-lg p-3 text-center">
+                  <p className="text-xs text-muted-foreground">{d.month}</p>
+                  <p className="text-sm font-bold">¥{d.revenue.toLocaleString()}</p>
+                  <p className="text-xs text-muted-foreground">{d.orders}件</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+            <TrendingUp className="h-12 w-12 opacity-30 mb-3" />
+            <p className="text-sm">この商品の売上データはまだありません</p>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -21,7 +21,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Lock, User, Mail, Loader2, Building2, Server, CheckCircle2, Shield, ShieldCheck, ShieldOff, Copy, KeyRound, RotateCcw, AlertTriangle } from "lucide-react";
+import { Lock, User, Mail, Loader2, Building2, Server, CheckCircle2, Shield, ShieldCheck, ShieldOff, Copy, KeyRound, RotateCcw, AlertTriangle, Bell, Save } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 const profileSchema = z.object({
@@ -1082,6 +1082,117 @@ function SmtpSettingsTab() {
   );
 }
 
+interface NotifPref {
+  email: boolean;
+  inApp: boolean;
+}
+interface NotifPrefs {
+  feature_unlock: NotifPref;
+  low_stock: NotifPref;
+  sync_error: NotifPref;
+  order_created: NotifPref;
+  weekly_summary: NotifPref;
+}
+
+const NOTIF_LABELS: Record<keyof NotifPrefs, string> = {
+  feature_unlock: "機能アンロック通知",
+  low_stock: "低在庫アラート",
+  sync_error: "同期エラー",
+  order_created: "新規受注",
+  weekly_summary: "週次サマリー",
+};
+
+function NotificationSettingsTab() {
+  const { toast } = useToast();
+  const { data: prefs, isLoading } = useQuery<NotifPrefs>({
+    queryKey: ["/api/notification-preferences"],
+  });
+
+  const [localPrefs, setLocalPrefs] = useState<NotifPrefs | null>(null);
+
+  useEffect(() => {
+    if (prefs) setLocalPrefs(prefs);
+  }, [prefs]);
+
+  const saveMutation = useMutation({
+    mutationFn: async (data: NotifPrefs) => {
+      const res = await fetch("/api/notification-preferences", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to save");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/notification-preferences"] });
+      toast({ title: "保存完了", description: "通知設定を保存しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "保存に失敗しました", variant: "destructive" });
+    },
+  });
+
+  if (isLoading) return <Skeleton className="h-48 w-full" />;
+  if (!localPrefs) return null;
+
+  const toggle = (key: keyof NotifPrefs, channel: "email" | "inApp") => {
+    setLocalPrefs({ ...localPrefs, [key]: { ...localPrefs[key], [channel]: !localPrefs[key][channel] } });
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Bell className="h-5 w-5" />
+          通知設定
+        </CardTitle>
+        <CardDescription>通知種別ごとにメールとアプリ内通知のON/OFFを設定します</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4" data-testid="notification-settings-content">
+        <div className="grid grid-cols-3 gap-2 text-sm font-medium text-muted-foreground pb-2 border-b">
+          <span>通知種別</span>
+          <span className="text-center">メール</span>
+          <span className="text-center">アプリ内</span>
+        </div>
+        {(Object.keys(NOTIF_LABELS) as (keyof NotifPrefs)[]).map((key) => (
+          <div key={key} className="grid grid-cols-3 gap-2 items-center py-1">
+            <Label className="text-sm">{NOTIF_LABELS[key]}</Label>
+            <div className="flex justify-center">
+              <Switch
+                checked={localPrefs[key].email}
+                onCheckedChange={() => toggle(key, "email")}
+                data-testid={`switch-notif-email-${key}`}
+              />
+            </div>
+            <div className="flex justify-center">
+              <Switch
+                checked={localPrefs[key].inApp}
+                onCheckedChange={() => toggle(key, "inApp")}
+                data-testid={`switch-notif-inapp-${key}`}
+              />
+            </div>
+          </div>
+        ))}
+        <Button
+          onClick={() => saveMutation.mutate(localPrefs)}
+          disabled={saveMutation.isPending}
+          className="mt-4"
+          data-testid="button-save-notifications"
+        >
+          {saveMutation.isPending ? (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          ) : (
+            <Save className="mr-2 h-4 w-4" />
+          )}
+          保存
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function Settings() {
   const { isOrgAdmin } = useUserRole();
 
@@ -1101,6 +1212,7 @@ export default function Settings() {
           {isOrgAdmin && (
             <TabsTrigger value="smtp" data-testid="tab-smtp">メール設定</TabsTrigger>
           )}
+          <TabsTrigger value="notifications" data-testid="tab-notifications">通知設定</TabsTrigger>
         </TabsList>
 
         <TabsContent value="account" className="mt-6">
@@ -1118,6 +1230,10 @@ export default function Settings() {
             <SmtpSettingsTab />
           </TabsContent>
         )}
+
+        <TabsContent value="notifications" className="mt-6">
+          <NotificationSettingsTab />
+        </TabsContent>
 
       </Tabs>
     </div>

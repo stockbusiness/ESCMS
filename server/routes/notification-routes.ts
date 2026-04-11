@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { storage } from "../storage";
-import { requireAuth } from "../middleware";
+import { requireAuth, getUserOrgId } from "../middleware";
 
 const router = Router();
 
@@ -57,6 +57,44 @@ router.post("/notifications/read-all", requireAuth, async (req, res) => {
     if (!orgId) return res.status(400).json({ error: "Organization not found" });
 
     await storage.markAllNotificationsRead(orgId, userId);
+    res.json({ success: true });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+const DEFAULT_PREFS = {
+  feature_unlock: { email: true, inApp: true },
+  low_stock: { email: true, inApp: true },
+  sync_error: { email: false, inApp: true },
+  order_created: { email: false, inApp: true },
+  weekly_summary: { email: true, inApp: false },
+};
+
+router.get("/notification-preferences", requireAuth, async (req, res) => {
+  try {
+    const userId = (req as any).userId;
+    if (!userId) return res.status(400).json({ error: "User not found" });
+    const setting = await storage.getSystemSetting(`notification_prefs_${userId}`);
+    if (!setting?.value) {
+      return res.json(DEFAULT_PREFS);
+    }
+    try {
+      return res.json(JSON.parse(setting.value));
+    } catch {
+      return res.json(DEFAULT_PREFS);
+    }
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.put("/notification-preferences", requireAuth, async (req, res) => {
+  try {
+    const userId = (req as any).userId;
+    if (!userId) return res.status(400).json({ error: "User not found" });
+    const prefs = req.body;
+    await storage.setSystemSetting(`notification_prefs_${userId}`, JSON.stringify(prefs));
     res.json({ success: true });
   } catch (error: any) {
     res.status(500).json({ error: error.message });

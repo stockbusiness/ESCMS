@@ -6,6 +6,10 @@ import { scheduleUpsellBatch, stopUpsellBatch } from "../os/jobs/upsell-scoring"
 import { seedGlobalTriggers, checkGlobalTriggers } from "./global-trigger-engine";
 import { runDailyUnlockCheck } from "./feature-unlock-engine";
 import { runLowStockAlertCheck } from "./alert-notification-service";
+import { EmailService } from "./email-service";
+import { db } from "../db";
+import { orders, organizationMembers, users } from "@shared/schema";
+import { eq, and, gte, sql } from "drizzle-orm";
 
 const syncLog = saasLogger("scheduler-sync");
 
@@ -13,6 +17,8 @@ let syncIntervalId: NodeJS.Timeout | null = null;
 let globalTriggerIntervalId: NodeJS.Timeout | null = null;
 let dailyUnlockIntervalId: NodeJS.Timeout | null = null;
 let stockAlertIntervalId: NodeJS.Timeout | null = null;
+let weeklyEmailTimeoutId: NodeJS.Timeout | null = null;
+let weeklyEmailIntervalId: NodeJS.Timeout | null = null;
 
 const SYNC_INTERVAL_MS = 15 * 60 * 1000;
 const GLOBAL_TRIGGER_CHECK_MS = 60 * 60 * 1000;
@@ -84,6 +90,15 @@ export function startScheduler(): void {
     }, STOCK_ALERT_INTERVAL_MS);
   }, msUntil8AmJST);
   syncLog.info(`Low stock alert scheduled at 08:00 JST (in ${Math.round(msUntil8AmJST / 60000)} min)`);
+
+  const msUntilMonday9AmJST = getMsUntilWeekdayHourJST(1, 9);
+  weeklyEmailTimeoutId = setTimeout(() => {
+    runWeeklyAiSummary().catch(e => syncLog.error(`Weekly AI summary failed: ${e}`));
+    weeklyEmailIntervalId = setInterval(() => {
+      runWeeklyAiSummary().catch(e => syncLog.error(`Weekly AI summary failed: ${e}`));
+    }, 7 * 24 * 60 * 60 * 1000);
+  }, msUntilMonday9AmJST);
+  syncLog.info(`Weekly AI summary scheduled for Monday 09:00 JST (in ${Math.round(msUntilMonday9AmJST / 60000)} min)`);
 }
 
 export function stopScheduler(): void {
@@ -102,6 +117,14 @@ export function stopScheduler(): void {
   if (stockAlertIntervalId) {
     clearInterval(stockAlertIntervalId);
     stockAlertIntervalId = null;
+  }
+  if (weeklyEmailTimeoutId) {
+    clearTimeout(weeklyEmailTimeoutId);
+    weeklyEmailTimeoutId = null;
+  }
+  if (weeklyEmailIntervalId) {
+    clearInterval(weeklyEmailIntervalId);
+    weeklyEmailIntervalId = null;
   }
   stopDailyBatch();
   stopUpsellBatch();
@@ -192,4 +215,99 @@ async function runScheduledSync(): Promise<void> {
 
 export async function triggerManualSync(): Promise<void> {
   await runScheduledSync();
+}
+
+function getMsUntilWeekdayHourJST(targetWeekday: number, targetHour: number): number {
+  const now = new Date();
+  const jstOffset = 9 * 60 * 60 * 1000;
+  const jstNow = new Date(now.getTime() + jstOffset);
+  const currentDay = jstNow.getUTCDay();
+  const daysUntilTarget = (targetWeekday - currentDay + 7) % 7 || 7;
+  const nextTarget = new Date(jstNow);
+  nextTarget.setUTCDate(nextTarget.getUTCDate() + daysUntilTarget);
+  nextTarget.setUTCHours(targetHour, 0, 0, 0);
+  return nextTarget.getTime() - jstNow.getTime();
+}
+
+async function runWeeklyAiSummary(): Promise<void> {
+  syncLog.info("Running weekly AI summary email for Pro orgs...");
+  try {
+    const orgs = await storage.getOrganizations();
+    const proOrgs = orgs.filter(o => o.planType === "pro");
+
+    const oneWeekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+    for (const org of proOrgs) {
+      try {
+        const members = await storage.getOrganizationMembers(org.id);
+        const adminMembers = members.filter(m => m.role === "org_admin" && m.user?.email);
+        if (adminMembers.length === 0) continue;
+
+        const weekOrders = await db.select({
+          count: sql<number>`count(*)`,
+          total: sql<number>`coalesce(sum(cast(${orders.totalAmount} as numeric)), 0)`,
+        }).from(orders)
+          .where(and(eq(orders.organizationId, org.id), gte(orders.orderDate, oneWeekAgo)));
+
+        const orderCount = Number(weekOrders[0]?.count ?? 0);
+        const totalRevenue = Number(weekOrders[0]?.total ?? 0);
+
+        const weekLabel = `${oneWeekAgo.toLocaleDateString("ja-JP")} 〜 ${new Date().toLocaleDateString("ja-JP")}`;
+
+        let aiComment = "";
+        const openaiKey = process.env.OPENAI_API_KEY;
+        if (openaiKey) {
+          try {
+            const { default: OpenAI } = await import("openai");
+            const openai = new OpenAI({ apiKey: openaiKey });
+            const completion = await openai.chat.completions.create({
+              model: "gpt-4o",
+              messages: [{
+                role: "user",
+                content: `EC事業の週次レポートを2〜3文で簡潔にまとめてください。受注数: ${orderCount}件、売上合計: ¥${totalRevenue.toLocaleString()}。日本語で。`,
+              }],
+              max_tokens: 200,
+            });
+            aiComment = completion.choices[0]?.message?.content ?? "";
+          } catch (_e) { /* OpenAI失敗時はスキップ */ }
+        }
+
+        const bodyHtml = `
+          <h2 style="color:#1e40af;">📊 週次レポート - ${org.name}</h2>
+          <p style="color:#6b7280;">${weekLabel}</p>
+          <table style="border-collapse:collapse;width:100%;max-width:400px;">
+            <tr>
+              <td style="padding:8px;border:1px solid #e5e7eb;background:#f9fafb;">受注件数</td>
+              <td style="padding:8px;border:1px solid #e5e7eb;font-weight:bold;">${orderCount}件</td>
+            </tr>
+            <tr>
+              <td style="padding:8px;border:1px solid #e5e7eb;background:#f9fafb;">売上合計</td>
+              <td style="padding:8px;border:1px solid #e5e7eb;font-weight:bold;">¥${totalRevenue.toLocaleString()}</td>
+            </tr>
+          </table>
+          ${aiComment ? `<p style="margin-top:16px;padding:12px;background:#eff6ff;border-left:4px solid #3b82f6;border-radius:4px;">🤖 AIコメント: ${aiComment}</p>` : ""}
+          <p style="margin-top:24px;color:#9ca3af;font-size:12px;">このメールはESCMSから自動送信されています。</p>
+        `;
+
+        for (const member of adminMembers) {
+          if (!member.user?.email) continue;
+          try {
+            await EmailService.sendEmail(org.id, member.user.email, `【ESCMS】週次レポート (${weekLabel})`, bodyHtml);
+          } catch (_e) { /* メール送信失敗は継続 */ }
+        }
+
+        syncLog.info(`Weekly summary sent for org: ${org.name}`);
+      } catch (e) {
+        syncLog.warn(`Weekly summary failed for org ${org.id}: ${e}`);
+      }
+    }
+
+    syncLog.info(`Weekly AI summary completed: ${proOrgs.length} Pro orgs processed`);
+  } catch (error) {
+    syncLog.error(`Weekly AI summary error: ${error}`);
+  }
+}
+
+export async function triggerWeeklyAiSummary(): Promise<void> {
+  await runWeeklyAiSummary();
 }

@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, keepPreviousData } from "@tanstack/react-query";
 import { Link } from "wouter";
 import {
@@ -27,7 +27,15 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { Eye, Truck, Search, ShoppingCart, RefreshCw, Download, CheckSquare, Filter, ChevronDown, ChevronLeft, ChevronRight, X, Upload } from "lucide-react";
+import { Eye, Truck, Search, ShoppingCart, RefreshCw, Download, CheckSquare, Filter, ChevronDown, ChevronLeft, ChevronRight, X, Upload, SlidersHorizontal } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { ManualHelpButton } from "@/components/manual-help-button";
 import { PlatformBadge, StatusBadge } from "@/components/status-badge";
 import { StoreSelector } from "@/components/store-selector";
@@ -59,6 +67,34 @@ const defaultFilters: OrderFilters = {
   status: "all",
 };
 
+const COLUMN_STORAGE_KEY = "escms_order_columns_v1";
+
+interface ColumnVisibility {
+  orderNumber: boolean;
+  platform: boolean;
+  orderDate: boolean;
+  customer: boolean;
+  amount: boolean;
+  status: boolean;
+}
+
+const defaultColumns: ColumnVisibility = {
+  orderNumber: true,
+  platform: true,
+  orderDate: true,
+  customer: true,
+  amount: true,
+  status: true,
+};
+
+function loadColumnSettings(): ColumnVisibility {
+  try {
+    const saved = localStorage.getItem(COLUMN_STORAGE_KEY);
+    if (saved) return { ...defaultColumns, ...JSON.parse(saved) };
+  } catch {}
+  return defaultColumns;
+}
+
 export default function Orders() {
   const [filters, setFilters] = useState<OrderFilters>(defaultFilters);
   const [searchInputValue, setSearchInputValue] = useState("");
@@ -71,7 +107,16 @@ export default function Orders() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [bulkShipmentDialogOpen, setBulkShipmentDialogOpen] = useState(false);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
+  const [columns, setColumns] = useState<ColumnVisibility>(loadColumnSettings);
   const { toast } = useToast();
+
+  const toggleColumn = (key: keyof ColumnVisibility) => {
+    setColumns((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try { localStorage.setItem(COLUMN_STORAGE_KEY, JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
 
   const buildOrdersUrl = () => {
     const params = new URLSearchParams();
@@ -397,6 +442,35 @@ export default function Orders() {
                   </Button>
                 </CollapsibleTrigger>
               </Collapsible>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm" data-testid="button-column-settings">
+                    <SlidersHorizontal className="mr-2 h-4 w-4" />
+                    列の表示
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-44">
+                  <DropdownMenuLabel className="text-xs">表示する列</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {([
+                    { key: "orderNumber", label: "注文番号" },
+                    { key: "platform", label: "EC" },
+                    { key: "orderDate", label: "注文日時" },
+                    { key: "customer", label: "顧客名" },
+                    { key: "amount", label: "金額" },
+                    { key: "status", label: "ステータス" },
+                  ] as { key: keyof ColumnVisibility; label: string }[]).map(({ key, label }) => (
+                    <DropdownMenuCheckboxItem
+                      key={key}
+                      checked={columns[key]}
+                      onCheckedChange={() => toggleColumn(key)}
+                      data-testid={`checkbox-col-${key}`}
+                    >
+                      {label}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
             <p className="text-sm text-muted-foreground flex items-center gap-2">
               {isFetching && !isLoading && (
@@ -486,12 +560,12 @@ export default function Orders() {
                         data-testid="checkbox-select-all"
                       />
                     </TableHead>
-                    <TableHead className="font-semibold">注文番号</TableHead>
-                    <TableHead className="font-semibold">EC</TableHead>
-                    <TableHead className="font-semibold">注文日時</TableHead>
-                    <TableHead className="font-semibold">顧客名</TableHead>
-                    <TableHead className="font-semibold text-right">金額</TableHead>
-                    <TableHead className="font-semibold">ステータス</TableHead>
+                    {columns.orderNumber && <TableHead className="font-semibold">注文番号</TableHead>}
+                    {columns.platform && <TableHead className="font-semibold">EC</TableHead>}
+                    {columns.orderDate && <TableHead className="font-semibold">注文日時</TableHead>}
+                    {columns.customer && <TableHead className="font-semibold">顧客名</TableHead>}
+                    {columns.amount && <TableHead className="font-semibold text-right">金額</TableHead>}
+                    {columns.status && <TableHead className="font-semibold">ステータス</TableHead>}
                     <TableHead className="font-semibold text-right">操作</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -505,29 +579,41 @@ export default function Orders() {
                           data-testid={`checkbox-order-${order.id}`}
                         />
                       </TableCell>
-                      <TableCell className="font-mono text-sm">
-                        {order.externalOrderId}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1.5">
-                          <PlatformBadge platform={order.platform as PlatformType} />
-                          {order.fulfillmentChannel === "AFN" && (
-                            <span className="inline-flex items-center rounded-md bg-orange-50 px-1.5 py-0.5 text-[10px] font-semibold text-orange-700 ring-1 ring-inset ring-orange-600/20 dark:bg-orange-950 dark:text-orange-400 dark:ring-orange-500/30" data-testid={`badge-fba-${order.id}`}>FBA</span>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {formatShortDate(order.orderDate)}
-                      </TableCell>
-                      <TableCell className="font-medium">
-                        {order.customerName}
-                      </TableCell>
-                      <TableCell className="text-right font-mono">
-                        {formatCurrency(order.totalAmount, order.currency)}
-                      </TableCell>
-                      <TableCell>
-                        <StatusBadge status={order.status as OrderStatus} />
-                      </TableCell>
+                      {columns.orderNumber && (
+                        <TableCell className="font-mono text-sm">
+                          {order.externalOrderId}
+                        </TableCell>
+                      )}
+                      {columns.platform && (
+                        <TableCell>
+                          <div className="flex items-center gap-1.5">
+                            <PlatformBadge platform={order.platform as PlatformType} />
+                            {order.fulfillmentChannel === "AFN" && (
+                              <span className="inline-flex items-center rounded-md bg-orange-50 px-1.5 py-0.5 text-[10px] font-semibold text-orange-700 ring-1 ring-inset ring-orange-600/20 dark:bg-orange-950 dark:text-orange-400 dark:ring-orange-500/30" data-testid={`badge-fba-${order.id}`}>FBA</span>
+                            )}
+                          </div>
+                        </TableCell>
+                      )}
+                      {columns.orderDate && (
+                        <TableCell className="text-sm text-muted-foreground">
+                          {formatShortDate(order.orderDate)}
+                        </TableCell>
+                      )}
+                      {columns.customer && (
+                        <TableCell className="font-medium">
+                          {order.customerName}
+                        </TableCell>
+                      )}
+                      {columns.amount && (
+                        <TableCell className="text-right font-mono">
+                          {formatCurrency(order.totalAmount, order.currency)}
+                        </TableCell>
+                      )}
+                      {columns.status && (
+                        <TableCell>
+                          <StatusBadge status={order.status as OrderStatus} />
+                        </TableCell>
+                      )}
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-2">
                           <Link href={`/orders/${order.id}`}>

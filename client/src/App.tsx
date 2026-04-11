@@ -17,6 +17,7 @@ import { Loader2, Activity } from "lucide-react";
 import type { StaffPageKey } from "@shared/schema";
 import { UpsellNotification } from "@/components/upsell-notification";
 import { FeatureGate } from "@/components/feature-gate";
+import { CommandPalette } from "@/components/command-palette";
 
 const Landing = lazy(() => import("@/pages/landing"));
 const Company = lazy(() => import("@/pages/company"));
@@ -275,6 +276,7 @@ function AuthenticatedLayout() {
       </div>
       <UpsellNotification />
       <OnboardingWizard />
+      <CommandPalette />
     </SidebarProvider>
   );
 }

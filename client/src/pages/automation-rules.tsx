@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Zap, Plus, Edit, Trash2, Play, X } from "lucide-react";
+import { Zap, Plus, Edit, Trash2, Play, X, FlaskConical, CheckCircle2, AlertCircle } from "lucide-react";
 import { ManualHelpButton } from "@/components/manual-help-button";
 import { usePlan } from "@/hooks/use-plan";
 
@@ -77,10 +77,21 @@ const emptyFormData: RuleFormData = {
   actions: [],
 };
 
+interface DryRunResult {
+  matched: number;
+  total: number;
+  matchedOrders: { id: string; externalOrderId: string; platform: string; totalAmount: string; status: string }[];
+  plannedActions: string[];
+  ruleName: string;
+}
+
 export default function AutomationRules() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<AutomationRule | null>(null);
   const [formData, setFormData] = useState<RuleFormData>(emptyFormData);
+  const [dryRunOpen, setDryRunOpen] = useState(false);
+  const [dryRunResult, setDryRunResult] = useState<DryRunResult | null>(null);
+  const [dryRunRuleId, setDryRunRuleId] = useState<string | null>(null);
   const { toast } = useToast();
   const { isPaid, isLoading: planLoading } = usePlan();
 
@@ -141,6 +152,19 @@ export default function AutomationRules() {
     },
     onError: () => {
       toast({ title: "エラー", description: "ルールの切替に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const dryRunMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("POST", `/api/automation-rules/${id}/dry-run`, {});
+      return res as DryRunResult;
+    },
+    onSuccess: (data) => {
+      setDryRunResult(data);
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "ドライランの実行に失敗しました", variant: "destructive" });
     },
   });
 
@@ -307,6 +331,20 @@ export default function AutomationRules() {
                     }
                     data-testid={`switch-rule-active-${rule.id}`}
                   />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setDryRunRuleId(rule.id);
+                      setDryRunResult(null);
+                      setDryRunOpen(true);
+                      dryRunMutation.mutate(rule.id);
+                    }}
+                    data-testid={`button-dry-run-${rule.id}`}
+                  >
+                    <FlaskConical className="h-3 w-3 mr-1" />
+                    テスト
+                  </Button>
                   <Button
                     size="icon"
                     variant="ghost"
@@ -590,6 +628,71 @@ export default function AutomationRules() {
                   : "作成"}
             </Button>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={dryRunOpen} onOpenChange={setDryRunOpen}>
+        <DialogContent className="max-w-lg" data-testid="dialog-dry-run">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FlaskConical className="h-5 w-5" />
+              ドライラン結果
+            </DialogTitle>
+          </DialogHeader>
+          {dryRunMutation.isPending ? (
+            <div className="flex items-center justify-center py-8">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+              <span className="ml-3 text-sm text-muted-foreground">シミュレーション中...</span>
+            </div>
+          ) : dryRunResult ? (
+            <div className="space-y-4" data-testid="dry-run-result">
+              <div className="rounded-lg border p-3 bg-muted/30">
+                <p className="text-sm font-medium">{dryRunResult.ruleName}</p>
+                <p className="text-2xl font-bold mt-1">
+                  {dryRunResult.matched}
+                  <span className="text-sm font-normal text-muted-foreground ml-1">
+                    / {dryRunResult.total} 件にマッチ
+                  </span>
+                </p>
+              </div>
+
+              {dryRunResult.plannedActions.length > 0 && (
+                <div>
+                  <p className="text-sm font-medium mb-2">実行予定のアクション</p>
+                  <ul className="space-y-1">
+                    {dryRunResult.plannedActions.map((action, i) => (
+                      <li key={i} className="flex items-center gap-2 text-sm">
+                        <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                        {action}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {dryRunResult.matchedOrders.length > 0 && (
+                <div>
+                  <p className="text-sm font-medium mb-2">マッチした受注（最大10件）</p>
+                  <div className="space-y-1 max-h-48 overflow-y-auto">
+                    {dryRunResult.matchedOrders.map((order) => (
+                      <div key={order.id} className="flex items-center justify-between text-xs bg-muted/30 rounded px-2 py-1">
+                        <span className="font-medium">{order.externalOrderId}</span>
+                        <span className="text-muted-foreground">{order.platform}</span>
+                        <span>¥{Number(order.totalAmount).toLocaleString()}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {dryRunResult.matched === 0 && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <AlertCircle className="h-4 w-4" />
+                  このルールにマッチする受注はありません
+                </div>
+              )}
+            </div>
+          ) : null}
         </DialogContent>
       </Dialog>
     </div>

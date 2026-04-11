@@ -19,6 +19,9 @@ import {
   ArrowRight,
   CheckCircle,
   ChevronRight,
+  RefreshCw,
+  Bot,
+  Activity,
 } from "lucide-react";
 
 const STEPS = [
@@ -74,6 +77,71 @@ const STEPS = [
         <p className="text-xs text-muted-foreground">
           接続は後からでも設定できます。「スキップ」してダッシュボードへ進むこともできます。
         </p>
+      </div>
+    ),
+  },
+  {
+    id: "sync",
+    title: "最初の同期を実行する",
+    description: "接続したプラットフォームから受注データを取り込みます。",
+    icon: RefreshCw,
+    color: "text-cyan-600 dark:text-cyan-400",
+    bg: "bg-cyan-100 dark:bg-cyan-950/40",
+    content: (
+      <div className="space-y-4 mt-4">
+        <div className="space-y-2">
+          {[
+            { step: "1", label: "EC接続ページでプラットフォームを追加", done: true },
+            { step: "2", label: "「今すぐ同期」ボタンで初回データ取得", done: false },
+            { step: "3", label: "ダッシュボードで受注数・売上を確認", done: false },
+          ].map((item) => (
+            <div key={item.step} className="flex items-center gap-3 p-3 rounded-lg bg-muted/40">
+              <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${item.done ? "bg-cyan-100 dark:bg-cyan-900 text-cyan-700 dark:text-cyan-300" : "bg-muted text-muted-foreground"}`}>
+                {item.step}
+              </div>
+              <span className="text-sm">{item.label}</span>
+            </div>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground bg-muted/40 p-3 rounded-lg">
+          💡 ヒント: 同期は15分ごとに自動実行されます。初回はすべての受注が一括取得されます。
+        </p>
+      </div>
+    ),
+  },
+  {
+    id: "aio",
+    title: "AIOで商品をAIに最適化",
+    description: "ChatGPT・GeminiなどのAIチャットボットに商品を推薦してもらう新機能です。",
+    icon: Bot,
+    color: "text-violet-600 dark:text-violet-400",
+    bg: "bg-violet-100 dark:bg-violet-950/40",
+    content: (
+      <div className="space-y-3 mt-4">
+        <div className="p-4 rounded-lg border border-violet-200 dark:border-violet-800 bg-violet-50/50 dark:bg-violet-950/20">
+          <p className="text-sm font-medium text-violet-700 dark:text-violet-300 mb-2">AIO（AI Indexing Optimization）とは？</p>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            「おすすめの商品を教えて」とAIに聞いたとき、あなたの商品が推薦されるよう商品情報を最適化する機能です。（Standard以上）
+          </p>
+        </div>
+        {[
+          { icon: Activity, label: "ヘルススコア", desc: "商品ごとのAIO品質を100点満点で可視化" },
+          { icon: Bot, label: "FAQ自動生成", desc: "AIが商品ページに不足するQ&Aを補完" },
+        ].map((item) => (
+          <div key={item.label} className="flex items-start gap-3 p-3 rounded-lg bg-muted/40">
+            <item.icon className="h-5 w-5 text-violet-600 dark:text-violet-400 mt-0.5 flex-shrink-0" />
+            <div>
+              <div className="text-sm font-medium">{item.label}</div>
+              <div className="text-xs text-muted-foreground">{item.desc}</div>
+            </div>
+          </div>
+        ))}
+        <Link href="/aio">
+          <Button size="sm" variant="outline" className="w-full border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300 mt-1" data-testid="button-onboarding-go-aio">
+            AIOダッシュボードを見る
+            <ChevronRight className="h-3 w-3 ml-1" />
+          </Button>
+        </Link>
       </div>
     ),
   },

@@ -1,12 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 import { Link } from "wouter";
-import { Bot, ClipboardCheck, HelpCircle, TrendingUp, Lightbulb, ArrowRight, Lock, Activity, FileText, BarChart3, Target, AlertTriangle } from "lucide-react";
+import { Bot, ClipboardCheck, HelpCircle, TrendingUp, Lightbulb, ArrowRight, Lock, Activity, FileText, BarChart3, Target, AlertTriangle, Play, RefreshCw } from "lucide-react";
 import { usePlan } from "@/hooks/use-plan";
+import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
 import { ja } from "date-fns/locale";
 
@@ -35,11 +37,32 @@ function ScoreGauge({ score }: { score: number | null }) {
   );
 }
 
+interface BatchStatus {
+  totalProducts: number;
+  auditedProducts: number;
+  lastRunAt: string | null;
+}
+
 export default function AioDashboard() {
   const { isPaid, isPro, isFree } = usePlan();
+  const { toast } = useToast();
 
   const { data, isLoading } = useQuery<AioDashboardData>({
     queryKey: ["/api/admin/aio/dashboard"],
+  });
+
+  const { data: batchStatus, refetch: refetchBatch } = useQuery<BatchStatus>({
+    queryKey: ["/api/admin/aio/batch/status"],
+    enabled: isPaid,
+  });
+
+  const batchMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/admin/aio/batch/audit-all", {}),
+    onSuccess: (res: any) => {
+      toast({ title: "一括診断を開始しました", description: res.message });
+      setTimeout(() => refetchBatch(), 3000);
+    },
+    onError: () => toast({ title: "一括診断の開始に失敗しました", variant: "destructive" }),
   });
 
   const stdFeatures = [
@@ -71,6 +94,47 @@ export default function AioDashboard() {
           <p className="text-muted-foreground text-sm">商品情報をAIに理解されやすい状態へ整備し、AI経由の発見性を向上させます</p>
         </div>
       </div>
+
+      {/* 一括バッチ実行カード */}
+      {isPaid && (
+        <Card className="border-blue-200 dark:border-blue-800">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 flex-wrap pb-3">
+            <div>
+              <CardTitle className="text-sm flex items-center gap-2">
+                <RefreshCw className="h-4 w-4 text-blue-500" />
+                全商品一括診断
+              </CardTitle>
+              <CardDescription className="text-xs mt-0.5">
+                全商品のAIO診断・スコアを一括更新します
+              </CardDescription>
+            </div>
+            <div className="flex items-center gap-3">
+              {batchStatus && (
+                <div className="text-xs text-muted-foreground text-right">
+                  <p>{batchStatus.auditedProducts}/{batchStatus.totalProducts}件診断済み</p>
+                  {batchStatus.lastRunAt && (
+                    <p>{formatDistanceToNow(new Date(batchStatus.lastRunAt), { locale: ja, addSuffix: true })}</p>
+                  )}
+                </div>
+              )}
+              <Button
+                size="sm"
+                onClick={() => batchMutation.mutate()}
+                disabled={batchMutation.isPending}
+                data-testid="button-aio-batch-run"
+              >
+                {batchMutation.isPending ? <RefreshCw className="h-4 w-4 mr-1 animate-spin" /> : <Play className="h-4 w-4 mr-1" />}
+                一括実行
+              </Button>
+            </div>
+          </CardHeader>
+          {batchStatus && batchStatus.totalProducts > 0 && (
+            <CardContent className="pb-3">
+              <Progress value={(batchStatus.auditedProducts / batchStatus.totalProducts) * 100} className="h-1.5" />
+            </CardContent>
+          )}
+        </Card>
+      )}
 
       {/* スコア概要 */}
       <div className="grid gap-4 md:grid-cols-4">

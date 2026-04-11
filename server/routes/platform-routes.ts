@@ -2579,6 +2579,66 @@ router.get("/webhooks/:id/deliveries", isAuthenticated, async (req, res) => {
   }
 });
 
+router.post("/webhooks/deliveries/:deliveryId/retry", isAuthenticated, async (req, res) => {
+  try {
+    const user = req.user as any;
+    const memberships = await storage.getMembershipsByUser(user.id);
+    const orgId = memberships[0]?.organizationId;
+    if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+    const delivery = await storage.getWebhookDeliveryById(req.params.deliveryId);
+    if (!delivery) return res.status(404).json({ error: "配信レコードが見つかりません" });
+
+    const sub = await storage.getWebhookSubscription(delivery.subscriptionId);
+    if (!sub || sub.organizationId !== orgId) return res.status(404).json({ error: "Webhookが見つかりません" });
+
+    const payload = typeof delivery.payload === "string" ? delivery.payload : JSON.stringify(delivery.payload);
+    const crypto = await import("crypto");
+    const signature = crypto.createHmac("sha256", sub.secret).update(payload).digest("hex");
+
+    const newDelivery = await storage.createWebhookDelivery({
+      subscriptionId: sub.id,
+      event: delivery.event,
+      payload: delivery.payload as any,
+      status: "pending",
+    });
+
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      const response = await fetch(sub.targetUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Webhook-Signature": signature,
+          "X-Webhook-Event": delivery.event,
+          "X-Webhook-Delivery-Id": newDelivery.id,
+          "X-Webhook-Retry": "true",
+        },
+        body: payload,
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+      const responseBody = await response.text().catch(() => "");
+      await storage.updateWebhookDelivery(newDelivery.id, {
+        statusCode: response.status,
+        responseBody: responseBody.substring(0, 1000),
+        status: response.ok ? "success" : "failed",
+      });
+      res.json({ success: response.ok, statusCode: response.status, deliveryId: newDelivery.id });
+    } catch (fetchError: any) {
+      await storage.updateWebhookDelivery(newDelivery.id, {
+        statusCode: 0,
+        responseBody: fetchError.message?.substring(0, 500) || "Connection failed",
+        status: "failed",
+      });
+      res.json({ success: false, statusCode: 0, deliveryId: newDelivery.id, error: fetchError.message });
+    }
+  } catch (error) {
+    res.status(500).json({ error: "再試行に失敗しました" });
+  }
+});
+
 router.get("/inventory/snapshots", isAuthenticated, async (req, res) => {
   try {
     const user = req.user as any;

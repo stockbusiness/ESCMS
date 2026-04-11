@@ -1054,6 +1054,61 @@ router.get("/reports/monthly", async (req, res) => {
   }
 });
 
+// POST /api/admin/aio/batch/audit-all  (T010 AIOバッチ処理)
+router.post("/batch/audit-all", async (req, res) => {
+  try {
+    const orgId = await requirePlan(req, res, "standard");
+    if (!orgId) return;
+    const operatorId = (req.session as any)?.user?.id ?? "system";
+
+    const allProducts = await db.select({ id: products.id }).from(products).where(eq(products.organizationId, orgId));
+    if (allProducts.length === 0) return res.json({ processed: 0, message: "処理対象の商品がありません" });
+
+    res.json({ total: allProducts.length, message: `${allProducts.length}件の商品の診断を開始しました` });
+
+    setImmediate(async () => {
+      let processed = 0;
+      for (const p of allProducts) {
+        try {
+          await runProductAudit(orgId, p.id, operatorId);
+          processed++;
+        } catch (_e) { /* non-critical: skip failed products */ }
+      }
+      console.log(`[aio-batch] ${orgId}: ${processed}/${allProducts.length} products audited`);
+    });
+  } catch (error: any) {
+    console.error("AIO batch audit error:", error);
+    res.status(500).json({ error: error.message ?? "バッチ診断の実行に失敗しました" });
+  }
+});
+
+// GET /api/admin/aio/batch/status  (T010 バッチ状態確認)
+router.get("/batch/status", async (req, res) => {
+  try {
+    const orgId = await requirePlan(req, res, "standard");
+    if (!orgId) return;
+
+    const totalProducts = await db.select({ count: sql<number>`count(*)` }).from(products).where(eq(products.organizationId, orgId));
+    const auditedProducts = await db.select({ count: sql<number>`count(distinct ${aioProductAudits.productId})` })
+      .from(aioProductAudits)
+      .where(and(eq(aioProductAudits.organizationId, orgId), eq(aioProductAudits.status, "completed")));
+    const latestAudit = await db.select({ completedAt: aioProductAudits.completedAt })
+      .from(aioProductAudits)
+      .where(and(eq(aioProductAudits.organizationId, orgId), eq(aioProductAudits.status, "completed")))
+      .orderBy(desc(aioProductAudits.completedAt))
+      .limit(1);
+
+    res.json({
+      totalProducts: Number(totalProducts[0]?.count ?? 0),
+      auditedProducts: Number(auditedProducts[0]?.count ?? 0),
+      lastRunAt: latestAudit[0]?.completedAt ?? null,
+    });
+  } catch (error: any) {
+    console.error("AIO batch status error:", error);
+    res.status(500).json({ error: "バッチ状態の取得に失敗しました" });
+  }
+});
+
 // GET /api/admin/aio/priorities
 router.get("/priorities", async (req, res) => {
   try {

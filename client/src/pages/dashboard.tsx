@@ -35,10 +35,28 @@ interface DashboardStats {
   processingOrders: number;
   shippedOrders: number;
   todayOrders: number;
+  yesterdayOrders: number;
+  last7daysOrders: number;
+  prev7daysOrders: number;
+  last7daysRevenue: string;
+  prev7daysRevenue: string;
   totalRevenue: string;
   recentOrders: OrderWithItems[];
   stores: Store[];
   recentLogs: SyncLog[];
+}
+
+function TrendBadge({ current, previous, suffix = "件" }: { current: number; previous: number; suffix?: string }) {
+  if (previous === 0) return <p className="text-xs text-muted-foreground">前期間データなし</p>;
+  const diff = current - previous;
+  const pct = ((diff / previous) * 100).toFixed(1);
+  const up = diff >= 0;
+  return (
+    <p className={`text-xs font-medium flex items-center gap-0.5 ${up ? "text-green-600 dark:text-green-400" : "text-red-500 dark:text-red-400"}`} data-testid="text-kpi-trend">
+      {up ? "▲" : "▼"} {Math.abs(Number(pct))}%
+      <span className="text-muted-foreground font-normal ml-1">前7日比</span>
+    </p>
+  );
 }
 
 interface ChartDataPoint {
@@ -140,16 +158,22 @@ export default function Dashboard() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">総受注数</CardTitle>
+            <CardTitle className="text-sm font-medium">今日の受注</CardTitle>
             <ShoppingCart className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold" data-testid="text-total-orders">
-              {stats?.totalOrders ?? 0}
+              {stats?.todayOrders ?? 0}
+              <span className="text-sm font-normal text-muted-foreground ml-1">件</span>
             </div>
-            <p className="text-xs text-muted-foreground">
-              本日: {stats?.todayOrders ?? 0}件
-            </p>
+            <div className="flex items-center justify-between mt-1">
+              {stats ? (
+                <TrendBadge current={stats.todayOrders} previous={stats.yesterdayOrders} />
+              ) : (
+                <p className="text-xs text-muted-foreground">—</p>
+              )}
+              <p className="text-xs text-muted-foreground">前日: {stats?.yesterdayOrders ?? 0}件</p>
+            </div>
           </CardContent>
         </Card>
 
@@ -161,8 +185,9 @@ export default function Dashboard() {
           <CardContent>
             <div className="text-2xl font-bold text-orange-600" data-testid="text-pending-orders">
               {stats?.pendingOrders ?? 0}
+              <span className="text-sm font-normal text-muted-foreground ml-1">件</span>
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground mt-1">
               処理が必要な注文
             </p>
             {(stats?.processingOrders ?? 0) > 0 && (
@@ -181,30 +206,43 @@ export default function Dashboard() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">出荷済み</CardTitle>
+            <CardTitle className="text-sm font-medium">7日間の受注</CardTitle>
             <Truck className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-green-600" data-testid="text-shipped-orders">
-              {stats?.shippedOrders ?? 0}
+              {stats?.last7daysOrders ?? 0}
+              <span className="text-sm font-normal text-muted-foreground ml-1">件</span>
             </div>
-            <p className="text-xs text-muted-foreground">
-              完了した注文
-            </p>
+            <div className="flex items-center justify-between mt-1">
+              {stats ? (
+                <TrendBadge current={stats.last7daysOrders} previous={stats.prev7daysOrders} />
+              ) : (
+                <p className="text-xs text-muted-foreground">—</p>
+              )}
+              <p className="text-xs text-muted-foreground">前7日: {stats?.prev7daysOrders ?? 0}件</p>
+            </div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">総売上</CardTitle>
+            <CardTitle className="text-sm font-medium">7日間の売上</CardTitle>
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold" data-testid="text-total-revenue">
-              {formatCurrency(stats?.totalRevenue ?? "0")}
+              {formatCurrency(stats?.last7daysRevenue ?? "0")}
+            </div>
+            <div className="flex items-center justify-between mt-1">
+              {stats ? (
+                <TrendBadge current={Number(stats.last7daysRevenue)} previous={Number(stats.prev7daysRevenue)} />
+              ) : (
+                <p className="text-xs text-muted-foreground">—</p>
+              )}
             </div>
             <p className="text-xs text-muted-foreground">
-              全店舗合計
+              累計: {formatCurrency(stats?.totalRevenue ?? "0")}
             </p>
           </CardContent>
         </Card>

@@ -511,4 +511,53 @@ router.get("/ai-analysis/status", requireAuth, async (req, res) => {
   }
 });
 
+router.get("/sku-profit-trend", requireAuth, async (req, res) => {
+  try {
+    const orgId = await getUserOrgId(req);
+    const productId = req.query.productId as string;
+    const months = Math.min(Number(req.query.months) || 6, 24);
+
+    if (!productId) return res.status(400).json({ error: "productIdが必要です" });
+
+    const now = new Date();
+    const result = [];
+
+    for (let i = months - 1; i >= 0; i--) {
+      const periodStart = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const periodEnd = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59);
+
+      const ordersResult = await storage.getOrders({
+        organizationId: orgId,
+        dateFrom: periodStart.toISOString(),
+        dateTo: periodEnd.toISOString(),
+        limit: 1000,
+      });
+
+      let revenue = 0;
+      for (const order of ordersResult.orders) {
+        const items = (order.items as any[]) ?? [];
+        for (const item of items) {
+          if (item.productId === productId || item.sku) {
+            revenue += Number(item.price || 0) * Number(item.quantity || 0);
+          }
+        }
+      }
+
+      result.push({
+        month: `${periodStart.getFullYear()}/${String(periodStart.getMonth() + 1).padStart(2, "0")}`,
+        revenue,
+        orders: ordersResult.orders.filter((o) => {
+          const items = (o.items as any[]) ?? [];
+          return items.some((it: any) => it.productId === productId);
+        }).length,
+      });
+    }
+
+    res.json(result);
+  } catch (error) {
+    console.error("SKU profit trend error:", error);
+    res.status(500).json({ error: "SKU利益トレンドの取得に失敗しました" });
+  }
+});
+
 export default router;

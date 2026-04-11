@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Webhook, Plus, Trash2, Pencil } from "lucide-react";
+import { Webhook, Plus, Trash2, Pencil, RefreshCw } from "lucide-react";
 import { ManualHelpButton } from "@/components/manual-help-button";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -91,6 +91,19 @@ export default function Webhooks() {
     },
     onError: () => {
       toast({ title: "エラー", description: "Webhookの削除に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const retryDelivery = useMutation({
+    mutationFn: async (deliveryId: string) => {
+      return await apiRequest("POST", `/api/webhooks/deliveries/${deliveryId}/retry`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/webhooks", selectedWebhookId, "deliveries"] });
+      toast({ title: "再試行完了", description: "Webhookを再送しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "再試行に失敗しました", variant: "destructive" });
     },
   });
 
@@ -295,6 +308,7 @@ export default function Webhooks() {
                       <TableHead className="text-right">ステータスコード</TableHead>
                       <TableHead className="text-right">試行回数</TableHead>
                       <TableHead>作成日</TableHead>
+                      <TableHead>アクション</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -303,13 +317,27 @@ export default function Webhooks() {
                         <TableCell className="font-medium">{delivery.event}</TableCell>
                         <TableCell>
                           <Badge variant={delivery.status === "success" ? "default" : delivery.status === "failed" ? "destructive" : "secondary"}>
-                            {delivery.status}
+                            {delivery.status === "success" ? "成功" : delivery.status === "failed" ? "失敗" : "保留中"}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right">{delivery.statusCode ?? "-"}</TableCell>
                         <TableCell className="text-right">{delivery.attemptCount}</TableCell>
                         <TableCell className="text-muted-foreground">
                           {new Date(delivery.createdAt).toLocaleDateString("ja-JP")}
+                        </TableCell>
+                        <TableCell>
+                          {delivery.status === "failed" && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => retryDelivery.mutate(String(delivery.id))}
+                              disabled={retryDelivery.isPending}
+                              data-testid={`button-retry-delivery-${delivery.id}`}
+                            >
+                              <RefreshCw className="h-3 w-3 mr-1" />
+                              再試行
+                            </Button>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}

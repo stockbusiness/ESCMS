@@ -378,6 +378,7 @@ export interface IStorage {
 
   // Webhook Deliveries
   getWebhookDeliveries(subscriptionId: string, limit?: number): Promise<WebhookDelivery[]>;
+  getWebhookDeliveryById(id: string): Promise<WebhookDelivery | undefined>;
   createWebhookDelivery(delivery: InsertWebhookDelivery): Promise<WebhookDelivery>;
   updateWebhookDelivery(id: string, data: Partial<{ statusCode: number; responseBody: string; attemptCount: number; status: string; nextRetryAt: Date | null }>): Promise<WebhookDelivery | undefined>;
 
@@ -946,6 +947,15 @@ export class DatabaseStorage implements IStorage {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+
+    const sevenDaysAgo = new Date(today);
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+
+    const fourteenDaysAgo = new Date(today);
+    fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 14);
+
     let storeIds: string[] | undefined;
     if (organizationId) {
       storeIds = await this.getOrgStoreIds(organizationId);
@@ -956,6 +966,11 @@ export class DatabaseStorage implements IStorage {
           processingOrders: 0,
           shippedOrders: 0,
           todayOrders: 0,
+          yesterdayOrders: 0,
+          last7daysOrders: 0,
+          prev7daysOrders: 0,
+          last7daysRevenue: "0",
+          prev7daysRevenue: "0",
           totalRevenue: "0",
           recentOrders: [],
           stores: [],
@@ -968,12 +983,38 @@ export class DatabaseStorage implements IStorage {
     const storeFilter = organizationId ? eq(stores.organizationId, organizationId) : undefined;
     const syncLogFilter = storeIds ? inArray(syncLogs.storeId, storeIds) : undefined;
 
-    const [allOrders, pendingCount, processingCount, shippedCount, todayCount, storesList, recentLogsList] = await Promise.all([
+    const [
+      allOrders,
+      pendingCount,
+      processingCount,
+      shippedCount,
+      todayCount,
+      yesterdayCount,
+      last7daysData,
+      prev7daysData,
+      storesList,
+      recentLogsList,
+    ] = await Promise.all([
       db.select().from(orders).where(orderFilter),
       db.select({ count: sql<number>`count(*)` }).from(orders).where(orderFilter ? and(eq(orders.status, "pending"), orderFilter) : eq(orders.status, "pending")),
       db.select({ count: sql<number>`count(*)` }).from(orders).where(orderFilter ? and(eq(orders.status, "processing"), orderFilter) : eq(orders.status, "processing")),
       db.select({ count: sql<number>`count(*)` }).from(orders).where(orderFilter ? and(eq(orders.status, "shipped"), orderFilter) : eq(orders.status, "shipped")),
       db.select({ count: sql<number>`count(*)` }).from(orders).where(orderFilter ? and(gte(orders.orderDate, today), orderFilter) : gte(orders.orderDate, today)),
+      db.select({ count: sql<number>`count(*)` }).from(orders).where(
+        orderFilter
+          ? and(gte(orders.orderDate, yesterday), lte(orders.orderDate, today), orderFilter)
+          : and(gte(orders.orderDate, yesterday), lte(orders.orderDate, today))
+      ),
+      db.select({ count: sql<number>`count(*)`, revenue: sql<string>`coalesce(sum(total_amount::numeric), 0)` }).from(orders).where(
+        orderFilter
+          ? and(gte(orders.orderDate, sevenDaysAgo), orderFilter)
+          : gte(orders.orderDate, sevenDaysAgo)
+      ),
+      db.select({ count: sql<number>`count(*)`, revenue: sql<string>`coalesce(sum(total_amount::numeric), 0)` }).from(orders).where(
+        orderFilter
+          ? and(gte(orders.orderDate, fourteenDaysAgo), lte(orders.orderDate, sevenDaysAgo), orderFilter)
+          : and(gte(orders.orderDate, fourteenDaysAgo), lte(orders.orderDate, sevenDaysAgo))
+      ),
       db.select().from(stores).where(storeFilter).orderBy(desc(stores.createdAt)),
       db.query.syncLogs.findMany({
         with: { store: true },
@@ -1000,6 +1041,11 @@ export class DatabaseStorage implements IStorage {
       processingOrders: Number(processingCount[0]?.count ?? 0),
       shippedOrders: Number(shippedCount[0]?.count ?? 0),
       todayOrders: Number(todayCount[0]?.count ?? 0),
+      yesterdayOrders: Number(yesterdayCount[0]?.count ?? 0),
+      last7daysOrders: Number(last7daysData[0]?.count ?? 0),
+      prev7daysOrders: Number(prev7daysData[0]?.count ?? 0),
+      last7daysRevenue: Number(last7daysData[0]?.revenue ?? 0).toFixed(0),
+      prev7daysRevenue: Number(prev7daysData[0]?.revenue ?? 0).toFixed(0),
       totalRevenue: totalRevenue.toFixed(0),
       recentOrders,
       stores: storesList,
@@ -3010,6 +3056,11 @@ export class DatabaseStorage implements IStorage {
   // Webhook Deliveries
   async getWebhookDeliveries(subscriptionId: string, limit: number = 50): Promise<WebhookDelivery[]> {
     return db.select().from(webhookDeliveries).where(eq(webhookDeliveries.subscriptionId, subscriptionId)).orderBy(desc(webhookDeliveries.createdAt)).limit(limit);
+  }
+
+  async getWebhookDeliveryById(id: string): Promise<WebhookDelivery | undefined> {
+    const [delivery] = await db.select().from(webhookDeliveries).where(eq(webhookDeliveries.id, id)).limit(1);
+    return delivery || undefined;
   }
 
   async createWebhookDelivery(delivery: InsertWebhookDelivery): Promise<WebhookDelivery> {
