@@ -176,7 +176,13 @@ router.get("/customer-ltv", requireAuth, async (req, res) => {
 
 router.post("/recalculate-ltv/:customerId", requireAuth, async (req, res) => {
   try {
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
     const { customerId } = req.params;
+    const customer = await storage.getCustomer(customerId);
+    if (!customer || customer.organizationId !== orgId) {
+      return res.status(404).json({ error: "顧客が見つかりません" });
+    }
     const updated = await recalculateCustomerLtvUseCase(customerId);
     if (!updated) return res.status(404).json({ error: "顧客が見つかりません" });
     res.json(updated);

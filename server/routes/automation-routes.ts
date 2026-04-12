@@ -49,6 +49,10 @@ router.post("/automation-rules", requireAuth, async (req, res) => {
 
 router.patch("/automation-rules/:id", requireAuth, async (req, res) => {
   try {
+    const orgId = await getUserOrgId(req);
+    const rule = await storage.getAutomationRule(req.params.id);
+    if (!rule) return res.status(404).json({ error: "ルールが見つかりません" });
+    if (orgId && rule.organizationId !== orgId) return res.status(404).json({ error: "ルールが見つかりません" });
     const updated = await storage.updateAutomationRule(req.params.id, req.body);
     if (!updated) return res.status(404).json({ error: "ルールが見つかりません" });
     res.json(updated);
@@ -59,6 +63,10 @@ router.patch("/automation-rules/:id", requireAuth, async (req, res) => {
 
 router.delete("/automation-rules/:id", requireAuth, async (req, res) => {
   try {
+    const orgId = await getUserOrgId(req);
+    const rule = await storage.getAutomationRule(req.params.id);
+    if (!rule) return res.status(404).json({ error: "ルールが見つかりません" });
+    if (orgId && rule.organizationId !== orgId) return res.status(404).json({ error: "ルールが見つかりません" });
     const deleted = await storage.deleteAutomationRule(req.params.id);
     if (!deleted) return res.status(404).json({ error: "ルールが見つかりません" });
     res.json({ success: true });
@@ -69,6 +77,10 @@ router.delete("/automation-rules/:id", requireAuth, async (req, res) => {
 
 router.patch("/automation-rules/:id/toggle", requireAuth, async (req, res) => {
   try {
+    const orgId = await getUserOrgId(req);
+    const rule = await storage.getAutomationRule(req.params.id);
+    if (!rule) return res.status(404).json({ error: "ルールが見つかりません" });
+    if (orgId && rule.organizationId !== orgId) return res.status(404).json({ error: "ルールが見つかりません" });
     const { isActive } = req.body;
     const updated = await storage.toggleAutomationRule(req.params.id, isActive);
     if (!updated) return res.status(404).json({ error: "ルールが見つかりません" });

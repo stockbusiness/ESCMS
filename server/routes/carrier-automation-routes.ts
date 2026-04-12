@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { storage } from "../storage";
-import { getUserOrgId } from "../middleware";
+import { getUserOrgId, requireAuth } from "../middleware";
 import {
   initializeCarrierDriveFolders,
   uploadCarrierCsvToInbox,
@@ -15,6 +15,7 @@ import {
 import type { CarrierType } from "@shared/schema";
 
 const router = Router();
+router.use(requireAuth);
 
 const validCarrierTypes: CarrierType[] = ["yamato", "sagawa"];
 const carrierFormatMap: Record<CarrierType, string> = {

@@ -1,10 +1,11 @@
 import { Router } from "express";
 import { storage } from "../storage";
-import { getUserOrgId } from "../middleware";
+import { getUserOrgId, requireAuth } from "../middleware";
 import { insertPriceRuleSchema } from "@shared/schema";
 import { executePriceRule, simulatePriceRule } from "../services/price-rule-service";
 
 const router = Router();
+router.use(requireAuth);
 
 router.get("/price-rules", async (req, res) => {
   try {

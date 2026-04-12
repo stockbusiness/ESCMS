@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { storage } from "../storage";
-import { getUserOrgId, requireOrgAdmin, exportLimiter } from "../middleware";
+import { getUserOrgId, requireAuth, requireOrgAdmin, exportLimiter } from "../middleware";
 import {
   exportCarrierCsv,
   parseCarrierResultCsv,
@@ -87,7 +87,7 @@ router.get("/carrier/export/:format", exportLimiter, requireOrgAdmin, async (req
   }
 });
 
-router.post("/carrier/import/:format", async (req, res) => {
+router.post("/carrier/import/:format", requireAuth, async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
     const user = req.user as { id: string } | undefined;
@@ -224,7 +224,7 @@ router.post("/carrier/import/:format", async (req, res) => {
   }
 });
 
-router.get("/sender-settings", async (req, res) => {
+router.get("/sender-settings", requireAuth, async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
     const settings = await storage.getSenderSettings(orgId || undefined);
@@ -235,7 +235,7 @@ router.get("/sender-settings", async (req, res) => {
   }
 });
 
-router.post("/sender-settings", async (req, res) => {
+router.post("/sender-settings", requireAuth, async (req, res) => {
   try {
     const orgId = await getUserOrgId(req);
     if (!orgId) {
