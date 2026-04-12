@@ -183,8 +183,11 @@ router.get("/email-templates", requireAuth, async (req, res) => {
 
 router.get("/email-templates/:id", requireAuth, async (req, res) => {
   try {
+    const orgId = await getUserOrgId(req);
     const template = await storage.getEmailTemplate(req.params.id);
-    if (!template) return res.status(404).json({ error: "テンプレートが見つかりません" });
+    if (!template || (orgId && template.organizationId !== orgId)) {
+      return res.status(404).json({ error: "テンプレートが見つかりません" });
+    }
     res.json(template);
   } catch (error) {
     res.status(500).json({ error: "テンプレート情報の取得に失敗しました" });
@@ -193,7 +196,9 @@ router.get("/email-templates/:id", requireAuth, async (req, res) => {
 
 router.post("/email-templates", requireAuth, async (req, res) => {
   try {
-    const validated = insertEmailTemplateSchema.parse(req.body);
+    const orgId = await getUserOrgId(req);
+    if (!orgId) return res.status(403).json({ error: "組織に所属していません" });
+    const validated = insertEmailTemplateSchema.parse({ ...req.body, organizationId: orgId });
     const template = await storage.createEmailTemplate(validated);
     res.status(201).json(template);
   } catch (error) {
@@ -204,6 +209,11 @@ router.post("/email-templates", requireAuth, async (req, res) => {
 
 router.patch("/email-templates/:id", requireAuth, async (req, res) => {
   try {
+    const orgId = await getUserOrgId(req);
+    const existing = await storage.getEmailTemplate(req.params.id);
+    if (!existing || (orgId && existing.organizationId !== orgId)) {
+      return res.status(404).json({ error: "テンプレートが見つかりません" });
+    }
     const updated = await storage.updateEmailTemplate(req.params.id, req.body);
     if (!updated) return res.status(404).json({ error: "テンプレートが見つかりません" });
     res.json(updated);
@@ -214,6 +224,11 @@ router.patch("/email-templates/:id", requireAuth, async (req, res) => {
 
 router.delete("/email-templates/:id", requireAuth, async (req, res) => {
   try {
+    const orgId = await getUserOrgId(req);
+    const existing = await storage.getEmailTemplate(req.params.id);
+    if (!existing || (orgId && existing.organizationId !== orgId)) {
+      return res.status(404).json({ error: "テンプレートが見つかりません" });
+    }
     const deleted = await storage.deleteEmailTemplate(req.params.id);
     if (!deleted) return res.status(404).json({ error: "テンプレートが見つかりません" });
     res.json({ success: true });

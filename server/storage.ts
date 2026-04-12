@@ -350,6 +350,7 @@ export interface IStorage {
   // Customer Identifiers
   getCustomerIdentifiers(customerId: string): Promise<CustomerIdentifier[]>;
   createCustomerIdentifier(identifier: InsertCustomerIdentifier): Promise<CustomerIdentifier>;
+  getCustomerIdentifierById(id: string): Promise<CustomerIdentifier | undefined>;
   deleteCustomerIdentifier(id: string): Promise<boolean>;
   findCustomerByIdentifier(identifierType: string, identifierValue: string): Promise<Customer | undefined>;
 
@@ -2578,6 +2579,11 @@ export class DatabaseStorage implements IStorage {
 
   async createCustomerIdentifier(identifier: InsertCustomerIdentifier): Promise<CustomerIdentifier> {
     const [result] = await db.insert(customerIdentifiers).values(identifier as any).returning();
+    return result;
+  }
+
+  async getCustomerIdentifierById(id: string): Promise<CustomerIdentifier | undefined> {
+    const [result] = await db.select().from(customerIdentifiers).where(eq(customerIdentifiers.id, id)).limit(1);
     return result;
   }
 

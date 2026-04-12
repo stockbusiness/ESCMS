@@ -602,6 +602,17 @@ router.post("/customers/:customerId/identifiers", requireAuth, async (req, res) 
 // Customer Identifiers - Delete
 router.delete("/customer-identifiers/:id", requireAuth, async (req, res) => {
   try {
+    const orgId = await getUserOrgId(req);
+    const identifier = await storage.getCustomerIdentifierById(req.params.id);
+    if (!identifier) {
+      return res.status(404).json({ error: "顧客識別子が見つかりません" });
+    }
+    if (orgId) {
+      const customer = await storage.getCustomer(identifier.customerId);
+      if (!customer || customer.organizationId !== orgId) {
+        return res.status(404).json({ error: "顧客識別子が見つかりません" });
+      }
+    }
     const deleted = await storage.deleteCustomerIdentifier(req.params.id);
     if (!deleted) {
       return res.status(404).json({ error: "顧客識別子が見つかりません" });
@@ -627,6 +638,16 @@ router.get("/change-history/:entityType/:entityId", requireAuth, async (req, res
 // Order Profit - Update profit fields
 router.patch("/orders/:id/profit", requireAuth, async (req, res) => {
   try {
+    const orgId = await getUserOrgId(req);
+    if (orgId) {
+      const order = await storage.getOrder(req.params.id);
+      if (!order) return res.status(404).json({ error: "注文が見つかりません" });
+      const store = await storage.getStore(order.storeId);
+      if (!store || store.organizationId !== orgId) {
+        return res.status(404).json({ error: "注文が見つかりません" });
+      }
+    }
+
     const profitSchema = z.object({
       platformFee: z.string().nullable().optional(),
       shippingCost: z.string().nullable().optional(),
