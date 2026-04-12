@@ -1,11 +1,12 @@
 import { Router } from "express";
 import { z } from "zod";
 import { storage } from "../storage";
-import { getUserOrgId } from "../middleware";
+import { getUserOrgId, requireAuth } from "../middleware";
 import { insertSupplierSchema, insertSmtpSettingSchema } from "@shared/schema";
 import { encryptToken, isEncrypted } from "../encryption";
 
 const router = Router();
+router.use(requireAuth);
 
 router.get("/suppliers", async (req, res) => {
   try {

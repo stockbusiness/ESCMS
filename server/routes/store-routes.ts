@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { storage } from "../storage";
-import { getUserOrgId, getUserOrgPlan } from "../middleware";
+import { getUserOrgId, getUserOrgPlan, requireAuth } from "../middleware";
 import {
   createStoreUseCase,
   updateCredentialsUseCase,
@@ -19,6 +19,7 @@ import { handleUseCaseError } from "../usecases/helpers/error-handler";
 import { sendCommitRevEvent } from "../lib/commitrev-helper";
 
 const router = Router();
+router.use(requireAuth);
 
 router.get("/dashboard/stats", async (req, res) => {
   try {

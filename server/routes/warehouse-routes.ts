@@ -1,11 +1,12 @@
 import { Router } from "express";
 import { storage } from "../storage";
-import { getUserOrgId } from "../middleware";
+import { getUserOrgId, requireAuth } from "../middleware";
 import { insertWarehouseSchema, insertWarehouseShipmentSchema } from "@shared/schema";
 import { submitWarehouseShipment, retryWarehouseShipment } from "../services/warehouse-service";
 import { encryptToken, decryptToken } from "../encryption";
 
 const router = Router();
+router.use(requireAuth);
 
 router.get("/warehouses", async (req, res) => {
   try {

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { storage } from "../storage";
-import { getUserOrgId } from "../middleware";
+import { getUserOrgId, requireAuth } from "../middleware";
 import {
   bulkUpdateOrderStatusUseCase,
   createShipmentUseCase,
@@ -10,6 +10,7 @@ import {
 import { handleUseCaseError } from "../usecases/helpers/error-handler";
 
 const router = Router();
+router.use(requireAuth);
 
 router.get("/orders", async (req, res) => {
   try {
