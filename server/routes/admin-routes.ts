@@ -148,10 +148,14 @@ router.post("/organizations/:id/members", requireAuth, requireSystemAdmin, async
 
 router.patch("/members/:id/role", requireAuth, requireSystemAdmin, async (req, res) => {
   try {
-    const { role } = req.body;
-    if (!role) {
-      return res.status(400).json({ error: "権限は必須です" });
+    const roleSchema = z.object({
+      role: z.enum(["system_admin", "org_admin", "staff", "member"], { errorMap: () => ({ message: "無効なロールです" }) }),
+    });
+    const parsed = roleSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.flatten().fieldErrors.role?.[0] || "権限は必須です" });
     }
+    const { role } = parsed.data;
     const member = await storage.updateMemberRole(req.params.id, role);
     if (!member) {
       return res.status(404).json({ error: "メンバーが見つかりません" });

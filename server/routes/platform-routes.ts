@@ -301,13 +301,16 @@ router.post("/org/members", requireAuth, requireOrgAdmin, async (req, res) => {
     if (!orgId) {
       return res.status(400).json({ error: "組織に所属していません" });
     }
-    const { userId, role } = req.body;
-    if (!userId || !role) {
-      return res.status(400).json({ error: "ユーザーIDとロールは必須です" });
+    const addMemberSchema = z.object({
+      userId: z.string().min(1, "ユーザーIDは必須です"),
+      role: z.enum(["org_admin", "staff", "member"], { errorMap: () => ({ message: "無効なロールです" }) }),
+    });
+    const parsed = addMemberSchema.safeParse(req.body);
+    if (!parsed.success) {
+      const msg = Object.values(parsed.error.flatten().fieldErrors).flat()[0] || "入力内容を確認してください";
+      return res.status(400).json({ error: msg });
     }
-    if (role === "system_admin") {
-      return res.status(403).json({ error: "システム管理者の追加はできません" });
-    }
+    const { userId, role } = parsed.data;
     const existing = await storage.getUserRole(userId, orgId);
     if (existing) {
       return res.status(400).json({ error: "このユーザーは既にメンバーです" });
@@ -315,7 +318,7 @@ router.post("/org/members", requireAuth, requireOrgAdmin, async (req, res) => {
     const member = await storage.addMember({
       organizationId: orgId,
       userId,
-      role: role as "org_admin" | "member",
+      role,
     });
     storage.trackActivity(orgId, "member_invited").catch(() => {});
     res.status(201).json(member);

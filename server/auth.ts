@@ -403,7 +403,8 @@ export function registerAuthRoutes(app: Express) {
         console.error("Logout error:", err);
         return res.status(500).json({ error: "ログアウトに失敗しました" });
       }
-      res.clearCookie("connect.sid");
+      res.clearCookie("__esid");
+      res.clearCookie("__td");
       res.json({ success: true });
     });
   });
@@ -730,6 +731,15 @@ export function registerAuthRoutes(app: Express) {
 
   app.post("/api/org/reset-onboarding", async (req, res) => {
     if (!req.user) return res.status(401).json({ error: "認証が必要です" });
+    const _user = req.user as { id: string };
+    const _isSysAdmin = await storage.isSystemAdmin(_user.id);
+    if (!_isSysAdmin) {
+      const _memberships = await storage.getMembershipsByUser(_user.id);
+      const _role = _memberships[0]?.role;
+      if (_role !== "org_admin") {
+        return res.status(403).json({ error: "組織管理者権限が必要です" });
+      }
+    }
 
     try {
       const user = req.user as User;
