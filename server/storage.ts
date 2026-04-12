@@ -340,6 +340,7 @@ export interface IStorage {
   // SKU Mappings
   getSkuMappings(productId: string): Promise<SkuMapping[]>;
   getSkuMappingsByOrg(organizationId: string): Promise<(SkuMapping & { product?: Product; store?: Store })[]>;
+  getSkuMappingById(id: string): Promise<SkuMapping | undefined>;
   createSkuMapping(mapping: InsertSkuMapping): Promise<SkuMapping>;
   updateSkuMapping(id: string, data: Partial<InsertSkuMapping>): Promise<SkuMapping | undefined>;
   deleteSkuMapping(id: string): Promise<boolean>;
@@ -2512,6 +2513,11 @@ export class DatabaseStorage implements IStorage {
   // SKU Mappings
   async getSkuMappings(productId: string): Promise<SkuMapping[]> {
     return db.select().from(skuMappings).where(eq(skuMappings.productId, productId)).orderBy(desc(skuMappings.createdAt));
+  }
+
+  async getSkuMappingById(id: string): Promise<SkuMapping | undefined> {
+    const [result] = await db.select().from(skuMappings).where(eq(skuMappings.id, id)).limit(1);
+    return result;
   }
 
   async getSkuMappingsByOrg(organizationId: string): Promise<(SkuMapping & { product?: Product; store?: Store })[]> {

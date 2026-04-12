@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db } from "../db";
-import { getUserOrgId } from "../middleware";
+import { getUserOrgId, requireAuth } from "../middleware";
 import { encryptToken, decryptToken } from "../encryption";
 import {
   snsAccounts, snsPosts, snsPostMetrics, attributionLinks, conversionEvents, snsSyncJobs,
@@ -9,6 +9,7 @@ import { eq, and, desc, sql, count, sum } from "drizzle-orm";
 import crypto from "crypto";
 
 const router = Router();
+// 注: /api/sns/conversion は server/routes.ts でグローバル認証ミドルウェア前に登録済み
 
 // ─── SNSアカウント管理 ────────────────────────────────────────
 
@@ -286,39 +287,7 @@ router.delete("/sns/attribution-links/:id", async (req, res) => {
 });
 
 // ─── コンバージョンイベント ──────────────────────────────────
-
-// イベント記録（外部トラッキング用）
-router.post("/sns/conversion", async (req, res) => {
-  try {
-    const { trackingCode, eventType, sessionId, revenue, currency, metadata } = req.body;
-    if (!trackingCode || !eventType) return res.status(400).json({ error: "trackingCode / eventType は必須です" });
-
-    const [link] = await db.select().from(attributionLinks).where(eq(attributionLinks.trackingCode, trackingCode));
-    if (!link) return res.status(404).json({ error: "トラッキングコードが見つかりません" });
-
-    // クリック数カウント
-    if (eventType === "click") {
-      await db.update(attributionLinks)
-        .set({ clickCount: sql`${attributionLinks.clickCount} + 1` })
-        .where(eq(attributionLinks.id, link.id));
-    }
-
-    await db.insert(conversionEvents).values({
-      organizationId: link.organizationId,
-      attributionLinkId: link.id,
-      eventType,
-      sourceService: "escms",
-      sessionId: sessionId || null,
-      revenue: revenue || null,
-      currency: currency || "JPY",
-      metadata: metadata || null,
-    });
-
-    res.json({ success: true });
-  } catch (e) {
-    res.status(500).json({ error: "記録に失敗しました" });
-  }
-});
+// /sns/conversion は公開エンドポイントのためファイル冒頭で定義済み
 
 // ─── SNSダッシュボード ───────────────────────────────────────
 

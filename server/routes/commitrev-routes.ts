@@ -1,10 +1,11 @@
 import { Router } from "express";
 import { storage } from "../storage";
-import { getUserOrgId } from "../middleware";
+import { getUserOrgId, requireAuth } from "../middleware";
 import { encryptToken, decryptToken } from "../encryption";
 import { sendEvent, sendTrack, testConnection, getDecryptedConfig, testWebhookConnection, retryWebhookFromLog, sendPlanConversionEvent } from "../services/commitrev-service";
 
 const router = Router();
+router.use(requireAuth);
 
 router.get("/commitrev/config", async (req, res) => {
   try {

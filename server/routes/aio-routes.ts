@@ -16,9 +16,10 @@ import {
   aioActionLogs,
   products,
 } from "@shared/schema";
-import { getUserOrgId, getUserOrgPlan } from "../middleware";
+import { getUserOrgId, getUserOrgPlan, requireAuth } from "../middleware";
 
 const router = Router();
+router.use(requireAuth);
 
 // ------------------------------------------------
 // ヘルパー: planガード

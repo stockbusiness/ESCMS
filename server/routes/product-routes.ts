@@ -311,9 +311,16 @@ router.post("/products/bulk-inventory-update", requireAuth, async (req, res) => 
 // SKU Mappings - Get by productId
 router.get("/sku-mappings", requireAuth, async (req, res) => {
   try {
+    const orgId = await getUserOrgId(req);
     const { productId } = req.query;
     if (!productId || typeof productId !== "string") {
       return res.status(400).json({ error: "productIdは必須です" });
+    }
+    if (orgId) {
+      const product = await storage.getProduct(productId);
+      if (!product || product.organizationId !== orgId) {
+        return res.status(404).json({ error: "商品が見つかりません" });
+      }
     }
     const mappings = await storage.getSkuMappings(productId);
     res.json(mappings);
@@ -343,9 +350,16 @@ router.get("/sku-mappings/org", requireAuth, async (req, res) => {
 // SKU Mappings - Create
 router.post("/sku-mappings", requireAuth, async (req, res) => {
   try {
+    const orgId = await getUserOrgId(req);
     const parsed = insertSkuMappingSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ error: "入力データが不正です", details: parsed.error.errors });
+    }
+    if (orgId) {
+      const product = await storage.getProduct(parsed.data.productId);
+      if (!product || product.organizationId !== orgId) {
+        return res.status(404).json({ error: "商品が見つかりません" });
+      }
     }
     const mapping = await storage.createSkuMapping(parsed.data);
     res.status(201).json(mapping);
@@ -358,6 +372,17 @@ router.post("/sku-mappings", requireAuth, async (req, res) => {
 // SKU Mappings - Update
 router.patch("/sku-mappings/:id", requireAuth, async (req, res) => {
   try {
+    const orgId = await getUserOrgId(req);
+    if (orgId) {
+      const existing = await storage.getSkuMappingById(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ error: "SKUマッピングが見つかりません" });
+      }
+      const product = await storage.getProduct(existing.productId);
+      if (!product || product.organizationId !== orgId) {
+        return res.status(404).json({ error: "SKUマッピングが見つかりません" });
+      }
+    }
     const updated = await storage.updateSkuMapping(req.params.id, req.body);
     if (!updated) {
       return res.status(404).json({ error: "SKUマッピングが見つかりません" });
@@ -372,6 +397,17 @@ router.patch("/sku-mappings/:id", requireAuth, async (req, res) => {
 // SKU Mappings - Delete
 router.delete("/sku-mappings/:id", requireAuth, async (req, res) => {
   try {
+    const orgId = await getUserOrgId(req);
+    if (orgId) {
+      const existing = await storage.getSkuMappingById(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ error: "SKUマッピングが見つかりません" });
+      }
+      const product = await storage.getProduct(existing.productId);
+      if (!product || product.organizationId !== orgId) {
+        return res.status(404).json({ error: "SKUマッピングが見つかりません" });
+      }
+    }
     const deleted = await storage.deleteSkuMapping(req.params.id);
     if (!deleted) {
       return res.status(404).json({ error: "SKUマッピングが見つかりません" });

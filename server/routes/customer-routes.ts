@@ -1,9 +1,10 @@
 import { Router } from "express";
 import { storage } from "../storage";
-import { getUserOrgId, requireOrgAdmin } from "../middleware";
+import { getUserOrgId, requireOrgAdmin, requireAuth } from "../middleware";
 import { z } from "zod";
 
 const router = Router();
+router.use(requireAuth);
 
 router.get("/customers", async (req, res) => {
     try {
