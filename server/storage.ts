@@ -532,6 +532,7 @@ export interface IStorage {
   getPurchaseOrder(id: string): Promise<PurchaseOrderWithItems | undefined>;
   createPurchaseOrder(data: InsertPurchaseOrder, items: InsertPurchaseOrderItem[]): Promise<PurchaseOrder>;
   updatePurchaseOrderStatus(id: string, status: string): Promise<PurchaseOrder | undefined>;
+  getPurchaseOrderItemById(itemId: string): Promise<PurchaseOrderItem | undefined>;
   receivePurchaseOrderItem(itemId: string, receivedQuantity: number): Promise<PurchaseOrderItem | undefined>;
 
   // SMTP Settings
@@ -544,6 +545,7 @@ export interface IStorage {
 
   // Inventory Allocation Rules
   getInventoryAllocationRules(organizationId?: string): Promise<InventoryAllocationRule[]>;
+  getInventoryAllocationRuleById(id: string): Promise<InventoryAllocationRule | undefined>;
   upsertInventoryAllocationRule(data: InsertInventoryAllocationRule): Promise<InventoryAllocationRule>;
   deleteInventoryAllocationRule(id: string): Promise<boolean>;
 
@@ -4079,6 +4081,11 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
 
+  async getPurchaseOrderItemById(itemId: string): Promise<PurchaseOrderItem | undefined> {
+    const [item] = await db.select().from(purchaseOrderItems).where(eq(purchaseOrderItems.id, itemId));
+    return item;
+  }
+
   async receivePurchaseOrderItem(itemId: string, receivedQuantity: number): Promise<PurchaseOrderItem | undefined> {
     const [updated] = await db.update(purchaseOrderItems)
       .set({ receivedQuantity })
@@ -4130,6 +4137,11 @@ export class DatabaseStorage implements IStorage {
       });
     }
     return await db.query.inventoryAllocationRules.findMany();
+  }
+
+  async getInventoryAllocationRuleById(id: string): Promise<InventoryAllocationRule | undefined> {
+    const [rule] = await db.select().from(inventoryAllocationRules).where(eq(inventoryAllocationRules.id, id));
+    return rule;
   }
 
   async upsertInventoryAllocationRule(data: InsertInventoryAllocationRule): Promise<InventoryAllocationRule> {

@@ -21,8 +21,9 @@ router.get("/suppliers", async (req, res) => {
 
 router.get("/suppliers/:id", async (req, res) => {
   try {
+    const orgId = await getUserOrgId(req);
     const supplier = await storage.getSupplier(req.params.id);
-    if (!supplier) {
+    if (!supplier || (orgId && supplier.organizationId !== orgId)) {
       return res.status(404).json({ error: "仕入先が見つかりません" });
     }
     res.json(supplier);
@@ -49,6 +50,11 @@ router.post("/suppliers", async (req, res) => {
 
 router.patch("/suppliers/:id", async (req, res) => {
   try {
+    const orgId = await getUserOrgId(req);
+    const existing = await storage.getSupplier(req.params.id);
+    if (!existing || (orgId && existing.organizationId !== orgId)) {
+      return res.status(404).json({ error: "仕入先が見つかりません" });
+    }
     const supplier = await storage.updateSupplier(req.params.id, req.body);
     if (!supplier) {
       return res.status(404).json({ error: "仕入先が見つかりません" });
@@ -62,6 +68,11 @@ router.patch("/suppliers/:id", async (req, res) => {
 
 router.delete("/suppliers/:id", async (req, res) => {
   try {
+    const orgId = await getUserOrgId(req);
+    const existing = await storage.getSupplier(req.params.id);
+    if (!existing || (orgId && existing.organizationId !== orgId)) {
+      return res.status(404).json({ error: "仕入先が見つかりません" });
+    }
     await storage.deleteSupplier(req.params.id);
     res.json({ success: true });
   } catch (error: any) {
@@ -83,8 +94,9 @@ router.get("/purchase-orders", async (req, res) => {
 
 router.get("/purchase-orders/:id", async (req, res) => {
   try {
+    const orgId = await getUserOrgId(req);
     const purchaseOrder = await storage.getPurchaseOrder(req.params.id);
-    if (!purchaseOrder) {
+    if (!purchaseOrder || (orgId && purchaseOrder.organizationId !== orgId)) {
       return res.status(404).json({ error: "発注が見つかりません" });
     }
     res.json(purchaseOrder);
@@ -132,6 +144,11 @@ const validPOStatuses = ["draft", "ordered", "partial_received", "received", "ca
 
 router.patch("/purchase-orders/:id/status", async (req, res) => {
   try {
+    const orgId = await getUserOrgId(req);
+    const existing = await storage.getPurchaseOrder(req.params.id);
+    if (!existing || (orgId && existing.organizationId !== orgId)) {
+      return res.status(404).json({ error: "発注が見つかりません" });
+    }
     const { status } = req.body;
     if (!status || !validPOStatuses.includes(status)) {
       return res.status(400).json({ error: "無効なステータスです" });
@@ -149,6 +166,15 @@ router.patch("/purchase-orders/:id/status", async (req, res) => {
 
 router.patch("/purchase-order-items/:id/receive", async (req, res) => {
   try {
+    const orgId = await getUserOrgId(req);
+    const poItem = await storage.getPurchaseOrderItemById(req.params.id);
+    if (!poItem) return res.status(404).json({ error: "発注明細が見つかりません" });
+    if (orgId) {
+      const parentPo = await storage.getPurchaseOrder(poItem.purchaseOrderId);
+      if (!parentPo || parentPo.organizationId !== orgId) {
+        return res.status(404).json({ error: "発注明細が見つかりません" });
+      }
+    }
     const receivedQuantity = Number(req.body.receivedQuantity);
     if (isNaN(receivedQuantity) || receivedQuantity < 0) {
       return res.status(400).json({ error: "入荷数量が不正です" });
@@ -188,6 +214,11 @@ router.post("/inventory-allocation-rules", async (req, res) => {
 
 router.delete("/inventory-allocation-rules/:id", async (req, res) => {
   try {
+    const orgId = await getUserOrgId(req);
+    const rule = await storage.getInventoryAllocationRuleById(req.params.id);
+    if (!rule || (orgId && rule.organizationId !== orgId)) {
+      return res.status(404).json({ error: "在庫配分ルールが見つかりません" });
+    }
     await storage.deleteInventoryAllocationRule(req.params.id);
     res.json({ success: true });
   } catch (error: any) {

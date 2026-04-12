@@ -56,6 +56,15 @@ router.get("/alerts/stats", isAuthenticated, async (req, res) => {
 router.patch("/alerts/:id/status", isAuthenticated, async (req, res) => {
   try {
     const user = req.user as any;
+    const memberships = await storage.getMembershipsByUser(user.id);
+    const orgId = memberships[0]?.organizationId;
+    if (!orgId) return res.status(400).json({ error: "組織が見つかりません" });
+
+    const existing = await storage.getAlert(req.params.id);
+    if (!existing || existing.organizationId !== orgId) {
+      return res.status(404).json({ error: "アラートが見つかりません" });
+    }
+
     const { status } = req.body;
     if (!['active', 'acknowledged', 'resolved'].includes(status)) {
       return res.status(400).json({ error: "無効なステータスです" });
