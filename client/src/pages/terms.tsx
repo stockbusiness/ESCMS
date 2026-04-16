@@ -3,8 +3,17 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ShoppingBag, ArrowLeft } from "lucide-react";
+import { useSeoMeta } from "@/hooks/use-seo-meta";
 
 export default function Terms() {
+  useSeoMeta({
+    title: "利用規約 | ESCMS - EC受注一元管理システム",
+    description: "ESCMSの利用規約です。サービスのご利用にあたり、本規約をお読みいただき同意の上でご登録ください。",
+    canonical: "https://escms.work/terms",
+    ogType: "website",
+    keywords: "ESCMS,利用規約,EC管理システム,サービス規約",
+  });
+
   return (
     <div className="min-h-screen flex flex-col">
       <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50">

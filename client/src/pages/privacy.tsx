@@ -3,8 +3,17 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ShoppingBag, ArrowLeft } from "lucide-react";
+import { useSeoMeta } from "@/hooks/use-seo-meta";
 
 export default function Privacy() {
+  useSeoMeta({
+    title: "プライバシーポリシー | ESCMS - EC受注一元管理システム",
+    description: "ESCMSのプライバシーポリシーです。お客様の個人情報の取り扱い方針についてご確認いただけます。",
+    canonical: "https://escms.work/privacy",
+    ogType: "website",
+    keywords: "ESCMS,プライバシーポリシー,個人情報保護,EC管理システム",
+  });
+
   return (
     <div className="min-h-screen flex flex-col">
       <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50">
