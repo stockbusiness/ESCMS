@@ -6,8 +6,8 @@ const router = Router();
 
 router.get("/notifications", requireAuth, async (req, res) => {
   try {
-    const orgId = (req as any).organizationId;
-    const userId = (req as any).userId;
+    const orgId = await getUserOrgId(req);
+    const userId = (req.user as any)?.id;
     if (!orgId) return res.status(400).json({ error: "Organization not found" });
 
     const notifications = await storage.getAppNotifications(orgId, userId);
@@ -19,8 +19,8 @@ router.get("/notifications", requireAuth, async (req, res) => {
 
 router.get("/notifications/unread-count", requireAuth, async (req, res) => {
   try {
-    const orgId = (req as any).organizationId;
-    const userId = (req as any).userId;
+    const orgId = await getUserOrgId(req);
+    const userId = (req.user as any)?.id;
     if (!orgId) return res.status(400).json({ error: "Organization not found" });
 
     const count = await storage.getUnreadNotificationCount(orgId, userId);
@@ -35,8 +35,8 @@ router.post("/notifications/:id/read", requireAuth, async (req, res) => {
     const id = parseInt(req.params.id);
     if (isNaN(id)) return res.status(400).json({ error: "Invalid notification ID" });
 
-    const orgId = (req as any).organizationId;
-    const userId = (req as any).userId;
+    const orgId = await getUserOrgId(req);
+    const userId = (req.user as any)?.id;
     if (!orgId) return res.status(400).json({ error: "Organization not found" });
 
     const notifications = await storage.getAppNotifications(orgId, userId);
@@ -52,8 +52,8 @@ router.post("/notifications/:id/read", requireAuth, async (req, res) => {
 
 router.post("/notifications/read-all", requireAuth, async (req, res) => {
   try {
-    const orgId = (req as any).organizationId;
-    const userId = (req as any).userId;
+    const orgId = await getUserOrgId(req);
+    const userId = (req.user as any)?.id;
     if (!orgId) return res.status(400).json({ error: "Organization not found" });
 
     await storage.markAllNotificationsRead(orgId, userId);
@@ -73,7 +73,7 @@ const DEFAULT_PREFS = {
 
 router.get("/notification-preferences", requireAuth, async (req, res) => {
   try {
-    const userId = (req as any).userId;
+    const userId = (req.user as any)?.id;
     if (!userId) return res.status(400).json({ error: "User not found" });
     const setting = await storage.getSystemSetting(`notification_prefs_${userId}`);
     if (!setting?.value) {
@@ -91,7 +91,7 @@ router.get("/notification-preferences", requireAuth, async (req, res) => {
 
 router.put("/notification-preferences", requireAuth, async (req, res) => {
   try {
-    const userId = (req as any).userId;
+    const userId = (req.user as any)?.id;
     if (!userId) return res.status(400).json({ error: "User not found" });
     const prefs = req.body;
     await storage.setSystemSetting(`notification_prefs_${userId}`, JSON.stringify(prefs));
