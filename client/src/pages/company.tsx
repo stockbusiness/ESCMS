@@ -1,3 +1,4 @@
+import { useSeoMeta } from "@/hooks/use-seo-meta";
 import { useState } from "react";
 import { Link } from "wouter";
 import { useForm } from "react-hook-form";
@@ -48,6 +49,47 @@ const contactFormSchema = z.object({
 type ContactFormValues = z.infer<typeof contactFormSchema>;
 
 export default function Company() {
+  useSeoMeta({
+    title: "会社概要・お問い合わせ | ESCMS",
+    description: "ESCMSを運営する株式会社LEADMARKの会社概要とお問い合わせフォーム。EC一元管理SaaSの導入相談・資料請求はこちらから。",
+    canonical: "https://escms.work/company",
+    ogType: "website",
+    keywords: "ESCMS,株式会社LEADMARK,会社概要,お問い合わせ,EC管理システム,Lumiq Brain",
+    jsonLd: [
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        name: "株式会社LEADMARK",
+        url: "https://escms.work",
+        description: "ESCMS（16ECプラットフォーム対応の受注一元管理SaaS）の販売・運営会社。SaaSプロダクトの販売・運営・営業支援を事業とする。",
+        address: {
+          "@type": "PostalAddress",
+          addressCountry: "JP",
+          addressRegion: "大阪府",
+          addressLocality: "大阪市中央区",
+          streetAddress: "南本町2丁目3番12号 EDGE本町 THE HUB 大阪本町3F",
+        },
+        founder: { "@type": "Person", name: "眞先健太郎", jobTitle: "代表取締役" },
+        knowsAbout: ["EC一元管理", "受注管理システム", "マルチチャネルEC", "SaaS"],
+        sameAs: ["https://escms.work"],
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "ContactPage",
+        name: "ESCMSお問い合わせ・資料請求",
+        url: "https://escms.work/company",
+        description: "ESCMSへの導入相談・資料請求・お問い合わせフォーム。担当者が対応いたします。",
+        breadcrumb: {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "ホーム", item: "https://escms.work" },
+            { "@type": "ListItem", position: 2, name: "会社概要・お問い合わせ", item: "https://escms.work/company" },
+          ],
+        },
+      },
+    ],
+  });
+
   const [submitted, setSubmitted] = useState(false);
   const { toast } = useToast();
 

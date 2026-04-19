@@ -1,3 +1,4 @@
+import { useSeoMeta } from "@/hooks/use-seo-meta";
 import { useState } from "react";
 import { Link } from "wouter";
 import { useForm } from "react-hook-form";
@@ -44,6 +45,71 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 }
 
 export default function Affiliate() {
+  useSeoMeta({
+    title: "パートナープログラム - 紹介報酬¥10,000 + 継続報酬 | ESCMS",
+    description: "ESCMSのパートナープログラム。EC事業者を紹介するだけで1件¥10,000の成果報酬＋毎月の継続報酬（Standard ¥1,960/月・Pro ¥5,960/月）。無料ツールの紹介なので案内しやすく、3件達成ボーナスあり。",
+    canonical: "https://escms.work/partner",
+    ogType: "website",
+    keywords: "ESCMS,パートナープログラム,アフィリエイト,紹介報酬,EC管理,副業,継続報酬",
+    jsonLd: [
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        mainEntity: [
+          {
+            "@type": "Question",
+            name: "ESCMSは本当に無料ですか？",
+            acceptedAnswer: { "@type": "Answer", text: "はい。受注管理・出荷管理・在庫管理・マルチチャネル接続・売上分析・送り状連携など24の機能すべてを無料でご利用いただけます。有料プランはSKU別利益分析・AI分析・経営判断支援など高度な機能が必要な方向けで、移行は任意です。" },
+          },
+          {
+            "@type": "Question",
+            name: "紹介先に費用負担をかけますか？",
+            acceptedAnswer: { "@type": "Answer", text: "基本的にかかりません。ESCMSの基本機能はすべて無料です。「無料で試してみて」と気軽に声をかけていただけます。" },
+          },
+          {
+            "@type": "Question",
+            name: "自分で商談しないといけませんか？",
+            acceptedAnswer: { "@type": "Answer", text: "いいえ。ご紹介者様には、無料登録または資料請求につながるご案内までをお願いしています。専用紹介リンク経由であればどちらのルートでも紹介実績として紐づきます。登録以降の対応は弊社がサポートします。" },
+          },
+          {
+            "@type": "Question",
+            name: "継続報酬とはどのような仕組みですか？",
+            acceptedAnswer: { "@type": "Answer", text: "紹介先が有料プランを契約している間、毎月末締めで継続報酬が発生します。Standard（¥9,800/月）なら¥1,960/月、Pro（¥29,800/月）なら¥5,960/月です。紹介先がFreeプランに戻るか解約するまで毎月受け取り続けられます。" },
+          },
+          {
+            "@type": "Question",
+            name: "登録だけで報酬は発生しますか？",
+            acceptedAnswer: { "@type": "Answer", text: "発生しません。ASP接続完了が確認できた時点で報酬が発生します。" },
+          },
+          {
+            "@type": "Question",
+            name: "支払いはいつですか？",
+            acceptedAnswer: { "@type": "Answer", text: "毎月末日締め、翌々月10日のお支払いです。例：1月中の承認成果は3月10日のお支払いとなります。累計承認報酬が15,000円以上になった時点で支払い対象となります。" },
+          },
+          {
+            "@type": "Question",
+            name: "個人でも参加できますか？",
+            acceptedAnswer: { "@type": "Answer", text: "はい。個人・法人問わずご参加いただけます。ただし未成年の方は法定代理人の同意が必要です。" },
+          },
+        ],
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        name: "ESCMSパートナープログラム",
+        url: "https://escms.work/partner",
+        description: "EC管理SaaS ESCMSの紹介パートナープログラム。成果報酬1件¥10,000＋継続報酬で長期収益を実現。",
+        breadcrumb: {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "ホーム", item: "https://escms.work" },
+            { "@type": "ListItem", position: 2, name: "パートナープログラム", item: "https://escms.work/partner" },
+          ],
+        },
+      },
+    ],
+  });
+
   const [submitted, setSubmitted] = useState(false);
   const { toast } = useToast();
 

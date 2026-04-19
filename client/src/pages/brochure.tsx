@@ -1,3 +1,4 @@
+import { useSeoMeta } from "@/hooks/use-seo-meta";
 import { Button } from "@/components/ui/button";
 import {
   ShoppingBag,
@@ -40,6 +41,56 @@ import {
 import { Link } from "wouter";
 
 export default function Brochure() {
+  useSeoMeta({
+    title: "ESCMSパンフレット - 16EC対応の受注一元管理SaaS",
+    description: "Amazon・楽天・Shopifyなど16のECプラットフォームを無料で一元管理。受注・出荷・在庫・顧客・AI分析まで。フリーミアムで始められる日本最大級のEC管理SaaS。",
+    canonical: "https://escms.work/brochure",
+    ogType: "website",
+    keywords: "ESCMS,EC一元管理,Amazon,楽天市場,Shopify,受注管理,在庫管理,EC SaaS,マルチチャネル,出荷管理,AI分析",
+    jsonLd: [
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        name: "ESCMS",
+        alternateName: "Ecommerce Strategic Control Management System",
+        applicationCategory: "BusinessApplication",
+        operatingSystem: "Web",
+        url: "https://escms.work",
+        description: "Amazon・楽天・Shopifyなど16のECプラットフォームの受注を一元管理するクラウドSaaS。受注管理・出荷管理・在庫管理・顧客管理・売上分析・AIO（AI検索最適化）をひとつのダッシュボードで。",
+        offers: [
+          { "@type": "Offer", name: "Freeプラン", price: "0", priceCurrency: "JPY", description: "受注・出荷・在庫・顧客管理など全EC接続が永久無料。クレジットカード不要。" },
+          { "@type": "Offer", name: "Standardプラン", price: "9800", priceCurrency: "JPY", priceSpecification: { "@type": "UnitPriceSpecification", price: "9800", priceCurrency: "JPY", unitText: "月" }, description: "自動化ルール・AIO・価格自動ルール・広告費管理・メール自動化など" },
+          { "@type": "Offer", name: "Proプラン", price: "29800", priceCurrency: "JPY", priceSpecification: { "@type": "UnitPriceSpecification", price: "29800", priceCurrency: "JPY", unitText: "月" }, description: "経営判断OS・AI分析（GPT-4o）・シミュレーション・月次自動レポート" },
+        ],
+        featureList: [
+          "Amazon JP・Amazon US・Shopify・楽天市場・Yahoo!ショッピング・BASE・カラーミーショップ・Qoo10・eBay・Etsy・MakeShop・WIX・auPAYマーケット・メルカリShops・STORES・futureshop の16プラットフォーム対応",
+          "受注一元管理・自動15分同期",
+          "出荷管理・一括出荷登録・ヤマト/佐川/日本郵便 送り状連携",
+          "在庫管理・CSV取込・低在庫アラート・発注管理",
+          "顧客管理・LTV分析・名寄せ・リピーター分析",
+          "AIO（AI Indexing Optimization）商品最適化 - ChatGPT/Gemini/Claudeへの最適化",
+          "自動化ルール（ノーコード）- 条件一致で自動ステータス変更",
+          "SKU別利益分析・原価管理",
+          "Webhook・パブリックREST API（Standard以上）",
+          "二要素認証（TOTP）・マルチテナント・4段階ロール管理",
+        ],
+        provider: {
+          "@type": "Organization",
+          name: "株式会社LEADMARK",
+          url: "https://escms.work",
+        },
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "ホーム", item: "https://escms.work" },
+          { "@type": "ListItem", position: 2, name: "パンフレット", item: "https://escms.work/brochure" },
+        ],
+      },
+    ],
+  });
+
   const handlePrint = () => {
     window.print();
   };

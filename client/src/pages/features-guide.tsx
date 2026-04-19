@@ -1,3 +1,4 @@
+import { useSeoMeta } from "@/hooks/use-seo-meta";
 import { useState } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -725,6 +726,55 @@ function FeatureCard({ feature }: { feature: Feature }) {
 }
 
 export default function FeaturesGuide() {
+  useSeoMeta({
+    title: "全機能ガイド - 受注管理からAIまで全49機能を解説 | ESCMS",
+    description: "ESCMSの全機能ガイド。受注管理・在庫管理・顧客管理・自動化ルール・AIO（AI検索最適化）・経営判断OSなど49機能を目的・使い方・できることで詳しく解説。Free/Standard/Proプランごとに確認できます。",
+    canonical: "https://escms.work/features-guide",
+    ogType: "website",
+    keywords: "ESCMS,機能ガイド,受注管理,在庫管理,AIO,AI検索最適化,自動化,EC管理,機能一覧",
+    jsonLd: [
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        name: "ESCMS",
+        applicationCategory: "BusinessApplication",
+        operatingSystem: "Web",
+        url: "https://escms.work",
+        description: "16ECプラットフォーム対応の受注一元管理SaaS。受注・出荷・在庫・顧客・分析・自動化・AIOを統合したEC事業者向けクラウドシステム。",
+        featureList: [
+          "ダッシュボード - 全ECモールの受注状況をリアルタイムで一覧",
+          "受注管理 - 16プラットフォームの注文を一元管理・ステータス更新",
+          "出荷管理 - 一括出荷登録・ヤマト/佐川/日本郵便 送り状連携",
+          "在庫管理 - 商品マスター・在庫追跡・低在庫アラート・CSV取込",
+          "顧客管理 - メールベース名寄せ・LTV分析・購入履歴（Freeアンロック）",
+          "SKU利益分析 - 原価・手数料・送料を引いたSKU別実利益（Standard以上）",
+          "自動化ルール - ノーコードで受注処理を自動化（Standard以上）",
+          "AIO（AI Indexing Optimization）- ChatGPT/Gemini/Claudeへの商品最適化（Standard以上）",
+          "価格自動ルール - 仕入れ価格ベースの自動価格調整（Standard以上）",
+          "広告費管理 - ROAS分析・広告費の一元管理（Standard以上）",
+          "経営判断OS - 6エンジンによるデータドリブンな意思決定支援（Pro）",
+          "AI分析 - GPT-4o搭載のトレンド分析・異常検知（Pro）",
+          "シミュレーター - 価格変更・プロモーション効果の予測（Pro）",
+          "Webhook・パブリックREST API - 外部システム連携（Standard以上）",
+          "二要素認証（TOTP）・4段階ロール管理・マルチテナント",
+        ],
+        offers: [
+          { "@type": "Offer", name: "Freeプラン", price: "0", priceCurrency: "JPY" },
+          { "@type": "Offer", name: "Standardプラン", price: "9800", priceCurrency: "JPY" },
+          { "@type": "Offer", name: "Proプラン", price: "29800", priceCurrency: "JPY" },
+        ],
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "ホーム", item: "https://escms.work" },
+          { "@type": "ListItem", position: 2, name: "機能ガイド", item: "https://escms.work/features-guide" },
+        ],
+      },
+    ],
+  });
+
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("すべて");
   const [selectedPlan, setSelectedPlan] = useState<"all" | "free" | "standard" | "pro">("all");

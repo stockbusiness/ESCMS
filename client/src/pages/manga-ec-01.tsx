@@ -1,3 +1,4 @@
+import { useSeoMeta } from "@/hooks/use-seo-meta";
 import { Link } from "wouter";
 import { ArrowLeft, ArrowRight, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -135,6 +136,45 @@ function MangaPanel({
 }
 
 export default function MangaEc01() {
+  useSeoMeta({
+    title: "第1話「深夜の注文確認」| ECあるある劇場 | ESCMS",
+    description: "3つのモールを掛け持ちするEC担当者・田中さんの、とある月曜の夜。深夜に複数モールの注文確認に追われるEC担当者のリアルな日常を漫画で描きます。ESCMSで解決できる課題をコミカルに紹介。",
+    canonical: "https://escms.work/manga/ec-01",
+    ogType: "article",
+    keywords: "ESCMS,EC漫画,受注管理,マルチチャネル,ECあるある,EC担当者",
+    jsonLd: [
+      {
+        "@context": "https://schema.org",
+        "@type": "Article",
+        headline: "第1話「深夜の注文確認」| ECあるある劇場",
+        description: "3つのモールを掛け持ちするEC担当者・田中さんの、とある月曜の夜。複数ECモールの注文確認に深夜まで追われる課題をESCMSがどう解決するかを漫画で紹介。",
+        url: "https://escms.work/manga/ec-01",
+        image: "https://escms.work/icon-512.png",
+        publisher: {
+          "@type": "Organization",
+          name: "ESCMS",
+          url: "https://escms.work",
+          logo: { "@type": "ImageObject", url: "https://escms.work/icon-512.png" },
+        },
+        about: {
+          "@type": "SoftwareApplication",
+          name: "ESCMS",
+          description: "16ECプラットフォームの受注を一元管理するSaaS",
+        },
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "ホーム", item: "https://escms.work" },
+          { "@type": "ListItem", position: 2, name: "マンガ", item: "https://escms.work/manga" },
+          { "@type": "ListItem", position: 3, name: "ECあるある劇場", item: "https://escms.work/manga" },
+          { "@type": "ListItem", position: 4, name: "第1話 深夜の注文確認", item: "https://escms.work/manga/ec-01" },
+        ],
+      },
+    ],
+  });
+
   return (
     <div className="min-h-screen bg-gray-100">
       {/* ナビバー */}

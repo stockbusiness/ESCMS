@@ -85,21 +85,75 @@ export default function Landing() {
     canonical: "https://escms.work/",
     keywords:
       "EC一元管理,受注管理,Amazon,楽天,Shopify,AIO,AI検索最適化,AI Indexing Optimization,ChatGPT,EC SaaS,マルチチャネル",
-    jsonLd: {
-      "@context": "https://schema.org",
-      "@type": "SoftwareApplication",
-      name: "ESCMS",
-      applicationCategory: "BusinessApplication",
-      operatingSystem: "Web",
-      offers: {
-        "@type": "Offer",
-        price: "0",
-        priceCurrency: "JPY",
-        description: "無料プランあり。Standard ¥9,800/月・Pro ¥29,800/月",
+    jsonLd: [
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        name: "ESCMS",
+        alternateName: "Ecommerce Strategic Control Management System",
+        applicationCategory: "BusinessApplication",
+        operatingSystem: "Web",
+        url: "https://escms.work",
+        offers: [
+          { "@type": "Offer", name: "Freeプラン", price: "0", priceCurrency: "JPY", description: "受注・出荷・在庫・顧客管理など24機能が永久無料。クレジットカード不要。" },
+          { "@type": "Offer", name: "Standardプラン", price: "9800", priceCurrency: "JPY", description: "SKU利益分析・AIO・自動化ルール・価格自動ルール・広告費管理など" },
+          { "@type": "Offer", name: "Proプラン", price: "29800", priceCurrency: "JPY", description: "経営判断OS・AI分析（GPT-4o）・シミュレーター・月次自動レポートなど" },
+        ],
+        description: "Amazon・楽天・Shopifyなど16のECプラットフォームの受注を一元管理するSaaS。AIO（AI Indexing Optimization）でChatGPT・Gemini・ClaudeにEC商品を推薦させる機能も搭載。",
+        featureList: [
+          "16ECプラットフォーム対応（Amazon JP/US・楽天・Shopify・Yahoo!・BASE・カラーミー・Qoo10・eBay・Etsy・MakeShop・WIX・auPAY・メルカリShops・STORES・futureshop）",
+          "受注一元管理・自動15分同期",
+          "出荷管理・送り状連携（ヤマト/佐川/日本郵便）",
+          "在庫管理・低在庫アラート・CSV取込",
+          "AIO（AI Indexing Optimization）- ChatGPT/Gemini/Claudeへの商品最適化",
+          "SKU別利益分析・LTV分析（Standard以上）",
+          "自動化ルール（ノーコード）・価格自動ルール（Standard以上）",
+          "経営判断OS・AI分析 GPT-4o搭載（Pro）",
+        ],
+        provider: { "@type": "Organization", name: "株式会社LEADMARK", url: "https://escms.work" },
       },
-      description:
-        "16ECプラットフォームの受注を一元管理するSaaS。AIO（AI Indexing Optimization）でChatGPT・GeminiにEC商品を推薦させる機能も搭載。",
-    },
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        mainEntity: [
+          {
+            "@type": "Question",
+            name: "無料プランで何ができますか？",
+            acceptedAnswer: { "@type": "Answer", text: "受注管理・出荷登録・在庫管理・16プラットフォームとのAPI接続など9つのコア機能がずっと無料で使えます。さらに使い込むほど顧客管理・分析・SKUマッピングなど15の追加機能が条件達成で自動アンロックされます。クレジットカード不要です。" },
+          },
+          {
+            "@type": "Question",
+            name: "AIOとSEOの違いは何ですか？",
+            acceptedAnswer: { "@type": "Answer", text: "SEOはGoogleやYahoo!などの検索エンジン向けの最適化です。AIO（AI Indexing Optimization）はChatGPT・Gemini・Claudeなど生成AIチャットボット向けの最適化で、「〇〇に最適な商品を教えて」という質問に対してAIがあなたの商品を推薦しやすくする新しい施策です。" },
+          },
+          {
+            "@type": "Question",
+            name: "Amazon（または楽天）だけでも使えますか？",
+            acceptedAnswer: { "@type": "Answer", text: "はい、1プラットフォームからでも利用できます。複数プラットフォームを追加するほど一元管理の効果が高まりますが、まず1チャネルで試してみてください。" },
+          },
+          {
+            "@type": "Question",
+            name: "既存のOMS・基幹システムと併用できますか？",
+            acceptedAnswer: { "@type": "Answer", text: "Standard以上のプランではWebhookと公開REST APIを提供しています。既存システムへのデータ連携・イベント通知が可能です。詳細はお問い合わせください。" },
+          },
+          {
+            "@type": "Question",
+            name: "データはどのくらい安全ですか？",
+            acceptedAnswer: { "@type": "Answer", text: "EC APIキーはAES暗号化して保存。通信はTLS/HTTPS。セッション認証＋TOTP二要素認証に対応。マルチテナント分離でデータは組織ごとに完全隔離されます。" },
+          },
+          {
+            "@type": "Question",
+            name: "いつでも解約できますか？",
+            acceptedAnswer: { "@type": "Answer", text: "はい、いつでも解約できます。有料プランは月単位の契約で、解約後も当月末まで利用可能。データはエクスポートしてから解約できます。" },
+          },
+          {
+            "@type": "Question",
+            name: "Standardプランに上げると何が変わりますか？",
+            acceptedAnswer: { "@type": "Answer", text: "SKU別利益分析・LTV分析・自動化ルール・AIO（商品データ診断・FAQ生成・ヘルススコア・改善提案）・価格自動ルールなどが使えるようになります。月額¥9,800（SKU 3,000まで）、Proは¥29,800（SKU無制限）です。" },
+          },
+        ],
+      },
+    ],
   });
 
   useEffect(() => {

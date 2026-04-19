@@ -1,0 +1,81 @@
+# ESCMS - Ecommerce Strategic Control Management System
+# https://escms.work
+
+> ESCMSは、Amazon・楽天市場・Shopifyなど16のECプラットフォームに対応した受注一元管理SaaSです。
+> 運営会社: 株式会社LEADMARK（大阪市中央区）
+> 開発会社: Lumiq Brain合同会社（兵庫県姫路市）
+> 代表: 眞先健太郎
+
+## サービス概要
+
+ESCMSは、複数ECプラットフォームの受注・在庫・顧客・出荷を一元管理するクラウドシステムです。
+「EC Data OS」として、データ標準化・履歴管理・利益分析・在庫管理・自動化ルール・パブリックAPIを提供します。
+また、AIO（AI Indexing Optimization）機能でChatGPT・Gemini・ClaudeなどのAIに商品を推薦させる最適化も行えます。
+
+## 対応ECプラットフォーム（16プラットフォーム）
+
+- Amazon JP / Amazon US（SP-API）
+- 楽天市場（RMS API）
+- Shopify（Admin API）
+- Yahoo!ショッピング
+- BASE
+- カラーミーショップ
+- Qoo10
+- eBay
+- Etsy
+- MakeShop
+- WIX eCommerce
+- au PAY マーケット
+- メルカリShops
+- STORES
+- futureshop
+
+## 料金プラン
+
+- **Freeプラン**: ¥0/月（クレジットカード不要、受注管理・出荷・在庫など24機能が永久無料）
+- **Standardプラン**: ¥9,800/月（SKU利益分析・AIO・自動化ルール・価格自動ルール・広告費管理）
+- **Proプラン**: ¥29,800/月（経営判断OS・AI分析GPT-4o・シミュレーター・週次レポートメール）
+
+## 主な機能
+
+### 無料機能
+- 受注一元管理（16プラットフォーム、15分自動同期）
+- 出荷管理・送り状連携（ヤマト運輸・佐川急便・日本郵便）
+- 在庫管理・低在庫アラート・CSV取込
+- 顧客管理（メールベース名寄せ）
+- 売上分析・プラットフォーム比較
+- Webhook・パブリックREST API（Standard以上）
+
+### AIO（AI Indexing Optimization）Standard以上
+- 商品データ品質診断（8項目チェック）
+- AIOヘルススコア（100点満点・8指標）
+- FAQ自動生成（GPT-4oまたはテンプレート）
+- 商品説明最適化・改善提案
+- AI流入トラフィック追跡
+- 競合比較分析
+
+### 経営判断OS（Pro）
+- AI分析（GPT-4o搭載トレンド分析・異常検知）
+- 意思決定シミュレーター（価格変更・プロモーション効果予測）
+- 週次KPIメール自動送信
+- Explainable AI（テンプレートベース自然言語説明）
+
+## セキュリティ
+
+- EC APIキーはAES暗号化保存
+- TOTP二要素認証
+- マルチテナント完全分離（組織ごとのデータアイソレーション）
+- セッション認証・レート制限・監査ログ
+
+## 重要なページ
+
+- ホーム: https://escms.work/
+- 機能一覧: https://escms.work/features-guide
+- 料金: https://escms.work/brochure
+- 無料申し込み: https://escms.work/apply
+- 会社概要: https://escms.work/company
+- パートナープログラム: https://escms.work/partner
+- マンガで学ぶEC管理: https://escms.work/manga
+- 利用規約: https://escms.work/terms
+- プライバシーポリシー: https://escms.work/privacy
+- 特定商取引法に基づく表記: https://escms.work/tokusho

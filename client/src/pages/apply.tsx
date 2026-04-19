@@ -1,3 +1,4 @@
+import { useSeoMeta } from "@/hooks/use-seo-meta";
 import { useState } from "react";
 import { Link, useSearch } from "wouter";
 import { useForm } from "react-hook-form";
@@ -80,6 +81,43 @@ type ApplyFormValues = z.infer<typeof applyFormSchema>;
 const MEETING_BOOKING_URL = import.meta.env.VITE_MEETING_BOOKING_URL;
 
 export default function ApplyPage() {
+  useSeoMeta({
+    title: "無料トライアル申し込み・個別相談 | ESCMS",
+    description: "ESCMSの無料トライアル申し込みまたは個別相談のお申し込みフォーム。Amazon・楽天・Shopifyなど16ECプラットフォームの受注一元管理を無料でお試しいただけます。",
+    canonical: "https://escms.work/apply",
+    ogType: "website",
+    keywords: "ESCMS,無料トライアル,申し込み,個別相談,EC管理システム,受注管理",
+    jsonLd: [
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        name: "ESCMS 無料トライアル申し込み",
+        url: "https://escms.work/apply",
+        description: "ESCMSの無料トライアル申し込みページ。16ECプラットフォームの受注一元管理SaaSをクレジットカード不要で今すぐ始められます。",
+        breadcrumb: {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "ホーム", item: "https://escms.work" },
+            { "@type": "ListItem", position: 2, name: "申し込み", item: "https://escms.work/apply" },
+          ],
+        },
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        name: "ESCMS",
+        applicationCategory: "BusinessApplication",
+        offers: {
+          "@type": "Offer",
+          name: "Freeプラン",
+          price: "0",
+          priceCurrency: "JPY",
+          description: "クレジットカード不要。Amazon・楽天・Shopifyなど16ECプラットフォームの受注管理が永久無料。",
+        },
+      },
+    ],
+  });
+
   const [isSubmitted, setIsSubmitted] = useState(false);
   const { toast } = useToast();
   const searchString = useSearch();
