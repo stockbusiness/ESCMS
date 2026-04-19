@@ -115,6 +115,29 @@ export default function MangaHubPage() {
     jsonLd: [
       {
         "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        name: "マンガでわかるEC運営 シリーズ一覧",
+        description: "ESCMSのEC教育コンテンツ。受注管理・在庫・出荷・プラットフォーム比較・EC法律まで7シリーズ全50話以上を無料公開。",
+        url: `${BASE_URL}/manga`,
+        breadcrumb: {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "ホーム", item: BASE_URL },
+            { "@type": "ListItem", position: 2, name: "マンガでわかるEC運営", item: `${BASE_URL}/manga` },
+          ],
+        },
+        hasPart: seriesList.map((s) => ({
+          "@type": "CreativeWorkSeries",
+          name: `マンガでわかる ${s.title}`,
+          description: s.description,
+          url: `${BASE_URL}${s.baseUrl}/1`,
+          numberOfEpisodes: s.episodes,
+          inLanguage: "ja",
+          publisher: { "@type": "Organization", name: "ESCMS", url: BASE_URL },
+        })),
+      },
+      {
+        "@context": "https://schema.org",
         "@type": "ItemList",
         name: "マンガでわかるEC運営 シリーズ一覧",
         description: "ECの課題をマンガで解決するESCMSのコンテンツシリーズ",
@@ -125,6 +148,7 @@ export default function MangaHubPage() {
           position: i + 1,
           name: `マンガでわかる ${s.title}`,
           url: `${BASE_URL}${s.baseUrl}/1`,
+          description: s.description,
         })),
       },
     ],

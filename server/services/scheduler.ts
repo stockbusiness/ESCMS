@@ -6,6 +6,7 @@ import { scheduleUpsellBatch, stopUpsellBatch } from "../os/jobs/upsell-scoring"
 import { seedGlobalTriggers, checkGlobalTriggers } from "./global-trigger-engine";
 import { runDailyUnlockCheck } from "./feature-unlock-engine";
 import { runLowStockAlertCheck } from "./alert-notification-service";
+import { runNightlyAioBatch } from "./aio-batch-service";
 import { EmailService } from "./email-service";
 import { db } from "../db";
 import { orders, organizationMembers, users } from "@shared/schema";
@@ -19,6 +20,8 @@ let dailyUnlockIntervalId: NodeJS.Timeout | null = null;
 let stockAlertIntervalId: NodeJS.Timeout | null = null;
 let weeklyEmailTimeoutId: NodeJS.Timeout | null = null;
 let weeklyEmailIntervalId: NodeJS.Timeout | null = null;
+let aioBatchTimeoutId: NodeJS.Timeout | null = null;
+let aioBatchIntervalId: NodeJS.Timeout | null = null;
 
 const SYNC_INTERVAL_MS = 15 * 60 * 1000;
 const GLOBAL_TRIGGER_CHECK_MS = 60 * 60 * 1000;
@@ -99,6 +102,15 @@ export function startScheduler(): void {
     }, 7 * 24 * 60 * 60 * 1000);
   }, msUntilMonday9AmJST);
   syncLog.info(`Weekly AI summary scheduled for Monday 09:00 JST (in ${Math.round(msUntilMonday9AmJST / 60000)} min)`);
+
+  const msUntil2AmJST = getMsUntilHourJST(2);
+  aioBatchTimeoutId = setTimeout(() => {
+    runNightlyAioBatch().catch(e => syncLog.error(`Nightly AIO batch failed: ${e}`));
+    aioBatchIntervalId = setInterval(() => {
+      runNightlyAioBatch().catch(e => syncLog.error(`Nightly AIO batch failed: ${e}`));
+    }, 24 * 60 * 60 * 1000);
+  }, msUntil2AmJST);
+  syncLog.info(`Nightly AIO batch scheduled at 02:00 JST (in ${Math.round(msUntil2AmJST / 60000)} min)`);
 }
 
 export function stopScheduler(): void {
@@ -125,6 +137,14 @@ export function stopScheduler(): void {
   if (weeklyEmailIntervalId) {
     clearInterval(weeklyEmailIntervalId);
     weeklyEmailIntervalId = null;
+  }
+  if (aioBatchTimeoutId) {
+    clearTimeout(aioBatchTimeoutId);
+    aioBatchTimeoutId = null;
+  }
+  if (aioBatchIntervalId) {
+    clearInterval(aioBatchIntervalId);
+    aioBatchIntervalId = null;
   }
   stopDailyBatch();
   stopUpsellBatch();
