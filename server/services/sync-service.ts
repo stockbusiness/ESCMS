@@ -398,6 +398,15 @@ async function syncAmazonOrders(
       await new Promise(resolve => setTimeout(resolve, 500));
       const orderItems = await client.getOrderItems(amazonOrder.AmazonOrderId);
 
+      let orderDetail = amazonOrder;
+      if (!amazonOrder.ShippingAddress?.Name && !amazonOrder.BuyerInfo?.BuyerName) {
+        try {
+          orderDetail = await client.getOrder(amazonOrder.AmazonOrderId);
+        } catch (_e) {
+          orderDetail = amazonOrder;
+        }
+      }
+
       const statusMap: Record<string, "pending" | "processing" | "shipped" | "cancelled"> = {
         Unshipped: "pending",
         PartiallyShipped: "processing",
@@ -410,14 +419,14 @@ async function syncAmazonOrders(
         externalOrderId: amazonOrder.AmazonOrderId,
         platform: store.platform as PlatformType,
         status: statusMap[amazonOrder.OrderStatus] || "pending",
-        customerName: amazonOrder.ShippingAddress?.Name || amazonOrder.BuyerInfo?.BuyerName || "Amazon購入者",
-        customerEmail: amazonOrder.BuyerInfo?.BuyerEmail || null,
-        customerPhone: amazonOrder.ShippingAddress?.Phone || null,
-        shippingAddress: amazonOrder.ShippingAddress?.AddressLine1 || null,
-        shippingAddress2: amazonOrder.ShippingAddress?.AddressLine2 || null,
-        shippingPostalCode: amazonOrder.ShippingAddress?.PostalCode || null,
-        shippingCity: amazonOrder.ShippingAddress?.City || null,
-        shippingCountry: amazonOrder.ShippingAddress?.CountryCode || null,
+        customerName: orderDetail.ShippingAddress?.Name || orderDetail.BuyerInfo?.BuyerName || "Amazon購入者",
+        customerEmail: orderDetail.BuyerInfo?.BuyerEmail || null,
+        customerPhone: orderDetail.ShippingAddress?.Phone || null,
+        shippingAddress: orderDetail.ShippingAddress?.AddressLine1 || null,
+        shippingAddress2: orderDetail.ShippingAddress?.AddressLine2 || null,
+        shippingPostalCode: orderDetail.ShippingAddress?.PostalCode || null,
+        shippingCity: orderDetail.ShippingAddress?.City || null,
+        shippingCountry: orderDetail.ShippingAddress?.CountryCode || null,
         fulfillmentChannel: amazonOrder.FulfillmentChannel || null,
         totalAmount: amazonOrder.OrderTotal?.Amount || "0",
         currency: amazonOrder.OrderTotal?.CurrencyCode || "JPY",
@@ -439,13 +448,13 @@ async function syncAmazonOrders(
 
       await linkOrderToCustomer(
         order.id,
-        amazonOrder.ShippingAddress?.Name || amazonOrder.BuyerInfo?.BuyerName || "Amazon購入者",
-        amazonOrder.BuyerInfo?.BuyerEmail || null,
-        amazonOrder.ShippingAddress?.Phone || null,
-        amazonOrder.ShippingAddress?.AddressLine1 || null,
-        amazonOrder.ShippingAddress?.PostalCode || null,
-        amazonOrder.ShippingAddress?.City || null,
-        amazonOrder.ShippingAddress?.CountryCode || null,
+        orderDetail.ShippingAddress?.Name || orderDetail.BuyerInfo?.BuyerName || "Amazon購入者",
+        orderDetail.BuyerInfo?.BuyerEmail || null,
+        orderDetail.ShippingAddress?.Phone || null,
+        orderDetail.ShippingAddress?.AddressLine1 || null,
+        orderDetail.ShippingAddress?.PostalCode || null,
+        orderDetail.ShippingAddress?.City || null,
+        orderDetail.ShippingAddress?.CountryCode || null,
         store.organizationId,
       );
 

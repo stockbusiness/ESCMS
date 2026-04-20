@@ -357,6 +357,7 @@ export class AmazonSpApiClient {
   } = {}): Promise<{ orders: AmazonOrder[]; nextToken?: string }> {
     const queryParams: Record<string, string> = {
       MarketplaceIds: this.credentials.marketplaceId,
+      dataElements: "buyerInfo,shippingAddress",
     };
 
     if (options.createdAfter) {
