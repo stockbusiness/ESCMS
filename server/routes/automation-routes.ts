@@ -105,7 +105,7 @@ router.post("/automation-rules/:id/dry-run", requireAuth, async (req, res) => {
 
     const matchedOrders: { id: string; externalOrderId: string; platform: string; totalAmount: string; status: string }[] = [];
 
-    for (const order of orders.orders) {
+    for (const order of orders.data) {
       let matched = conditions.length === 0;
       if (!matched) {
         matched = conditions.every((cond: any) => {

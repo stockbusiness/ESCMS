@@ -9,7 +9,7 @@ import { runLowStockAlertCheck } from "./alert-notification-service";
 import { runNightlyAioBatch } from "./aio-batch-service";
 import { EmailService } from "./email-service";
 import { db } from "../db";
-import { orders, organizationMembers, users } from "@shared/schema";
+import { orders, stores } from "@shared/schema";
 import { eq, and, gte, sql } from "drizzle-orm";
 
 const syncLog = saasLogger("scheduler-sync");
@@ -267,7 +267,8 @@ async function runWeeklyAiSummary(): Promise<void> {
           count: sql<number>`count(*)`,
           total: sql<number>`coalesce(sum(cast(${orders.totalAmount} as numeric)), 0)`,
         }).from(orders)
-          .where(and(eq(orders.organizationId, org.id), gte(orders.orderDate, oneWeekAgo)));
+          .innerJoin(stores, eq(orders.storeId, stores.id))
+          .where(and(eq(stores.organizationId, org.id), gte(orders.orderDate, oneWeekAgo)));
 
         const orderCount = Number(weekOrders[0]?.count ?? 0);
         const totalRevenue = Number(weekOrders[0]?.total ?? 0);

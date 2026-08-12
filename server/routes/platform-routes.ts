@@ -683,7 +683,7 @@ router.post("/admin/settings/smtp/test", requireAuth, requireSystemAdmin, async 
       port: port?.value ? parseInt(port.value) : 587,
       secure: secure?.value === "true",
       auth: { user: username.value, pass: decryptedPassword },
-    });
+    } as any);
 
     await transporter.verify();
     res.json({ success: true });
@@ -813,7 +813,7 @@ router.get("/amazon/oauth/callback", async (req, res) => {
     let stateData: { storeId: string; userId: string; orgId: string; platform: string; ts: number; nonce: string };
     try {
       const decrypted = decryptToken(state as string);
-      stateData = JSON.parse(decrypted);
+      stateData = JSON.parse(decrypted!);
     } catch {
       return res.status(400).send(renderOAuthResultPage(false, "無効なstateパラメータです"));
     }
@@ -857,7 +857,7 @@ router.get("/amazon/oauth/callback", async (req, res) => {
         grant_type: "authorization_code",
         code: spapi_oauth_code as string,
         client_id: clientId,
-        client_secret: clientSecret,
+        client_secret: clientSecret!,
       }),
     });
 
@@ -900,7 +900,6 @@ router.get("/amazon/oauth/callback", async (req, res) => {
         message: "OAuth認可によりRefresh Tokenを自動取得しました",
         details: { platform: store.platform, method: "oauth" },
         duration: null,
-        recordsProcessed: null,
       });
     }
 
@@ -1067,7 +1066,7 @@ router.get("/base/oauth/callback", async (req, res) => {
     let stateData: { storeId: string; userId: string; orgId: string; platform: string; ts: number; nonce: string };
     try {
       const decrypted = decryptToken(state as string);
-      stateData = JSON.parse(decrypted);
+      stateData = JSON.parse(decrypted!);
     } catch {
       return res.status(400).send(renderOAuthResultPage(false, "無効なstateパラメータです", "base-oauth-result"));
     }
@@ -1114,7 +1113,7 @@ router.get("/base/oauth/callback", async (req, res) => {
       body: new URLSearchParams({
         grant_type: "authorization_code",
         client_id: clientId,
-        client_secret: clientSecret,
+        client_secret: clientSecret!,
         code: code as string,
         redirect_uri: redirectUri,
       }),
@@ -1154,7 +1153,6 @@ router.get("/base/oauth/callback", async (req, res) => {
       message: "BASE OAuth認可によりアクセストークンを自動取得しました",
       details: { platform: "base", method: "oauth" },
       duration: null,
-      recordsProcessed: null,
     });
 
     return res.send(renderOAuthResultPage(true, "BASE接続が完了しました", "base-oauth-result"));
@@ -1276,7 +1274,7 @@ router.get("/shopify/oauth/callback", async (req, res) => {
     let stateData: { storeId: string; userId: string; orgId: string; platform: string; shopDomain: string; ts: number; nonce: string };
     try {
       const decrypted = decryptToken(state as string);
-      stateData = JSON.parse(decrypted);
+      stateData = JSON.parse(decrypted!);
     } catch {
       return res.status(400).send(renderOAuthResultPage(false, "無効なstateパラメータです", "shopify-oauth-result"));
     }
@@ -1315,7 +1313,7 @@ router.get("/shopify/oauth/callback", async (req, res) => {
     const { exchangeShopifyCode } = await import("../services/shopify-oauth");
     const tokens = await exchangeShopifyCode(shopDomain, code as string, {
       clientId: clientIdSetting.value,
-      clientSecret,
+      clientSecret: clientSecret!,
       scopes: [],
       redirectUri: "",
     });
@@ -1344,7 +1342,6 @@ router.get("/shopify/oauth/callback", async (req, res) => {
       message: "Shopify OAuth認可によりアクセストークンを自動取得しました",
       details: { platform: "shopify", method: "oauth" },
       duration: null,
-      recordsProcessed: null,
     });
 
     return res.send(renderOAuthResultPage(true, "Shopify接続が完了しました", "shopify-oauth-result"));
@@ -1461,7 +1458,7 @@ router.get("/ebay/oauth/callback", async (req, res) => {
     let stateData: { storeId: string; userId: string; orgId: string; platform: string; ts: number; nonce: string };
     try {
       const decrypted = decryptToken(state as string);
-      stateData = JSON.parse(decrypted);
+      stateData = JSON.parse(decrypted!);
     } catch {
       return res.status(400).send(renderOAuthResultPage(false, "無効なstateパラメータです", "ebay-oauth-result"));
     }
@@ -1545,7 +1542,6 @@ router.get("/ebay/oauth/callback", async (req, res) => {
       message: "eBay OAuth認可によりリフレッシュトークンを自動取得しました",
       details: { platform: "ebay", method: "oauth" },
       duration: null,
-      recordsProcessed: null,
     });
 
     return res.send(renderOAuthResultPage(true, "eBay接続が完了しました", "ebay-oauth-result"));
@@ -1634,7 +1630,7 @@ router.get("/etsy/oauth/initiate", requireAuth, async (req, res) => {
     const redirectUri = `${protocol}://${host}/api/etsy/oauth/callback`;
 
     const scope = "transactions_r listings_r listings_w shops_r";
-    const authUrl = `https://www.etsy.com/oauth/connect?response_type=code&client_id=${encodeURIComponent(apiKey)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&code_challenge=${encodeURIComponent(codeChallenge)}&code_challenge_method=S256&state=${encodeURIComponent(encryptedState!)}`;
+    const authUrl = `https://www.etsy.com/oauth/connect?response_type=code&client_id=${encodeURIComponent(apiKey!)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&code_challenge=${encodeURIComponent(codeChallenge)}&code_challenge_method=S256&state=${encodeURIComponent(encryptedState!)}`;
 
     res.json({ authUrl });
   } catch (error: any) {
@@ -1654,7 +1650,7 @@ router.get("/etsy/oauth/callback", async (req, res) => {
     let stateData: { storeId: string; userId: string; orgId: string; platform: string; shopId: string; ts: number; nonce: string };
     try {
       const decrypted = decryptToken(state as string);
-      stateData = JSON.parse(decrypted);
+      stateData = JSON.parse(decrypted!);
     } catch {
       return res.status(400).send(renderOAuthResultPage(false, "無効なstateパラメータです", "etsy-oauth-result"));
     }
@@ -1700,7 +1696,7 @@ router.get("/etsy/oauth/callback", async (req, res) => {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         grant_type: "authorization_code",
-        client_id: apiKey,
+        client_id: apiKey!,
         redirect_uri: redirectUri,
         code: code as string,
         code_verifier: codeVerifier,
@@ -1741,7 +1737,6 @@ router.get("/etsy/oauth/callback", async (req, res) => {
       message: "Etsy OAuth認可によりアクセストークンを自動取得しました",
       details: { platform: "etsy", method: "oauth" },
       duration: null,
-      recordsProcessed: null,
     });
 
     return res.send(renderOAuthResultPage(true, "Etsy接続が完了しました", "etsy-oauth-result"));
@@ -1853,7 +1848,7 @@ router.get("/colorme/oauth/callback", async (req, res) => {
     let stateData: { storeId: string; userId: string; orgId: string; platform: string; ts: number; nonce: string };
     try {
       const decrypted = decryptToken(state as string);
-      stateData = JSON.parse(decrypted);
+      stateData = JSON.parse(decrypted!);
     } catch {
       return res.status(400).send(renderOAuthResultPage(false, "無効なstateパラメータです", "colorme-oauth-result"));
     }
@@ -1898,7 +1893,7 @@ router.get("/colorme/oauth/callback", async (req, res) => {
       body: new URLSearchParams({
         grant_type: "authorization_code",
         client_id: clientId,
-        client_secret: clientSecret,
+        client_secret: clientSecret!,
         code: code as string,
         redirect_uri: redirectUri,
       }),
@@ -1937,7 +1932,6 @@ router.get("/colorme/oauth/callback", async (req, res) => {
       message: "カラーミーショップ OAuth認可によりアクセストークンを自動取得しました",
       details: { platform: "color_me", method: "oauth" },
       duration: null,
-      recordsProcessed: null,
     });
 
     return res.send(renderOAuthResultPage(true, "カラーミーショップ接続が完了しました", "colorme-oauth-result"));
@@ -1987,7 +1981,7 @@ router.get("/colorme/install/callback", async (req, res) => {
     let stateData: { platform: string; ts: number; nonce: string; flow: string };
     try {
       const decrypted = decryptToken(state as string);
-      stateData = JSON.parse(decrypted);
+      stateData = JSON.parse(decrypted!);
     } catch {
       return res.redirect("/apps/colorme?error=invalid_state");
     }
@@ -2028,7 +2022,7 @@ router.get("/colorme/install/callback", async (req, res) => {
       body: new URLSearchParams({
         grant_type: "authorization_code",
         client_id: clientId,
-        client_secret: clientSecret,
+        client_secret: clientSecret!,
         code: code as string,
         redirect_uri: redirectUri,
       }),
@@ -2079,7 +2073,7 @@ router.post("/colorme/install/link", requireAuth, async (req, res) => {
     let linkData: { accessToken: string; clientId: string; clientSecret: string; clientSecretEncrypted: boolean; ts: number };
     try {
       const decrypted = decryptToken(tokenSetting.value);
-      linkData = JSON.parse(decrypted);
+      linkData = JSON.parse(decrypted!);
     } catch {
       await storage.setSystemSetting(`colorme_install_token_${token}`, null, false);
       return res.status(400).json({ error: "トークンデータが無効です" });
@@ -2145,7 +2139,6 @@ router.post("/colorme/install/link", requireAuth, async (req, res) => {
       message: "カラーミーショップ アプリストアからのインストールによりアクセストークンを自動取得しました",
       details: { platform: "color_me", method: "app_store_install" },
       duration: null,
-      recordsProcessed: null,
     });
 
     res.json({ success: true, storeId: store.id, storeName: shopName });

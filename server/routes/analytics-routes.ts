@@ -525,6 +525,11 @@ router.get("/sku-profit-trend", requireAuth, async (req, res) => {
 
     if (!productId) return res.status(400).json({ error: "productIdが必要です" });
 
+    const product = await storage.getProduct(productId);
+    if (!product || product.organizationId !== orgId) {
+      return res.status(404).json({ error: "商品が見つかりません" });
+    }
+
     const now = new Date();
     const result = [];
 
@@ -538,13 +543,18 @@ router.get("/sku-profit-trend", requireAuth, async (req, res) => {
         dateTo: periodEnd.toISOString(),
         limit: 1000,
       });
+      const orderItemsByOrderId = new Map(
+        await Promise.all(
+          ordersResult.data.map(async (order) => [order.id, await storage.getOrderItems(order.id)] as const),
+        ),
+      );
 
       let revenue = 0;
-      for (const order of ordersResult.orders) {
-        const items = (order.items as any[]) ?? [];
+      for (const order of ordersResult.data) {
+        const items = orderItemsByOrderId.get(order.id) ?? [];
         for (const item of items) {
-          if (item.productId === productId || item.sku) {
-            revenue += Number(item.price || 0) * Number(item.quantity || 0);
+          if (product.sku && item.sku === product.sku) {
+            revenue += Number(item.totalPrice || 0);
           }
         }
       }
@@ -552,9 +562,9 @@ router.get("/sku-profit-trend", requireAuth, async (req, res) => {
       result.push({
         month: `${periodStart.getFullYear()}/${String(periodStart.getMonth() + 1).padStart(2, "0")}`,
         revenue,
-        orders: ordersResult.orders.filter((o) => {
-          const items = (o.items as any[]) ?? [];
-          return items.some((it: any) => it.productId === productId);
+        orders: ordersResult.data.filter((o) => {
+          const items = orderItemsByOrderId.get(o.id) ?? [];
+          return items.some((item) => product.sku && item.sku === product.sku);
         }).length,
       });
     }

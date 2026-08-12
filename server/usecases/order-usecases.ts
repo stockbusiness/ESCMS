@@ -72,7 +72,7 @@ export async function bulkUpdateOrderStatusUseCase(
       onOrderStatusChanged(order).catch(err => console.error(`[Automation] Error for order ${orderId}:`, err));
     }
 
-    if ((status === "shipped" || status === "completed") && orgId && oldStatus !== status) {
+    if (status === "shipped" && orgId && oldStatus !== status) {
       fireOrderCompletedWebhook(orgId, orderId).catch(err => console.error(`[CommitRev] Error for order ${orderId}:`, err));
     }
   }

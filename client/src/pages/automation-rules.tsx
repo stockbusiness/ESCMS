@@ -158,7 +158,7 @@ export default function AutomationRules() {
   const dryRunMutation = useMutation({
     mutationFn: async (id: string) => {
       const res = await apiRequest("POST", `/api/automation-rules/${id}/dry-run`, {});
-      return res as DryRunResult;
+      return await res.json() as DryRunResult;
     },
     onSuccess: (data) => {
       setDryRunResult(data);

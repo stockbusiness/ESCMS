@@ -531,7 +531,7 @@ export interface IStorage {
   // Purchase Orders
   getPurchaseOrders(organizationId?: string): Promise<PurchaseOrderWithItems[]>;
   getPurchaseOrder(id: string): Promise<PurchaseOrderWithItems | undefined>;
-  createPurchaseOrder(data: InsertPurchaseOrder, items: InsertPurchaseOrderItem[]): Promise<PurchaseOrder>;
+  createPurchaseOrder(data: InsertPurchaseOrder, items: Omit<InsertPurchaseOrderItem, "purchaseOrderId">[]): Promise<PurchaseOrder>;
   updatePurchaseOrderStatus(id: string, status: string): Promise<PurchaseOrder | undefined>;
   getPurchaseOrderItemById(itemId: string): Promise<PurchaseOrderItem | undefined>;
   receivePurchaseOrderItem(itemId: string, receivedQuantity: number): Promise<PurchaseOrderItem | undefined>;
@@ -692,12 +692,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createStore(store: InsertStore): Promise<Store> {
-    const [newStore] = await db.insert(stores).values(store).returning();
+    const [newStore] = await db.insert(stores).values(store as any).returning();
     return newStore;
   }
 
   async updateStore(id: string, store: Partial<InsertStore>): Promise<Store | undefined> {
-    const [updated] = await db.update(stores).set(store).where(eq(stores.id, id)).returning();
+    const [updated] = await db.update(stores).set(store as any).where(eq(stores.id, id)).returning();
     return updated || undefined;
   }
 
@@ -761,7 +761,7 @@ export class DatabaseStorage implements IStorage {
     }
     
     if (filters?.platform && filters.platform !== "all") {
-      conditions.push(eq(orders.platform, filters.platform));
+      conditions.push(eq(orders.platform, filters.platform as any));
     }
     
     if (filters?.search && filters.search.trim() !== "") {
@@ -788,7 +788,7 @@ export class DatabaseStorage implements IStorage {
     }
 
     if (filters?.status && filters.status !== "all") {
-      conditions.push(eq(orders.status, filters.status));
+      conditions.push(eq(orders.status, filters.status as any));
     }
 
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
@@ -824,7 +824,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createOrder(order: InsertOrder): Promise<Order> {
-    const [newOrder] = await db.insert(orders).values(order).returning();
+    const [newOrder] = await db.insert(orders).values(order as any).returning();
     return newOrder;
   }
 
@@ -928,7 +928,7 @@ export class DatabaseStorage implements IStorage {
       conditions.push(inArray(syncLogs.storeId, storeIds));
     }
     if (filters?.status) {
-      conditions.push(eq(syncLogs.status, filters.status));
+      conditions.push(eq(syncLogs.status, filters.status as any));
     }
     const result = await db.query.syncLogs.findMany({
       with: {
@@ -942,7 +942,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createSyncLog(log: InsertSyncLog): Promise<SyncLog> {
-    const [newLog] = await db.insert(syncLogs).values(log).returning();
+    const [newLog] = await db.insert(syncLogs).values(log as any).returning();
     return newLog;
   }
 
@@ -1143,7 +1143,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createOrganization(org: InsertOrganization): Promise<Organization> {
-    const [newOrg] = await db.insert(organizations).values(org).returning();
+    const [newOrg] = await db.insert(organizations).values(org as any).returning();
     const allPlugins = await db.select().from(plugins);
     for (const plugin of allPlugins) {
       await db.insert(organizationPlugins).values({
@@ -1158,7 +1158,7 @@ export class DatabaseStorage implements IStorage {
   async updateOrganization(id: string, org: Partial<InsertOrganization>): Promise<Organization | undefined> {
     const [updated] = await db
       .update(organizations)
-      .set({ ...org, updatedAt: new Date() })
+      .set({ ...org, updatedAt: new Date() } as any)
       .where(eq(organizations.id, id))
       .returning();
     return updated || undefined;
@@ -1223,7 +1223,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async addMember(member: InsertOrganizationMember): Promise<OrganizationMember> {
-    const [newMember] = await db.insert(organizationMembers).values(member).returning();
+    const [newMember] = await db.insert(organizationMembers).values(member as any).returning();
     return newMember;
   }
 
@@ -2944,7 +2944,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createApiKey(apiKey: InsertApiKey): Promise<ApiKey> {
-    const [newApiKey] = await db.insert(apiKeys).values(apiKey).returning();
+    const [newApiKey] = await db.insert(apiKeys).values(apiKey as any).returning();
     return newApiKey;
   }
 
@@ -3270,7 +3270,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createInsight(insight: InsertInsight): Promise<Insight> {
-    const [result] = await db.insert(insights).values(insight).returning();
+    const [result] = await db.insert(insights).values(insight as any).returning();
     return result;
   }
 
@@ -3376,7 +3376,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createSupportTicket(ticket: InsertSupportTicket): Promise<SupportTicket> {
-    const [created] = await db.insert(supportTickets).values(ticket).returning();
+    const [created] = await db.insert(supportTickets).values(ticket as any).returning();
     return created;
   }
 
@@ -3694,7 +3694,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createBillingEvent(event: InsertBillingEvent): Promise<BillingEvent> {
-    const [created] = await db.insert(billingEvents).values(event).returning();
+    const [created] = await db.insert(billingEvents).values(event as any).returning();
     return created;
   }
 
@@ -3707,7 +3707,7 @@ export class DatabaseStorage implements IStorage {
   // OS Profit Summaries
   async getOsProfitSummaries(organizationId: string, periodType?: string, dateFrom?: string, dateTo?: string, platform?: string | null): Promise<OsProfitSummary[]> {
     const conditions: any[] = [eq(osProfitSummaries.organizationId, organizationId)];
-    if (periodType) conditions.push(eq(osProfitSummaries.periodType, periodType));
+    if (periodType) conditions.push(eq(osProfitSummaries.periodType, periodType as any));
     if (dateFrom) conditions.push(gte(osProfitSummaries.periodDate, new Date(dateFrom)));
     if (dateTo) {
       const endDate = new Date(dateTo);
@@ -3718,7 +3718,7 @@ export class DatabaseStorage implements IStorage {
       if (platform === null) {
         conditions.push(isNull(osProfitSummaries.platform));
       } else {
-        conditions.push(eq(osProfitSummaries.platform, platform));
+        conditions.push(eq(osProfitSummaries.platform, platform as any));
       }
     }
     return db.select().from(osProfitSummaries).where(and(...conditions)).orderBy(desc(osProfitSummaries.periodDate));
@@ -3728,7 +3728,7 @@ export class DatabaseStorage implements IStorage {
     const existing = await db.select().from(osProfitSummaries).where(
       and(
         eq(osProfitSummaries.organizationId, data.organizationId),
-        eq(osProfitSummaries.periodType, data.periodType || "daily"),
+        eq(osProfitSummaries.periodType, (data.periodType || "daily") as any),
         eq(osProfitSummaries.periodDate, data.periodDate),
         data.platform ? eq(osProfitSummaries.platform, data.platform) : isNull(osProfitSummaries.platform),
       )
@@ -3755,7 +3755,7 @@ export class DatabaseStorage implements IStorage {
       return updated;
     }
 
-    const [created] = await db.insert(osProfitSummaries).values(data).returning();
+    const [created] = await db.insert(osProfitSummaries).values(data as any).returning();
     return created;
   }
 
@@ -3774,7 +3774,7 @@ export class DatabaseStorage implements IStorage {
       .where(
         and(
           eq(osProfitSummaries.organizationId, organizationId),
-          eq(osProfitSummaries.periodType, periodType),
+          eq(osProfitSummaries.periodType, periodType as any),
           gte(osProfitSummaries.periodDate, dateFrom),
           lte(osProfitSummaries.periodDate, dateTo),
           eq(osProfitSummaries.isFinalized, false),
@@ -3788,7 +3788,7 @@ export class DatabaseStorage implements IStorage {
   async getAdCosts(organizationId: string, options?: { platform?: string; dateFrom?: string; dateTo?: string }): Promise<AdCost[]> {
     const conditions = [eq(adCosts.organizationId, organizationId)];
     if (options?.platform) {
-      conditions.push(eq(adCosts.platform, options.platform));
+      conditions.push(eq(adCosts.platform, options.platform as any));
     }
     if (options?.dateFrom) {
       conditions.push(gte(adCosts.periodStart, new Date(options.dateFrom)));
@@ -3805,13 +3805,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createAdCost(data: InsertAdCost): Promise<AdCost> {
-    const [created] = await db.insert(adCosts).values(data).returning();
+    const [created] = await db.insert(adCosts).values(data as any).returning();
     return created;
   }
 
   async updateAdCost(id: string, data: Partial<InsertAdCost>): Promise<AdCost> {
     const [updated] = await db.update(adCosts)
-      .set({ ...data, updatedAt: new Date() })
+      .set({ ...data, updatedAt: new Date() } as any)
       .where(eq(adCosts.id, id))
       .returning();
     return updated;
@@ -3872,7 +3872,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createMonthlyReport(data: InsertMonthlyReport): Promise<MonthlyReport> {
-    const [created] = await db.insert(monthlyReports).values(data).returning();
+    const [created] = await db.insert(monthlyReports).values(data as any).returning();
     return created;
   }
 
@@ -3921,7 +3921,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createCommitrevEventLog(data: InsertCommitrevEventLog): Promise<CommitrevEventLog> {
-    const [created] = await db.insert(commitrevEventLogs).values(data).returning();
+    const [created] = await db.insert(commitrevEventLogs).values(data as any).returning();
     return created;
   }
 
@@ -4068,9 +4068,9 @@ export class DatabaseStorage implements IStorage {
     return (result as PurchaseOrderWithItems) || undefined;
   }
 
-  async createPurchaseOrder(data: InsertPurchaseOrder, items: InsertPurchaseOrderItem[]): Promise<PurchaseOrder> {
+  async createPurchaseOrder(data: InsertPurchaseOrder, items: Omit<InsertPurchaseOrderItem, "purchaseOrderId">[]): Promise<PurchaseOrder> {
     const totalAmount = items.reduce((sum, item) => sum + Number(item.unitCost) * item.quantity, 0);
-    const [po] = await db.insert(purchaseOrders).values({ ...data, totalAmount: String(totalAmount) }).returning();
+    const [po] = await db.insert(purchaseOrders).values({ ...data, totalAmount: String(totalAmount) } as any).returning();
     if (items.length > 0) {
       await db.insert(purchaseOrderItems).values(
         items.map((item) => ({ ...item, purchaseOrderId: po.id }))
@@ -4131,7 +4131,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createEmailLog(data: InsertEmailLog): Promise<EmailLog> {
-    const [created] = await db.insert(emailLogs).values(data).returning();
+    const [created] = await db.insert(emailLogs).values(data as any).returning();
     return created;
   }
 
@@ -4199,7 +4199,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createYupuriBatch(data: InsertYupuriBatch): Promise<YupuriBatch> {
-    const [created] = await db.insert(yupuriBatches).values(data).returning();
+    const [created] = await db.insert(yupuriBatches).values(data as any).returning();
     return created;
   }
 
@@ -4269,12 +4269,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createWarehouse(data: InsertWarehouse): Promise<Warehouse> {
-    const [w] = await db.insert(warehouses).values(data).returning();
+    const [w] = await db.insert(warehouses).values(data as any).returning();
     return w;
   }
 
   async updateWarehouse(id: string, data: Partial<InsertWarehouse>): Promise<Warehouse | undefined> {
-    const [w] = await db.update(warehouses).set({ ...data, updatedAt: new Date() }).where(eq(warehouses.id, id)).returning();
+    const [w] = await db.update(warehouses).set({ ...data, updatedAt: new Date() } as any).where(eq(warehouses.id, id)).returning();
     return w;
   }
 
@@ -4316,12 +4316,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createWarehouseShipment(data: InsertWarehouseShipment): Promise<WarehouseShipment> {
-    const [ws] = await db.insert(warehouseShipments).values(data).returning();
+    const [ws] = await db.insert(warehouseShipments).values(data as any).returning();
     return ws;
   }
 
   async updateWarehouseShipment(id: string, data: Partial<InsertWarehouseShipment>): Promise<WarehouseShipment | undefined> {
-    const [ws] = await db.update(warehouseShipments).set({ ...data, updatedAt: new Date() }).where(eq(warehouseShipments.id, id)).returning();
+    const [ws] = await db.update(warehouseShipments).set({ ...data, updatedAt: new Date() } as any).where(eq(warehouseShipments.id, id)).returning();
     return ws;
   }
 
@@ -4336,12 +4336,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createPriceRule(data: InsertPriceRule): Promise<PriceRule> {
-    const [r] = await db.insert(priceRules).values(data).returning();
+    const [r] = await db.insert(priceRules).values(data as any).returning();
     return r;
   }
 
   async updatePriceRule(id: string, data: Partial<InsertPriceRule>): Promise<PriceRule | undefined> {
-    const [r] = await db.update(priceRules).set({ ...data, updatedAt: new Date() }).where(eq(priceRules.id, id)).returning();
+    const [r] = await db.update(priceRules).set({ ...data, updatedAt: new Date() } as any).where(eq(priceRules.id, id)).returning();
     return r;
   }
 
@@ -4370,12 +4370,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createListingTemplate(data: InsertListingTemplate): Promise<ListingTemplate> {
-    const [t] = await db.insert(listingTemplates).values(data).returning();
+    const [t] = await db.insert(listingTemplates).values(data as any).returning();
     return t;
   }
 
   async updateListingTemplate(id: string, data: Partial<InsertListingTemplate>): Promise<ListingTemplate | undefined> {
-    const [t] = await db.update(listingTemplates).set({ ...data, updatedAt: new Date() }).where(eq(listingTemplates.id, id)).returning();
+    const [t] = await db.update(listingTemplates).set({ ...data, updatedAt: new Date() } as any).where(eq(listingTemplates.id, id)).returning();
     return t;
   }
 
