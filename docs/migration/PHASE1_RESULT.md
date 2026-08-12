@@ -26,7 +26,7 @@ Moving the existing API directly to Vercel functions is not Phase 1-ready becaus
 ## Serverless incompatibilities
 
 1. Scheduler and auth use `setTimeout`/`setInterval`.
-2. TOTP failures use a process-local `Map`; the normal login limiter already demonstrates a PostgreSQL `loginAttempts` pattern. Phase 2 should add a TOTP-purpose DB key/table with atomic expiry/count updates without changing thresholds or responses.
+2. TOTP failures originally used a process-local `Map`; Phase 2 moved them to atomic PostgreSQL-backed counters using the existing `login_attempts` table.
 3. Startup seeds, migration, and orphan repair execute on every process start without a distributed lock.
 4. Multer chunk uploads and downloadable binaries persist under `uploads/`.
 5. `pg_dump` backups persist under `backups/` and require a system binary.
