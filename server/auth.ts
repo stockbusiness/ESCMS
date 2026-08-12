@@ -7,11 +7,12 @@ import { z } from "zod";
 import { db } from "./db";
 import { storage } from "./storage";
 import { users, organizationMembers, loginAttempts as loginAttemptsTable } from "@shared/schema";
-import { eq, and, isNull, gt, lt } from "drizzle-orm";
+import { eq, and, isNull, gt } from "drizzle-orm";
 import { registerSchema, loginSchema, changePasswordSchema, resetPasswordSchema, passwordResetTokens, type User } from "@shared/models/auth";
 import * as OTPAuth from "otpauth";
 import { encryptToken, decryptToken } from "./encryption";
 import { getSecretBase32, validateTOTPCode, hashBackupCode } from "./lib/totp-utils";
+import { checkTotpRateLimit, clearTotpFailures, recordTotpFailure } from "./services/totp-rate-limit";
 
 const PgSession = connectPgSimple(session);
 
@@ -20,35 +21,6 @@ declare module "express-session" {
     userId: string;
     totpPendingUserId: string;
   }
-}
-
-// In-memory TOTP rate limiter: max 5 failed attempts per 15 min per pending session
-const totpFailures = new Map<string, { count: number; resetAt: number }>();
-
-function checkTotpRateLimit(pendingUserId: string): { allowed: boolean; remainingSeconds?: number } {
-  const now = Date.now();
-  const entry = totpFailures.get(pendingUserId);
-  if (!entry || now > entry.resetAt) {
-    return { allowed: true };
-  }
-  if (entry.count >= 5) {
-    return { allowed: false, remainingSeconds: Math.ceil((entry.resetAt - now) / 1000) };
-  }
-  return { allowed: true };
-}
-
-function recordTotpFailure(pendingUserId: string): void {
-  const now = Date.now();
-  const entry = totpFailures.get(pendingUserId);
-  if (!entry || now > entry.resetAt) {
-    totpFailures.set(pendingUserId, { count: 1, resetAt: now + 15 * 60 * 1000 });
-  } else {
-    entry.count++;
-  }
-}
-
-function clearTotpFailures(pendingUserId: string): void {
-  totpFailures.delete(pendingUserId);
 }
 
 const TRUSTED_DEVICE_COOKIE = "__td";
@@ -148,13 +120,6 @@ async function recordFailedAttempt(email: string): Promise<void> {
 async function clearAttempts(email: string): Promise<void> {
   await db.delete(loginAttemptsTable).where(eq(loginAttemptsTable.email, email));
 }
-
-setInterval(async () => {
-  try {
-    const cutoff = new Date(Date.now() - ATTEMPT_WINDOW_MS * 2);
-    await db.delete(loginAttemptsTable).where(lt(loginAttemptsTable.lastAttempt, cutoff));
-  } catch {}
-}, 60 * 60 * 1000);
 
 export function setupAuth(app: Express) {
   const sessionSecret = process.env.SESSION_SECRET;
@@ -304,7 +269,7 @@ export function registerAuthRoutes(app: Express) {
       }
 
       // Rate limiting
-      const rateCheck = checkTotpRateLimit(pendingUserId);
+      const rateCheck = await checkTotpRateLimit(pendingUserId);
       if (!rateCheck.allowed) {
         const mins = Math.ceil((rateCheck.remainingSeconds || 0) / 60);
         return res.status(429).json({ error: `認証試行回数が上限に達しました。${mins}分後に再試行してください` });
@@ -330,7 +295,7 @@ export function registerAuthRoutes(app: Express) {
       if (isBackupCode) {
         // Backup code validation
         if (!user.totpBackupCodes) {
-          recordTotpFailure(pendingUserId);
+          await recordTotpFailure(pendingUserId);
           return res.status(401).json({ error: "バックアップコードが設定されていません" });
         }
         const storedCodes: string[] = JSON.parse(user.totpBackupCodes);
@@ -346,7 +311,7 @@ export function registerAuthRoutes(app: Express) {
       } else {
         // TOTP code validation
         if (!/^\d{6}$/.test(code)) {
-          recordTotpFailure(pendingUserId);
+          await recordTotpFailure(pendingUserId);
           return res.status(400).json({ error: "6桁の認証コードを入力してください" });
         }
         const secretBase32 = getSecretBase32(user);
@@ -356,15 +321,14 @@ export function registerAuthRoutes(app: Express) {
       }
 
       if (!codeValid) {
-        recordTotpFailure(pendingUserId);
-        const entry = totpFailures.get(pendingUserId);
-        const remaining = entry ? Math.max(0, 5 - entry.count) : 4;
+        const failureStatus = await recordTotpFailure(pendingUserId);
+        const remaining = failureStatus.remainingAttempts;
         return res.status(401).json({
           error: `認証コードが正しくありません（残り${remaining}回）`,
         });
       }
 
-      clearTotpFailures(pendingUserId);
+      await clearTotpFailures(pendingUserId);
 
       // TOTP verified — complete the session
       req.session.regenerate((err) => {
