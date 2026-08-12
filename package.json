@@ -10,7 +10,8 @@
     "check": "tsc",
     "db:push": "drizzle-kit push",
     "db:startup-tasks": "tsx server/scripts/startup-tasks.ts",
-    "db:verify": "tsx server/scripts/verify-database.ts"
+    "db:verify": "tsx server/scripts/verify-database.ts",
+    "storage:migrate-downloads": "tsx server/scripts/migrate-download-storage.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
