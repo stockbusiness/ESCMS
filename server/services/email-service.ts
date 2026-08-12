@@ -56,7 +56,7 @@ export class EmailService {
         user: config.username,
         pass: config.password,
       },
-    });
+    } as any);
 
     try {
       await transporter.sendMail({
@@ -130,7 +130,7 @@ export class EmailService {
         user: username.value,
         pass: decryptToken(password.value),
       },
-    });
+    } as any);
 
     try {
       const from = fromName?.value
@@ -158,7 +158,7 @@ export class EmailService {
         user: config.username,
         pass: config.password,
       },
-    });
+    } as any);
 
     await transporter.verify();
     return { success: true, source: config.source };

@@ -115,15 +115,18 @@ function MangaPanel({
   children,
   className = "",
   dark = false,
+  style,
 }: {
   num?: number;
   children: React.ReactNode;
   className?: string;
   dark?: boolean;
+  style?: React.CSSProperties;
 }) {
   return (
     <div
       className={`relative border-[3px] border-black overflow-hidden flex items-center justify-center p-3 ${dark ? "bg-gray-900" : "bg-white"} ${className}`}
+      style={style}
     >
       {num && (
         <div className="absolute top-1.5 left-1.5 w-5 h-5 rounded-full bg-black text-white text-[10px] font-black flex items-center justify-center z-10">

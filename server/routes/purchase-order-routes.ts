@@ -127,7 +127,11 @@ router.post("/purchase-orders", async (req, res) => {
     const parsed = createPurchaseOrderSchema.parse(req.body);
     const { items, ...data } = parsed;
     const purchaseOrder = await storage.createPurchaseOrder(
-      { ...data, organizationId: orgId },
+      {
+        ...data,
+        expectedDeliveryAt: data.expectedDeliveryAt ? new Date(data.expectedDeliveryAt) : null,
+        organizationId: orgId,
+      },
       items
     );
     res.status(201).json(purchaseOrder);

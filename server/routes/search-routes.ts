@@ -15,12 +15,12 @@ router.get("/search", requireAuth, async (req, res) => {
 
     const [ordersResult, productsResult, customersResult] = await Promise.all([
       storage.getOrders({ search: query, organizationId: orgId, limit: 5 }),
-      storage.getProducts({ search: query, organizationId: orgId, limit: 5 }),
+      storage.getProducts({ search: query, organizationId: orgId }),
       storage.getCustomers({ search: query, organizationId: orgId, limit: 5 }),
     ]);
 
     res.json({
-      orders: ordersResult.orders.map((o) => ({
+      orders: ordersResult.data.slice(0, 5).map((o) => ({
         id: o.id,
         externalOrderId: o.externalOrderId,
         customerName: o.customerName,
@@ -29,14 +29,14 @@ router.get("/search", requireAuth, async (req, res) => {
         totalAmount: o.totalAmount,
         currency: o.currency,
       })),
-      products: productsResult.products.map((p) => ({
+      products: productsResult.slice(0, 5).map((p) => ({
         id: p.id,
         name: p.name,
         sku: p.sku,
-        price: p.price,
-        stockQuantity: p.stockQuantity,
+        price: p.unitPrice,
+        stockQuantity: p.totalStock,
       })),
-      customers: customersResult.customers.map((c) => ({
+      customers: customersResult.data.slice(0, 5).map((c) => ({
         id: c.id,
         canonicalName: c.canonicalName,
         email: c.email,

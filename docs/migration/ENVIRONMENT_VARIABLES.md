@@ -1,0 +1,32 @@
+# Environment variables and external services
+
+Only variables referenced by code are listed; values are intentionally omitted. Many EC credentials are stored per organization/store in PostgreSQL rather than environment variables.
+
+| Variable | Required | Purpose | Files | Production |
+|---|---|---|---|---|
+| `DATABASE_URL` | Yes | Drizzle pool, sessions, backup source, Drizzle CLI | `server/db.ts`, `server/auth.ts`, `server/services/backup-service.ts`, `drizzle.config.ts` | Yes |
+| `SESSION_SECRET` | Yes | Session signing; Yupuri session state | `server/auth.ts`, `server/routes/yupuri-routes.ts` | Yes |
+| `ENCRYPTION_KEY` | Conditional | Encrypt/decrypt stored secrets and tokens | `server/encryption.ts`, `server/routes/yupuri-routes.ts` | Yes when encrypted integrations are used |
+| `OPENAI_API_KEY` | Optional | AIO routes and weekly AI summary | `server/routes/aio-routes.ts`, `server/services/scheduler.ts` | Feature-dependent |
+| `GOOGLE_CLIENT_ID` | Optional | Google Drive/Yupuri OAuth | `server/integrations/google-drive.ts`, `server/routes/yupuri-routes.ts` | Feature-dependent |
+| `GOOGLE_CLIENT_SECRET` | Optional | Google OAuth secret | same as above | Feature-dependent |
+| `GOOGLE_REDIRECT_URI` | Optional | Google OAuth callback override | `server/integrations/google-drive.ts` | Feature-dependent |
+| `ADMIN_EMAIL` | Optional/current default | Initial admin seed | `server/seed.ts` | Replace seed workflow before production |
+| `ADMIN_PASSWORD` | Optional/current default | Initial admin seed | `server/seed.ts` | Must not rely on default in production |
+| `NODE_ENV` | Runtime | Production cookies/static serving/log behavior | server and build files | Yes (`production`) |
+| `PORT` | Optional | Express listen port (default 5000) | `server/index.ts` | Host-provided |
+| `REPLIT_DEPLOYMENT` | Legacy optional | Legacy production detection | `server/auth.ts`, `server/encryption.ts` | No on target platform |
+
+## External service inventory
+
+| Service | Credential/config source | Callback/webhook surface |
+|---|---|---|
+| Stripe | Encrypted system/database settings; webhook secret in service configuration | `/api/stripe/webhook` (rate-limit exemption confirms public webhook surface) |
+| OpenAI | `OPENAI_API_KEY` | None |
+| Google Drive / OAuth | Google environment variables plus stored tokens | OAuth redirect URI from `GOOGLE_REDIRECT_URI` or route default |
+| Shopify, Amazon SP-API, BASE, eBay, Etsy, Color Me Shop, Yahoo Shopping, Rakuten, Qoo10, Mercari, MakeShop, FutureShop, au PAY, Wix | Store connection credentials in PostgreSQL, encrypted where supported | OAuth callbacks/webhooks are registered in platform and split route modules; preserve existing `/api` paths |
+| Yupuri | Google OAuth variables, session/encrypted settings | Existing Yupuri routes; preserve configured callback URL |
+| HubsRev | Organization/integration settings | `server/routes/hubsrev-webhook-routes.ts` webhook routes |
+| SMTP / email | Encrypted database/system settings | No inbound callback |
+
+Before DNS cutover, enumerate the deployed router with integration owners and update provider dashboards from the Replit hostname to final API hostname without changing route paths.
