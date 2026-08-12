@@ -54,12 +54,14 @@ export async function seedInitialAdmin() {
     }
   } catch (error) {
     console.error("Failed to seed initial admin:", error);
+    throw error;
   }
 
   try {
     await seedPlanConfigs();
   } catch (error) {
     console.error("Failed to seed plan configs:", error);
+    throw error;
   }
 }
 
@@ -79,5 +81,6 @@ export async function runDataMigrations() {
     }
   } catch (error) {
     console.error("[migration] Failed to update Amazon customer names:", error);
+    throw error;
   }
 }

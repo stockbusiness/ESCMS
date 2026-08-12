@@ -15,6 +15,10 @@ Only variables referenced by code are listed; values are intentionally omitted. 
 | `ADMIN_PASSWORD` | Optional/current default | Initial admin seed | `server/seed.ts` | Must not rely on default in production |
 | `NODE_ENV` | Runtime | Production cookies/static serving/log behavior | server and build files | Yes (`production`) |
 | `PORT` | Optional | Express listen port (default 5000) | `server/index.ts` | Host-provided |
+| `DB_POOL_MAX` | Optional (default 20) | Maximum connections per API/worker process | `server/db.ts` | Set explicitly per deployment |
+| `DB_IDLE_TIMEOUT_MS` | Optional (default 30000) | Pool idle connection timeout | `server/db.ts` | Recommended |
+| `DB_CONNECTION_TIMEOUT_MS` | Optional (default 5000) | Pool connection timeout | `server/db.ts` | Recommended |
+| `DB_APPLICATION_NAME` | Optional (`escms-api`) | Identifies ESCMS connections in PostgreSQL activity | `server/db.ts` | Recommended; distinguish API/worker |
 | `REPLIT_DEPLOYMENT` | Legacy optional | Legacy production detection | `server/auth.ts`, `server/encryption.ts` | No on target platform |
 
 ## External service inventory
