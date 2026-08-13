@@ -11,7 +11,8 @@
     "db:push": "drizzle-kit push",
     "db:startup-tasks": "tsx server/scripts/startup-tasks.ts",
     "db:verify": "tsx server/scripts/verify-database.ts",
-    "storage:migrate-downloads": "tsx server/scripts/migrate-download-storage.ts"
+    "storage:migrate-downloads": "tsx server/scripts/migrate-download-storage.ts",
+    "backup:decrypt": "tsx server/scripts/decrypt-backup.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
