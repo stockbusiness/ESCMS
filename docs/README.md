@@ -17,6 +17,15 @@
 | [ESCMS_現状システム把握_回答書.md](technical/ESCMS_現状システム把握_回答書.md) | システム全体像のQ&A形式まとめ |
 | [design_guidelines.md](technical/design_guidelines.md) | UIデザインガイドライン |
 
+## 📁 migration/ — Replit脱却・移行資料
+
+| ファイル | 内容 |
+|---------|------|
+| [クライアント向け_移行先準備手順.md](migration/クライアント向け_移行先準備手順.md) | 非エンジニア向けのアカウント・権限・支払い・ドメイン準備手順 |
+| [スマートフォン用PDF版](../output/pdf/ESCMS_クライアント向け_移行先準備手順.pdf) | スマートフォンで閲覧・保存・共有できるPDF版 |
+| [PHASE1_RESULT.md](migration/PHASE1_RESULT.md) | Phase 1の調査・実装結果 |
+| [PHASE2_STARTUP_AND_SUPABASE.md](migration/PHASE2_STARTUP_AND_SUPABASE.md) | Phase 2の技術移行手順 |
+
 ## 📄 機能仕様書
 
 | ファイル | 内容 |
