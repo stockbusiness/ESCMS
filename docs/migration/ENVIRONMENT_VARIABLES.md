@@ -23,6 +23,10 @@ Only variables referenced by code are listed; values are intentionally omitted. 
 | `SUPABASE_URL` | Required for Supabase storage | Supabase project API base URL | download storage service | API/worker only |
 | `SUPABASE_SERVICE_ROLE_KEY` | Required for Supabase storage | Server-side private bucket access | download storage service | Secret; never expose to Vite/client |
 | `SUPABASE_DOWNLOADS_BUCKET` | Optional (`escms-downloads`) | Private software-download bucket | download storage service | Recommended |
+| `BACKUP_STORAGE_PROVIDER` | Optional (`local`) | Selects `local` or `supabase` persistence for encrypted database backups | backup storage service | Set to `supabase` after migration |
+| `BACKUP_ENCRYPTION_KEY` | Required for new backups | Encrypts and authenticates database backups with AES-256-GCM | backup encryption service and offline decrypt CLI | Secret; API/worker and authorized restore operator only |
+| `SUPABASE_BACKUPS_BUCKET` | Optional (`escms-backups`) | Private encrypted database-backup bucket | backup storage service | Recommended; keep separate from downloads |
+| `PG_DUMP_PATH` | Optional | Absolute `pg_dump` binary path when it is not discoverable on `PATH` | backup service | Worker-dependent |
 | `REPLIT_DEPLOYMENT` | Legacy optional | Legacy production detection | `server/auth.ts`, `server/encryption.ts` | No on target platform |
 
 ## External service inventory

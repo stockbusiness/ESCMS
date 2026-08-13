@@ -11,8 +11,7 @@ import { sendPlanConversionEvent } from "../services/commitrev-service";
 import { isValidTimezone, clearTimezoneCache } from "../lib/timezone";
 import { stopDailyBatch, scheduleDailyBatch } from "../os/jobs/profit-aggregation";
 import { stopUpsellBatch, scheduleUpsellBatch } from "../os/jobs/upsell-scoring";
-import { createDatabaseBackup, listBackups, deleteBackup, getBackupFilePath } from "../services/backup-service";
-import { createReadStream, existsSync } from "fs";
+import { createDatabaseBackup, deleteBackup, sendBackupFile } from "../services/backup-service";
 import type { Request } from "express";
 
 const router = Router();
@@ -611,18 +610,13 @@ router.get("/backups/:id/download", requireAuth, requireSystemAdmin, async (req,
     if (!backup || !backup.filename) {
       return res.status(404).json({ error: "バックアップが見つかりません" });
     }
-    const filePath = getBackupFilePath(backup.filename);
-    if (!existsSync(filePath)) {
-      return res.status(404).json({ error: "バックアップファイルが見つかりません" });
-    }
     await auditLog(req, "backup.download", "system_backup", String(backup.id), { filename: backup.filename });
-    res.setHeader("Content-Type", "application/gzip");
-    res.setHeader("Content-Disposition", `attachment; filename="${backup.filename}"`);
-    const stream = createReadStream(filePath);
-    stream.pipe(res);
+    await sendBackupFile(backup.filename, res);
   } catch (error) {
     console.error("Failed to download backup:", error);
-    res.status(500).json({ error: "バックアップのダウンロードに失敗しました" });
+    if (!res.headersSent) {
+      res.status(500).json({ error: "バックアップのダウンロードに失敗しました" });
+    }
   }
 });
 
