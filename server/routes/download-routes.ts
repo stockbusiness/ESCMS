@@ -4,6 +4,7 @@ import path from "path";
 import fs from "fs";
 import { storage } from "../storage";
 import { requireAuth, requireSystemAdmin } from "../middleware";
+import { getDownloadObjectStorage } from "../services/download-object-storage";
 
 const router = Router();
 
@@ -12,6 +13,24 @@ const CHUNKS_DIR = path.resolve(process.cwd(), "uploads", "chunks");
 const ALLOWED_CATEGORIES = new Set(["yupuri"]);
 const MAX_TOTAL_SIZE = 500 * 1024 * 1024;
 const MAX_CHUNK_SIZE = 50 * 1024 * 1024;
+const objectStorage = getDownloadObjectStorage();
+
+function contentTypeForExtension(extension: string): string {
+  if (extension === ".zip") return "application/zip";
+  if (extension === ".msi") return "application/x-msi";
+  return "application/vnd.microsoft.portable-executable";
+}
+
+async function deleteStoredObject(meta: any): Promise<void> {
+  const objectKey = meta?.storageKey || meta?.storedFilename;
+  if (!objectKey) return;
+  const storedProvider = meta?.storageProvider === "supabase" ? "supabase" : "local";
+  await getDownloadObjectStorage(storedProvider).delete(objectKey);
+}
+
+function storageForMeta(meta: any) {
+  return getDownloadObjectStorage(meta?.storageProvider === "supabase" ? "supabase" : "local");
+}
 
 if (!fs.existsSync(UPLOADS_DIR)) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
@@ -165,24 +184,26 @@ router.post(
         return res.status(400).json({ error: "合計ファイルサイズが500MBを超えています" });
       }
 
+      await objectStorage.putFromPath(storedFilename, finalPath, contentTypeForExtension(ext));
+      if (objectStorage.provider !== "local") {
+        fs.rmSync(finalPath, { force: true });
+      }
+
       fs.rmSync(chunkDir, { recursive: true, force: true });
 
       const oldMeta = await storage.getSystemSetting(`download_${cat}`);
       if (oldMeta?.value) {
         try {
           const oldData = JSON.parse(oldMeta.value);
-          if (oldData.storedFilename) {
-            const oldPath = path.join(UPLOADS_DIR, oldData.storedFilename);
-            if (fs.existsSync(oldPath)) {
-              fs.unlinkSync(oldPath);
-            }
-          }
+          await deleteStoredObject(oldData);
         } catch {}
       }
 
       const meta = {
         originalFilename,
         storedFilename,
+        storageKey: storedFilename,
+        storageProvider: objectStorage.provider,
         size: fileSize,
         description: description || "",
         version: version || "",
@@ -257,22 +278,25 @@ router.post(
       const description = (req.body.description as string) || "";
       const version = (req.body.version as string) || "";
 
+      const ext = path.extname(req.file.originalname).toLowerCase();
+      await objectStorage.putFromPath(req.file.filename, req.file.path, contentTypeForExtension(ext));
+      if (objectStorage.provider !== "local") {
+        fs.rmSync(req.file.path, { force: true });
+      }
+
       const oldMeta = await storage.getSystemSetting(`download_${category}`);
       if (oldMeta?.value) {
         try {
           const oldData = JSON.parse(oldMeta.value);
-          if (oldData.storedFilename) {
-            const oldPath = path.join(UPLOADS_DIR, oldData.storedFilename);
-            if (fs.existsSync(oldPath)) {
-              fs.unlinkSync(oldPath);
-            }
-          }
+          await deleteStoredObject(oldData);
         } catch {}
       }
 
       const meta = {
         originalFilename: req.file.originalname,
         storedFilename: req.file.filename,
+        storageKey: req.file.filename,
+        storageProvider: objectStorage.provider,
         size: req.file.size,
         description,
         version,
@@ -309,12 +333,7 @@ router.delete("/admin/downloads/:category", requireAuth, requireSystemAdmin, val
     const setting = await storage.getSystemSetting(`download_${category}`);
     if (setting?.value) {
       const meta = JSON.parse(setting.value);
-      if (meta.storedFilename) {
-        const filePath = path.join(UPLOADS_DIR, meta.storedFilename);
-        if (fs.existsSync(filePath)) {
-          fs.unlinkSync(filePath);
-        }
-      }
+      await deleteStoredObject(meta);
     }
     await storage.setSystemSetting(`download_${category}`, "", false);
     res.json({ success: true });
@@ -331,14 +350,15 @@ router.get("/downloads/:category", requireAuth, validateCategory, async (req, re
       return res.status(404).json({ error: "ダウンロードファイルが見つかりません" });
     }
     const meta = JSON.parse(setting.value);
-    if (!meta.storedFilename) {
+    const objectKey = meta.storageKey || meta.storedFilename;
+    if (!objectKey) {
       return res.status(404).json({ error: "ダウンロードファイルが見つかりません" });
     }
-    const filePath = path.join(UPLOADS_DIR, meta.storedFilename);
-    if (!fs.existsSync(filePath)) {
+    const storedObjectStorage = storageForMeta(meta);
+    if (!await storedObjectStorage.exists(objectKey)) {
       return res.status(404).json({ error: "ファイルが存在しません" });
     }
-    res.download(filePath, meta.originalFilename);
+    await storedObjectStorage.send(objectKey, meta.originalFilename, res);
   } catch (error) {
     res.status(500).json({ error: "ダウンロードに失敗しました" });
   }
@@ -352,11 +372,11 @@ router.get("/downloads/:category/info", requireAuth, validateCategory, async (re
       return res.json({ available: false });
     }
     const meta = JSON.parse(setting.value);
-    if (!meta.storedFilename) {
+    const objectKey = meta.storageKey || meta.storedFilename;
+    if (!objectKey) {
       return res.json({ available: false });
     }
-    const filePath = path.join(UPLOADS_DIR, meta.storedFilename);
-    const fileExists = fs.existsSync(filePath);
+    const fileExists = await storageForMeta(meta).exists(objectKey);
     if (!fileExists) {
       return res.json({
         available: false,

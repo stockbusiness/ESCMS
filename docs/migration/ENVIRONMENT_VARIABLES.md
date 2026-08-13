@@ -19,6 +19,10 @@ Only variables referenced by code are listed; values are intentionally omitted. 
 | `DB_IDLE_TIMEOUT_MS` | Optional (default 30000) | Pool idle connection timeout | `server/db.ts` | Recommended |
 | `DB_CONNECTION_TIMEOUT_MS` | Optional (default 5000) | Pool connection timeout | `server/db.ts` | Recommended |
 | `DB_APPLICATION_NAME` | Optional (`escms-api`) | Identifies ESCMS connections in PostgreSQL activity | `server/db.ts` | Recommended; distinguish API/worker |
+| `DOWNLOAD_STORAGE_PROVIDER` | Optional (`local`) | Selects `local` or `supabase` persistence for downloadable binaries | download storage service | Set to `supabase` after migration |
+| `SUPABASE_URL` | Required for Supabase storage | Supabase project API base URL | download storage service | API/worker only |
+| `SUPABASE_SERVICE_ROLE_KEY` | Required for Supabase storage | Server-side private bucket access | download storage service | Secret; never expose to Vite/client |
+| `SUPABASE_DOWNLOADS_BUCKET` | Optional (`escms-downloads`) | Private software-download bucket | download storage service | Recommended |
 | `REPLIT_DEPLOYMENT` | Legacy optional | Legacy production detection | `server/auth.ts`, `server/encryption.ts` | No on target platform |
 
 ## External service inventory
